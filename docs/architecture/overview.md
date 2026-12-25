@@ -18,7 +18,7 @@ The OWNER has approved:
 - **Modular Monolith** as the initial backend architecture style.
 - **Node.js 26 LTS** as the runtime line for development, CI, and production.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), and [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), and [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), and [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -40,7 +40,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework is approved by ADR-004, and Neon is the approved managed PostgreSQL provider under ADR-005. The exact PostgreSQL major version, ORM, queue provider, AI model provider, hosting for application compute, deployment provider, and HTTP adapter remain open.
+The frontend framework is approved by ADR-004, Neon is the approved managed PostgreSQL provider under ADR-005, and Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) are approved under ADR-006. The exact PostgreSQL major version, queue provider, AI model provider, hosting for application compute, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -54,9 +54,9 @@ These are architectural requirements to validate and refine against the approved
 
 ## 6. Database platform
 
-Neon is the approved managed PostgreSQL provider (ADR-005). The existing `bot-cloud` / `production` / `neondb` environment reported PostgreSQL 18.7 in a read-only version query on 2026-12-25. PostgreSQL 18.x is therefore the leading baseline candidate, but its platform-wide adoption is not yet approved. The ORM remains open. Normal API and worker traffic should use Neon's pooled connection by default; schema migrations and operations requiring a stable session should use a direct connection, subject to the selected driver and ORM's compatibility validation.
+Neon is the approved managed PostgreSQL provider (ADR-005). The existing `bot-cloud` / `production` / `neondb` environment reported PostgreSQL 18.7 in a read-only version query on 2026-12-25. PostgreSQL 18.x is therefore the leading baseline candidate, but its platform-wide adoption is not yet approved. **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) are the approved database access and migration tools (ADR-006).** Normal API and worker traffic should use Neon's pooled connection by default; schema migrations should use a direct connection.
 
-See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md).
+See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM](decisions/ADR-006-drizzle-orm-postgresql.md), and the [Technology Stack Evaluation](technology-stack-evaluation.md).
 
 ## 7. Data minimization
 
