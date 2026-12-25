@@ -77,7 +77,8 @@ Before production:
 
 - Alibaba Cloud Model Studio OpenAI-compatible API: https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope
 - Alibaba Cloud Model Studio Base URL overview: https://www.alibabacloud.com/help/en/model-studio/base-url
-- Alibaba Cloud Model Studio SDK installation: https://www.alibabacloud.com/help/en/model-studio/install-sdk\n- Hostless environment variables and secrets: https://docs.hostless.cloud/app/envvars\n- Hostless shared Secrets and references: https://docs.hostless.cloud/app/secrets
+- Alibaba Cloud Model Studio SDK installation: https://www.alibabacloud.com/help/en/model-studio/install-sdk
+- Hostless environment variables and secrets: https://docs.hostless.cloud/app/envvars\n- Hostless shared Secrets and references: https://docs.hostless.cloud/app/secrets
 
 ## Approval
 
