@@ -42,7 +42,7 @@ This plan does not authorize product feature implementation. It defines the work
 - Full product onboarding and detailed user-facing workflows beyond the approved entry-point contract.
 - Notes, reminders, media processing, calendar, and other product feature modules (deferred until approved).
 - Any internal message archive, chat transcript store, or persistent conversational-memory subsystem; these are outside the approved platform boundary.
-- Payment, plans, quotas, and billing, unless later made a foundation dependency by an explicit OWNER decision.
+- Automated paid plans, subscriptions, payment gateways, billing, quota/usage charging, refunds, and in-platform monetization are excluded from current implementation scope under PD-018. The OWNER may handle commercial discussions, agreements, and payment manually/off-platform, including face-to-face. This does not establish a free product or free tier; revisit automation only after an explicit OWNER-approved scope change.
 - Object storage implementation until a required foundation or approved feature needs persistent binary assets.
 - A second AI provider and nonessential agent-orchestration framework.
 
