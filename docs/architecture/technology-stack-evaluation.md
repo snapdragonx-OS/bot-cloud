@@ -12,13 +12,13 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), database hosting provider (ADR-005), ORM selection (ADR-006), PostgreSQL major-version baseline (ADR-007), background jobs / queue choice (ADR-008), Hostless hosting/deployment platform (ADR-009), initial Alibaba AI provider with a provider-neutral adapter requirement (ADR-010), WhatsApp-only operations with a dashboard-only web surface (ADR-011), and the no-internal-message-archive boundary (ADR-012) are approved. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), database hosting provider (ADR-005), ORM selection (ADR-006), PostgreSQL major-version baseline (ADR-007), background jobs / queue choice (ADR-008), Hostless hosting/deployment platform (ADR-009), initial Alibaba AI provider with a provider-neutral adapter requirement (ADR-010), WhatsApp-only operations with a dashboard-only web surface (ADR-011), the no-internal-message-archive boundary (ADR-012), and the two-number WhatsApp Cloud API connection model (ADR-013) are approved. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
 The foundation must support:
 
-- One OWNER-controlled WhatsApp sender identity shared by the platform.
+- One dedicated Master Bot WhatsApp Business Number connected to Meta Cloud API as the shared platform sender, plus a separate OWNER personal WhatsApp identity used to contact and operate it.
 - Separate USER accounts and isolated virtual bot configurations.
 - Private bot experiences and a group mode, subject to WhatsApp API capability and eligibility.
 - Multiple modular capabilities that can be introduced independently.
@@ -57,7 +57,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | AI provider interface | Internal provider-neutral contract and vendor adapters | Prevents business logic from depending on Alibaba or any other provider's SDK, model identifiers, endpoints, and response formats. | REQUIRED — ADR-010 |
 | AI integration library | Vercel AI SDK Core or another compatible library | Candidate library only; selection must preserve the internal provider abstraction and capability checks. | Proposed |
 | Agent orchestration | Application-owned deterministic workflows initially; evaluate LangGraph for complex stateful workflows | Avoids unnecessary orchestration complexity before actual workflows require it. | Proposed |
-| WhatsApp | Official WhatsApp Business Platform Cloud API | Official message API and webhook integration; detailed account onboarding and Groups API eligibility still require validation. | Proposed |
+| WhatsApp | Official Meta WhatsApp Business Platform Cloud API | One dedicated Master Bot Business Number is the platform-wide sender; OWNER uses a separate personal WhatsApp identity. No QR/WhatsApp Web pairing. Account onboarding and Groups API eligibility still require validation. | APPROVED — ADR-013 |
 | Web interaction model | WhatsApp for all OWNER/USER operations; web dashboard only | The web app does not provide bot commands, configuration writes, or operations in the initial release. | APPROVED — ADR-011 |
 | Web authentication | No separate user-facing web authentication provider for the initial release | No browser login is required to perform product operations because operations take place through WhatsApp. Private dashboard data still requires an approved visibility/access rule. | APPROVED direction — ADR-011; dashboard visibility pending |
 | Hosting / deployment platform | Hostless | Initial PaaS for web, API, webhook, and worker hosting; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 |
@@ -190,7 +190,7 @@ Start with explicit, deterministic application workflows around model calls. Con
 
 ### 5.7 WhatsApp integration
 
-Use the official Meta WhatsApp Business Platform Cloud API through its HTTP Graph API and webhooks. Keep it behind an internal WhatsApp adapter so the business logic does not depend on Graph API payloads throughout the codebase.
+Use the official Meta WhatsApp Business Platform Cloud API through its HTTP Graph API and webhooks. Keep it behind an internal WhatsApp adapter so the business logic does not depend on Graph API payloads throughout the codebase. The OWNER has approved the two-number model: one dedicated Master Bot WhatsApp Business Number is registered to the OWNER-controlled Meta Business Portfolio/WABA as the shared Cloud API sender, and the OWNER's separate personal WhatsApp number/account is used as the OWNER identity when contacting and operating the Master Bot. The OWNER personal number is not the Cloud API sender and must not be hardcoded in source code.
 
 Do not build the production foundation around unofficial WhatsApp Web automation libraries or browser-session emulation. Meta's Business Platform documentation describes Cloud API and webhooks as the supported programmatic integration route and states that unauthorized third-party tools are prohibited.
 
@@ -286,7 +286,7 @@ The following are not selected or fully specified yet:
 - Whether a dedicated Redis/Valkey service will be needed later for high-throughput queueing or resource isolation.
 - Exact Alibaba API/product surface, specific model, region, endpoint, generation parameters, model routing, failover behavior, and commercial limits. Alibaba is approved as the initial provider; these implementation details remain open.
 - AI SDK / integration library and whether LangGraph is justified by actual workflow requirements.
-- WhatsApp Business Account setup, phone-number onboarding route, and Official Business Account (OBA) eligibility for Groups API.
+- Exact Meta Business Portfolio/WABA onboarding, Master Bot number verification and registration, Cloud API permissions/token lifecycle/webhook setup, secure OWNER identity bootstrap and recovery, and Official Business Account (OBA) eligibility for Groups API.
 - Dashboard metrics, pages, OWNER/USER data visibility, and access rules before private or account-specific information is exposed. The dashboard-only scope is approved under ADR-011.
 - User identity mapping, phone-number changes, account recovery, and authorization rules based on validated WhatsApp sender identities.
 - Object storage vendor.
@@ -306,7 +306,7 @@ A separate user-facing web authentication provider and a separate third-party se
 - Benchmark BullMQ PostgreSQL backend throughput and latency using representative Bot Cloud job types; compare with a Redis/Valkey backend only if the workload needs a separate queue datastore.
 - Verify a transactional outbox path for business transactions that must reliably schedule follow-up jobs; make consumers idempotent.
 - Build a technical spike that receives and validates a WhatsApp webhook and sends a controlled response through a test number, while proving that full message content is not persisted in PostgreSQL/BullMQ payloads or observability data. Validate the transient processing and retry approach before treating the webhook-to-worker design as ready.
-- Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
+- Confirm the OWNER-controlled Meta Business Portfolio/WABA, register and verify the dedicated Master Bot number, validate Cloud API permissions/token/webhook configuration, test OWNER identity resolution from the separate personal number, and check Groups API eligibility.
 - Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
 - Test tenant isolation between two USER accounts.
 - Confirm worker idempotency for delayed and retried jobs.
@@ -327,9 +327,10 @@ The following foundation and initial product-interface decisions are approved:
 9. **Approved:** Application hosting and deployment platform: Hostless; Docker is deployment/runtime-only and is not used for local development (ADR-009).
 10. **Approved:** Initial AI model provider: Alibaba Cloud, behind a mandatory provider-neutral adapter and externalized configuration (ADR-010).
 11. **Approved:** Web application is dashboard-only; all OWNER and USER operations take place through WhatsApp; no separate user-facing web authentication provider is required for the initial release (ADR-011).
-12. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
+12. **Approved:** One dedicated Master Bot WhatsApp Business Number is connected through Meta Cloud API as the shared sender; the OWNER uses a separate personal WhatsApp identity to contact and operate it. The OWNER identity is stored in the application database, not hardcoded (ADR-013).
+13. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
 
-Remaining decisions are the exact Alibaba API/model and AI SDK, WhatsApp integration details and account eligibility, dashboard data visibility, object storage, observability, payment, and exact package/repository tooling.
+Remaining decisions include exact Alibaba API/model and AI SDK, Meta account onboarding and token/webhook details, OWNER identity bootstrap/recovery, Groups API eligibility, dashboard data visibility, object storage, observability, payment, and exact package/repository tooling.
 
 Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
