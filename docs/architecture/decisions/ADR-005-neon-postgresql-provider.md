@@ -12,11 +12,13 @@ Bot Cloud requires a relational database for durable platform records such as US
 
 The OWNER has stated that Bot Cloud uses Neon. Neon is a managed PostgreSQL platform with pooled and direct connection options.
 
+On 2026-12-25, the OWNER ran a read-only version query against the existing Neon project `bot-cloud`, branch `production`, database `neondb`. The returned server version was **PostgreSQL 18.7** (`server_version` value: `18.7 (70668ff2)`). This is recorded as the currently observed environment, not as a version mandate for all Bot Cloud environments.
+
 ## Decision
 
 1. **Database hosting provider:** Use **Neon** as the managed PostgreSQL provider for Bot Cloud's hosted database environment.
 2. **Database engine:** Use PostgreSQL through Neon. Neon is the selected hosting provider; it is not a different relational database engine.
-3. **PostgreSQL major version:** Not fixed by this ADR. Select the major version when creating the Bot Cloud Neon project after reviewing required extensions and compatibility. PostgreSQL 18 is Neon's default for new projects; PostgreSQL 19 is also supported but currently has documented feature and extension limitations.
+3. **PostgreSQL major version:** Not yet fixed as a platform-wide requirement by this ADR. The existing `production` branch currently reports PostgreSQL **18.7**. Treat PostgreSQL 18.x as the leading baseline candidate because it is already running in the OWNER's Neon project, then confirm the required extensions and ORM/driver compatibility before locking the project's standard major line. PostgreSQL 18 is Neon's default for new projects; PostgreSQL 19 is also supported but currently has documented feature and extension limitations.
 4. **Runtime connection pattern:** Prefer Neon's pooled connection string for normal application traffic, including API and worker database operations, unless a specific operation requires a direct session.
 5. **Direct connection usage:** Use Neon's direct connection string for schema migrations and tools or operations that require a stable PostgreSQL session, following the current Neon guidance.
 6. **Connection-pool constraints:** Neon's pooled connection uses PgBouncer in transaction mode. Application code must not assume session state survives between transactions and must not use session-dependent PostgreSQL features through the pooled connection unless their compatibility has been explicitly verified.
@@ -28,7 +30,7 @@ The OWNER has stated that Bot Cloud uses Neon. Neon is a managed PostgreSQL plat
 - The OWNER already uses Neon, avoiding an unnecessary change of database provider.
 - Neon provides managed PostgreSQL with pooled and direct connection options suited to distinct application and operational workloads.
 - The provider choice keeps the database based on PostgreSQL rather than introducing a proprietary data model.
-- Leaving the PostgreSQL major version open avoids silently choosing a version before extension and feature requirements are known.
+- Recording PostgreSQL 18.7 as the observed production-branch version provides concrete compatibility evidence while keeping the platform-wide major-version decision open until extensions and ORM/driver requirements are checked.
 - Keeping ORM selection separate allows a deliberate compatibility and maintainability evaluation.
 
 ## Consequences
@@ -43,7 +45,7 @@ The OWNER has stated that Bot Cloud uses Neon. Neon is a managed PostgreSQL plat
 ## Validation plan
 
 Before implementation:
-1. Confirm the Neon project region, plan, compute configuration, branch strategy, and PostgreSQL major version.
+1. Confirm the Neon project region, plan, compute configuration, branch strategy, and whether PostgreSQL 18.x should become the standard major line; the existing production branch has been observed on PostgreSQL 18.7.
 2. Verify required PostgreSQL extensions are available on the chosen Neon major version.
 3. Test connection establishment, TLS, pooled runtime connections, and direct migration connections from the approved Node.js 26 environment.
 4. Test the selected ORM/driver against both connection modes and the selected PostgreSQL version.
@@ -64,4 +66,5 @@ Before implementation:
 ## Approval
 
 - **OWNER approval:** Neon selected by the OWNER in project discussion on 2026-12-25.
+- **Environment evidence:** Existing Neon `bot-cloud` / `production` / `neondb` returned PostgreSQL 18.7 on 2026-12-25. This evidence does not independently approve a platform-wide PostgreSQL major-version policy.
 - **Implementation status:** NOT STARTED.
