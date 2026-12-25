@@ -1,47 +1,60 @@
 # Open Questions and Planning
 
-This file tracks decisions and investigations still required. It intentionally does not answer questions on behalf of the OWNER.
+**Status:** DRAFT — active discovery tracker  
+**Last updated:** 2026-12-25  
+**Detailed question catalogue:** [Question Bank](question-bank.md)  
+**Discovery sequence:** [Discovery Roadmap](discovery-roadmap.md)
 
-## Product flow
+This file tracks unresolved topics and research dependencies. It does not decide product behavior on behalf of the OWNER. Use the Question Bank for the detailed questions; update this file as topics are resolved.
 
-- [ ] Define the complete BOT Private onboarding flow.
-- [ ] Define the complete BOT Grup onboarding flow.
-- [ ] Define what a USER can configure in each bot mode.
-- [ ] Define bot lifecycle: create, activate, pause, edit, and delete.
-- [ ] Define how a USER accesses and manages their bot later.
+## Current next discovery item
 
-## WhatsApp integration
+- [ ] **BOT Private meaning and audience:** Clarify who is expected to chat with the bot after a USER chooses BOT Private, who configures it, and who receives the bot's replies.
+
+## Product and user experience
+
+- [ ] Define the product goal, target USER, success criteria, scope, and exclusions.
+- [ ] Define USER account creation, verification, identity, recovery, and ownership.
+- [ ] Define returning-user behavior and the remaining shared onboarding states.
+- [ ] Define the complete BOT Private flow.
+- [ ] Define the complete BOT Grup flow.
+- [ ] Define the virtual bot configuration and capabilities.
+- [ ] Define bot lifecycle, access, limits, and deletion.
+
+## WhatsApp integration and feasibility
 
 - [ ] Select the official WhatsApp API product and account setup.
-- [ ] Verify current group messaging support, eligibility, limitations, and requirements from official Meta documentation.
+- [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
 - [ ] Define webhook verification, event handling, retries, and idempotency.
-- [ ] Define how a conversation is associated with a virtual bot configuration.
+- [ ] Define how an inbound interaction is associated with the correct USER and virtual bot.
+- [ ] Verify the intended shared-sender behavior against the selected provider's documented capabilities.
 
-## Data and privacy
+## Data, privacy, and security
 
-- [ ] List the minimum durable data required by the platform.
-- [ ] Define transient context handling.
-- [ ] Decide whether any optional conversation history feature is needed.
-- [ ] Define retention and deletion rules for operational data.
-- [ ] Define access controls and isolation tests.
+- [ ] List minimum persistent data required for accounts, bot configuration, ownership, routing, and operations.
+- [ ] Define transient message and runtime-context handling.
+- [ ] Decide whether an optional conversation-history feature is needed.
+- [ ] Define retention and deletion rules for each data category.
+- [ ] Define OWNER and USER access boundaries.
+- [ ] Define tenant-isolation, abuse-prevention, and security requirements.
 
-## Operations and commercial model
+## Platform operations and commercial model
 
-- [ ] Define dashboard and monitoring needs.
-- [ ] Define usage measurement and limits.
-- [ ] Define pricing, payment, and billing behavior.
-- [ ] Define abuse prevention and platform safeguards.
+- [ ] Decide whether a web dashboard is required.
+- [ ] Define USER and OWNER operational views and controls.
+- [ ] Define monitoring, diagnostics, alerts, and failure handling.
+- [ ] Define usage measurement, limits, plans, pricing, payments, and billing if in scope.
+- [ ] Define service safeguards and account enforcement.
 
-## Technical design
+## Technical design and implementation readiness
 
-- [ ] Compare implementation technologies after requirements and provider constraints are understood.
-- [ ] Design deployment, secrets, observability, backups, and recovery.
-- [ ] Define testing strategy and release process.
+- [ ] Define functional and non-functional requirements.
+- [ ] Compare implementation technologies against approved requirements and provider constraints.
+- [ ] Design integration boundaries, routing, bot runtime, and data model.
+- [ ] Design secrets management, observability, backups, and recovery.
+- [ ] Define test strategy, acceptance criteria, and release process.
+- [ ] Approve the MVP scope and explicit exclusions.
 
 ## Priority order
 
-1. Complete the product flows.
-2. Validate WhatsApp API feasibility—especially group mode.
-3. Define routing, isolation, and data requirements.
-4. Produce the detailed architecture and data model.
-5. Select technologies and begin implementation.
+Follow the [Discovery Roadmap](discovery-roadmap.md). Do not choose a technology stack or start implementation before critical product flows, provider feasibility, data rules, and MVP requirements are sufficiently defined and approved.
