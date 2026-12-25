@@ -67,6 +67,48 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Consequences:** The Master Bot number is the only shared outbound sender. The OWNER's personal number is stored as a validated application identity and is not hardcoded or used as the Cloud API sender. The earlier PD-002 and PD-004 sender assumptions are superseded.
 - **Technical record:** See [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](../architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md).
 
+### PD-012 — Dedicated OWNER interaction path
+- **Decision:** When the sender identity is recognized as the OWNER, route that interaction into a dedicated OWNER path, separate from the ordinary USER onboarding and USER interaction path.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER explicitly requested that the system recognize the OWNER number and provide a special path.
+- **Scope note:** The OWNER path's commands, menu, permissions, and detailed interaction flow remain to be specified.
+
+### PD-013 — Automatic USER enrollment through WhatsApp interaction
+- **Decision:** A person becomes a USER simply by interacting with the Master Bot through WhatsApp. A separate website signup or manual registration step is not required for initial enrollment.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER stated that simply interacting with the bot, like a normal chat, is sufficient.
+- **Technical consequence:** On the first valid inbound interaction from an unrecognized non-OWNER sender, the platform automatically provisions the minimum USER account and links the official WhatsApp identity. The normal first-contact onboarding prompt remains applicable. Account recovery, suspension, and deletion rules remain open.
+
+### PD-014 — Official Meta WhatsApp identity for sender mapping
+- **Decision:** Use the official WhatsApp sender identity fields supplied by Meta webhooks, including Business-Scoped User ID (BSUID) where available. Do not rely solely on phone-number fields.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER instructed that the official WhatsApp mechanism and official identity must be used.
+- **Technical consequence:** Implement canonical identity mapping using the Meta-provided business-scoped identity (for example, contacts[].user_id / messages[].from_user_id), scoped to the relevant Meta business context. Phone numbers remain optional aliases where provided. See ADR-017.
+
+### PD-015 — Master Bot WhatsApp Business App and Cloud API Coexistence
+- **Decision:** The dedicated Master Bot number should remain usable in the WhatsApp Business mobile app while being connected to Cloud API through Meta's official Coexistence onboarding.
+- **Status:** Approved direction; Meta eligibility and limitations must be validated
+- **Approver:** OWNER
+- **Context:** The OWNER confirmed use of WhatsApp Business on a mobile phone.
+- **Technical consequences:** Use Meta's official Embedded Signup / Business App onboarding. Coexistence has a documented 20 mps throughput limit; Groups API is unavailable for WhatsApp Business app phone numbers and group chats are not synchronized. BOT Grup feasibility on this number is therefore unresolved. See ADR-014.
+
+### PD-016 — AI reasoning and tool execution only
+- **Decision:** AI is used to reason about current user input and select/operate authorized platform tools. It is not a free-form chatbot and does not maintain persistent conversation memory.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER clarified that AI is only used for reasoning, understanding user input, and operating tools.
+- **Technical consequence:** Use structured tool selection, backend schema validation, OWNER/USER authorization, tenant checks, and idempotency. Do not implement a chatbot persona or transcript store. See ADR-016.
+
+### PD-017 — Public informational website only; no website backend
+- **Decision:** Build a normal public product/information website. It is not a dashboard and does not need its own backend, database, login, or user-account functionality.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER specified that the web presence should be a normal website with information and explanations about the Bot Cloud product.
+- **Technical consequence:** Use the approved Next.js frontend as a static site and deploy the static output to Hostless Sites, subject to build validation. The NestJS backend remains necessary for WhatsApp platform operations, not for the website. See ADR-015.
+
 ## How to add an entry
 
 For each new decision, record:
