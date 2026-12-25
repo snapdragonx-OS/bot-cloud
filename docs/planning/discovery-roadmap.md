@@ -30,6 +30,11 @@ Before detailed feature discovery proceeds, evaluate and approve the core langua
 
 Use [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) as the working proposal.
 
+Already approved:
+- TypeScript-first development with JavaScript supported (ADR-001).
+- Node.js 26 LTS runtime line (ADR-003).
+- NestJS 12.x backend framework and Modular Monolith architecture (ADR-002).
+
 Important boundaries:
 - Approving a framework does not automatically approve a cloud vendor, hosting plan, AI model provider, or database host.
 - Choose a modular foundation without prematurely implementing detailed product features.
