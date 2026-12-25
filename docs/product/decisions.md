@@ -37,7 +37,7 @@ This document lists product decisions that have been explicitly established so f
 - Outbound Bot Cloud messages are sent from the Master Bot number, not the OWNER's personal number.
 - A virtual bot is a Bot Cloud concept, not an independent WhatsApp account or sender number.
 - When Meta supplies a BSUID in the webhook, use that official business-scoped identifier as the primary WhatsApp identity reference. Preserve its exact value and scope it to the relevant Meta business context. Store a phone number only when Meta provides it and when a documented purpose requires it.
-- A validated first interaction creates a USER account/identity automatically. The ordinary USER entry experience continues to use the approved first-contact prompt and options. A recognized OWNER is routed to the dedicated OWNER path instead.
+- A validated first interaction creates a USER account/identity automatically. Before entering the role-specific experience, a sender without a saved locale must choose ID or EN; the preference is saved and used in later interactions. After locale selection, a USER receives the approved first-contact prompt and options, while a recognized OWNER is routed to the dedicated OWNER path.
 - The OWNER path is separate, but its commands, menu, and detailed behaviors have not yet been specified.
 - The Master Bot mobile-app direction uses Meta's official Business App + Cloud API Coexistence flow, not QR pairing. Coexistence has API capability limitations; BOT Grup feasibility on this number remains blocked pending Meta rules and later OWNER decisions.
 - AI only receives the current input and minimum relevant context required for reasoning/tool selection. Tool execution remains inside the permission-checked Bot Cloud backend.
@@ -48,7 +48,8 @@ This document lists product decisions that have been explicitly established so f
 
 ## Not yet decided
 
-- Exact OWNER commands, menu, confirmation rules, and help behavior.
+- Exact OWNER commands, menu, confirmation rules, help behavior, and localized copy.
+- Whether and how a sender can change their saved locale later; final English onboarding wording and localized descriptions for BOT Private/BOT Grup.
 - USER account state lifecycle after automatic first-contact enrollment (for example blocked/suspended/deleted states), beyond the approved initial enrollment rule.
 - Account recovery, identity replacement, and phone-number change procedures.
 - BOT Private feature catalogue and priorities.
