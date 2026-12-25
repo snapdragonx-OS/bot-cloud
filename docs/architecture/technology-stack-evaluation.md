@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 1.2  
+**Version:** 1.3  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces as the repository package-manager baseline; exact workspace layout and build orchestration remain open. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -65,7 +65,8 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Local development | Native Windows / Node.js toolchain | Run the application and development tools directly on the local machine; do not require Docker Desktop, Docker Engine, or Docker Compose. | APPROVED — ADR-009 |
 | Object storage | S3-compatible object storage | Binary media and documents; vendor remains undecided. | Proposed |
 | Secrets configuration | Hostless environment variables and built-in Secrets / secret groups; no separate third-party secrets manager | Inject runtime credentials into deployed services. Use untracked local environment files for development; never commit secrets. | APPROVED — ADR-009 / ADR-011 |
-| Monorepo/package manager | pnpm Workspaces + Turborepo | Shared packages and consistent scripts across web, API, and workers. | Proposed |
+| Package manager/workspaces | npm Workspaces | Native npm workspace support for the website, backend, worker, and shared packages. npm is already available in the OWNER's Windows environment. | APPROVED — ADR-019 |
+| Build/task orchestration | npm scripts or Turborepo (evaluate after workspace layout is defined) | Keep initial tooling proportionate to the actual build/test dependency graph; add a task orchestrator only when justified. | OPEN — G0-03 |
 | Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs; backend remains undecided. | Proposed |
 | CI/CD | GitHub Actions for CI; Hostless for CD | Recommended split: GitHub Actions runs PR checks (format, lint, type-check, tests, builds); required checks gate merge to main; Hostless deploys connected resources from main and provides PR review environments. Avoid a second custom deployment pipeline. | RECOMMENDED — OWNER approval pending |
 
@@ -291,7 +292,8 @@ The following are not selected or fully specified yet:
 - Object storage vendor.
 - Observability backend and alerting provider.
 - Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
-- Exact monorepo/package manager and CI implementation.
+- Exact workspace member layout, package boundaries, dependency direction, build order, and whether npm scripts alone are sufficient or Turborepo is justified; package-manager selection is settled by ADR-019.
+- Exact CI implementation.
 
 A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
 
