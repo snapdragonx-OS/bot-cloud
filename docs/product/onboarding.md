@@ -31,9 +31,9 @@ On an inbound interaction:
 
 A sender with a saved locale preference proceeds in that locale and is not asked to select a language again on every interaction.
 
-### Language selector copy
+### Pre-locale language selector UI copy
 
-The first language-selection prompt is bilingual so it can be understood before a locale has been selected:
+This is an intentional bilingual user-facing string, not repository documentation. It is shown before a locale has been selected so the sender can understand the language choice:
 
 > Pilih bahasa / Choose your language
 
