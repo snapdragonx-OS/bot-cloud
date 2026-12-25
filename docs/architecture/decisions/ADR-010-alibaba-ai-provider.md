@@ -9,7 +9,7 @@
 
 ## Context
 
-Bot Cloud needs an AI model integration layer for its bot runtime and future AI-powered capabilities. The OWNER selected Alibaba as the initial AI model provider and explicitly requires that provider-specific implementation not be hardcoded into business logic because the provider may be replaced in the future.
+The OWNER has defined AI's role narrowly: AI reasons about the current WhatsApp user input, interprets the intended operation, and selects/operates authorized platform tools. Bot Cloud is not a chatbot product and must not implement an open-ended conversational persona or persistent conversation memory. Alibaba is selected as the initial AI model provider; provider-specific implementation must remain outside business logic because the provider may be replaced in the future.
 
 The platform therefore needs a provider-neutral application contract and isolated provider adapters. Provider, model, endpoint, and credential configuration must not be scattered through domain modules or fixed as source-code constants.
 
@@ -22,7 +22,7 @@ Alibaba Cloud Model Studio currently documents OpenAI-compatible APIs for Qwen a
 - **No provider hardcoding:** Domain and business logic must not directly depend on Alibaba-specific SDK types, endpoint URLs, model identifiers, or response structures.
 - **Adapter boundary:** Provider-specific API calls and response translation belong behind internal provider adapters and normalized application contracts.
 - **Externalized configuration:** Provider ID, model ID, endpoint/base URL, and generation options must be supplied through runtime configuration, not source-code constants. Store deployed Alibaba credentials in Hostless environment variables or built-in Secrets; do not commit secrets to Git.
-- **Capability handling:** The application must not assume every provider supports identical features. Capabilities such as tool/function calling, structured output, streaming, multimodal input, and context limits must be represented and validated.
+- **Capability handling:** The application must not assume every provider supports identical features. Validate the specific structured reasoning, output validation, and tool/function selection capabilities required by Bot Cloud. Streaming and multimodal generation are not foundation requirements unless an approved capability later needs them.
 - **Unselected details:** Exact Alibaba product/API surface, model choices, region, API key strategy, pricing, rate limits, routing, and failover remain open.
 
 ## Options considered
@@ -67,7 +67,7 @@ Alibaba Cloud Model Studio currently documents OpenAI-compatible APIs for Qwen a
 Before production:
 1. Select and validate the Alibaba Cloud product/API surface and region for Bot Cloud.
 2. Compare API protocol and SDK options, including the documented OpenAI-compatible Model Studio API if suitable.
-3. Test authentication, endpoint configuration, model selection, request/response normalization, streaming, tool calling, structured outputs, token/usage accounting, rate limits, retries, and error handling for the chosen model.
+3. Test authentication, endpoint configuration, model selection, request/response normalization, structured reasoning/tool selection, token/usage accounting, rate limits, retries, and error handling for the chosen model. Do not build a chatbot conversation suite or persistent conversation-memory behavior.
 4. Confirm the model's actual supported capabilities and limits rather than relying on vendor-wide assumptions.
 5. Verify provider credentials are injected through Hostless environment variables / Secrets and that no secret, endpoint, or model ID is embedded as a business-logic constant.
 6. Add a mock provider adapter and contract tests to verify that Bot Cloud runtime logic is provider-neutral.
