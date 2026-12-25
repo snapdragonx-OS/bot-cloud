@@ -19,6 +19,7 @@ This document lists product decisions that have been explicitly established so f
 | PD-006 | The initial onboarding response is: "Hi, mau di mulai dimana ?" | Approved |
 | PD-007 | The initial onboarding offers BOT Private and BOT Grup. | Approved |
 | PD-008 | Do not assume that complete conversation histories must be stored permanently in the central database. | Approved as a data-minimization principle |
+| PD-009 | BOT Private is intended for personal use by the USER who configures it; its feature set and detailed interaction flow will be designed separately. | Approved as initial product definition |
 
 ## Constraints and interpretation
 
@@ -27,10 +28,13 @@ This document lists product decisions that have been explicitly established so f
 - Data required for routing, account ownership, configuration, and operational reliability must be evaluated separately from conversation-history retention.
 - WhatsApp's own storage on a user's device is controlled by WhatsApp. Bot Cloud cannot directly write to or manage that local WhatsApp database.
 - Any temporary message/context handling must be specified when designing the runtime.
+- PD-009 defines the intended personal-use audience only. It does not decide the feature catalogue, access channel, bot setup process, message-routing rules, or data behavior.
 
 ## Not yet decided
 
-- Detailed BOT Private flow.
+- Detailed BOT Private feature catalogue and priorities.
+- Detailed BOT Private onboarding and interaction flow.
+- How BOT Private is accessed and how a USER interacts with it through the shared sender.
 - Detailed BOT Grup flow.
 - User sign-up, verification, and account recovery.
 - Bot configuration fields and customization options.
