@@ -68,7 +68,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 ## Data, privacy, and security
 
-- [x] Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
+- [x] Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
 - [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, event idempotency, and delivery status.
 - [x] Metadata-only event processing and idempotency constraints are carried forward under ADR-018. Validate socket-event deduplication and side-effect safety; no message-body persistence is permitted.
 - [ ] Define purpose, access boundaries, and retention/deletion rules for each retained metadata category.
