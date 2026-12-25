@@ -1,0 +1,29 @@
+# Documentation Index
+
+This directory contains the maintained product, planning, architecture, and specification records for Bot Cloud.
+
+## Start here
+
+1. [Documentation Guide](DOCUMENTATION_GUIDE.md) — rules for writing, reviewing, approving, and maintaining project documentation.
+2. [Discovery Roadmap](planning/discovery-roadmap.md) — the order in which product and technical decisions will be designed.
+3. [Question Bank](planning/question-bank.md) — the question catalogue used during discovery.
+4. [Product Overview](product/overview.md) — current high-level product direction.
+5. [Product Decisions](product/decisions.md) — current register of approved decisions.
+6. [Decision Log](planning/decision-log.md) — chronological decision history.
+7. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+8. [Architecture Overview](architecture/overview.md) — current architectural framing.
+
+## Templates
+
+- [Feature Specification](templates/feature-spec.md)
+- [User Flow Specification](templates/user-flow.md)
+- [Decision Record](templates/decision-record.md)
+- [Architecture Decision Record](templates/architecture-decision-record.md)
+
+## Source-of-truth rules
+
+- Current approved product behavior is defined by the relevant product specification and the approved decision register.
+- The Decision Log records the history and rationale of decisions; it is not a second, independently numbered decision register.
+- Open Questions records unresolved matters. An item there is not an approved requirement.
+- Architecture documents must trace back to approved product requirements and validated external constraints.
+- Chat is a working discussion channel. Approved decisions must be reflected in this repository.
