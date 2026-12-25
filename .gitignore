@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+auth-state/
+.baileys_auth_info/
+.wwebjs_auth/
+*.session
+*.pem
+*.key
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
