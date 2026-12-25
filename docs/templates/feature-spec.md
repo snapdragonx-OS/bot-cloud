@@ -1,6 +1,6 @@
 # [Feature Name] — Feature Specification
 
-**Document ID:** FR-SPEC-###  
+**Document ID:** SPEC-FEATURE-###  
 **Status:** DRAFT  
 **Version:** 0.1  
 **Owner / approval authority:** OWNER  
