@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), database hosting provider (ADR-005), ORM selection (ADR-006), PostgreSQL major-version baseline (ADR-007), background jobs / queue choice (ADR-008), Hostless hosting/deployment platform (ADR-009), initial Alibaba AI provider with a provider-neutral adapter requirement (ADR-010), and WhatsApp-only operations with a dashboard-only web surface (ADR-011) are approved. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), database hosting provider (ADR-005), ORM selection (ADR-006), PostgreSQL major-version baseline (ADR-007), background jobs / queue choice (ADR-008), Hostless hosting/deployment platform (ADR-009), initial Alibaba AI provider with a provider-neutral adapter requirement (ADR-010), WhatsApp-only operations with a dashboard-only web surface (ADR-011), and the no-internal-message-archive boundary (ADR-012) are approved. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -25,7 +25,7 @@ The foundation must support:
 - AI model and tool-provider abstraction to avoid unnecessary vendor lock-in.
 - Webhook-driven message intake and outbound delivery.
 - Background work such as reminders, scheduled tasks, retries, and longer-running operations.
-- Data minimization: do not persist complete message histories centrally by default.
+- Do not persist inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's database. Process message content transiently and retain only justified platform/operational metadata.
 - Growth without requiring a microservices architecture from the first release.
 
 ## 3. Approved architectural style — ADR-002
@@ -86,7 +86,7 @@ Python is not required for the initial backend. A separate Python service can be
 
 ### 5.2 NestJS backend
 
-**Approved:** NestJS 12.x is the backend framework (ADR-002). Its module system, dependency injection, guards, pipes, interceptors, and testing utilities provide consistent boundaries for Bot Cloud's domains: identity, onboarding, WhatsApp integration, routing, bot runtime, feature modules, memory, scheduling, and operations.
+**Approved:** NestJS 12.x is the backend framework (ADR-002). Its module system, dependency injection, guards, pipes, interceptors, and testing utilities provide consistent boundaries for Bot Cloud's domains: identity, onboarding, WhatsApp integration, routing, bot runtime, feature modules, scheduling, and operations. No conversation-memory subsystem is part of the platform foundation.
 
 Use a modular structure and enforce boundaries through module interfaces. Do not create a microservice for every module.
 
@@ -172,7 +172,7 @@ If benchmarks later show that queue throughput or resource isolation is insuffic
 - file and media processing;
 - maintenance and cleanup jobs.
 
-PostgreSQL remains the durable system of record for user and platform data. Queue payloads should contain only the data required to execute the job, with sensitive message content minimized.
+PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete webhook payloads. The reliable transient handoff for work that needs message content remains an explicit technical spike; do not solve it by persisting message bodies.
 
 ### 5.6 AI provider abstraction and orchestration
 
@@ -198,9 +198,11 @@ The integration layer should separate:
 - inbound webhook verification and parsing;
 - normalized internal message/event contracts;
 - sender and recipient identity mapping;
-- message-type handling;
+- transient message-content handling for the current operation;
 - outbound message composition and delivery;
 - provider errors, rate limits, retries, and delivery-status events.
+
+Do not create an internal message archive. Full inbound/outbound message content and complete webhook payloads must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient processing and retry design must be validated as part of foundation engineering.
 
 #### Groups API dependency
 
@@ -255,13 +257,13 @@ This is a proposed layout, not a committed repository restructure.
 
 1. Meta sends an event to the NestJS webhook endpoint.
 2. The webhook verifies the request, normalizes the payload, and accepts it quickly.
-3. The API records the minimum durable event metadata and schedules processing.
-4. A worker resolves the USER and the relevant virtual bot context.
-5. The bot runtime calls approved features and the selected AI provider adapter.
-6. The WhatsApp adapter sends the response through the official Cloud API.
-7. Delivery status and operational outcomes are processed asynchronously.
+3. The API records only the minimum justified event metadata; it does not persist the message body or complete webhook payload.
+4. The current message content is passed through a transient processing path. Whether this path is synchronous or uses an ephemeral handoff must be established by a technical spike; PostgreSQL-backed BullMQ jobs must not carry the full message body.
+5. The runtime resolves the USER and relevant virtual bot configuration, then invokes the required platform capability/provider adapter.
+6. The WhatsApp adapter sends the required outbound message through the official Cloud API without persisting a durable copy of its body.
+7. Delivery status and operational outcomes may be recorded as minimal metadata.
 
-The exact identity resolution, conversation routing, and data persistence rules remain subject to product design and Meta capability validation.
+The transient processing/handoff and retry approach is not yet selected. It must preserve the approved no-message-persistence boundary while meeting webhook reliability requirements.
 
 ## 8. Alternatives considered
 
@@ -303,7 +305,7 @@ A separate user-facing web authentication provider and a separate third-party se
 - Test BullMQ's PostgreSQL backend with Neon's direct (non-pooled) URL; verify `LISTEN` / `NOTIFY`, pool sizing, dedicated listener counts, graceful shutdown, and Neon `max_connections` capacity.
 - Benchmark BullMQ PostgreSQL backend throughput and latency using representative Bot Cloud job types; compare with a Redis/Valkey backend only if the workload needs a separate queue datastore.
 - Verify a transactional outbox path for business transactions that must reliably schedule follow-up jobs; make consumers idempotent.
-- Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
+- Build a technical spike that receives and validates a WhatsApp webhook and sends a controlled response through a test number, while proving that full message content is not persisted in PostgreSQL/BullMQ payloads or observability data. Validate the transient processing and retry approach before treating the webhook-to-worker design as ready.
 - Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
 - Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
 - Test tenant isolation between two USER accounts.
