@@ -9,16 +9,21 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 ## Current next discovery item
 
-- [ ] **BOT Private meaning and audience:** Clarify who is expected to chat with the bot after a USER chooses BOT Private, who configures it, and who receives the bot's replies.
+- [ ] **BOT Private feature definition:** Identify the first personal-use feature to design, then capture its behavior and boundaries.
+- [ ] **BOT Private access and routing:** Define how the USER accesses their private bot through the shared WhatsApp sender, without assuming a separate number or identity.
+
+## Confirmed so far
+
+- [x] BOT Private is intended for personal use by the USER who configures it. See PD-009.
 
 ## Product and user experience
 
 - [ ] Define the product goal, target USER, success criteria, scope, and exclusions.
 - [ ] Define USER account creation, verification, identity, recovery, and ownership.
 - [ ] Define returning-user behavior and the remaining shared onboarding states.
-- [ ] Define the complete BOT Private flow.
+- [ ] Define the complete BOT Private flow and feature set.
 - [ ] Define the complete BOT Grup flow.
-- [ ] Define the virtual bot configuration and capabilities.
+- [ ] Define virtual bot configuration and capabilities.
 - [ ] Define bot lifecycle, access, limits, and deletion.
 
 ## WhatsApp integration and feasibility
