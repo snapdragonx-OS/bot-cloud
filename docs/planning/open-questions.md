@@ -17,7 +17,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [ ] Decide whether a web dashboard is required in the first public release and which capabilities belong in its initial scope.
 - [x] Database hosting provider: Neon managed PostgreSQL. See ADR-005.
 - [ ] Confirm whether PostgreSQL 18.x should be the standard Bot Cloud major-version baseline. The existing Neon `bot-cloud` / `production` / `neondb` environment reports PostgreSQL 18.7; check required extensions before approval.
-- [ ] Decide whether to use Prisma ORM 8 or another PostgreSQL data-access approach; validate Neon connection compatibility.
+- [ ] OWNER decision: approve Drizzle ORM 0.45 + Drizzle Kit 0.31 (current recommendation) or select Prisma ORM 8. Validate pooled runtime connections, direct migrations, and transaction behavior against Neon PostgreSQL 18.7.
 - [ ] Decide background job and queue technology.
 - [ ] Decide AI provider abstraction and initial orchestration approach.
 - [ ] Decide the preferred infrastructure operating model: managed cloud services or self-managed containers/VPS.
