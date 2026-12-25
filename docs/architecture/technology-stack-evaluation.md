@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.7  
+**Version:** 0.8  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -50,8 +50,9 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
 | ORM / migrations | Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) | TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and official Neon guidance for long-running Node.js servers. | APPROVED — ADR-006 |
 | Alternative ORM | Prisma ORM 8.x | Contract-driven typed data access and migration workflow; technically valid but not selected for the initial baseline. A new adoption requires a separate evaluation and OWNER approval. | NOT SELECTED |
-| Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
-| Queue/cache store | Redis-compatible service or Valkey | Queue backend, short-lived cache, and coordination. | Proposed |
+| Background jobs | BullMQ 6.x + @nestjs/bullmq 12.x | NestJS-managed queue integration, workers, retries, delayed and scheduled jobs, rate limits, priorities, flows, and events. | Proposed recommendation — OWNER approval pending |
+| Queue datastore | Neon PostgreSQL 18.x (BullMQ PostgreSQL backend) | Reuses the approved database service and the already-approved node-postgres (`pg`) driver; BullMQ owns a separate `bullmq` schema. | Proposed recommendation — OWNER approval pending |
+| Optional queue fallback | Redis 6.2+ compatible service or Valkey | Deferred alternative if measured throughput, latency, or resource-isolation needs justify a separate queue datastore. Not required by the initial PostgreSQL-backed recommendation. | Deferred alternative |
 | AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
 | Agent orchestration | Application-owned orchestration initially; evaluate LangGraph for complex stateful workflows | Keep simple flows explicit; add a graph runtime when durable multi-step agent behavior is justified. | Proposed |
 | WhatsApp | Official WhatsApp Business Platform Cloud API | Official message API and webhook integration. | Proposed |
@@ -124,18 +125,47 @@ The selection is approved, but implementation testing is not complete. Before pr
 
 ### 5.5 Background work and queues
 
-Use BullMQ with a Redis-compatible service or Valkey for asynchronous work such as:
+#### Stack-aligned recommendation — pending OWNER approval
+
+Use **BullMQ 6.x + `@nestjs/bullmq` 12.x with BullMQ's PostgreSQL backend**, backed by the already-approved Neon PostgreSQL 18.x service. Use the already-approved node-postgres (`pg`) driver; do not add Redis or Valkey solely to support the initial queue.
+
+Compatibility with the approved foundation:
+- NestJS documents `@nestjs/bullmq` integration with a configurable `backendFactory`; the PostgreSQL factory is `createPostgresBackend`.
+- The `@nestjs/bullmq` 12.x major line aligns with the approved NestJS 12.x line.
+- BullMQ's PostgreSQL backend requires PostgreSQL 13 or newer (14+ recommended), so the approved PostgreSQL 18.x baseline satisfies the documented server-version requirement.
+- The backend uses the same BullMQ Queue / Worker / QueueEvents / FlowProducer API, while storing jobs in PostgreSQL rather than Redis.
+- BullMQ manages its own `bullmq` schema. Keep those internal objects under BullMQ's migration ownership; do not model or migrate its internal tables with the application's Drizzle schema.
+
+#### Neon connection requirements
+
+The BullMQ PostgreSQL backend uses a `pg.Pool` for regular queries plus a dedicated, long-lived `LISTEN` connection for worker wake-ups. Neon's pooled `-pooler` endpoint uses PgBouncer transaction mode and does not support `LISTEN` / `NOTIFY`.
+
+Therefore:
+- Use a **direct, non-pooled Neon connection** for BullMQ's PostgreSQL backend.
+- Continue using Neon's pooled connection for ordinary Drizzle application queries where appropriate.
+- Use Neon's direct connection for Drizzle Kit schema migrations.
+- Bound each node-postgres pool, account for the dedicated listener connection(s), and size Neon compute connection capacity for every API/worker process, queue, and event listener.
+- Store direct and pooled connection strings as separate secrets; never commit either string to source control.
+
+#### Workload and reliability trade-offs
+
+BullMQ provides delayed and scheduled jobs, retries/backoff, priorities, flows, rate limits, deduplication, metrics, and job events on its PostgreSQL backend. Job handlers must still be idempotent because delivery is at least once.
+
+The PostgreSQL backend has a different performance profile from Redis. BullMQ's documentation reports that job-processing throughput is commonly around 1.5–2 times lower than Redis on comparable setups, depending on workload and network latency. This may be appropriate for the initial Bot Cloud workload and avoids operating a second datastore, but it must be benchmarked with representative reminders, WhatsApp delivery, AI task, and file-processing jobs. Keep API and worker compute close to the Neon region when selecting application hosting.
+
+A BullMQ `Queue.add()` call does not join the application's Drizzle transaction. For a business operation where committing database state and scheduling follow-up work must be atomic, design a transactional outbox and relay its messages to BullMQ with stable message/job identifiers. Do not write directly to BullMQ's internal tables or functions from Drizzle.
+
+If benchmarks later show that queue throughput or resource isolation is insufficient, evaluate switching BullMQ to a dedicated Redis 6.2+ compatible service or Valkey. BullMQ uses the same high-level queue API across backends, but jobs already queued in the old backend are not automatically moved; plan a drain or explicit migration.
+
+#### Job types to validate
+
 - delayed reminders and recurring schedules;
-- AI tasks that should not block webhook acknowledgement;
-- message sending and retry coordination;
-- file processing;
+- asynchronous AI tasks that should not block webhook acknowledgement;
+- WhatsApp message delivery, retry, and status processing;
+- file and media processing;
 - maintenance and cleanup jobs.
 
-BullMQ provides at-least-once job delivery. Workers must therefore be idempotent: receiving the same event or job more than once must not create duplicate user-visible actions.
-
-PostgreSQL remains the durable system of record. Queue state and caches must not become the only copy of important user data or configuration.
-
-For reliability, consider a transactional outbox pattern: commit the important business event in PostgreSQL, then publish a queue job from that durable record.
+PostgreSQL remains the durable system of record for user and platform data. Queue payloads should contain only the data required to execute the job, with sensitive message content minimized.
 
 ### 5.6 AI provider abstraction and orchestration
 
@@ -203,7 +233,7 @@ bot-cloud/
 │   └── observability/       # Logging and telemetry conventions
 │
 ├── infra/
-│   └── local/               # Docker Compose and local development services
+│   └── local/               # Docker Compose and local PostgreSQL development services
 │
 └── docs/
 ```
@@ -241,7 +271,7 @@ The following are not selected yet:
 
 - Hosting/cloud vendor and deployment region.
 - Managed services versus self-hosted infrastructure.
-- Redis or Valkey hosting vendor.
+- Whether a dedicated Redis/Valkey service is needed later for high-throughput queueing or caching; it is not required by the initial PostgreSQL-backed queue recommendation.
 - Authentication provider and exact account login method.
 - Object storage vendor.
 - AI model providers, specific models, routing, failover, and commercial limits.
@@ -255,10 +285,13 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 10. Risks and validation tasks
 
-- Verify compatibility of NestJS 12.x, Node.js 26.x, Neon PostgreSQL 18.7, Drizzle ORM 0.45.x, Drizzle Kit 0.31.x, node-postgres (`pg`), and required plugins before locking exact package patches.
+- Verify compatibility of NestJS 12.x, Node.js 26.x, Neon PostgreSQL 18.7, Drizzle ORM 0.45.x, Drizzle Kit 0.31.x, node-postgres (`pg`), BullMQ 6.x, and `@nestjs/bullmq` 12.x before locking exact package patches.
 - Test the approved Drizzle path against Neon's pooled runtime endpoint and direct migration endpoint, including connection lifecycle and transaction behavior.
 - Confirm the Neon region, plan, compute configuration, branch strategy, backup/restore needs, and required PostgreSQL extensions.
-- Test Neon's pooled runtime URL and direct migration URL from the NestJS API and worker processes; verify application behavior under connection pooling and compute wake-up.
+- Test Drizzle with Neon's pooled runtime URL and direct migration URL.
+- Test BullMQ's PostgreSQL backend with Neon's direct (non-pooled) URL; verify `LISTEN` / `NOTIFY`, pool sizing, dedicated listener counts, graceful shutdown, and Neon `max_connections` capacity.
+- Benchmark BullMQ PostgreSQL backend throughput and latency using representative Bot Cloud job types; compare with a Redis/Valkey backend only if the workload needs a separate queue datastore.
+- Verify a transactional outbox path for business transactions that must reliably schedule follow-up jobs; make consumers idempotent.
 - Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
 - Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
 - Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
@@ -277,7 +310,7 @@ Approve the remaining foundation decisions one at a time:
 5. **Approved:** Database hosting provider: Neon (ADR-005).
 6. **Approved:** Database engine baseline: PostgreSQL 18.x (ADR-007).
 7. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) (ADR-006).
-7. Queue and background jobs: BullMQ + Redis/Valkey.
+7. Queue and background jobs: **proposed, pending OWNER approval** — BullMQ 6.x + `@nestjs/bullmq` 12.x on the Neon PostgreSQL backend; Redis/Valkey deferred unless benchmarks justify a separate datastore.
 8. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
 9. WhatsApp integration: official Cloud API adapter.
 10. Authentication, storage, hosting, and observability providers.
@@ -316,6 +349,11 @@ All references below were checked on 2026-12-25.
 - node-postgres documentation: https://node-postgres.com/
 - BullMQ introduction: https://docs.bullmq.io/guide/introduction
 - BullMQ architecture: https://docs.bullmq.io/guide/architecture
+- BullMQ PostgreSQL backend: https://docs.bullmq.io/guide/postgresql
+- BullMQ NestJS integration: https://docs.bullmq.io/guide/nestjs
+- NestJS queues and PostgreSQL backend configuration: https://docs.nestjs.com/application/queues
+- NestJS transactional outbox: https://docs.nestjs.com/reliability/outbox
+- Neon connection pooling and transaction-mode limitations: https://neon.com/docs/connect/connection-pooling
 - Vercel AI SDK: https://ai-sdk.dev/docs/introduction
 - LangGraph overview: https://docs.langchain.com/oss/javascript/langgraph/overview
 - Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
