@@ -17,9 +17,10 @@ Questions already answered in approved project records must not be asked again u
 
 ## B. Accounts and ownership
 
-1. Does a USER need a Bot Cloud account before interacting with the WhatsApp number?
-2. What is the canonical account identifier?
-3. How is a USER verified and linked to a WhatsApp identity?
+**Resolved:** A person becomes a USER through their first valid interaction with the Master Bot; no separate website signup is required. Sender identity comes from official Meta webhook fields, including BSUID when present, with phone number as an optional alias (PD-013 / PD-014).
+
+1. What is the minimum USER account state lifecycle after automatic enrollment (active, blocked, suspended, deleted)?
+2. How are identity replacement, phone-number alias changes, and account recovery handled?
 4. Can one USER create multiple virtual bots?
 5. Can a virtual bot be shared with another USER?
 6. Can ownership or access be transferred?
@@ -45,7 +46,7 @@ The first-contact response and the two initial choices are already approved. Cla
 2. What other personal-use features do you expect to provide later?
 3. How does the USER access and interact with BOT Private through the shared Master Bot WhatsApp number?
 4. Is BOT Private exclusively usable by its configuring USER, with no other person operating that private instance?
-5. What should happen if another person sends a message to the platform's Master Bot WhatsApp number?
+5. What should happen when an unknown sender interacts with the Master Bot after the automatic USER enrollment has completed?
 6. Can one USER create more than one BOT Private instance?
 7. Which settings should the USER be able to customize?
 8. How should a USER enable, disable, or pause a feature?
@@ -117,13 +118,14 @@ The first-contact response and the two initial choices are already approved. Cla
 
 ## J. Dashboard and operational controls
 
-1. Is a web dashboard required for the first release?
-2. What must a USER be able to view and manage outside WhatsApp?
-3. What operational information does OWNER need?
-4. Should the dashboard retain message content, or show only status and diagnostics? **Resolved: Message content is not retained or displayed; only approved status/diagnostic metadata may be shown, subject to access rules.**
-5. Which errors should be visible to a USER?
-6. What controls are needed for service health, provider status, and bot execution?
-7. What actions require explicit confirmation?
+**Resolved:** The public website is informational/product-only, static, and has no backend, dashboard, login, database, or private account data (PD-017 / ADR-015).
+
+1. Which public pages are needed to explain Bot Cloud accurately?
+2. Which product capabilities may be described publicly before BOT Private/BOT Grup specifications are approved?
+3. Which languages should the website support at launch?
+4. What domain, contact details, legal/footer information, and public links are required?
+5. What operational information does OWNER need through the OWNER WhatsApp path?
+6. Which operational alerts or technical errors should be reported to OWNER, and through which WhatsApp mechanism?
 
 ## K. Commercial model
 
@@ -143,7 +145,7 @@ The first-contact response and the two initial choices are already approved. Cla
 4. What availability target is required?
 5. What behavior is expected during WhatsApp or AI provider outages?
 6. How should retries, queue backlogs, and failed jobs be handled?
-7. What recovery point and recovery time are acceptable?
+7. Do the proposed recovery targets (RPO <= 24 hours and RTO <= 4 hours) meet the OWNER's expectations after validation by restore drills?
 
 ## M. MVP and acceptance
 
@@ -156,4 +158,4 @@ The first-contact response and the two initial choices are already approved. Cla
 
 ## Current discovery focus
 
-Continue with foundation engineering as defined in the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md). Product-specific feature discovery, including BOT Private feature selection, is deferred until the Foundation Readiness Gate passes.
+Continue with the foundation blocker register, resolve implementation-level decisions, and validate high-risk integrations. Product-specific feature discovery remains deferred until the Foundation Readiness Gate passes.
