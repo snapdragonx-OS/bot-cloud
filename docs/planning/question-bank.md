@@ -17,7 +17,7 @@ Questions already answered in approved project records must not be asked again u
 
 ## B. Accounts and ownership
 
-**Resolved:** A person becomes a USER through their first valid interaction with the Master Bot; no separate website signup is required. Sender identity comes from official Meta webhook fields, including BSUID when present, with phone number as an optional alias (PD-013 / PD-014).
+**Resolved:** A person becomes a USER through their first valid interaction with the Master Bot; no separate website signup is required. Sender identity is based on Baileys JID/LID forms with phone number as an optional alias (PD-013 / PD-020).
 
 1. What is the minimum USER account state lifecycle after automatic enrollment (active, blocked, suspended, deleted)?
 2. How are identity replacement, phone-number alias changes, and account recovery handled?
@@ -30,7 +30,7 @@ Questions already answered in approved project records must not be asked again u
 
 The first-contact response and the two initial choices are already approved. Clarify only the remaining behavior:
 
-1. How should the platform handle an inbound webhook that lacks a usable official sender identity or fails signature/structure validation?
+1. How should the platform handle a Baileys socket event that lacks a usable JID/LID identity, is malformed, or cannot be safely normalized?
 2. What happens when a user sends a free-form message instead of selecting one of the initial choices?
 3. How does a user cancel, go back, restart, or change a selection?
 4. What happens after an incomplete onboarding session or long inactivity?
@@ -64,7 +64,7 @@ The first-contact response and the two initial choices are already approved. Cla
 9. What should happen if the required WhatsApp API capability is unavailable for this account?
 10. Are there alternative group experiences that would still satisfy the product goal?
 
-**Feasibility dependency:** Validate required group behavior against current official Meta documentation and account eligibility before approving a technical design.
+**Feasibility dependency:** Validate required group behavior against the pinned Baileys release and the Master Bot WhatsApp Business account before approving a technical design.
 
 ## F. Bot behavior and configuration
 
