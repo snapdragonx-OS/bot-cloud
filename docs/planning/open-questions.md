@@ -13,7 +13,7 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Architecture decisions ADR-001 through ADR-016 are recorded, including the two-number Meta sender model, Coexistence direction, public static website, and AI reasoning/tool-only boundary. ADR-017 webhook handling remains a technical proposal requiring a spike.
+- [x] Architecture decisions ADR-001 through ADR-018 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, and AI reasoning/tool-only boundary. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
@@ -21,10 +21,10 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Approve package manager and workspace structure.
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
-- [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Meta official sender identity including BSUID is the canonical identity basis. See PD-012 through PD-014.
+- [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
 - [ ] Define secure one-time OWNER bootstrap, identity replacement/phone alias update, account recovery, USER state lifecycle, ownership, tenant isolation, and routing contracts.
-- [ ] Set up and validate the OWNER-controlled Meta Business Portfolio/WABA and official Coexistence onboarding for the dedicated Master Bot number. Confirm the mandatory Solution Partner/Tech Provider requirement, Business App version 2.24.17+, Embedded Signup v4+ with session logging, webhook readiness, number verification/registration, Cloud API permissions, access-token lifecycle, app echo behavior, test path, and partner access/cost/exit terms.
+- [ ] Resolve the Baileys policy/compliance gate, including whether prior written WhatsApp authorization is required and obtainable. Validate Master Bot WhatsApp Business app primary-device ownership, Baileys QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
@@ -53,24 +53,24 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 ## WhatsApp integration and feasibility
 
-**Status:** Official Meta Cloud API with the two-number model is approved (ADR-013). The OWNER has also approved Coexistence for using the Master Bot through WhatsApp Business mobile app (ADR-014), subject to Meta eligibility validation. Coexistence conflicts with Groups API eligibility for WhatsApp Business app phone numbers; BOT Grup remains deferred and requires a separately approved alternative if Groups API is needed.
+**Status:** The two-number identity model remains approved (ADR-013). The selected transport is Baileys linked-device connection with the Master Bot WhatsApp Business app on the OWNER-controlled primary phone (PD-020 / ADR-018). Baileys is unofficial; policy/compliance and technical validation are mandatory before production. BOT Grup remains deferred pending group capability tests.
 
 - [x] Use one dedicated Master Bot WhatsApp Business Number as the shared sender and a separate OWNER personal WhatsApp identity to contact and operate it. See PD-011 / ADR-013.
-- [x] Use Meta's official Business App + Cloud API Coexistence onboarding direction for the Master Bot number, subject to eligibility and limitations. See PD-015 / ADR-014.
-- [x] Use official Meta sender identity fields including BSUID where available; phone fields are optional aliases. See PD-014.
+- [x] Use the WhatsApp Business app as the Master Bot primary device and Baileys as the Bot Cloud linked-device transport. See PD-020 / ADR-018.
+- [x] Use Baileys JID/LID identity forms and validated identity aliases; a phone number is not the sole identity key. See PD-020 / ADR-018. Earlier Meta BSUID direction is superseded.
 - [x] Route recognized OWNER senders to the dedicated OWNER path and automatically enroll new non-OWNER senders as USERs. See PD-012 / PD-013.
-- [x] Meta currently documents Groups API as unavailable for WhatsApp Business app phone numbers. The approved Master Bot Coexistence direction therefore conflicts with Groups API; BOT Grup needs a separately approved alternative if it requires that API.
-- [x] Proposed webhook verification, retry, deduplication, and idempotency design is documented in ADR-017. Technical spike and evidence remain required; the synchronous metadata-only approach is not yet accepted as production-ready.
+- [x] The prior Coexistence/Groups API restriction is no longer the selected integration basis. BOT Grup still requires direct validation of group receive/send behavior and required Baileys events before approval.
+- [x] Baileys socket-event handling, reconnect, deduplication, idempotency, and no-message-persistence constraints are recorded in ADR-018. Technical spike and evidence remain required.
 - [ ] Define secure OWNER identity bootstrap, account recovery, identity replacement/phone alias updates, and removal/revocation procedures.
-- [ ] Complete the technical mapping of a validated Meta sender identity to its OWNER/USER account, virtual bot configuration, ownership scope, and tenant-isolation rules.
-- [ ] Validate the selected Coexistence onboarding, 1:1 app/API synchronization, app-echo webhook events, documented 20 mps throughput, and official BSUID identity fields against actual Meta test assets.
-- [ ] Define how proactive notifications and reminders respect WhatsApp template and opt-in requirements.
+- [ ] Complete the technical mapping of validated Baileys JID/LID identities to OWNER/USER accounts, virtual bot configuration, ownership scope, and tenant-isolation rules.
+- [ ] Validate QR/pairing, encrypted auth-state persistence, restart/reconnect/revocation, single active socket ownership, JID/LID mapping, and interactive UI behavior using a controlled Master Bot test account.
+- [ ] Define how proactive notifications and reminders respect WhatsApp Business App terms, user expectations/consent, and applicable anti-spam restrictions. Do not assume Cloud API message templates apply to the Baileys transport.
 
 ## Data, privacy, and security
 
 - [x] Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
 - [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, event idempotency, and delivery status.
-- [x] A proposed synchronous webhook processing and metadata-only idempotency design is documented in ADR-017; the technical spike must validate it before acceptance. No message-body persistence is permitted.
+- [x] Metadata-only event processing and idempotency constraints are carried forward under ADR-018. Validate socket-event deduplication and side-effect safety; no message-body persistence is permitted.
 - [ ] Define purpose, access boundaries, and retention/deletion rules for each retained metadata category.
 - [ ] Define OWNER and USER access boundaries.
 - [ ] Define tenant-isolation, abuse-prevention, and security requirements.
