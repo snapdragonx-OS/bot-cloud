@@ -96,7 +96,7 @@ G3 items concern legal/commercial readiness or product behavior that is intentio
 | ID | Area | Unresolved item | Required output | Resolution type |
 |---|---|---|---|---|
 | G2-01 | Neon environments | Development/test/production project or branch structure, database roles, connection limits, pool sizes, and migration permissions are not finalized. | Environment topology and least-privilege connection matrix; repeatable creation/reset process for test environments. | OWNER decision + engineering |
-| G2-02 | Backup and recovery | Required recovery point/time objectives, Neon history-window setting/plan, restore procedure, and migration recovery strategy are not set. | Approved RPO/RTO, restore runbook, and witnessed restore test. | OWNER decision + technical test |
+| G2-02 | Backup and recovery | Recommended starting design pending OWNER approval: enable Neon point-in-time/branch restore with a target history window of at least 7 days if the selected plan supports it; also create a daily encrypted database backup to independent object storage with 30-day retention. Perform a monthly restore drill to a separate non-production branch. Proposed initial targets for review: RPO <= 24 hours and RTO <= 4 hours. | Confirm plan/feature availability and cost, choose independent backup storage, approve RPO/RTO targets, document restore and migration recovery, and demonstrate a successful restore. Backups contain only authorized platform data/metadata and never message bodies or transcripts. | Recommendation; OWNER approval + technical test pending |
 | G2-03 | Hostless deployment topology | Exact app/worker/site resources, region, instance sizing, scaling, health-check paths, domains, deployment commands, and rollback behavior are not selected. | Deployment diagram, resource sizing, configuration map, and non-production deployment evidence. | OWNER decision after technical evaluation |
 | G2-04 | CI and deployment authority | Recommendation pending OWNER approval: use GitHub Actions for CI on pull requests (format, lint, type-check, unit/integration tests, and build); require successful checks before merge to main. Use Hostless for deployment/CD from main and Hostless PR review apps for previews. Avoid duplicate deployment pipelines. | Approve or revise the recommended responsibility split; define branch protection/required checks, release promotion, and rollback rules. | Recommendation; OWNER approval pending |
 | G2-05 | Public website scope | RESOLVED by PD-017 / ADR-015: the website is informational only, static, and has no backend, dashboard, account, login, or private data. The NestJS backend remains part of the WhatsApp platform, not the website. | Validate static export and Hostless Sites deployment. Define approved public pages, copy, SEO, contact link, language, and legal content before public release. | Product scope approved; website content and deployment test pending |
@@ -137,6 +137,25 @@ These topics should not block the initial foundation bootstrap unless the OWNER 
 6. **Operational metadata versus privacy:** Event IDs, delivery metadata, sender identity, security logs, and diagnostics may be retained only for defined purposes and periods. "No message archive" does not mean unlimited metadata retention.
 7. **Queue approval versus workload evidence:** BullMQ PostgreSQL is an approved starting decision, but compatibility, throughput, listener capacity, and actual need still require testing.
 
+### Recommendation for H — CI/CD and database recovery (OWNER approval pending)
+
+**CI/CD recommendation**
+
+- Use **GitHub Actions for CI**: run format/lint checks, TypeScript type-check, unit tests, integration/contract tests, and build on every pull request and on pushes to main.
+- Require the relevant CI status checks to pass before a pull request can merge into main. Keep deployment out of GitHub Actions initially to avoid a second deployment authority.
+- Use **Hostless for CD/deployment**: connect the repository so changes merged/pushed to main trigger deployment; use Hostless pull-request review apps/previews for isolated review. Promote the tested main build to production and use Hostless rollback when a deployment fails.
+- Store CI-only test credentials in GitHub Actions secrets only when unavoidable; keep production runtime secrets in Hostless Secrets. CI must never receive production tokens or the real Master Bot credentials.
+
+**Database recovery recommendation**
+
+- Enable Neon point-in-time/branch restore with at least a 7-day history target if the selected plan supports it and the cost is acceptable.
+- In addition, schedule a daily encrypted database backup to storage independent from Neon (an S3-compatible provider may be selected later), retaining 30 days. This protects against account/project-level failure and provides an independent copy.
+- Perform a monthly restore drill into a separate non-production branch and verify schema migrations and identity/configuration integrity.
+- Proposed initial service objectives for OWNER review: **RPO <= 24 hours** and **RTO <= 4 hours**. These are recommendations, not approved service commitments; adjust after a restore test and cost review.
+- Exclude message bodies, complete webhook payloads, AI prompts/responses, and conversation history from all backups because they must never be stored in the platform database under ADR-012/ADR-016.
+
+No H recommendation is considered approved until the OWNER explicitly accepts or revises it.
+
 ## 9. Recommended execution order
 
 1. Resolve G0-01 through G0-18, giving priority to bootstrap authorization, package/workspace decisions, identity/bootstrap contracts, minimum data model, and transient message-processing design.
@@ -151,10 +170,16 @@ This sequence does not require BOT Private or BOT Grup feature decisions before 
 ## 10. External references for technical verification
 
 - Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
+- Meta WhatsApp Business app Coexistence: https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users
+- Meta WhatsApp webhooks and BSUID: https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview
 - Meta Graph API Webhooks getting started: https://developers.facebook.com/docs/graph-api/webhooks/getting-started
 - Meta WhatsApp Cloud API collection: https://www.postman.com/meta/whatsapp-business-platform/overview
 - NestJS HTTP adapters: https://docs.nestjs.com/techniques/performance
 - Hostless overview and deployment capabilities: https://docs.hostless.cloud/overview
+- Hostless Git deployment and rollback: https://docs.hostless.cloud/app/deployments
+- Hostless pull-request review apps: https://docs.hostless.cloud/app/review-apps
+- GitHub Actions workflow triggers: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
+- GitHub required status checks: https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
 - Hostless app runtime contract: https://docs.hostless.cloud/app/overview
 - Hostless workers: https://docs.hostless.cloud/app/workers
 - Hostless health checks: https://docs.hostless.cloud/app/healthcheck
