@@ -17,6 +17,7 @@ This matrix helps ensure that approved decisions are reflected in specifications
 | PD-006 | Initial onboarding prompt is fixed. | Product Decisions | Onboarding | Derive and test the exact first-contact response behavior. |
 | PD-007 | Initial choices are BOT Private and BOT Grup. | Product Decisions | Onboarding | Define selection, routing, and follow-up behavior for each path. |
 | PD-008 | Do not assume central permanent retention of all conversation history. | Product Decisions | Product Decisions, Architecture Overview | Define persistent data, transient context, operational logs, retention, and deletion. |
+| PD-009 | BOT Private is for personal use by the USER who configures it. | Product Decisions | BOT Private Specification, Product Glossary | Define initial feature, access channel, routing, feature lifecycle, and personal context behavior. |
 
 ## Requirement-to-test traceability
 
