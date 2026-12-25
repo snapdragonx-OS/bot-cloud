@@ -19,6 +19,7 @@ This directory contains the maintained product, planning, requirements, architec
 13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
 14. [Architecture Overview](architecture/overview.md) — current architectural framing.
 15. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
+16. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
 
 ## Templates
 
