@@ -25,7 +25,8 @@ This directory contains the maintained product, planning, requirements, architec
 19. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved web frontend foundation.
 20. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
 21. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
-22. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+22. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
+23. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
