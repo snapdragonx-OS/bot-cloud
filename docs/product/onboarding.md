@@ -1,10 +1,10 @@
 # Onboarding Specification
 
 **Document ID:** FLOW-001  
-**Status:** IN REVIEW — initial routing and automatic USER enrollment recorded; later paths remain open  
-**Version:** 0.2  
+**Status:** IN REVIEW — language selection and initial routing recorded; later paths remain open  
+**Version:** 0.3  
 **Owner / approval authority:** OWNER  
-**Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-014  
+**Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-014, PD-019  
 **Last updated:** 2026-12-25
 
 ## 1. Entry condition
@@ -13,59 +13,90 @@ Any person who sends a valid first message to the platform's Master Bot WhatsApp
 
 The sender is identified using official Meta webhook identity fields. Use the Meta-provided Business-Scoped User ID (BSUID) when present; phone-number fields are optional aliases and may be absent.
 
-## 2. Identity resolution and initial routing
+## 2. Identity resolution and language selection
 
-On every inbound interaction:
+On an inbound interaction:
 
 1. Validate the Meta webhook and resolve the official sender identity.
-2. Check whether the identity is already registered to the OWNER.
-3. If it matches the OWNER identity, route the interaction to the dedicated OWNER path. Do not display the normal USER onboarding choices to the OWNER.
-4. Otherwise, look up the corresponding USER identity.
-5. If the identity is unknown and valid, automatically provision the minimum USER account and link the Meta-provided identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
-6. Existing USERs continue through the USER interaction path.
+2. Determine whether the identity belongs to the OWNER or a USER.
+3. If the identity is unknown and is not the OWNER, automatically provision the minimum USER account and link the Meta-provided identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
+4. Check whether the sender has a saved locale preference.
+5. If no locale is saved, show the language selector before displaying the OWNER path or USER onboarding:
+   - **Bahasa Indonesia (ID)**
+   - **English (EN)**
+6. Save the selected locale as the sender's Bot Cloud language preference.
+7. Continue to the appropriate role-specific experience using the selected locale:
+   - Recognized OWNER → dedicated OWNER path.
+   - USER → normal USER onboarding.
 
-The exact OWNER commands, menu, permissions, account recovery, and detailed USER returning-user behavior remain to be specified.
+A sender with a saved locale preference proceeds in that locale and is not asked to select a language again on every interaction.
+
+### Language selector copy
+
+The first language-selection prompt is bilingual so it can be understood before a locale has been selected:
+
+> Pilih bahasa / Choose your language
+
+The choices are presented as clickable options, not as a request for the sender to type `ID` or `EN`.
 
 ## 3. Initial USER response
 
-For a first-time non-OWNER USER, the platform responds with the exact approved message:
+After the locale has been selected or retrieved, a first-time non-OWNER USER receives the initial onboarding prompt in the selected language.
+
+**Bahasa Indonesia (ID) — approved exact wording:**
 
 > Hi, mau di mulai dimana ?
 
+**English (EN) — draft translation, wording not yet locked:**
+
+> Hi, where would you like to start?
+
 ## 4. USER choices
 
-The initial choices are:
+The initial choices are presented as clickable options:
 
 1. **BOT Private**
 2. **BOT Grup**
 
-The subsequent flow after either choice has not yet been designed. BOT Grup is also subject to the Coexistence/Groups API feasibility conflict recorded in ADR-014.
+These are the current product option labels. The subsequent flow after either choice has not yet been designed. BOT Grup is also subject to the Coexistence/Groups API feasibility conflict recorded in ADR-014.
 
-## 5. AI behavior boundary
+## 5. Guided interaction behavior
+
+The onboarding experience is click-first. Present available choices as interactive menus, buttons, or selection lists wherever possible. Do not expect users to know or memorize commands.
+
+Request typed input only when the information genuinely cannot be selected from available options. When text input is required, provide a clear instruction, an example format, validation feedback, and an obvious next step.
+
+## 6. AI behavior boundary
 
 AI may reason about the current input and select/operate authorized platform tools. This onboarding specification does not define AI as a free-form chatbot or define all user-facing response wording.
 
-## 6. Flow status
+## 7. Flow status
 
 Approved:
 - Official Meta sender identity is the basis for identity resolution.
 - OWNER receives a dedicated interaction path.
 - A non-OWNER becomes a USER through ordinary first interaction with the Master Bot.
-- First-time USERs receive the exact approved prompt and two initial choices.
+- A sender without a saved locale must select ID or EN before entering the role-specific interaction path.
+- The selected locale is saved and used for subsequent Bot Cloud interactions.
+- First-time USERs receive the onboarding prompt and the two initial choices after language selection.
+- The ID onboarding prompt retains the exact approved wording shown above.
+- The initial USER choices are BOT Private and BOT Grup.
 
 Still unspecified:
-- OWNER menu, commands, and management actions.
-- USER returning-user behavior after automatic enrollment.
+- Exact OWNER menu, commands, permissions, and localized copy.
+- Whether and how a sender can change their saved locale later.
+- Final approval of the English onboarding prompt and any localized descriptions for the two choices.
+- USER returning-user behavior beyond using the saved locale.
 - Selection handling, invalid input, cancel/back/restart, timeout, and account lifecycle.
 - Detailed BOT Private and BOT Grup flows.
 - Account recovery, identity change, block/suspend, and deletion.
 
-## 7. Technical validation note
+## 8. Technical validation note
 
 Use the official Meta WhatsApp Business Platform Cloud API and documented Coexistence onboarding. Do not use unofficial WhatsApp Web pairing. Verify the selected Meta webhook version's identity fields, webhook signatures, retry behavior, and sender mapping before production.
 
-## 8. Approval and implementation
+## 9. Approval and implementation
 
-- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, initial USER prompt and two choices.
-- **Remaining scope:** OWNER commands and detailed subsequent USER flows.
+- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and two initial choices.
+- **Remaining scope:** OWNER commands and detailed subsequent USER flows, language-change behavior, and final English copy.
 - **Implementation status:** NOT STARTED
