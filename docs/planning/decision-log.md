@@ -32,7 +32,7 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Approver:** OWNER
 
 ### PD-006 — Initial onboarding prompt
-- **Decision:** On a person's first message to the platform's master WhatsApp number, respond with: "Hi, mau di mulai dimana ?"
+- **Decision:** For the ID locale, the first-time USER onboarding response is the exact UI string: "Hi, mau di mulai dimana ?"
 - **Status:** Approved
 - **Approver:** OWNER
 
