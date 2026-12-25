@@ -97,6 +97,8 @@ The WhatsApp webhook, bot runtime, and background workers must not depend on the
 
 The OWNER ran a read-only version query against the existing Neon `bot-cloud` project, `production` branch, and `neondb` database on 2026-12-25. The returned version is **PostgreSQL 18.7**. This makes PostgreSQL 18.x the leading baseline candidate for Bot Cloud because it is already the version running in the existing environment; it is not yet a platform-wide version approval.
 
+A separate read-only query of `pg_extension` returned only **`plpgsql` 1.0** as currently installed. This is an installed-extension inventory, not the complete list of extensions supported by Neon. Do not install optional extensions until a concrete feature, query, or integration requires them.
+
 Neon currently supports PostgreSQL 14 through 19. PostgreSQL 18 is the default for new Neon projects. PostgreSQL 19 is available too, but Neon documents that the Data API and data anonymization are not yet supported on PostgreSQL 19 and that some extensions are still unavailable. Confirm required extensions and ORM/driver compatibility before locking the standard PostgreSQL major version.
 
 Use Neon's pooled connection string for normal API and worker application traffic by default. Use the direct connection string for schema migrations and operations requiring a stable PostgreSQL session. Neon pooling uses PgBouncer transaction mode, so session-dependent features such as session-level advisory locks, LISTEN / NOTIFY, and temporary tables must not be assumed to work through the pooled URL.
@@ -278,6 +280,7 @@ All references below were checked on 2026-12-25.
 - Next.js React version support: https://nextjs.org/docs/messages/react-version
 - Neon PostgreSQL version support: https://neon.com/docs/postgresql/postgres-version-support
 - Neon PostgreSQL compatibility: https://neon.com/docs/reference/compatibility
+- Neon supported PostgreSQL extensions: https://neon.com/docs/extensions/pg-extensions
 - Neon connection methods: https://neon.com/docs/connect/choose-connection
 - Neon connection pooling: https://neon.com/docs/connect/connection-pooling
 - Neon serverless driver: https://neon.com/docs/serverless/serverless-driver
