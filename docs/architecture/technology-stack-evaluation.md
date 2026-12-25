@@ -273,7 +273,7 @@ The transient processing/handoff and retry approach is not yet selected. It must
 | ORM | Prisma ORM 8 | A valid contract-driven alternative; consider if higher-level data-model abstraction is prioritized and its new major release passes the Neon integration spike. |
 | Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
 | Queue | Managed cloud queue | A valid alternative if a cloud provider is selected and managed operations are preferable. Keep a queue interface so the provider can change. |
-| WhatsApp | Unofficial WhatsApp Web libraries | Not recommended for a paid platform foundation; use the official supported API and its documented requirements. |
+| WhatsApp | Unofficial WhatsApp Web libraries (e.g., Baileys) | Not an official Meta integration. QR pairing may be technically simpler, but protocol changes, account restrictions, security/session handling, and WhatsApp policy compliance require a separate risk assessment. Manual/off-platform commercial arrangements do not remove these risks. No connector is approved by this comparison alone. |
 
 ## 9. Decisions deliberately left open
 
@@ -288,7 +288,7 @@ The following are not selected or fully specified yet:
 - OWNER commands/path details; USER lifecycle beyond first-interaction enrollment; Meta BSUID/phone alias update and account recovery rules; tool authorization and confirmation policy.
 - Object storage vendor.
 - Observability backend and alerting provider.
-- Payment provider and commercial model, if required by product scope.
+- Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
 - Exact monorepo/package manager and CI implementation.
 
 A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
