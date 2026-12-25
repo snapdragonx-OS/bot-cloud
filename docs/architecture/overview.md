@@ -58,7 +58,7 @@ The public website is informational only. It must not issue bot commands, modify
 
 ## 5. WhatsApp identity and linked-device boundary
 
-Use official Meta webhook identifiers. Current Meta webhook examples include a Business-Scoped User ID (BSUID) in fields such as `contacts[].user_id` and `messages[].from_user_id`. When a user has adopted a WhatsApp username, phone-number fields such as `wa_id` and `from` may be omitted. The exact Meta-provided identity must be preserved and scoped to the relevant business context; a phone number is an optional alias, not the sole canonical identity.
+Use Baileys provider identities, including JID and LID forms where available. Preserve each exact identifier and its type/scope, and map validated aliases to OWNER/USER records. A phone number is an optional alias, not the sole canonical identity. Meta BSUID webhook fields are not used by the selected transport.
 
 The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is not an official WhatsApp SDK or authorized Business Platform API. WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent; production use is blocked pending policy/compliance review and any required authorization.
 
@@ -85,9 +85,9 @@ These are architectural requirements to validate and refine against approved pro
 - OWNER-only operations must be available only to the registered OWNER identity.
 - Routing must not accidentally cross USER boundaries.
 - Provider events must be validated and handled idempotently.
-- Inbound/outbound message bodies, AI prompts/responses, and complete webhook payloads must not be persisted.
+- Inbound/outbound message bodies, AI prompts/responses, and complete provider event payloads must not be persisted.
 - Logs, traces, metrics labels, and error reports must not capture message content or credentials.
-- BullMQ's persisted PostgreSQL job payloads must not contain full WhatsApp message bodies or webhook payloads.
+- BullMQ's persisted PostgreSQL job payloads must not contain full WhatsApp message bodies or provider event payloads.
 
 ## 8. Database platform
 
@@ -99,13 +99,13 @@ The application database is for accounts, Baileys identity mapping, ownership, c
 
 Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. The backend must use a direct, non-pooled Neon connection because it relies on `LISTEN` / `NOTIFY`; do not use the pooled `-pooler` endpoint for BullMQ. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership.
 
-BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete webhook payloads.
+BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete provider event payloads.
 
 Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). If a longer-running operation requires a transient handoff, it needs a separately reviewed design with explicit TTL and loss/retry behavior.
 
 ## 10. Data minimization
 
-Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete webhook payloads, full chat transcripts, prompts/responses as conversation history, or persistent conversational memory in the platform database.
+Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete provider event payloads, full chat transcripts, prompts/responses as conversation history, or persistent conversational memory in the platform database.
 
 The internal database is limited to durable platform records (accounts, bot configuration, ownership, Baileys JID/LID identity mapping and routing references) and minimum justified operational metadata (for example, provider message/event identifiers needed for idempotency, delivery outcomes, usage counters, and security/diagnostic metadata). Each retained field must have a documented purpose and retention period.
 
