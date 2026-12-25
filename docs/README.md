@@ -1,6 +1,6 @@
 # Documentation Index
 
-This directory contains the maintained product, planning, architecture, and specification records for Bot Cloud.
+This directory contains the maintained product, planning, requirements, architecture, and specification records for Bot Cloud.
 
 ## Start here
 
@@ -9,9 +9,12 @@ This directory contains the maintained product, planning, architecture, and spec
 3. [Question Bank](planning/question-bank.md) — the question catalogue used during discovery.
 4. [Product Overview](product/overview.md) — current high-level product direction.
 5. [Product Decisions](product/decisions.md) — current register of approved decisions.
-6. [Decision Log](planning/decision-log.md) — chronological decision history.
-7. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-8. [Architecture Overview](architecture/overview.md) — current architectural framing.
+6. [Product Glossary](product/glossary.md) — canonical terms and definitions.
+7. [Requirements Register](requirements/requirements-register.md) — central index of approved requirements.
+8. [Traceability Matrix](planning/traceability-matrix.md) — links decisions, specifications, requirements, and tests.
+9. [Decision Log](planning/decision-log.md) — chronological decision history.
+10. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+11. [Architecture Overview](architecture/overview.md) — current architectural framing.
 
 ## Templates
 
