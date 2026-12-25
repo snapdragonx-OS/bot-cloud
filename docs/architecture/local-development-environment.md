@@ -50,10 +50,17 @@ Official reference: https://docs.nestjs.com/cli/overview
 
 - Whether an older Node.js installation remains on the machine or appears earlier in PATH.
 - Whether a Node version manager is installed.
-- Whether Git, pnpm, Docker, or other development tools are configured.
+- Whether Git, pnpm, and other native development tools are configured. Docker is not part of the local development environment under ADR-009.
 - Whether the project can build against this environment; no application code exists yet.
 
-## 5. Verification commands
+## 5. Local development and secret handling
+
+- The OWNER explicitly does not use Docker or Docker Compose for local development.
+- Run Node.js applications and development tools natively on Windows.
+- Keep local environment files (for example, `.env.local`) out of source control. Any example environment file must contain placeholder names only.
+- Production credentials are injected through Hostless environment variables / built-in Secrets; do not copy production credentials into local development by default.
+
+## 6. Verification commands
 
 Run these in a new PowerShell window:
 
