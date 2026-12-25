@@ -4,7 +4,7 @@
 **Date:** 2026-12-25  
 **Version:** 1.0  
 **Decision owner:** OWNER  
-**Related decisions:** ADR-001 — TypeScript and JavaScript; ADR-003 — Node.js 26 LTS; ADR-004 — Next.js 16 App Router and React 19; ADR-002 — NestJS Modular Monolith
+**Related decisions:** ADR-001 — TypeScript and JavaScript; ADR-003 — Node.js 26 LTS; ADR-004 — Next.js 16 App Router and React 19; ADR-002 — NestJS Modular Monolith; ADR-020 — npm Scripts for Initial Build and Task Orchestration
 
 ## Context
 
@@ -20,7 +20,7 @@ The OWNER's Windows development environment was checked on 2026-12-25 and report
 4. **Repeatable installation:** Use `npm install` for normal dependency changes and `npm ci` for clean, reproducible installation in CI and clean-environment verification.
 5. **Package manager consistency:** Repository scripts, contributor documentation, and CI must use npm commands. Do not require contributors to install pnpm or Corepack for the approved baseline.
 6. **Workspace membership:** The root workspace declaration must list only the applications and packages that are actually created. The exact workspace paths, package boundaries, dependency direction, and build order remain an engineering design task.
-7. **Task orchestration:** This decision does not select Turborepo or another task orchestrator. Evaluate whether npm scripts are sufficient after the workspace layout and build/test tasks are defined. Add an orchestrator only when the actual task graph justifies it.
+7. **Task orchestration:** Use npm scripts without a dedicated task orchestrator for the initial foundation, as approved in ADR-020. Do not add Turborepo or another orchestration tool unless a later decision is approved by the OWNER based on the actual task graph.
 8. **Version management:** The observed npm 11.20.0 version is the OWNER's current environment baseline, not a permanent package-manager version pin. During bootstrap, select and document the exact npm version policy compatible with the approved Node.js 26 LTS toolchain.
 
 ## Rationale
@@ -36,7 +36,7 @@ The OWNER's Windows development environment was checked on 2026-12-25 and report
 - The repository baseline uses npm Workspaces and a root `package-lock.json`.
 - Setup instructions and CI workflows must use npm.
 - pnpm is not selected and must not be introduced into the repository without a new OWNER-approved decision.
-- Exact workspace folder layout, package naming, shared-package boundaries, script conventions, and task orchestration remain open under G0-03 and G0-04 in the Pre-Implementation Blocker Register.
+- Exact workspace folder layout, package naming, shared-package boundaries, dependency direction, build order, and script conventions remain engineering design tasks under G0-03 and G0-04. Initial task orchestration is selected separately in ADR-020.
 - This decision does not authorize source-code bootstrap or approve product feature implementation.
 
 ## Validation plan
