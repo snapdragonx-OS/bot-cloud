@@ -40,8 +40,8 @@ A future module can be extracted into a separate service only when scaling, reli
 
 | Layer | Recommendation | Purpose | Status |
 |---|---|---|---|
-| Primary language | TypeScript | Shared language across backend, dashboard, contracts, and AI integrations. | Proposed |
-| Runtime | Node.js 26 LTS | Server-side runtime; use an Active or Maintenance LTS release. | Proposed |
+| Primary language | TypeScript-first; JavaScript supported | TypeScript is the primary authoring language; JavaScript remains supported for runtime/ecosystem compatibility. | APPROVED — ADR-001 |
+| Runtime | Node.js 26 LTS candidate | Server-side runtime candidate; runtime selection is not included in ADR-001. | Proposed |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | Proposed |
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
 | Web application | Next.js 16 App Router + React | USER and OWNER web dashboard when its requirements are defined. | Proposed |
@@ -63,11 +63,11 @@ Versions are major-line recommendations based on official documentation availabl
 
 ## 5. Why these choices
 
-### 5.1 TypeScript and Node.js
+### 5.1 TypeScript and JavaScript
 
-Use TypeScript as the primary language to reduce context switching and share validated contracts between the frontend, backend, worker processes, and AI tools.
+**Approved:** TypeScript is the primary authoring language. JavaScript remains supported for the Node.js ecosystem, runtime execution, libraries, and tooling where appropriate. See [ADR-001](decisions/ADR-001-typescript-javascript.md).
 
-As of 2026-12-25, Node.js 26 is listed as an LTS release. Production applications should use an Active LTS or Maintenance LTS release, not an Alpha or Current release.
+Node.js is the recommended runtime candidate, but it is not approved by ADR-001. As of 2026-12-25, Node.js 26 is Active LTS, Node.js 24 is Maintenance LTS, and Node.js 27 is Alpha. The next decision should select the runtime and LTS line separately.
 
 Python is not required for the initial backend. A separate Python service can be introduced later if a concrete workload—such as specialized document, audio, image, or machine-learning processing—benefits from its ecosystem.
 
@@ -239,8 +239,9 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 Approve the foundation in these decisions, one at a time:
 
-1. Primary language and runtime: TypeScript + Node.js.
-2. Backend framework and architecture style: NestJS + modular monolith.
+1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
+2. Server runtime: evaluate and approve Node.js and the LTS line separately.
+3. Backend framework and architecture style: NestJS + modular monolith.
 3. Frontend framework: Next.js.
 4. Database and ORM: PostgreSQL + Prisma.
 5. Queue and background jobs: BullMQ + Redis/Valkey.
