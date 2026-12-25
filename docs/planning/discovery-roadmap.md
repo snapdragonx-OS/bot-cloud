@@ -31,7 +31,7 @@ Already recorded:
 
 ## Stage 0A — Technology foundation selection
 
-**Status:** ADR-001 through ADR-018 record the approved core stack and current product/architecture boundaries. ADR-014 and ADR-018 are historical the selected provider linked-device/socket event records superseded by ADR-018.
+**Status:** ADR-001 through ADR-018 record the approved core stack and current product/architecture boundaries. ADR-014 and ADR-017 are superseded historical records. ADR-018 is the active approved decision for the Baileys linked-device transport and socket-event processing.
 
 The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial reasoning provider behind a replaceable adapter, the public static informational website with no backend, the two-number Master Bot sender/OWNER identity model, and Baileys linked-device transport with the exact initial baseline @whiskeysockets/baileys@7.2.4.
 
