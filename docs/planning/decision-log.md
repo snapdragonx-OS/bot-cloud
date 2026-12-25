@@ -116,6 +116,14 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Context:** The OWNER instructed that paid-plan/product monetization scope should be removed for now and that commercial arrangements can be handled manually with users face-to-face.
 - **Consequences:** Do not implement paid plans, subscriptions, payment integrations, billing automation, usage charging, refunds/invoices, or self-service monetization in the current baseline. This does not declare Bot Cloud free or establish a free tier, price, or commercial terms. Manual commercial arrangements remain outside the product codebase. Revisit only through an explicit OWNER-approved scope change.
 
+### PD-019 — Locale selection before role-specific onboarding
+- **Decision:** A sender without a saved Bot Cloud locale must choose Bahasa Indonesia (ID) or English (EN) before entering the role-specific OWNER or USER interaction flow. Save the selected locale as the sender's preference and use it for subsequent Bot Cloud interactions.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER specified that the first step must be language selection, followed by onboarding, so users do not have to guess what to type or do.
+- **Consequences:** Show a bilingual language selector with clickable choices. After selection, route a recognized OWNER to the dedicated OWNER path or continue a USER through the selected-language onboarding. The USER's initial choices remain BOT Private and BOT Grup. The ID greeting remains exactly "Hi, mau di mulai dimana ?"; the English equivalent and the ability to change locale later remain open for final definition.
+- **Related specification:** [Onboarding Specification](../product/onboarding.md) (FLOW-001).
+
 ## How to add an entry
 
 For each new decision, record:
