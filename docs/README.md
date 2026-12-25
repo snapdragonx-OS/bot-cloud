@@ -5,36 +5,49 @@ This directory contains the maintained product, planning, requirements, architec
 ## Start here
 
 1. [Documentation Guide](DOCUMENTATION_GUIDE.md) — rules for writing, reviewing, approving, and maintaining project documentation.
-2. [Discovery Roadmap](planning/discovery-roadmap.md) — the order in which product and technical decisions will be designed.
-3. [Question Bank](planning/question-bank.md) — the question catalogue used during discovery.
-4. [Product Overview](product/overview.md) — current high-level product direction.
-5. [Product Decisions](product/decisions.md) — current register of approved decisions.
-6. [Product Glossary](product/glossary.md) — canonical terms and definitions.
-7. [BOT Private Specification](product/bot-private.md) — initial personal-use definition and unresolved design scope.
-8. [BOT Private Feature Catalog](product/bot-private-feature-catalog.md) — proposed features for OWNER review.
-9. [Product Onboarding](product/onboarding.md) — current initial entry experience.
-10. [Requirements Register](requirements/requirements-register.md) — central index of approved requirements.
-11. [Traceability Matrix](planning/traceability-matrix.md) — links decisions, specifications, requirements, and tests.
-12. [Decision Log](planning/decision-log.md) — chronological decision history.
-13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-14. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited unresolved decisions, technical validations, and readiness evidence across bootstrap, integration, and release gates.
-15. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
-16. [Architecture Overview](architecture/overview.md) — current architectural framing.
-31. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
-17. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
-18. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
-19. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
-20. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved web frontend foundation.
-21. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
-22. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
-23. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
-24. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved BullMQ queue backend and Neon PostgreSQL connection requirements.
-25. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved application hosting platform and deployment-only Docker boundary.
-26. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — approved initial AI provider and mandatory vendor abstraction.
-27. [ADR-011 — WhatsApp Operations and Dashboard-Only Web](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — approved WhatsApp-only operations and dashboard-only initial web scope.
-28. [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](architecture/decisions/ADR-012-whatsapp-owned-message-content.md) — approved prohibition on internal message-body and conversation-transcript persistence.
-29. [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md) — approved dedicated Master Bot Cloud API sender and separate OWNER personal WhatsApp identity.
-30. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+2. [Product Overview](product/overview.md) — current high-level product direction.
+3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-017.
+4. [Product Glossary](product/glossary.md) — canonical terms and definitions.
+5. [Product Onboarding](product/onboarding.md) — approved OWNER routing and initial USER entry interaction.
+6. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
+7. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
+8. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
+9. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
+10. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+11. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
+12. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
+13. [Decision Log](planning/decision-log.md) — chronological product decision history.
+
+## Product specifications
+
+- [BOT Private Specification](product/bot-private.md) — intended personal-use scope; feature details deferred.
+- [BOT Private Feature Catalog](product/bot-private-feature-catalog.md) — proposals only; none are approved for implementation.
+
+## Architecture and technology
+
+1. [Architecture Overview](architecture/overview.md) — current platform architecture, including the public static website / WhatsApp backend boundary.
+2. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation and implementation validations.
+3. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+
+## Architecture Decision Records
+
+1. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
+2. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
+3. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
+4. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved frontend foundation.
+5. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
+6. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and driver.
+7. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
+8. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved queue foundation and Neon connection requirements.
+9. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved hosting platform and deployment-only Docker boundary.
+10. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — initial AI provider and provider-neutral adapter.
+11. [ADR-011 — WhatsApp as the Product Operations Channel](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — WhatsApp operations, public website boundary, and Hostless secret handling.
+12. [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](architecture/decisions/ADR-012-whatsapp-owned-message-content.md) — no message-body or conversation-transcript persistence.
+13. [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md) — dedicated Master Bot sender and separate OWNER identity.
+14. [ADR-014 — WhatsApp Business App + Cloud API Coexistence](architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md) — official mobile-app and Cloud API coexistence direction; Meta eligibility required.
+15. [ADR-015 — Public Informational Website; No Website Backend](architecture/decisions/ADR-015-public-informational-website-static-only.md) — static public product website without application backend.
+16. [ADR-016 — AI Reasoning and Tool Execution Only](architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md) — bounded input reasoning and authorized tool execution, not chatbot behavior.
+17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — proposed synchronous/metadata-only design; technical spike and OWNER review required.
 
 ## Templates
 
@@ -45,8 +58,10 @@ This directory contains the maintained product, planning, requirements, architec
 
 ## Source-of-truth rules
 
-- Current approved product behavior is defined by the relevant product specification and the approved decision register.
-- The Decision Log records the history and rationale of decisions; it is not a second, independently numbered decision register.
+- Current approved product behavior is defined by the relevant product specification and approved decision register.
+- Architecture decisions define technical choices and constraints; a proposed ADR is not an approved implementation contract.
+- The Decision Log records historical rationale and does not independently redefine approved product decisions.
 - Open Questions records unresolved matters. An item there is not an approved requirement.
 - Architecture documents must trace back to approved product requirements and validated external constraints.
-- Chat is a working discussion channel. Approved decisions must be reflected in this repository.
+- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. It does not authorize source-code implementation.
+- Chat discussions are working inputs. Approved decisions must be reflected in this repository.
