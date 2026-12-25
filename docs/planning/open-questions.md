@@ -13,19 +13,20 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Core technology decisions ADR-001 through ADR-013 are recorded, including the no-internal-message-archive boundary and the approved two-number Meta Cloud API connection model.
+- [x] Architecture decisions ADR-001 through ADR-016 are recorded, including the two-number Meta sender model, Coexistence direction, public static website, and AI reasoning/tool-only boundary. ADR-017 webhook handling remains a technical proposal requiring a spike.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
-- [x] Initial web application is dashboard-only; OWNER and USER operations take place through WhatsApp. See ADR-011.
-- [x] No separate user-facing web authentication provider or third-party secrets manager is required for the initial release. Dashboard private-data visibility and secure runtime secret handling remain mandatory.
+- [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
+- [x] No website authentication provider or website backend is required for the public informational site; no separate third-party secrets manager is required initially. Backend runtime secret handling remains mandatory.
 - [ ] Approve package manager and workspace structure.
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
-- [ ] Define foundational OWNER/USER identity, separate Master Bot sender and OWNER personal identity mapping, controlled OWNER bootstrap/recovery, ownership, tenant-isolation, and routing contracts.
-- [ ] Set up and validate the OWNER-controlled Meta Business Portfolio/WABA, dedicated Master Bot number verification/registration, Cloud API permissions, access-token lifecycle, test-number path, and webhook setup.
+- [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Meta official sender identity including BSUID is the canonical identity basis. See PD-012 through PD-014.
+- [ ] Define secure one-time OWNER bootstrap, identity replacement/phone alias update, account recovery, USER state lifecycle, ownership, tenant isolation, and routing contracts.
+- [ ] Set up and validate the OWNER-controlled Meta Business Portfolio/WABA and official Coexistence onboarding for the dedicated Master Bot number, including Embedded Signup/Tech Provider eligibility, number verification/registration, Cloud API permissions, access-token lifecycle, app echo behavior, test-number path, and webhook setup.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
-- [ ] Define minimum dashboard viewer access and data-visibility policy before displaying private/account-specific data.
+- [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
 - [ ] Establish logging, error monitoring, health checks, alerts, backup/restore, secret rotation, and incident procedures.
 - [ ] Establish unit, integration, contract, end-to-end, and CI verification for the foundation.
 - [ ] Validate the Foundation Readiness Gate with repeatable evidence and obtain explicit OWNER acceptance before product feature implementation.
@@ -39,7 +40,8 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 **Status:** Deferred until the Foundation Readiness Gate passes. The open questions below are future product-discovery work, not blockers for foundation engineering.
 
 - [ ] Define the product goal, target USER, success criteria, scope, and exclusions.
-- [ ] Define USER account creation, verification, identity, recovery, and ownership.
+- [x] Initial USER enrollment is automatic on first valid non-OWNER interaction with the Master Bot; no separate website signup is needed. See PD-013.
+- [ ] Define post-enrollment account lifecycle, suspension/blocking, identity replacement, recovery, deletion, and ownership rules.
 - [ ] Define returning-user behavior and the remaining shared onboarding states.
 - [ ] Define the complete BOT Private flow and feature set.
 - [ ] Define the complete BOT Grup flow.
@@ -48,13 +50,16 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 ## WhatsApp integration and feasibility
 
-**Status:** The official Meta WhatsApp Business Platform Cloud API and two-number model are approved under ADR-013. Foundation-level connection setup and one-to-one test webhook validation are current work; BOT Grup feasibility and detailed group behavior remain deferred product work.
+**Status:** Official Meta Cloud API with the two-number model is approved (ADR-013). The OWNER has also approved Coexistence for using the Master Bot through WhatsApp Business mobile app (ADR-014), subject to Meta eligibility validation. Coexistence conflicts with Groups API eligibility for WhatsApp Business app phone numbers; BOT Grup remains deferred and requires a separately approved alternative if Groups API is needed.
 
-- [x] Use one dedicated Master Bot WhatsApp Business Number as the shared Cloud API sender and a separate OWNER personal WhatsApp identity to contact and operate it. See PD-011 / ADR-013.
+- [x] Use one dedicated Master Bot WhatsApp Business Number as the shared sender and a separate OWNER personal WhatsApp identity to contact and operate it. See PD-011 / ADR-013.
+- [x] Use Meta's official Business App + Cloud API Coexistence onboarding direction for the Master Bot number, subject to eligibility and limitations. See PD-015 / ADR-014.
+- [x] Use official Meta sender identity fields including BSUID where available; phone fields are optional aliases. See PD-014.
+- [x] Route recognized OWNER senders to the dedicated OWNER path and automatically enroll new non-OWNER senders as USERs. See PD-012 / PD-013.
 - [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
-- [ ] Define webhook verification, event handling, retries, and idempotency.
-- [ ] Define secure OWNER identity bootstrap, validated sender-to-account mapping, phone-number change, and recovery procedures.
-- [ ] Define how an inbound interaction is associated with the correct USER and virtual bot.
+- [x] Proposed webhook verification, retry, deduplication, and idempotency design is documented in ADR-017. Technical spike and evidence remain required; the synchronous metadata-only approach is not yet accepted as production-ready.
+- [ ] Define secure OWNER identity bootstrap, account recovery, identity replacement/phone alias updates, and removal/revocation procedures.
+- [ ] Complete the technical mapping of a validated Meta sender identity to its OWNER/USER account, virtual bot configuration, ownership scope, and tenant-isolation rules.
 - [ ] Validate the approved shared Master Bot sender behavior and separate OWNER identity against Meta's documented Cloud API capabilities.
 - [ ] Define how proactive notifications and reminders respect WhatsApp template and opt-in requirements.
 
@@ -69,7 +74,8 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 ## Platform operations and commercial model
 
-- [ ] Define USER and OWNER dashboard/operational views and controls, subject to the approved dashboard launch scope.
+- [x] No dashboard or website operations are in scope; the public website is informational only. See ADR-015.
+- [ ] Define the exact OWNER WhatsApp commands/menu and product-operational permissions; the detailed OWNER path is not yet specified.
 - [ ] Define monitoring, diagnostics, alerts, and failure handling.
 - [ ] Define usage measurement, limits, plans, pricing, payments, and billing if in scope.
 - [ ] Define service safeguards and account enforcement.
@@ -78,12 +84,12 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 **Current focus:** foundation requirements, integration boundaries, infrastructure security, and automated verification. Product feature acceptance criteria and MVP scope are handled after the foundation gate.
 
-- [ ] Define functional and non-functional requirements.
+- [ ] Define atomic, testable foundation functional and non-functional requirements with acceptance criteria.
 - [ ] Validate package and framework compatibility for the approved stack.
-- [ ] Design integration boundaries, routing, bot runtime, and data model.
+- [ ] Complete integration boundaries, OWNER/USER routing, bounded AI reasoning/tool registry, and minimum data model.
 - [x] No separate third-party secrets manager for the initial release; use Hostless environment variables / built-in Secrets for deployed workloads. See ADR-009 and ADR-011.
 - [ ] Define secret rotation, least-privilege access, observability, backups, and recovery.
-- [ ] Define test strategy, acceptance criteria, and release process.
+- [ ] Define test strategy, acceptance criteria, CI/CD responsibility, release process, and recovery runbooks.
 - [ ] After the foundation gate, approve product MVP scope and explicit exclusions before feature implementation.
 
 ## Priority order
