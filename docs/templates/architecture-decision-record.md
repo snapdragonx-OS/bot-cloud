@@ -1,7 +1,8 @@
 # ADR-### — [Architecture Decision Title]
 
 **Status:** DRAFT  
-**Date:** YYYY-MM-DD  
+**Date:** YYYY-MM-DD
+**Version:** 0.1  
 **Decision owner:** OWNER  
 **Related requirements:** FR-###, NFR-###, INT-###  
 **Related product decisions:** PD-###
