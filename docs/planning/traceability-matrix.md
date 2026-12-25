@@ -40,6 +40,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 | ADR-016 | AI reasoning and tool execution only | Approved | Structured reasoning/tool-selection contract, backend authorization, and provider substitution tests. |
 | ADR-017 | Meta webhook processing and idempotency | Superseded by ADR-018 | Historical record only; retain applicable metadata-only/idempotency principles in Baileys event processing. |
 | ADR-018 | Baileys linked-device transport and version baseline | Approved — policy/compliance and technical validation required | Resolve WhatsApp Business App policy gate; verify exact v7.2.4 installation, QR/pairing, encrypted auth state, reconnect, JID/LID mapping, idempotency, group behavior, and runtime compatibility. |
+| ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Exact workspace layout and task orchestration remain open. |
 
 ## Requirement-to-test traceability
 
