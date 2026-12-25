@@ -13,7 +13,7 @@ The platform separates each user's bot configuration and runtime context while u
 ## Product principles
 
 - WhatsApp is the target messaging platform.
-- The platform has two product roles: `OWNER` and `USER`. There is no Admin role in the product model.
+- The platform has two product roles: OWNER and USER. There is no Admin role in the product model.
 - Users configure virtual bot experiences; they do not receive a separate WhatsApp sender number or identity.
 - The platform owner's WhatsApp sender identity remains normal and unchanged.
 - User-specific bot configuration and runtime context must remain isolated.
@@ -28,8 +28,8 @@ When a person sends any first message to the platform's master WhatsApp number, 
 
 The available choices are:
 
-- `BOT Private`
-- `BOT Grup`
+- BOT Private
+- BOT Grup
 
 Only this entry point and these two choices are currently defined. The subsequent steps for both paths are **not yet specified**.
 
@@ -41,20 +41,27 @@ WhatsApp API capabilities and eligibility—especially group messaging—must be
 
 ## Documentation map
 
-- [Product Overview](product/overview.md)
-- [Product Decisions](product/decisions.md)
-- [Onboarding](product/onboarding.md)
-- [Architecture Overview](architecture/overview.md)
-- [Open Questions](planning/open-questions.md)
-- [Decision Log](planning/decision-log.md)
+Start with the [Documentation Index](docs/README.md).
+
+- [Documentation Guide](docs/DOCUMENTATION_GUIDE.md)
+- [Discovery Roadmap](docs/planning/discovery-roadmap.md)
+- [Question Bank](docs/planning/question-bank.md)
+- [Product Overview](docs/product/overview.md)
+- [Product Decisions](docs/product/decisions.md)
+- [Product Glossary](docs/product/glossary.md)
+- [Onboarding](docs/product/onboarding.md)
+- [Architecture Overview](docs/architecture/overview.md)
+- [Open Questions](docs/planning/open-questions.md)
+- [Decision Log](docs/planning/decision-log.md)
 
 ## How decisions are managed
 
 1. Record a proposed behavior as a proposal or open question.
 2. Discuss and validate it with the project owner.
-3. Mark it **Approved** only after explicit owner approval.
-4. Update the relevant specification and decision log together.
-5. Do not silently change approved product behavior.
+3. Mark it APPROVED only after explicit owner approval.
+4. Update the relevant specification and Product Decisions register together.
+5. Record the rationale in the chronological Decision Log using the same PD identifier.
+6. Do not silently change approved product behavior.
 
 ## Scope discipline
 
