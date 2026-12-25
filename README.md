@@ -12,6 +12,7 @@ The Master Bot number is intended to remain usable through the WhatsApp Business
 
 **Stage:** Product discovery and foundation documentation  
 **Implementation status:** Not started  
+**Current commercial scope:** No automated paid plans, payment, billing, or monetization features. The OWNER handles commercial arrangements manually/off-platform; this does not establish a free tier (PD-018).  
 **Documentation language:** English
 
 ## Product principles
@@ -27,6 +28,7 @@ The Master Bot number is intended to remain usable through the WhatsApp Business
 - The public website is a normal informational/product website. It has no backend, dashboard, login, database, or private account functions.
 - Do not store inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database. Handle message content transiently only when needed; retain only justified platform and operational metadata.
 - Product features must be approved before implementation. Foundation engineering comes first.
+- Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope. The OWNER may handle commercial arrangements and payment manually/off-platform, including face-to-face; this does not mean Bot Cloud is free.
 
 ## Current USER onboarding entry point
 
