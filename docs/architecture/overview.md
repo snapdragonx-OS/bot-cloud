@@ -10,11 +10,16 @@
 
 Support multiple user-owned virtual bot configurations through one platform-owned WhatsApp sender connection while preserving isolation between users.
 
-## 2. Approved architectural style
+## 2. Approved backend foundation
 
-The OWNER has approved a **Modular Monolith** for the initial backend through [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md). Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules.
+The OWNER has approved:
+- **NestJS 12.x** as the backend framework.
+- **Modular Monolith** as the initial backend architecture style.
+- **Node.js 26 LTS** as the runtime line for development, CI, and production.
 
-Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
+See [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md) and [ADR-003](decisions/ADR-003-nodejs-26-lts.md).
+
+Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
 ## 3. Conceptual responsibilities
 
@@ -34,7 +39,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-**Approved backend foundation:** NestJS 12.x + Modular Monolith (ADR-002). The frontend framework, database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework, database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -66,4 +71,4 @@ Meta currently documents the Groups API, but access requires Official Business A
 
 ## 8. Architecture decision status
 
-This document records the approved high-level backend style, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
+This document records the approved high-level backend/runtime foundation, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
