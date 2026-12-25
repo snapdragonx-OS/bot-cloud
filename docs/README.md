@@ -18,6 +18,7 @@ This directory contains the maintained product, planning, requirements, architec
 12. [Decision Log](planning/decision-log.md) — chronological decision history.
 13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
 14. [Architecture Overview](architecture/overview.md) — current architectural framing.
+15. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
 
 ## Templates
 
