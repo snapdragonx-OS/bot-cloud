@@ -58,7 +58,7 @@ The initial choices are presented as clickable options:
 1. **BOT Private**
 2. **BOT Grup**
 
-These are the current product option labels. The subsequent flow after either choice has not yet been designed. BOT Grup is also subject to the Coexistence/Groups API feasibility conflict recorded in ADR-014.
+These are the current product option labels. The subsequent flow after either choice has not yet been designed. BOT Grup remains subject to group receive/send and required event validation against the selected Baileys release, as recorded in ADR-018.
 
 ## 5. Guided interaction behavior
 
