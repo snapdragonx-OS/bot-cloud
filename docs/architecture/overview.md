@@ -17,8 +17,10 @@ The OWNER has approved:
 - **NestJS 12.x** as the backend framework.
 - **Modular Monolith** as the initial backend architecture style.
 - **Node.js 26 LTS** as the runtime line for development, CI, and production.
+- **Neon** as the managed PostgreSQL provider.
+- **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`)** as the approved database access and migration stack.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), and [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), and [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), and [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
