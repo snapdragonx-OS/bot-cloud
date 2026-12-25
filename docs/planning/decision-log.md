@@ -46,6 +46,12 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Status:** Approved as a data-minimization principle
 - **Approver:** OWNER
 
+### PD-009 — BOT Private is for personal use
+- **Decision:** BOT Private is intended for personal use by the USER who configures it. The future feature set and detailed interaction flow will be designed separately.
+- **Status:** Approved as initial product definition
+- **Approver:** OWNER
+- **Scope note:** This decision does not yet define how the USER accesses the bot, how messages are routed, or which features are included.
+
 ## How to add an entry
 
 For each new decision, record:
