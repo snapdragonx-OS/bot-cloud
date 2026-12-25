@@ -28,6 +28,7 @@ This document lists product decisions that have been explicitly established so f
 | PD-015 | The Master Bot number should remain usable in the WhatsApp Business mobile app alongside Cloud API through Meta's official Coexistence onboarding, subject to Meta eligibility and capability limitations. | Approved direction; feasibility validation required |
 | PD-016 | AI is used only to reason about current user input and select/operate authorized platform tools. It is not a free-form chatbot and has no persistent conversation memory. | Approved |
 | PD-017 | The website is a normal public informational/product website. It is not a dashboard and does not require its own backend, database, authentication, or user-account functions. | Approved |
+| PD-018 | Paid plans, subscriptions, payment gateway, automated billing, quotas/usage charging, and in-platform monetization are excluded from the current implementation scope. The OWNER will handle any commercial discussion, agreements, and payment manually/off-platform, including face-to-face with users. This does not establish that Bot Cloud is free or set any pricing/free tier. | Approved — current scope boundary |
 
 ## Constraints and interpretation
 
@@ -41,6 +42,7 @@ This document lists product decisions that have been explicitly established so f
 - The Master Bot mobile-app direction uses Meta's official Business App + Cloud API Coexistence flow, not QR pairing. Coexistence has API capability limitations; BOT Grup feasibility on this number remains blocked pending Meta rules and later OWNER decisions.
 - AI only receives the current input and minimum relevant context required for reasoning/tool selection. Tool execution remains inside the permission-checked Bot Cloud backend.
 - The public website contains only approved public information and links visitors to the Master Bot; it does not expose private data or operate Bot Cloud.
+- Current implementation does not include paid plans, subscription management, payment gateway, automated billing, usage charging, or monetization workflows. The OWNER may handle customer/commercial arrangements and payment manually outside Bot Cloud, including face-to-face. This is not a decision that Bot Cloud is free; pricing and commercial terms remain undecided.
 - Data required for routing, account ownership, configuration, and operational reliability must be evaluated separately from conversation-history retention.
 - Message content may be processed transiently for the current operation, but this does not permit durable message-body storage or persistent conversation memory. See PD-008, PD-010, and ADR-012.
 
@@ -59,6 +61,7 @@ This document lists product decisions that have been explicitly established so f
 - AI provider model, API surface, region, SDK, cost, limits, and exact tool capability requirements.
 - Website page list, design, copy, supported languages, domain, SEO, legal content, and contact details.
 - CI/CD and database recovery policy; see the Pre-Implementation Blocker Register for recommendations awaiting OWNER approval.
+- Any future automated commercial/payment functionality, which remains outside the current implementation scope unless separately approved.
 
 ## Change control
 
