@@ -53,11 +53,11 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Scope note:** This decision does not yet define how the USER accesses the bot, how messages are routed, or which features are included.
 
 ### PD-010 — Bot Cloud is not an AI chatbot; no internal conversation archive
-- **Decision:** Bot Cloud is not an AI chatbot product. Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, full chat transcripts, or persistent conversational memory in the internal database. Use WhatsApp as the user's messaging surface and handle message content transiently only when required; keep only justified platform and operational metadata.
+- **Decision:** Bot Cloud is not an AI chatbot product. Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, full chat transcripts, or persistent conversational memory in the internal database. Use WhatsApp as the user's messaging surface and handle message content transiently only when required; keep only justified platform and operational metadata.
 - **Status:** Approved
 - **Approver:** OWNER
 - **Context:** The OWNER clarified that message input/output already belongs to the WhatsApp messaging mechanism and does not need to be copied into Bot Cloud's database.
-- **Technical consequence:** The webhook-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
+- **Technical consequence:** The socket-event-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
 
 ### PD-011 — Separate Master Bot sender and OWNER WhatsApp identity
 - **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot. The current transport connection is defined by PD-020 / ADR-018.
