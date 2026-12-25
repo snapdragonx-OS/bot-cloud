@@ -1,6 +1,6 @@
 # Decision and Requirement Traceability Matrix
 
-**Status:** Updated for approved product decisions PD-001 through PD-018  
+**Status:** Updated for approved product decisions PD-001 through PD-019  
 **Last updated:** 2026-12-25
 
 This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
@@ -27,6 +27,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 | PD-016 | AI only reasons about current input and selects/operates authorized tools. | Product Decisions | Product Overview, ADR-016, ADR-010 | Test structured tool selection, schema validation, authorization, idempotency, and no persistent prompt/response storage. |
 | PD-017 | Public informational website only; no website backend or dashboard. | Product Decisions | Product Overview, ADR-015 | Test Next.js static export and Hostless static deployment; approve website content before public release. |
 | PD-018 | Automated paid plans, subscriptions, payments, billing, usage charging, and in-platform monetization are excluded from the current scope; OWNER handles commercial arrangements manually/off-platform. | Product Decisions | Product Overview, Pre-Implementation Blocker Register | Verify no payment/billing/monetization modules or requirements are introduced without a separate OWNER-approved scope change. Manual arrangements do not imply a free product or free tier. |
+| PD-019 | A sender without a saved locale selects ID/EN before role-specific onboarding; save and reuse the preference. | Product Decisions | Onboarding Specification (FLOW-001), Product Overview | Test the bilingual selector for new OWNER/USER identities, saved-locale reuse, role-specific routing after selection, and localized onboarding controls. Finalize EN copy and locale-change behavior separately. |
 
 ## Architecture decision and technical validation coverage
 
