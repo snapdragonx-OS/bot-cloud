@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Decision owner:** OWNER  
 **Last updated:** 2026-12-25  
-**Related decisions:** ADR-001 through ADR-018; ADR-014 and ADR-018 are superseded historical records  
+**Related decisions:** ADR-001 through ADR-018; ADR-014 and ADR-017 are superseded historical records  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
 ## 1. Purpose and sequencing rule
@@ -30,7 +30,7 @@ This plan does not authorize product feature implementation. It defines the work
 - Shared TypeScript contracts, configuration, and validation conventions.
 - Neon development/test environment separation and controlled schema migrations.
 - Core platform concepts required for safe operation: Baileys JID/LID sender identity, OWNER-specific routing, automatic USER enrollment on first valid interaction, ownership boundaries, tenant isolation, and bot-routing interfaces.
-- Official Baileys WhatsApp Business Platform Baileys integration using the approved two-number model and official WhatsApp Business App + Baileys linked-device onboarding for the Master Bot, subject to eligibility. The OWNER personal WhatsApp identity is separate. Include a linked-device pairing and socket-event smoke test and validate app-originated event classification, JID/LID identity, and group capability limitations.
+- Baileys linked-device transport using the approved two-number model. The Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone, and the Bot Cloud runtime connects as a companion device. Baileys is unofficial; complete the policy/compliance gate and any required written authorization before production. Include QR/pairing, encrypted auth-state, socket-event, reconnect, JID/LID identity, and group-capability tests.
 - Alibaba AI provider adapter boundary and a provider contract test; provider-specific code stays isolated and configurable.
 - Hostless deployment layout, environment configuration, and Docker/container build at deployment runtime only.
 - Logging, health checks, test automation, security controls, and operational documentation.
