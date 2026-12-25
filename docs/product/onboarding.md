@@ -11,15 +11,15 @@
 
 Any person who sends a valid first message to the platform's Master Bot WhatsApp number enters the platform through WhatsApp.
 
-The sender is identified using official Meta webhook identity fields. Use the Meta-provided Business-Scoped User ID (BSUID) when present; phone-number fields are optional aliases and may be absent.
+The sender is identified from the WhatsApp identity emitted by Baileys, including JID and LID forms where available. Preserve the exact provider identifier and its type/scope. A phone number is an optional alias and may be unavailable.
 
 ## 2. Identity resolution and language selection
 
 On an inbound interaction:
 
-1. Validate the Meta webhook and resolve the official sender identity.
+1. Receive a live Baileys socket event and resolve the provider sender identity.
 2. Determine whether the identity belongs to the OWNER or a USER.
-3. If the identity is unknown and is not the OWNER, automatically provision the minimum USER account and link the Meta-provided identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
+3. If the identity is unknown and is not the OWNER, automatically provision the minimum USER account and link the validated Baileys identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
 4. Check whether the sender has a saved locale preference.
 5. If no locale is saved, show the language selector before displaying the OWNER path or USER onboarding:
    - **Bahasa Indonesia (ID)**
@@ -73,7 +73,7 @@ AI may reason about the current input and select/operate authorized platform too
 ## 7. Flow status
 
 Approved:
-- Official Meta sender identity is the basis for identity resolution.
+- Baileys JID/LID identity forms are the basis for provider identity resolution.
 - OWNER receives a dedicated interaction path.
 - A non-OWNER becomes a USER through ordinary first interaction with the Master Bot.
 - A sender without a saved locale must select ID or EN before entering the role-specific interaction path.
@@ -93,7 +93,7 @@ Still unspecified:
 
 ## 8. Technical validation note
 
-Use the official Meta WhatsApp Business Platform Cloud API and documented Coexistence onboarding. Do not use unofficial WhatsApp Web pairing. Verify the selected Meta webhook version's identity fields, webhook signatures, retry behavior, and sender mapping before production.
+Use the Baileys linked-device transport defined in ADR-018. Validate QR/pairing, encrypted auth-state persistence, reconnect/recovery, socket-event deduplication, JID/LID sender mapping, and Node.js 26/Hostless compatibility. Baileys is unofficial; complete the policy/compliance gate and obtain any required written authorization before production.
 
 ## 9. Approval and implementation
 
