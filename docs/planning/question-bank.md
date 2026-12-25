@@ -89,16 +89,16 @@ The first-contact response and the two initial choices are already approved. Cla
 5. Are there usage limits or quotas?
 6. What is measured: messages, execution time, model usage, integrations, or another unit?
 7. What happens when a limit is reached?
-8. Can a bot process several conversations concurrently?
+8. Can the platform process several inbound events or task executions concurrently?
 9. How are duplicate events or retries handled from the user's perspective?
 
 ## H. Data and privacy
 
 1. Which data must persist for account ownership, bot configuration, routing, and operations?
 2. Which message content must exist only temporarily during processing?
-3. Is any conversation history feature actually required?
-4. What is the minimum context a bot needs to answer consistently?
-5. Who may access message content, configuration, and operational logs?
+3. Is any internal conversation-history feature required? **Resolved: No. Bot Cloud does not persist WhatsApp message bodies or transcripts; see PD-008, PD-010, and ADR-012.**
+4. What transient input/context does each approved capability need for one execution?
+5. Who may access configuration and operational metadata? Message content is not retained internally.
 6. What retention periods apply to each data category?
 7. What must be deleted when a USER or bot is deleted?
 8. Does the USER need data export or deletion controls?
@@ -120,7 +120,7 @@ The first-contact response and the two initial choices are already approved. Cla
 1. Is a web dashboard required for the first release?
 2. What must a USER be able to view and manage outside WhatsApp?
 3. What operational information does OWNER need?
-4. Should the platform retain message content in the dashboard, or only status and diagnostics?
+4. Should the dashboard retain message content, or show only status and diagnostics? **Resolved: Message content is not retained or displayed; only approved status/diagnostic metadata may be shown, subject to access rules.**
 5. Which errors should be visible to a USER?
 6. What controls are needed for service health, provider status, and bot execution?
 7. What actions require explicit confirmation?
