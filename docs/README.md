@@ -31,7 +31,8 @@ This directory contains the maintained product, planning, requirements, architec
 25. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved application hosting platform and deployment-only Docker boundary.
 26. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — approved initial AI provider and mandatory vendor abstraction.
 27. [ADR-011 — WhatsApp Operations and Dashboard-Only Web](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — approved WhatsApp-only operations and dashboard-only initial web scope.
-28. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+28. [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](architecture/decisions/ADR-012-whatsapp-owned-message-content.md) — approved prohibition on internal message-body and conversation-transcript persistence.
+29. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
