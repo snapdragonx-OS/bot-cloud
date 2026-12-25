@@ -55,6 +55,12 @@ The NestJS backend remains part of the Bot Cloud platform for WhatsApp webhooks,
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
 - BOT Grup remains subject to provider capability and eligibility. The Coexistence mode currently conflicts with the documented Groups API eligibility rules for WhatsApp Business app phone numbers.
 
-## 8. Status and unresolved areas
+## 8. Current commercial scope
 
-The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, and public static website scope are recorded. Meta Coexistence eligibility and onboarding, OWNER bootstrap/recovery, webhook retry design, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
+Paid plans, subscription management, payment gateways, automated billing, quota/usage charging, and in-platform monetization are excluded from the current implementation scope. The OWNER may handle commercial discussions, agreements, and payment manually outside Bot Cloud, including face-to-face with users. Bot Cloud will not implement a self-service commercial or payment workflow at this stage.
+
+This is not a decision that Bot Cloud is free, nor does it establish a free tier, price, or commercial terms. Those matters remain undecided and may be revisited through a separate OWNER-approved scope change.
+
+## 9. Status and unresolved areas
+
+The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Meta Coexistence eligibility and onboarding, OWNER bootstrap/recovery, webhook retry design, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
