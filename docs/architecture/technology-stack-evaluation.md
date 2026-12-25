@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.6  
+**Version:** 0.7  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), and database hosting provider (ADR-005) are approved. The exact PostgreSQL major-version policy and other remaining selections are still open. The ORM selection is approved by ADR-006. PostgreSQL 18.7 is the observed version in the existing Neon production branch.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), and database hosting provider (ADR-005) are approved. The PostgreSQL major-version baseline is approved by ADR-007. The ORM selection is approved by ADR-006. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -47,7 +47,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
 | Web application | Next.js 16 App Router + React 19.x | Approved frontend framework and UI foundation. Dashboard features and first-release scope remain subject to product requirements. | APPROVED — ADR-004 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
-| Database engine/version | PostgreSQL 18.x is the leading baseline candidate; existing Neon production branch reports 18.7 | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Verify extension and ORM/driver requirements before locking the standard major version. | Observed 18.7; standard version decision OPEN |
+| Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
 | ORM / migrations | Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) | TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and official Neon guidance for long-running Node.js servers. | APPROVED — ADR-006 |
 | Alternative ORM | Prisma ORM 8.x | Contract-driven typed data access and migration workflow; technically valid but not selected for the initial baseline. A new adoption requires a separate evaluation and OWNER approval. | NOT SELECTED |
 | Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
@@ -96,11 +96,11 @@ The WhatsApp webhook, bot runtime, and background workers must not depend on the
 
 **Approved provider:** The OWNER has selected **Neon** as Bot Cloud's managed PostgreSQL provider. See [ADR-005](decisions/ADR-005-neon-postgresql-provider.md). Neon is the hosting/service platform; PostgreSQL remains the database engine.
 
-The OWNER ran a read-only version query against the existing Neon `bot-cloud` project, `production` branch, and `neondb` database on 2026-12-25. The returned version is **PostgreSQL 18.7**. This makes PostgreSQL 18.x the leading baseline candidate for Bot Cloud because it is already the version running in the existing environment; it is not yet a platform-wide version approval.
+The OWNER ran a read-only version query against the existing Neon `bot-cloud` project, `production` branch, and `neondb` database on 2026-12-25. The returned version is **PostgreSQL 18.7**. The OWNER approved PostgreSQL **18.x** as the standard Bot Cloud major-version line through [ADR-007](decisions/ADR-007-postgresql-18-baseline.md). Version 18.7 is an observed minor release, not a permanent patch pin.
 
 A separate read-only query of `pg_extension` returned only **`plpgsql` 1.0** as currently installed. This is an installed-extension inventory, not the complete list of extensions supported by Neon. Do not install optional extensions until a concrete feature, query, or integration requires them.
 
-Neon currently supports PostgreSQL 14 through 19. PostgreSQL 18 is the default for new Neon projects. PostgreSQL 19 is available too, but Neon documents that the Data API and data anonymization are not yet supported on PostgreSQL 19 and that some extensions are still unavailable. Confirm required extensions and ORM/driver compatibility before locking the standard PostgreSQL major version.
+Neon currently supports PostgreSQL 14 through 19, and PostgreSQL 18 is the default for new Neon projects. PostgreSQL 19 is available too, but Neon documents that the Data API and data anonymization are not yet supported on PostgreSQL 19 and that some extensions are still unavailable. Bot Cloud will standardize on PostgreSQL 18.x; any future major-version move requires a separate compatibility evaluation and explicit OWNER approval.
 
 Use Neon's pooled connection string for normal API and worker application traffic by default. Use the direct connection string for schema migrations and operations requiring a stable PostgreSQL session. Neon pooling uses PgBouncer transaction mode, so session-dependent features such as session-level advisory locks, LISTEN / NOTIFY, and temporary tables must not be assumed to work through the pooled URL.
 
@@ -275,7 +275,8 @@ Approve the remaining foundation decisions one at a time:
 3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
 4. **Approved:** Frontend framework: Next.js 16 App Router + React 19.x (ADR-004).
 5. **Approved:** Database hosting provider: Neon (ADR-005).
-6. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) (ADR-006). Confirm PostgreSQL 18.x as the standard baseline separately.
+6. **Approved:** Database engine baseline: PostgreSQL 18.x (ADR-007).
+7. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) (ADR-006).
 7. Queue and background jobs: BullMQ + Redis/Valkey.
 8. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
 9. WhatsApp integration: official Cloud API adapter.
@@ -296,7 +297,9 @@ All references below were checked on 2026-12-25.
 - Next.js App Router: https://nextjs.org/docs/app
 - Next.js v16 upgrade guide: https://nextjs.org/docs/app/guides/upgrading/version-16
 - Next.js React version support: https://nextjs.org/docs/messages/react-version
-- Neon PostgreSQL version support: https://neon.com/docs/postgresql/postgres-version-support
+- Neon PostgreSQL version support and minor-update policy: https://neon.com/docs/postgresql/postgres-version-support
+- PostgreSQL versioning policy: https://www.postgresql.org/support/versioning/
+- PostgreSQL 18 release notes: https://www.postgresql.org/docs/18/release.html
 - Neon PostgreSQL compatibility: https://neon.com/docs/reference/compatibility
 - Neon supported PostgreSQL extensions: https://neon.com/docs/extensions/pg-extensions
 - Neon connection methods: https://neon.com/docs/connect/choose-connection
