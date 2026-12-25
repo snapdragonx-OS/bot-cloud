@@ -38,7 +38,7 @@ The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job d
 Before the Foundation Readiness Gate:
 
 1. Review database schemas and migrations to ensure no message-body or conversation-transcript storage is introduced.
-2. Verify persisted BullMQ job data contains no full inbound/outbound message body or complete webhook payload.
+2. Verify persisted BullMQ job data contains no full inbound/outbound message body or complete provider event object.
 3. Verify application logs, traces, metrics, and error reports do not record message content or complete provider event payloads.
 4. Demonstrate a repeatable Baileys linked-device test flow that processes a live socket event and delivers the required outbound response without creating a durable internal copy of the message content.
 5. Document the transient processing/handoff design, retry behavior, failure modes, and any data that is retained as operational metadata.
