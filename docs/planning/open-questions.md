@@ -11,7 +11,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 - [ ] Review the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md).
 - [x] Primary language decision: TypeScript-first, with JavaScript supported. See ADR-001.
-- [ ] Select and approve the server runtime and LTS release (Node.js 26 Active LTS is the current leading candidate).
+- [x] Runtime decision: Node.js 26 LTS for development, CI, and production. See ADR-003.
 - [x] Backend framework and architecture style: NestJS 12.x + Modular Monolith. See ADR-002.
 - [ ] Decide whether Next.js is the dashboard framework and whether the dashboard is in the initial product scope.
 - [ ] Decide PostgreSQL major version and ORM.
