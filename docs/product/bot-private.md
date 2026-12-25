@@ -35,8 +35,8 @@ The following details remain open and must not be assumed:
 - Whether one USER can create multiple BOT Private instances.
 - Feature configuration, activation, pause, and removal behavior.
 - Commands, triggers, menus, and response behavior.
-- Personal context and memory behavior.
-- Data storage, retention, privacy, and deletion rules.
+- Any non-conversation state that a separately approved capability may require.
+- Minimum operational metadata and transient message handling; do not persist chat transcripts or conversational memory.
 - Limits, pricing, quotas, and availability.
 - Error, retry, and recovery behavior.
 
