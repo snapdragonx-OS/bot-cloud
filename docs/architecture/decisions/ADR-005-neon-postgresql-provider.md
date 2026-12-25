@@ -14,6 +14,8 @@ The OWNER has stated that Bot Cloud uses Neon. Neon is a managed PostgreSQL plat
 
 On 2026-12-25, the OWNER ran a read-only version query against the existing Neon project `bot-cloud`, branch `production`, database `neondb`. The returned server version was **PostgreSQL 18.7** (`server_version` value: `18.7 (70668ff2)`). This is recorded as the currently observed environment, not as a version mandate for all Bot Cloud environments.
 
+The OWNER also queried `pg_extension` on the same database. The only installed extension returned was **`plpgsql` 1.0**. This is the current installed-extension inventory only; it does not represent the full set of extensions Neon makes available for PostgreSQL 18.
+
 ## Decision
 
 1. **Database hosting provider:** Use **Neon** as the managed PostgreSQL provider for Bot Cloud's hosted database environment.
@@ -46,7 +48,7 @@ On 2026-12-25, the OWNER ran a read-only version query against the existing Neon
 
 Before implementation:
 1. Confirm the Neon project region, plan, compute configuration, branch strategy, and whether PostgreSQL 18.x should become the standard major line; the existing production branch has been observed on PostgreSQL 18.7.
-2. Verify required PostgreSQL extensions are available on the chosen Neon major version.
+2. Compare the application's approved requirements with Neon’s PostgreSQL 18 extension catalogue. The current `neondb` installed-extension query returned only `plpgsql` 1.0; install optional extensions only when a defined feature or integration requires them.
 3. Test connection establishment, TLS, pooled runtime connections, and direct migration connections from the approved Node.js 26 environment.
 4. Test the selected ORM/driver against both connection modes and the selected PostgreSQL version.
 5. Verify migration, transaction, retry, and application-shutdown behavior.
@@ -57,6 +59,7 @@ Before implementation:
 
 - Neon PostgreSQL version support: https://neon.com/docs/postgresql/postgres-version-support
 - Neon PostgreSQL compatibility: https://neon.com/docs/reference/compatibility
+- Neon supported PostgreSQL extensions: https://neon.com/docs/extensions/pg-extensions
 - Choosing a Neon connection method: https://neon.com/docs/connect/choose-connection
 - Neon connection pooling: https://neon.com/docs/connect/connection-pooling
 - Neon serverless driver: https://neon.com/docs/serverless/serverless-driver
@@ -66,5 +69,5 @@ Before implementation:
 ## Approval
 
 - **OWNER approval:** Neon selected by the OWNER in project discussion on 2026-12-25.
-- **Environment evidence:** Existing Neon `bot-cloud` / `production` / `neondb` returned PostgreSQL 18.7 on 2026-12-25. This evidence does not independently approve a platform-wide PostgreSQL major-version policy.
+- **Environment evidence:** Existing Neon `bot-cloud` / `production` / `neondb` returned PostgreSQL 18.7 and listed only `plpgsql` 1.0 among installed extensions on 2026-12-25. These observations do not independently approve a platform-wide PostgreSQL major-version policy or establish the full Neon extension catalogue.
 - **Implementation status:** NOT STARTED.
