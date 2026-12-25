@@ -11,7 +11,7 @@ No BR items have been approved yet.
 
 ## Functional requirements
 
-No FR items have been approved yet. The initial onboarding decisions are recorded as approved product decisions and in the onboarding specification; they will be converted into atomic, testable FR records during requirements consolidation.
+No FR items have been approved as atomic, testable requirements yet. Approved product decisions PD-006, PD-007, and PD-012 through PD-017 (including automatic USER enrollment, OWNER routing, official Meta identity, Coexistence, tool-oriented AI, and the static website) must be converted into testable foundation/product requirements during requirements consolidation.
 
 ## Non-functional requirements
 
@@ -19,7 +19,7 @@ No NFR items have been approved yet.
 
 ## Data requirements
 
-No DATA items have been approved yet. The data-minimization principle is recorded as PD-008; detailed storage and retention rules remain open.
+No DATA items have been approved yet. The no-message-body/transcript-persistence boundary is approved in PD-008, PD-010, and ADR-012; the field-level metadata inventory, access boundaries, and retention/deletion rules remain open.
 
 ## Security requirements
 
@@ -27,7 +27,7 @@ No SEC items have been approved yet.
 
 ## Integration requirements
 
-No INT items have been approved yet. The selected WhatsApp API product and its verified constraints remain open.
+No INT items have been approved yet. Meta WhatsApp Business Platform Cloud API and the Coexistence direction are selected (ADR-013 / ADR-014), but account eligibility, onboarding, permissions, webhook behavior, rate limits, and test evidence remain to be validated.
 
 ## Requirement record format
 
