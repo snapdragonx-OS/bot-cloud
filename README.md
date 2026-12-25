@@ -80,8 +80,8 @@ bot-cloud/
 ├── .gitignore
 ├── .editorconfig
 ├── .npmrc
-├── package.json
-├── pnpm-workspace.yaml
+├── package.json                        # Root npm Workspaces definition and scripts
+├── package-lock.json                    # Single authoritative workspace lockfile
 ├── tsconfig.base.json
 ├── CHANGELOG.md
 └── README.md
@@ -89,6 +89,7 @@ bot-cloud/
 
 ### Structure guidelines
 
+- Use **npm Workspaces** with one root `package-lock.json` and npm scripts for initial task orchestration. Do not add pnpm, Turborepo, or another dedicated task orchestrator to the initial baseline; see ADR-019 and ADR-020.
 - Keep the backend as a **modular monolith**. Modules have clear responsibilities without being split into independently deployed microservices by default.
 - Keep the public website informational and static. It does not provide an operational dashboard, login, or application backend.
 - Keep WhatsApp and AI integrations behind provider adapters. The directory structure must not be treated as approval of an unconfirmed transport/provider choice.
@@ -170,6 +171,8 @@ Start with the [Documentation Index](docs/README.md).
 - [ADR-016 — AI Reasoning and Tool Execution Only](docs/architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md)
 - [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency (Superseded)](docs/architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md)
 - [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved transport and exact initial version baseline; production gates remain.
+- [ADR-019 — npm Workspaces Package Manager](docs/architecture/decisions/ADR-019-npm-workspaces.md) — approved package-manager/workspace baseline.
+- [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
 
 ## How decisions are managed
 
