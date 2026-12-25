@@ -128,14 +128,14 @@ A technical smoke test or mock used to validate an integration is not considered
 ### F7. AI provider foundation
 
 - Define the minimum provider-neutral contract for current-input reasoning and structured tool-selection/execution results. Streaming is not a foundation requirement unless later justified.
-- Implement the Alibaba adapter behind the internal provider interface.
+- Implement and test the live Alibaba adapter behind the internal provider interface for the selected minimum reasoning/tool-selection capability.
 - Keep provider ID, model ID, endpoint, region, generation settings, and credentials external to business logic.
 - Choose and validate the exact Alibaba API surface, model, region, and SDK for the initial integration test.
 - Add a mock provider and contract tests to demonstrate that domain logic does not depend on Alibaba.
 - Test only current-input reasoning and structured tool-selection capabilities. Do not implement a chatbot conversation loop, persistent memory, or product-specific tools/features.
 - Do not add a second provider or LangGraph unless a concrete foundation requirement justifies it.
 
-**Evidence:** The Alibaba adapter (or a provider-neutral contract plus mock if a live adapter is explicitly deferred) supports the approved reasoning/tool-selection contract and can be replaced by a mock without changes to authorization or domain rules.
+**Evidence:** The live Alibaba adapter passes contract tests for the approved reasoning/tool-selection capability and can be replaced by a mock without changes to authorization or domain rules.
 
 ### F8. Hostless deployment foundation
 
@@ -185,7 +185,7 @@ Product feature development may begin only after all mandatory criteria below ar
 - [ ] A reliable transient webhook-to-runtime handoff and retry path is demonstrated without persisting message bodies in PostgreSQL/BullMQ or observability systems.
 - [ ] The dedicated Master Bot number successfully completes Meta's official Coexistence onboarding; Cloud API and WhatsApp Business mobile app coexist as documented; webhook verification, BSUID-based normalization, app-echo distinction, duplicate-event handling, controlled outbound delivery, and delivery-status processing pass tests without persisting message bodies or complete webhook payloads.
 - [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account and receives the dedicated OWNER route; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; unauthorized senders cannot obtain OWNER privileges; tenant isolation is tested.
-- [ ] AI reasoning/tool-selection adapter meets the approved bounded scope, uses external configuration, validates structured output, and can be substituted with a mock provider without changing authorization or domain rules.
+- [ ] The selected live Alibaba model/API supports the approved reasoning/tool-selection capability; its adapter uses external configuration, validates structured output, and passes provider contract tests. A mock provider can replace it without changing authorization or domain rules.
 - [ ] Hostless non-production deployment successfully serves the static public website and runs the separate API/webhook and worker with runtime secrets injected securely.
 - [ ] Security, logging, health checks, error handling, backup/restore, and operational runbooks meet the agreed foundation baseline.
 - [ ] CI passes from a clean checkout; the end-to-end foundation smoke test is repeatable.
