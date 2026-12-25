@@ -13,7 +13,7 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Architecture decisions ADR-001 through ADR-019 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, AI reasoning/tool-only boundary, and npm Workspaces package-manager decision. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
+- [x] Architecture decisions ADR-001 through ADR-020 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, AI reasoning/tool-only boundary, npm Workspaces package-manager decision, and initial npm-script orchestration decision. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
