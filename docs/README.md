@@ -22,7 +22,8 @@ This directory contains the maintained product, planning, requirements, architec
 16. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
 17. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
 18. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
-19. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+19. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved web frontend foundation.
+20. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
