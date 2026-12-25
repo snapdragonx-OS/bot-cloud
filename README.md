@@ -92,7 +92,7 @@ bot-cloud/
 - Keep the backend as a **modular monolith**. Modules have clear responsibilities without being split into independently deployed microservices by default.
 - Keep the public website informational and static. It does not provide an operational dashboard, login, or application backend.
 - Keep WhatsApp and AI integrations behind provider adapters. The directory structure must not be treated as approval of an unconfirmed transport/provider choice.
-- Do not persist WhatsApp message bodies, full webhook payloads, transcripts, or conversational memory. Queue and event records must use only the minimum justified operational metadata.
+- Do not persist WhatsApp message bodies, complete provider event payloads, transcripts, or conversational memory. Queue and event records must use only the minimum justified operational metadata.
 - Do not add billing, subscriptions, payment gateways, automated quota charging, or monetization modules to the current implementation scope.
 - Avoid creating empty placeholder directories. Add each module when its implementation is authorized and ready to begin.
 
@@ -108,7 +108,7 @@ bot-cloud/
 - Users configure virtual bot experiences; they do not receive separate WhatsApp sender numbers or independent WhatsApp accounts.
 - AI is used only to reason about the current input and select/operate authorized tools. It is not a free-form chatbot and does not maintain persistent conversational memory.
 - The public website is a normal informational/product website. It has no backend, dashboard, login, database, or private account functions.
-- Do not store inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database. Handle message content transiently only when needed; retain only justified platform and operational metadata.
+- Do not store inbound/outbound WhatsApp message bodies, complete provider event payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database. Handle message content transiently only when needed; retain only justified platform and operational metadata.
 - Product features must be approved before implementation. Foundation engineering comes first.
 - Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope. The OWNER may handle commercial arrangements and payment manually/off-platform, including face-to-face; this does not mean Bot Cloud is free.
 
