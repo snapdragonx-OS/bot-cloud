@@ -10,7 +10,8 @@ This file tracks unresolved topics and research dependencies. It does not decide
 ## Current next discovery item — technology foundation
 
 - [ ] Review the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md).
-- [ ] Decide whether TypeScript and Node.js are the primary language/runtime.
+- [x] Primary language decision: TypeScript-first, with JavaScript supported. See ADR-001.
+- [ ] Select and approve the server runtime and LTS release (Node.js 26 Active LTS is the current leading candidate).
 - [ ] Decide whether NestJS is the backend framework and whether to use the modular-monolith approach.
 - [ ] Decide whether Next.js is the dashboard framework and whether the dashboard is in the initial product scope.
 - [ ] Decide PostgreSQL major version and ORM.
