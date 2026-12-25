@@ -20,7 +20,7 @@ Already recorded:
 - Virtual bot configurations belong to individual USER accounts; they are not separate WhatsApp accounts or sender numbers.
 - Product roles are OWNER and USER only.
 - Initial onboarding prompt and the BOT Private / BOT Grup choices.
-- Data minimization principle for centrally stored conversation history.
+- No internal message archive: WhatsApp message bodies and transcripts are not persisted by Bot Cloud; content is handled transiently and only justified operational metadata is retained.
 
 **Output:** Project baseline, product overview, approved decision register, initial onboarding specification.
 
@@ -47,7 +47,8 @@ Foundation engineering includes:
 - Next.js dashboard shell, NestJS API/webhook shell, and BullMQ worker shell;
 - shared contracts, configuration validation, TypeScript/build/test tooling, and CI;
 - Neon development/test isolation, migration workflow, and foundational OWNER/USER identity and tenant-isolation contracts;
-- WhatsApp Cloud API webhook and outbound integration smoke tests using a controlled test environment;
+- WhatsApp Cloud API webhook and outbound integration smoke tests using a controlled test environment, without persisting message bodies or complete webhook payloads;
+- a reliable transient webhook-to-runtime/retry handoff that does not place message content in PostgreSQL-backed BullMQ jobs;
 - Alibaba provider-neutral contract, isolated adapter, and mock-provider tests;
 - BullMQ PostgreSQL backend verification with Neon's direct connection;
 - Hostless deployment layout and non-production deployment validation;
@@ -149,7 +150,7 @@ Define creation, activation, pause, resume, edit, reset, deletion, limits, concu
 
 ## Stage 8 — Data, privacy, and security
 
-Define the minimum persistent data, transient processing context, operational logs, retention, deletion, export, access, and tenant isolation. Distinguish data stored by WhatsApp from data handled by Bot Cloud. The platform cannot directly manage WhatsApp's local device database.
+Define the minimum platform and operational metadata, transient message processing, safe observability, retention, deletion, access, and tenant isolation. Bot Cloud must not mirror WhatsApp message history or persist message bodies/transcripts. Distinguish data stored by WhatsApp from metadata handled by Bot Cloud.
 
 **Output:** Data inventory, retention rules, privacy requirements, security requirements, and isolation tests.
 
