@@ -22,6 +22,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Meta official sender identity including BSUID is the canonical identity basis. See PD-012 through PD-014.
+- [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
 - [ ] Define secure one-time OWNER bootstrap, identity replacement/phone alias update, account recovery, USER state lifecycle, ownership, tenant isolation, and routing contracts.
 - [ ] Set up and validate the OWNER-controlled Meta Business Portfolio/WABA and official Coexistence onboarding for the dedicated Master Bot number. Confirm the mandatory Solution Partner/Tech Provider requirement, Business App version 2.24.17+, Embedded Signup v4+ with session logging, webhook readiness, number verification/registration, Cloud API permissions, access-token lifecycle, app echo behavior, test path, and partner access/cost/exit terms.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
@@ -41,8 +42,10 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 - [ ] Define the product goal, target USER, success criteria, scope, and exclusions.
 - [x] Initial USER enrollment is automatic on first valid non-OWNER interaction with the Master Bot; no separate website signup is needed. See PD-013.
+- [x] Language selection (ID/EN) is the first user-facing step before the role-specific OWNER or USER flow when no locale is saved. See PD-019.
 - [ ] Define post-enrollment account lifecycle, suspension/blocking, identity replacement, recovery, deletion, and ownership rules.
-- [ ] Define returning-user behavior and the remaining shared onboarding states.
+- [ ] Define remaining returning-user behavior and shared onboarding states beyond reuse of the saved locale.
+- [ ] Define whether and how users can change their saved locale; finalize English onboarding copy and localized descriptions.
 - [ ] Define the complete BOT Private flow and feature set.
 - [ ] Define the complete BOT Grup flow.
 - [ ] Define virtual bot configuration and capabilities.
