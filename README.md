@@ -15,6 +15,87 @@ The Master Bot number is intended to remain usable through the WhatsApp Business
 **Current commercial scope:** No automated paid plans, payment, billing, or monetization features. The OWNER handles commercial arrangements manually/off-platform; this does not establish a free tier (PD-018).  
 **Documentation language:** English
 
+## Repository structure
+
+The repository uses a monorepo layout. The structure below is the **planned target layout** for foundation and implementation work; directories will be added when their responsibilities are ready to be implemented. It is not a claim that every listed directory already exists.
+
+```text
+bot-cloud/
+├── apps/
+│   ├── api/                              # Main NestJS modular-monolith backend
+│   │   ├── src/
+│   │   │   ├── bootstrap/                # Application startup
+│   │   │   ├── config/                   # Validated application configuration
+│   │   │   ├── common/                   # Shared backend utilities
+│   │   │   ├── modules/
+│   │   │   │   ├── identity/             # OWNER and USER identity records
+│   │   │   │   ├── owner/                # OWNER-specific operations and routing
+│   │   │   │   ├── users/                # USER enrollment and profile metadata
+│   │   │   │   ├── whatsapp/             # WhatsApp transport and connection adapters
+│   │   │   │   ├── processing/           # Incoming-request processing flow
+│   │   │   │   ├── ai/                  # AI reasoning and orchestration
+│   │   │   │   ├── tools/               # Tool registry, authorization, execution
+│   │   │   │   ├── jobs/                # Background jobs and queue integration
+│   │   │   │   ├── events/              # Event metadata, deduplication, idempotency
+│   │   │   │   ├── database/            # Drizzle schema and migrations
+│   │   │   │   ├── security/            # Security policies and access controls
+│   │   │   │   └── health/              # Health and readiness checks
+│   │   │   └── main.ts
+│   │     ├── test/
+│   │   │   ├── unit/
+│   │   │   ├── integration/
+│   │   │   └── e2e/
+│   │   └── README.md
+│   │
+│   └── website/                          # Public static informational website
+│       ├── src/
+│       │   └── app/
+│       ├── public/
+│       ├── tests/
+│       └── README.md
+│
+├── packages/                             # Shared packages only when genuinely needed
+│   ├── contracts/                        # Shared type and interface contracts
+│   └── config/                           # Shared tooling configuration
+│
+├── docs/
+│   ├── product/                          # Product overview, decisions, glossary
+│   ├── requirements/                     # Product and system requirements
+│   ├── architecture/
+│   │   ├── decisions/                    # Architecture Decision Records (ADRs)
+│   │   ├── diagrams/                     # Architecture and flow diagrams
+│   │   └── specifications/                # Detailed architecture specifications
+│   ├── planning/                         # Roadmaps, gates, registers, planning
+│   ├── security/                         # Security policies and design notes
+│   ├── operations/                       # Deployment, recovery, operations
+│   └── templates/                        # Reusable documentation templates
+│
+├── scripts/                              # Development and maintenance scripts
+├── .github/
+│   ├── workflows/                        # CI/CD workflows
+│   ├── ISSUE_TEMPLATE/
+│   └── PULL_REQUEST_TEMPLATE.md
+│
+├── .env.example
+├── .gitignore
+├── .editorconfig
+├── .npmrc
+├── package.json
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── CHANGELOG.md
+└── README.md
+```
+
+### Structure guidelines
+
+- Keep the backend as a **modular monolith**. Modules have clear responsibilities without being split into independently deployed microservices by default.
+- Keep the public website informational and static. It does not provide an operational dashboard, login, or application backend.
+- Keep WhatsApp and AI integrations behind provider adapters. The directory structure must not be treated as approval of an unconfirmed transport/provider choice.
+- Do not persist WhatsApp message bodies, full webhook payloads, transcripts, or conversational memory. Queue and event records must use only the minimum justified operational metadata.
+- Do not add billing, subscriptions, payment gateways, automated quota charging, or monetization modules to the current implementation scope.
+- Avoid creating empty placeholder directories. Add each module when its implementation is authorized and ready to begin.
+
 ## Product principles
 
 - WhatsApp is the target platform for all OWNER and USER operations.
