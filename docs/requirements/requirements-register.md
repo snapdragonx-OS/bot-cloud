@@ -11,7 +11,7 @@ No BR items have been approved yet.
 
 ## Functional requirements
 
-No FR items have been approved as atomic, testable requirements yet. Approved product decisions PD-006, PD-007, and PD-012 through PD-017 (including automatic USER enrollment, OWNER routing, official Meta identity, Coexistence, tool-oriented AI, and the static website) must be converted into testable foundation/product requirements during requirements consolidation.
+No FR items have been approved as atomic, testable requirements yet. Approved product decisions PD-006, PD-007, and PD-012 through PD-020 (including automatic USER enrollment, OWNER routing, Baileys JID/LID identity, linked-device transport, locale-first onboarding, tool-oriented AI, and the static website) must be converted into testable foundation/product requirements during requirements consolidation.
 
 ## Non-functional requirements
 
@@ -27,7 +27,7 @@ No SEC items have been approved yet.
 
 ## Integration requirements
 
-No INT items have been approved yet. Meta WhatsApp Business Platform Cloud API and the Coexistence direction are selected (ADR-013 / ADR-014), but account eligibility, onboarding, permissions, webhook behavior, rate limits, and test evidence remain to be validated.
+No INT items have been approved yet. Baileys linked-device transport is selected (ADR-018) with exact baseline @whiskeysockets/baileys@7.2.4. Its WhatsApp Business App policy/compliance gate, written-authorization requirement if applicable, pairing, encrypted auth-state, JID/LID mapping, reconnect behavior, idempotency, group capabilities, and runtime compatibility remain to be validated.
 
 ## Requirement record format
 
