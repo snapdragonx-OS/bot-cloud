@@ -4,7 +4,7 @@
 **Date:** 2026-12-25  
 **Version:** 1.0  
 **Decision owner:** OWNER  
-**Related decisions:** [ADR-004 — Next.js 16 App Router and React 19](ADR-004-nextjs-16-react-frontend.md), [ADR-009 — Hostless Hosting and Deployment](ADR-009-hostless-hosting-deployment.md), [ADR-010 — Alibaba Cloud Initial AI Provider](ADR-010-alibaba-ai-provider.md)  
+**Related decisions:** [ADR-004 — Next.js 16 App Router and React 19](ADR-004-nextjs-16-react-frontend.md), [ADR-009 — Hostless Hosting and Deployment](ADR-009-hostless-hosting-deployment.md), [ADR-010 — Alibaba Cloud Initial AI Provider](ADR-010-alibaba-ai-provider.md), [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](ADR-013-separate-master-whatsapp-sender-and-owner-identity.md)  
 **Related specifications:** Product onboarding and USER / OWNER identity requirements.
 
 ## Context
@@ -20,7 +20,7 @@ The application still needs to identify which WhatsApp participant is sending a 
 - **Operational channel:** WhatsApp is the sole product operations channel for both OWNER and USER in the initial release.
 - **Web scope:** The Bot Cloud web application is a dashboard only. It does not provide operational commands, bot management actions, or configuration writes in the initial release.
 - **No separate web authentication provider:** Do not introduce a dedicated user-facing web authentication service or browser login flow solely to operate Bot Cloud in the initial release.
-- **WhatsApp identity:** Inbound WhatsApp sender identity must be validated and mapped to the correct OWNER or USER. Account ownership and tenant-isolation checks remain mandatory.
+- **WhatsApp identity:** Inbound sender identities must be validated and mapped to the correct OWNER or USER. The platform uses a dedicated Master Bot WhatsApp Business number as its shared Cloud API sender, while the OWNER uses a separate personal WhatsApp identity to contact and operate the Master Bot. Account ownership and tenant-isolation checks remain mandatory. See ADR-013.
 - **Dashboard visibility:** This ADR does not assume that the dashboard is public. Access rules for any account-specific or sensitive dashboard information must be defined before that information is exposed.
 - **No dedicated external secrets manager:** Do not add a separate third-party secrets-management service for the initial release.
 - **Secret handling remains mandatory:** Runtime credentials and tokens must not be committed to Git, embedded in client-side bundles, or written to logs. Use Hostless's environment variables and built-in Secrets feature for deployed services, and local environment files excluded from source control for local development.
