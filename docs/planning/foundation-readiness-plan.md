@@ -40,7 +40,8 @@ This plan does not authorize product feature implementation. It defines the work
 - BOT Private product capabilities and feature catalogue implementation.
 - BOT Grup product capabilities and group-specific interaction implementation.
 - Full product onboarding and detailed user-facing workflows beyond the approved entry-point contract.
-- Optional memory, notes, reminders, media processing, calendar, and other feature modules.
+- Notes, reminders, media processing, calendar, and other product feature modules (deferred until approved).
+- Any internal message archive, chat transcript store, or persistent conversational-memory subsystem; these are outside the approved platform boundary.
 - Payment, plans, quotas, and billing, unless later made a foundation dependency by an explicit OWNER decision.
 - Object storage implementation until a required foundation or approved feature needs persistent binary assets.
 - A second AI provider and nonessential agent-orchestration framework.
@@ -89,7 +90,9 @@ A technical smoke test or mock used to validate an integration is not considered
 - Establish the minimum platform schema only after the foundational identity and ownership contracts are agreed.
 - Define records needed for OWNER, USER, WhatsApp identities, shared sender configuration, operational event metadata, and routing references.
 - Define tenant-isolation rules and test them at the data-access boundary.
-- Keep transient message content separate from durable account/configuration/operational records.
+- Do not persist inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, or persistent conversational memory in application tables.
+- Define only the minimum durable account/configuration/identity/routing records and justified operational metadata, with a purpose and retention period for each field.
+- Ensure transient message content never enters database rows, persisted BullMQ job payloads, logs, traces, metrics labels, or error dumps.
 - Do not model BullMQ's internal bullmq schema in Drizzle; BullMQ owns it.
 
 **Evidence:** A clean development database can be migrated from zero, tested, and reset without touching production. Cross-USER data access tests demonstrate isolation.
@@ -98,13 +101,14 @@ A technical smoke test or mock used to validate an integration is not considered
 
 - Confirm the Meta Business Portfolio, WABA, master number, Cloud API onboarding path, permissions, and test-number strategy.
 - Define webhook verification, request authenticity checks, event parsing, normalized internal contracts, duplicate-event handling, and delivery-status processing.
+- Keep message bodies and complete webhook payloads transient; persist only the minimum event identifiers and operational metadata required for idempotency/reliability.
 - Define how validated sender identities map to OWNER and USER accounts before enabling real product operations.
 - Establish an outbound message adapter and provider-error normalization.
 - Validate applicable opt-in, customer-service window, approved template, and rate-limit handling.
 - Use a Meta test number or controlled test environment for the integration smoke test.
 - Treat Groups API eligibility as a separate feasibility gate; do not block one-to-one integration tests on BOT Grup feature design.
 
-**Evidence:** A valid test webhook is verified, normalized, processed once despite duplicate delivery, and a controlled test response can be sent and its status recorded.
+**Evidence:** A valid test webhook is verified, normalized, and processed once despite duplicate delivery; a controlled test response can be sent and its status metadata recorded. Tests prove that message bodies and complete webhook payloads are not persisted.
 
 ### F6. Queue and asynchronous processing foundation
 
@@ -114,9 +118,10 @@ A technical smoke test or mock used to validate an integration is not considered
 - Verify worker startup, graceful shutdown, retries, delayed jobs, backoff, deduplication, and job failure visibility.
 - Use idempotent processors.
 - Establish a transactional-outbox pattern for business transactions that must reliably schedule follow-up work.
+- Design and test a reliable transient handoff for webhook message content when asynchronous processing is required; do not put full content into PostgreSQL-backed BullMQ jobs. Determine whether the compliant path should be synchronous or use a separate ephemeral mechanism, without selecting an unapproved datastore.
 - Benchmark representative technical jobs; retain Redis/Valkey only as a future fallback if the measured requirement justifies it.
 
-**Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented.
+**Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented. Persisted job payloads contain no full message content, and the transient handoff/retry strategy is documented and tested.
 
 ### F7. AI provider foundation
 
@@ -159,7 +164,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Establish unit, integration, end-to-end, and contract-test layers.
 - Run formatting, lint, type checks, tests, and builds in CI.
 - Test the complete foundation path with fixtures and test credentials:
-  inbound webhook -> verification/normalization -> identity/routing boundary -> queue -> worker -> AI adapter or mock -> outbound WhatsApp adapter.
+  inbound webhook -> verification/normalization -> identity/routing boundary -> transient message-content handoff (design to be validated) -> runtime/worker -> AI adapter or mock -> outbound WhatsApp adapter. Persist only operational metadata; no message body or full webhook payload may enter PostgreSQL/BullMQ job data or observability output.
 - Maintain a traceability link from architectural decisions to foundational requirements and tests.
 - Document local setup, deployment, environment variables, migrations, recovery, and troubleshooting.
 
@@ -174,8 +179,9 @@ Product feature development may begin only after all mandatory criteria below ar
 - [ ] Dashboard, API/webhook, and worker process shells start and build independently.
 - [ ] Local development works on the native Windows/Node.js environment without Docker.
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
-- [ ] BullMQ PostgreSQL backend works with a direct Neon connection; pool/listener budgets, retries, shutdown, and idempotency are verified.
-- [ ] WhatsApp Cloud API webhook verification, inbound normalization, duplicate-event handling, controlled outbound delivery, and delivery-status processing pass integration tests.
+- [ ] BullMQ PostgreSQL backend works with a direct Neon connection; pool/listener budgets, retries, shutdown, and idempotency are verified, and persisted job payloads exclude message content.
+- [ ] A reliable transient webhook-to-runtime handoff and retry path is demonstrated without persisting message bodies in PostgreSQL/BullMQ or observability systems.
+- [ ] WhatsApp Cloud API webhook verification, inbound normalization, duplicate-event handling, controlled outbound delivery, and delivery-status processing pass integration tests without persisting message bodies or complete webhook payloads.
 - [ ] OWNER/USER identity mapping, ownership, and routing contracts are documented and tested with isolated test identities.
 - [ ] Alibaba adapter passes provider contract tests, uses external configuration, and can be substituted with a mock provider without domain changes.
 - [ ] Hostless non-production deployment successfully runs the dashboard, API/webhook, and worker with runtime secrets injected securely.
