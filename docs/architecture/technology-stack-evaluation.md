@@ -268,7 +268,7 @@ The transient processing/handoff and retry approach is not yet selected. It must
 |---|---|---|
 | Backend | Fastify or Hono directly | Leaner HTTP frameworks, but more application conventions and domain structure must be assembled manually. Reconsider if NestJS proves too heavy for the actual scope. |
 | Backend | Express | Familiar ecosystem, but less compelling than NestJS for the required domain structure. |
-| Frontend | Vite + React SPA | Good for a client-only dashboard, but Next.js offers integrated routing and server rendering if the dashboard later needs them. |
+| Frontend | Vite + React static site | A valid alternative for a small static information site; Next.js is already approved and will be used for the public website export. |
 | Database | MongoDB | Document flexibility is useful for some data, but core account ownership, entitlements, configuration relations, and billing favor relational integrity. |
 | ORM | Prisma ORM 8 | A valid contract-driven alternative; consider if higher-level data-model abstraction is prioritized and its new major release passes the Neon integration spike. |
 | Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
