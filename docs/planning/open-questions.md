@@ -16,7 +16,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [x] Frontend framework: Next.js 16 App Router + React 19.x. See ADR-004.
 - [ ] Decide whether a web dashboard is required in the first public release and which capabilities belong in its initial scope.
 - [x] Database hosting provider: Neon managed PostgreSQL. See ADR-005.
-- [ ] Confirm whether PostgreSQL 18.x should be the standard Bot Cloud major-version baseline. The existing Neon `bot-cloud` / `production` / `neondb` environment reports PostgreSQL 18.7; check required extensions before approval.
+- [x] PostgreSQL major-version baseline: PostgreSQL 18.x approved. Existing Neon `bot-cloud` / `production` / `neondb` reports 18.7; Neon manages supported minor updates. See ADR-007.
 - [x] ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) approved. See ADR-006.
 - [ ] Before implementation, verify exact stable package patches, Neon pooled runtime connectivity, direct migration connectivity, transaction behavior, connection-pool lifecycle, and tenant-isolation queries against PostgreSQL 18.7.
 - [ ] Decide background job and queue technology.
