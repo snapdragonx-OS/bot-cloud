@@ -16,6 +16,12 @@ AI is a bounded reasoning component used to understand the current user input an
 - **OWNER:** Owns and operates the Bot Cloud platform, controls the Meta Business Portfolio/WABA and Master Bot integration, and uses a separate personal WhatsApp identity to contact and operate the Master Bot.
 - **USER:** Uses Bot Cloud by interacting with the Master Bot through WhatsApp. Initial USER enrollment happens automatically on a first valid interaction; no separate website signup is required.
 
+### 2.1 Language selection and onboarding
+
+A sender who does not yet have a saved Bot Cloud locale must first choose **Bahasa Indonesia (ID)** or **English (EN)**. This language selection comes before the role-specific interaction flow and applies to both OWNER and USER. Save the selected locale as an account preference and use it for subsequent Bot Cloud menus, prompts, button labels, validation messages, and guided instructions.
+
+After language selection, a recognized OWNER enters the dedicated OWNER path. A USER enters the USER onboarding flow. The approved ID greeting remains "Hi, mau di mulai dimana ?" and the initial clickable choices remain **BOT Private** and **BOT Grup**. The English greeting is a draft translation pending final wording approval. See [Onboarding Specification](onboarding.md) and PD-019.
+
 ## 3. Master sender and OWNER identity model
 
 The platform uses one dedicated Master Bot WhatsApp Business Number connected through Meta's official Cloud API. This number is the shared sender for all Bot Cloud outbound messages and the WhatsApp entry point used by OWNER and USER.
