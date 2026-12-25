@@ -19,7 +19,8 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
 - [x] No website authentication provider or website backend is required for the public informational site; no separate third-party secrets manager is required initially. Backend runtime secret handling remains mandatory.
 - [x] Select npm Workspaces as the official package manager/workspace baseline. See ADR-019.
-- [ ] Define exact workspace members, package boundaries, dependency direction, build order, and whether npm scripts alone are sufficient or Turborepo is justified.
+- [x] Use npm scripts without Turborepo as the initial build/task orchestration approach. See ADR-020.
+- [ ] Define exact workspace members, package boundaries, dependency direction, build order, and root/workspace script conventions.
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
