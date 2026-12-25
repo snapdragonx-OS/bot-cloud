@@ -15,7 +15,9 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [x] Backend framework and architecture style: NestJS 12.x + Modular Monolith. See ADR-002.
 - [x] Frontend framework: Next.js 16 App Router + React 19.x. See ADR-004.
 - [ ] Decide whether a web dashboard is required in the first public release and which capabilities belong in its initial scope.
-- [ ] Decide PostgreSQL major version and ORM.
+- [x] Database hosting provider: Neon managed PostgreSQL. See ADR-005.
+- [ ] Select the PostgreSQL major version for the Neon project after checking required extensions (Neon default is PostgreSQL 18; PostgreSQL 19 is also available).
+- [ ] Decide whether to use Prisma ORM 8 or another PostgreSQL data-access approach; validate Neon connection compatibility.
 - [ ] Decide background job and queue technology.
 - [ ] Decide AI provider abstraction and initial orchestration approach.
 - [ ] Decide the preferred infrastructure operating model: managed cloud services or self-managed containers/VPS.
