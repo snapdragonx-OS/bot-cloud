@@ -39,16 +39,18 @@ The first-contact response and the two initial choices are already approved. Cla
 
 ## D. BOT Private — meaning and experience
 
-1. After choosing BOT Private, who is expected to chat with the bot: the USER who created it, or other people who contact the shared WhatsApp number?
-2. Is BOT Private a one-to-one bot experience for one USER, or can one USER create a private bot that serves multiple individual contacts?
-3. Who configures the bot, and who is allowed to use it?
-4. What does the USER see or control after the private bot has been created?
-5. How does a person reach the intended virtual bot when all bots use the same WhatsApp sender number?
-6. Can a USER own more than one BOT Private instance?
-7. Does the bot respond to every incoming message, only after a command, or under another trigger rule?
-8. What should happen if an incoming message could match more than one virtual bot?
-9. What happens when the bot is paused, unavailable, or not yet configured?
-10. What is the expected experience for a contact who is not a Bot Cloud USER?
+**Recorded answer:** BOT Private is intended for personal use by the USER who configures it (PD-009). The following details remain open.
+
+1. What is the first feature or capability that should be available in BOT Private?
+2. What other personal-use features do you expect to provide later?
+3. How does the USER access and interact with BOT Private through the shared WhatsApp sender?
+4. Is BOT Private exclusively usable by its configuring USER, with no other person operating that private instance?
+5. What should happen if another person sends a message to the OWNER's shared WhatsApp number?
+6. Can one USER create more than one BOT Private instance?
+7. Which settings should the USER be able to customize?
+8. How should a USER enable, disable, or pause a feature?
+9. What should happen when a feature is unavailable or fails?
+10. What personal data or context, if any, should BOT Private remember between interactions?
 
 ## E. BOT Grup — meaning and experience
 
@@ -152,6 +154,6 @@ The first-contact response and the two initial choices are already approved. Cla
 5. Which security, privacy, and provider validations are release blockers?
 6. What would make the OWNER reject the MVP as not ready?
 
-## Current first discovery topic
+## Current discovery focus
 
-Start with **D. BOT Private — meaning and experience**, question 1. This is the key ambiguity to resolve before designing its routing, account model, and runtime.
+Continue with **D. BOT Private — the first personal-use feature**. Do not design the complete feature catalogue before the OWNER has described the first capability.
