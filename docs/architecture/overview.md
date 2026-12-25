@@ -42,7 +42,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, and PostgreSQL 18.x baseline are approved under ADR-004 through ADR-007. Queue provider, AI model provider, application compute hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, and PostgreSQL 18.x baseline are approved under ADR-004 through ADR-007. The current queue recommendation is BullMQ 6.x + `@nestjs/bullmq` 12.x using Neon PostgreSQL as its backend, but this remains pending OWNER approval. AI model provider, application compute hosting, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -60,7 +60,13 @@ Neon is the approved managed PostgreSQL provider (ADR-005), and **PostgreSQL 18.
 
 See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM](decisions/ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](decisions/ADR-007-postgresql-18-baseline.md), and the [Technology Stack Evaluation](technology-stack-evaluation.md).
 
-## 7. Data minimization
+## 7. Background job and queue candidate
+
+The current stack-aligned queue recommendation is BullMQ 6.x with `@nestjs/bullmq` 12.x using the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. This is a proposal, not an approved queue decision. BullMQ's PostgreSQL backend requires a direct Neon connection because it uses `LISTEN` / `NOTIFY`; do not route this backend through the pooled `-pooler` endpoint. Drizzle runtime queries may continue using the pooled endpoint. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership and validate connection counts, throughput, and transactional-outbox requirements before production.
+
+Redis/Valkey remains a possible separate backend if benchmarks later justify higher throughput or resource isolation. See the [Technology Stack Evaluation](technology-stack-evaluation.md) for compatibility details and validation tasks.
+
+## 8. Data minimization
 
 Do not persist full message histories centrally by default.
 
@@ -72,12 +78,12 @@ The future design must distinguish:
 
 The exact data model, retention periods, and client-side behavior remain undecided.
 
-## 8. WhatsApp capability validation
+## 9. WhatsApp capability validation
 
 The architecture must be based on the selected official WhatsApp API and its documented capabilities.
 
 Meta currently documents the Groups API, but access requires Official Business Account status and the feature has group-size and message-type limitations. See the [Technology Stack Evaluation](technology-stack-evaluation.md) and the official [Groups API documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups).
 
-## 9. Architecture decision status
+## 10. Architecture decision status
 
 This document records the approved high-level backend/runtime foundation, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
