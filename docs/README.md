@@ -6,7 +6,7 @@ This directory contains the maintained product, planning, requirements, architec
 
 1. [Documentation Guide](DOCUMENTATION_GUIDE.md) — rules for writing, reviewing, approving, and maintaining project documentation.
 2. [Product Overview](product/overview.md) — current high-level product direction.
-3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-017.
+3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-018.
 4. [Product Glossary](product/glossary.md) — canonical terms and definitions.
 5. [Product Onboarding](product/onboarding.md) — approved OWNER routing and initial USER entry interaction.
 6. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
