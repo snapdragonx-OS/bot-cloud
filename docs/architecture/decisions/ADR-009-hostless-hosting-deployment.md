@@ -23,7 +23,8 @@ The OWNER also established a clear development/deployment boundary: Docker is no
 - **Existing database decision:** Neon PostgreSQL remains the approved database provider (ADR-005 / ADR-007). Hostless-managed database services are not selected by this ADR.
 - **Existing queue decision:** BullMQ's PostgreSQL backend continues to use the approved Neon PostgreSQL backend and its direct-connection requirements (ADR-008).
 - **Application runtime:** Keep the approved Node.js 26 LTS and NestJS 12.x baseline.
-- **Runtime secrets:** No separate third-party secrets-management service is required initially. Use Hostless environment variables and its built-in Secrets feature / secret groups for deployed resources.\n- **Deployment details:** Exact Hostless project layout, resource allocation, app/site split, environment configuration, deployment region, and production sizing require validation.
+- **Runtime secrets:** No separate third-party secrets-management service is required initially. Use Hostless environment variables and its built-in Secrets feature / secret groups for deployed resources.
+- **Deployment details:** Exact Hostless project layout, resource allocation, app/site split, environment configuration, deployment region, and production sizing require validation.
 
 ## Options considered
 
