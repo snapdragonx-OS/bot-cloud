@@ -7,33 +7,36 @@
 
 This file tracks unresolved topics and research dependencies. It does not decide product behavior on behalf of the OWNER. Use the Question Bank for the detailed questions; update this file as topics are resolved.
 
-## Current next discovery item — technology foundation
+## Current next discovery item — foundation engineering
 
-- [ ] Review the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md).
-- [x] Primary language decision: TypeScript-first, with JavaScript supported. See ADR-001.
-- [x] Runtime decision: Node.js 26 LTS for development, CI, and production. See ADR-003.
-- [x] Backend framework and architecture style: NestJS 12.x + Modular Monolith. See ADR-002.
-- [x] Frontend framework: Next.js 16 App Router + React 19.x. See ADR-004.
-- [x] Initial web application scope: dashboard only; all OWNER and USER product operations are performed through WhatsApp. See ADR-011.
-- [ ] Define dashboard pages, metrics, and OWNER/USER data visibility; do not expose private account data until access rules are defined.
-- [x] Database hosting provider: Neon managed PostgreSQL. See ADR-005.
-- [x] PostgreSQL major-version baseline: PostgreSQL 18.x approved. Existing Neon `bot-cloud` / `production` / `neondb` reports 18.7; Neon manages supported minor updates. See ADR-007.
-- [x] ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) approved. See ADR-006.
-- [ ] Before implementation, verify exact stable package patches, Neon pooled runtime connectivity, direct migration connectivity, transaction behavior, connection-pool lifecycle, and tenant-isolation queries against PostgreSQL 18.7.
-- [x] Queue and background jobs decision: BullMQ 6.x + `@nestjs/bullmq` 12.x using the Neon PostgreSQL backend approved. See ADR-008.
-- [ ] Before production, validate the BullMQ direct Neon connection, bounded pool and listener counts, connection headroom, throughput/latency, graceful shutdown, idempotent handlers, and transactional-outbox flow.
-- [x] Initial AI provider: Alibaba Cloud, with a mandatory provider-neutral adapter and configurable provider/model settings. See ADR-010.
-- [ ] Select exact Alibaba API/product, model, endpoint, region, capability set, AI integration library, and orchestration approach.
-- [x] Application hosting/deployment: Hostless. Docker is deployment/runtime-only; no Docker or Docker Compose in local development. See ADR-009.
-- [x] No separate user-facing web authentication provider for the initial release; product operations take place through WhatsApp. See ADR-011.
-- [ ] Define WhatsApp sender-to-account identity mapping, phone-number changes, account recovery, authorization, and dashboard viewer access rules.
-- [ ] Confirm the WhatsApp Business Account setup and Official Business Account (OBA) eligibility needed for Groups API.
+The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and other product feature implementation are deferred until the Foundation Readiness Gate passes. Their detailed feature selection is not a blocker for foundation engineering.
+
+See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md) and [Discovery Roadmap](discovery-roadmap.md).
+
+- [x] Core technology decisions ADR-001 through ADR-011 are recorded.
+- [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
+- [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
+- [x] Initial web application is dashboard-only; OWNER and USER operations take place through WhatsApp. See ADR-011.
+- [x] No separate user-facing web authentication provider or third-party secrets manager is required for the initial release. Dashboard private-data visibility and secure runtime secret handling remain mandatory.
+- [ ] Approve package manager and workspace structure.
+- [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
+- [ ] Define Neon development/test branch strategy and separate access from production.
+- [ ] Define foundational OWNER/USER identity, WhatsApp sender mapping, ownership, tenant-isolation, and routing contracts.
+- [ ] Confirm Meta Business Portfolio, WABA, master number, Cloud API onboarding, permissions, test-number access, and webhook setup.
+- [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
+- [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
+- [ ] Define minimum dashboard viewer access and data-visibility policy before displaying private/account-specific data.
+- [ ] Establish logging, error monitoring, health checks, alerts, backup/restore, secret rotation, and incident procedures.
+- [ ] Establish unit, integration, contract, end-to-end, and CI verification for the foundation.
+- [ ] Validate the Foundation Readiness Gate with repeatable evidence and obtain explicit OWNER acceptance before product feature implementation.
 
 ## Confirmed so far
 
 - [x] BOT Private is intended for personal use by the USER who configures it. See PD-009.
 
 ## Product and user experience
+
+**Status:** Deferred until the Foundation Readiness Gate passes. The open questions below are future product-discovery work, not blockers for foundation engineering.
 
 - [ ] Define the product goal, target USER, success criteria, scope, and exclusions.
 - [ ] Define USER account creation, verification, identity, recovery, and ownership.
@@ -44,6 +47,8 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [ ] Define bot lifecycle, access, limits, and deletion.
 
 ## WhatsApp integration and feasibility
+
+**Status:** Split by scope. Foundation-level Cloud API integration and one-to-one test webhook validation are current work; BOT Grup feasibility and detailed group behavior remain deferred product work.
 
 - [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
 - [ ] Define webhook verification, event handling, retries, and idempotency.
@@ -69,13 +74,15 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 ## Technical design and implementation readiness
 
+**Current focus:** foundation requirements, integration boundaries, infrastructure security, and automated verification. Product feature acceptance criteria and MVP scope are handled after the foundation gate.
+
 - [ ] Define functional and non-functional requirements.
 - [ ] Validate package and framework compatibility for the approved stack.
 - [ ] Design integration boundaries, routing, bot runtime, and data model.
 - [x] No separate third-party secrets manager for the initial release; use Hostless environment variables / built-in Secrets for deployed workloads. See ADR-009 and ADR-011.
 - [ ] Define secret rotation, least-privilege access, observability, backups, and recovery.
 - [ ] Define test strategy, acceptance criteria, and release process.
-- [ ] Approve the MVP scope and explicit exclusions.
+- [ ] After the foundation gate, approve product MVP scope and explicit exclusions before feature implementation.
 
 ## Priority order
 
