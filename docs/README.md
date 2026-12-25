@@ -44,10 +44,11 @@ This directory contains the maintained product, planning, requirements, architec
 11. [ADR-011 — WhatsApp as the Product Operations Channel](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — WhatsApp operations, public website boundary, and Hostless secret handling.
 12. [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](architecture/decisions/ADR-012-whatsapp-owned-message-content.md) — no message-body or conversation-transcript persistence.
 13. [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md) — dedicated Master Bot sender and separate OWNER identity.
-14. [ADR-014 — WhatsApp Business App + Cloud API Coexistence](architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md) — official mobile-app and Cloud API coexistence direction; Meta eligibility required.
+14. [ADR-014 — WhatsApp Business App + Cloud API Coexistence](architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md) — historical direction; superseded by ADR-018.
 15. [ADR-015 — Public Informational Website; No Website Backend](architecture/decisions/ADR-015-public-informational-website-static-only.md) — static public product website without application backend.
 16. [ADR-016 — AI Reasoning and Tool Execution Only](architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md) — bounded input reasoning and authorized tool execution, not chatbot behavior.
-17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — proposed synchronous/metadata-only design; technical spike and OWNER review required.
+17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — historical Meta webhook proposal; superseded by ADR-018.
+18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
 
 ## Templates
 
