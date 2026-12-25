@@ -4,7 +4,7 @@
 **Date:** 2026-12-25  
 **Approver:** OWNER  
 **Related evaluation:** [Technology Stack Evaluation](../technology-stack-evaluation.md)  
-**Related decisions:** [ADR-001 — TypeScript and JavaScript](ADR-001-typescript-javascript.md), [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-003 — Node.js 26 LTS](ADR-003-nodejs-26-lts.md), [ADR-005 — Neon PostgreSQL Provider](ADR-005-neon-postgresql-provider.md)
+**Related decisions:** [ADR-001 — TypeScript and JavaScript](ADR-001-typescript-javascript.md), [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-003 — Node.js 26 LTS](ADR-003-nodejs-26-lts.md), [ADR-005 — Neon PostgreSQL Provider](ADR-005-neon-postgresql-provider.md), [ADR-007 — PostgreSQL 18 Baseline](ADR-007-postgresql-18-baseline.md)
 
 ## Context
 
@@ -26,7 +26,7 @@ The OWNER approved the Drizzle recommendation in project discussion on 2026-12-2
 8. **Version policy:** Use stable releases in the approved 0.45.x and 0.31.x lines. Select and pin compatible exact patch versions for `drizzle-orm`, `drizzle-kit`, and `pg` in the package lockfile during project bootstrap. Do not use Drizzle 1.0 release candidates or other prerelease packages for production.
 9. **Provider separation:** Drizzle is an application-side ORM/query builder, not a database provider. Neon remains the managed PostgreSQL provider; PostgreSQL remains the database engine.
 10. **Alternative not selected:** Prisma ORM 8 is not selected for the initial Bot Cloud baseline. Reconsider it only through a new evaluation and explicit OWNER approval.
-11. This ADR does not approve the PostgreSQL major-version policy beyond recording the existing environment as PostgreSQL 18.7. A platform-wide PostgreSQL 18.x baseline remains a separate decision.
+11. Target PostgreSQL 18.x as approved by [ADR-007](ADR-007-postgresql-18-baseline.md). The existing Neon PostgreSQL 18.7 environment is the observed validation target; its minor version may advance under Neon's managed update policy.
 
 ## Rationale
 
