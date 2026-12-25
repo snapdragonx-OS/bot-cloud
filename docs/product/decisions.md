@@ -16,7 +16,7 @@ This document lists product decisions that have been explicitly established so f
 | PD-003 | USERS operate virtual bot experiences/configurations within the platform; they do not receive separate WhatsApp sender numbers or independent WhatsApp accounts. | Approved |
 | PD-004 | The earlier model kept the OWNER's normal WhatsApp sender identity as the platform sender. | Superseded by PD-011 |
 | PD-005 | The product has only two roles: OWNER and USER. | Approved |
-| PD-006 | The initial onboarding response is: "Hi, mau di mulai dimana ?" | Approved |
+| PD-006 | The initial onboarding response for the ID locale is the exact string: "Hi, mau di mulai dimana ?" | Approved |
 | PD-007 | The initial onboarding offers BOT Private and BOT Grup. | Approved |
 | PD-008 | Do not persist inbound/outbound WhatsApp message bodies or full conversation transcripts in Bot Cloud's internal database; handle message content transiently only as needed. | Approved |
 | PD-009 | BOT Private is intended for personal use by the USER who configures it; its feature set and detailed interaction flow will be designed separately. | Approved as initial product definition |
