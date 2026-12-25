@@ -1,7 +1,7 @@
 # Technology Stack Evaluation
 
 **Document ID:** TECH-EVAL-001  
-**Status:** DRAFT — recommendation for OWNER review  
+**Status:** DRAFT — evaluation with individually approved decisions  
 **Version:** 0.1  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is a recommendation, not an approved technology decision. No framework, hosting vendor, database vendor, AI model provider, or paid service is locked by this document.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001) and backend framework / architecture style (ADR-002) are approved; the remaining selections are still proposals.
 
 ## 2. Product and engineering context
 
@@ -28,13 +28,13 @@ The foundation must support:
 - Data minimization: do not persist complete message histories centrally by default.
 - Growth without requiring a microservices architecture from the first release.
 
-## 3. Architectural recommendation
+## 3. Approved architectural style — ADR-002
 
-Start with a **modular monolith**, not microservices.
+The OWNER has approved a **Modular Monolith** as the initial backend architecture. The backend will be one cohesive codebase with clear NestJS domain modules. HTTP/webhook handling and background workers may run as separate processes while sharing the same codebase and domain modules.
 
-The backend should be one cohesive codebase with clear domain modules. Run HTTP/webhook handling and background workers as separate processes from the same codebase when needed. This separates workload types without creating network and deployment complexity between many services.
+Do not create a microservice for each feature or domain at the beginning. A module may be extracted into a separate service only when measured scaling, reliability, deployment, security, or team-ownership requirements justify the additional operational complexity.
 
-A future module can be extracted into a separate service only when scaling, reliability, team ownership, or operational requirements justify the cost.
+See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nestjs-modular-monolith.md).
 
 ## 4. Proposed primary stack
 
@@ -42,7 +42,8 @@ A future module can be extracted into a separate service only when scaling, reli
 |---|---|---|---|
 | Primary language | TypeScript-first; JavaScript supported | TypeScript is the primary authoring language; JavaScript remains supported for runtime/ecosystem compatibility. | APPROVED — ADR-001 |
 | Runtime | Node.js 26 LTS candidate | Server-side runtime candidate; runtime selection is not included in ADR-001. | Proposed |
-| Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | Proposed |
+| Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
+| Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
 | Web application | Next.js 16 App Router + React | USER and OWNER web dashboard when its requirements are defined. | Proposed |
 | Database | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. | Proposed |
@@ -73,11 +74,11 @@ Python is not required for the initial backend. A separate Python service can be
 
 ### 5.2 NestJS backend
 
-NestJS is the recommended backend because Bot Cloud has several domains that need consistent boundaries: user identity, onboarding, WhatsApp integration, routing, bot runtime, feature modules, memory, scheduling, and operations.
+**Approved:** NestJS 12.x is the backend framework (ADR-002). Its module system, dependency injection, guards, pipes, interceptors, and testing utilities provide consistent boundaries for Bot Cloud's domains: identity, onboarding, WhatsApp integration, routing, bot runtime, feature modules, memory, scheduling, and operations.
 
 Use a modular structure and enforce boundaries through module interfaces. Do not create a microservice for every module.
 
-NestJS v12.3 introduces the native NodeAdapter and its documentation recommends it for new applications. Confirm third-party middleware compatibility during the initial technical spike; use another adapter only when a required dependency makes it necessary.
+NestJS v12.3 introduces the native NodeAdapter and its documentation recommends it for new applications. The NodeAdapter remains a separate proposal; confirm third-party middleware compatibility during the initial technical spike before selecting it.
 
 ### 5.3 Next.js dashboard
 
@@ -241,7 +242,7 @@ Approve the foundation in these decisions, one at a time:
 
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
 2. Server runtime: evaluate and approve Node.js and the LTS line separately.
-3. Backend framework and architecture style: NestJS + modular monolith.
+3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
 4. Frontend framework: Next.js.
 5. Database and ORM: PostgreSQL + Prisma.
 6. Queue and background jobs: BullMQ + Redis/Valkey.
