@@ -165,11 +165,13 @@ The public website is already decided as a static informational/product website 
 
 **Output:** Public website content/design requirements and platform operational monitoring/support design.
 
-## Stage 10 — Commercial model and safeguards
+## Stage 10 — Commercial model and safeguards (deferred)
 
-Define plans, pricing, billing, quotas, payments, refunds, abuse prevention, rate limits, and account enforcement only if these are in scope.
+Automated commercial features are outside the current implementation scope under PD-018. Do not design or implement paid plans, subscriptions, payment gateways, billing, usage charging, refunds, or self-service monetization at this stage. The OWNER may handle commercial discussions, agreements, and payment manually/off-platform, including face-to-face with users. This does not mean Bot Cloud is free and does not establish pricing or a free tier.
 
-**Output:** Commercial requirements and platform safeguards.
+Revisit this stage only after a separate OWNER-approved scope change. Platform security, abuse prevention, and reliability safeguards remain part of foundation engineering and are not deferred by PD-018.
+
+**Output:** No commercial automation deliverable in the current baseline; future commercial requirements only if separately approved.
 
 ## Stage 11 — Functional and non-functional requirements
 
