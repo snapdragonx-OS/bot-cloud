@@ -12,18 +12,18 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number Meta Cloud API sender model. ADR-014 records the approved direction to use the Master Bot number through official WhatsApp Business App + Cloud API Coexistence, subject to eligibility validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-017 is a proposed webhook retry/idempotency design requiring a technical spike. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
 The foundation must support:
 
-- One dedicated Master Bot WhatsApp Business Number connected to Meta Cloud API as the shared platform sender, plus a separate OWNER personal WhatsApp identity used to contact and operate it.
+- One dedicated Master Bot WhatsApp Business Number on an OWNER-controlled WhatsApp Business primary phone, connected to Bot Cloud as a Baileys linked device, plus a separate OWNER personal WhatsApp identity.
 - Separate USER accounts and isolated virtual bot configurations.
 - Private bot experiences and a group mode, subject to WhatsApp API capability and eligibility.
 - Multiple modular capabilities that can be introduced independently.
 - Bounded AI reasoning to interpret current user input and select/operate authorized tools, behind a provider-neutral adapter; no chatbot personality or persistent memory.
-- Webhook-driven message intake and outbound delivery, with a dedicated OWNER path and automatic USER enrollment on first valid interaction.
+- Baileys socket-event-driven message intake and outbound delivery, with a dedicated OWNER path and automatic USER enrollment on first valid interaction.
 - Background work such as reminders, scheduled tasks, retries, and longer-running operations.
 - Do not persist inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's database. Process message content transiently and retain only justified platform/operational metadata.
 - Growth without requiring a microservices architecture from the first release.
@@ -57,7 +57,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | AI provider interface | Internal provider-neutral contract and vendor adapters | Prevents business logic from depending on Alibaba or any other provider's SDK, model identifiers, endpoints, and response formats. | REQUIRED — ADR-010 |
 | AI integration library | Vercel AI SDK Core or another compatible library | Candidate library only; selection must preserve the internal provider abstraction and capability checks. | Proposed |
 | Agent orchestration | Application-owned deterministic workflows initially; evaluate LangGraph for complex stateful workflows | Avoids unnecessary orchestration complexity before actual workflows require it. | Proposed |
-| WhatsApp | Official Meta WhatsApp Business Platform Cloud API + Business App Coexistence | One dedicated Master Bot number is the platform sender and must also work in the WhatsApp Business mobile app through Meta's official Coexistence onboarding; OWNER personal identity stays separate. No QR/WhatsApp Web pairing. | APPROVED DIRECTION — ADR-013 / ADR-014; eligibility validation required |
+| WhatsApp | Baileys linked-device transport | The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; Bot Cloud connects as a companion device. Pin @whiskeysockets/baileys@7.2.4 exactly. This is an unofficial integration, not Meta Cloud API or Coexistence. | APPROVED — ADR-018; policy/compliance and technical validation required |
 | Web interaction model | WhatsApp for all OWNER/USER operations; public informational website | All operations remain in WhatsApp. The public website explains the product and links to the Master Bot; it does not operate the platform. | APPROVED — ADR-011 / ADR-015 |
 | Web authentication | None for the public informational website | The site has no private user data, user account, or dashboard and therefore no website login/authentication backend. | NOT REQUIRED — ADR-015 |
 | Hosting / deployment platform | Hostless | Host the static public website as a Site and the NestJS webhook/API and worker as separate platform resources; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 / ADR-015 |
@@ -98,7 +98,7 @@ Use **Next.js 16 App Router + React 19.x + TypeScript** for the Bot Cloud web fr
 
 The public website scope is approved under [ADR-015](decisions/ADR-015-public-informational-website-static-only.md): it is an informational/product website with no backend, dashboard, account, or login. Use Next.js static export and Hostless Sites, subject to a deployment spike. OWNER/USER operations remain in WhatsApp.
 
-The WhatsApp webhook, bot runtime, and background workers must not depend on the Next.js frontend being available. Keep the NestJS backend independently deployable.
+The WhatsApp socket runtime, bot runtime, and background workers must not depend on the Next.js frontend being available. Keep the NestJS backend independently deployable.
 
 ### 5.4 Neon, PostgreSQL, and ORM selection
 
@@ -190,9 +190,9 @@ AI is limited to reasoning over the current input and selecting/operating author
 
 ### 5.7 WhatsApp integration
 
-Use the official Meta WhatsApp Business Platform Cloud API through its HTTP Graph API and webhooks, behind an internal WhatsApp adapter. The approved two-number model remains: one dedicated Master Bot WhatsApp Business Number is the shared Cloud API sender, and the OWNER's separate personal WhatsApp identity is used to contact and operate it. In addition, the OWNER has approved using the Master Bot number in the WhatsApp Business mobile app through Meta's official Business App + Cloud API Coexistence onboarding (ADR-014). The OWNER personal identity is not the sender and must not be hardcoded. Coexistence eligibility, Embedded Signup/Tech Provider requirements, region, token setup, and app capabilities must be checked before provisioning.
+Use Baileys behind an internal WhatsApp transport adapter. The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; the Bot Cloud backend connects as a linked/companion device. The OWNER's separate personal WhatsApp identity remains separate and is used to contact and operate the Master Bot. Pin the exact package version @whiskeysockets/baileys@7.2.4 as the initial baseline. This is an unofficial implementation of the WhatsApp Web protocol, not an official Meta API. Complete the policy/compliance gate and validate pairing, encrypted auth-state persistence, reconnect, JID/LID identity mapping, group behavior, and Node.js 26/Hostless compatibility before production.
 
-Do not build the production foundation around unofficial WhatsApp Web automation libraries or browser-session emulation. Meta's Business Platform documentation describes Cloud API and webhooks as the supported programmatic integration route and states that unauthorized third-party tools are prohibited.
+The OWNER has selected Baileys despite its unofficial status. Do not misrepresent it as an official WhatsApp integration. The WhatsApp Business App Terms restrict third-party applications that interact with the Business App without prior written consent; resolve the policy/compliance gate before production. If authorization is unavailable, stop rollout and propose an officially supported alternative.
 
 The integration layer should separate:
 - inbound webhook verification and parsing;
@@ -206,11 +206,11 @@ The integration layer should separate:
 
 Do not create an internal message archive. Full inbound/outbound message content and complete webhook payloads must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient processing and retry design must be validated as part of foundation engineering.
 
-#### Coexistence and Groups API dependency
+#### Linked-device policy and group capability dependency
 
-Meta's current Coexistence documentation says the WhatsApp Business app and Cloud API can share a number for supported one-to-one messaging, with a fixed throughput of 20 messages per second. Group chats are not synchronized. More importantly, the official Groups API documentation explicitly says Groups API is unavailable for WhatsApp Business app phone numbers. This conflicts with the approved Coexistence direction for the Master Bot number.
+The selected Baileys design does not use Meta Cloud API or Coexistence, so the previous Groups API exclusion is not the active technical constraint. However, Baileys group support and the behavior of the Master Bot WhatsApp Business account must be verified against the pinned release. Separately, WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent; this remains a production gate.
 
-BOT Grup remains deferred and must not be represented as technically feasible on this Coexistence number. If BOT Grup later needs Groups API, the OWNER must approve a separate design (for example, a separate platform-controlled API-only sender, changing the Master Bot mode, or a different product experience). No additional sender is approved now.
+BOT Grup remains deferred until the pinned Baileys release is tested for the required group receive/send behavior and events. Do not assume capability from the transport selection alone.
 
 #### Messaging window dependency
 
@@ -230,14 +230,14 @@ Illustrative monorepo layout:
 bot-cloud/
 ├── apps/
 │   ├── web/                 # Next.js static public informational website
-│   ├── api/                 # NestJS REST API and WhatsApp webhook
+│   ├── api/                 # NestJS backend and Baileys socket runtime
 │   └── worker/              # Background job process from shared domain modules
 │
 ├── packages/
 │   ├── contracts/           # Shared schemas and API contracts
 │   ├── database/            # ORM schema, SQL migrations, database utilities
 │   ├── ai/                  # Provider adapters and orchestration interfaces
-│   ├── whatsapp/            # Meta Cloud API adapter and normalized events
+│   ├── whatsapp/            # Baileys adapter and normalized socket events
 │   ├── config/              # Typed shared configuration
 │   └── observability/       # Logging and telemetry conventions
 │
@@ -251,13 +251,13 @@ This is a proposed layout, not a committed repository restructure.
 
 ## 7. Architectural flow (conceptual)
 
-1. Meta sends an event to the NestJS webhook endpoint.
-2. The webhook verifies the request, normalizes the payload, and accepts it quickly.
+1. WhatsApp delivers a live event through the Baileys linked-device socket.
+2. The WhatsApp adapter normalizes the event and passes only the data needed for the current operation to the processing pipeline.
 3. The API records only the minimum justified event metadata; it does not persist the message body or complete webhook payload.
-4. The webhook resolves the sender using Meta's official identity fields (including BSUID), routes the OWNER to the dedicated OWNER path, or automatically provisions an unknown non-OWNER sender as a USER.
-5. The current message content is passed through a transient processing path. Proposed initial approach: process synchronously in the webhook request path, persist metadata-only event IDs/states for deduplication, and do not place message bodies into PostgreSQL-backed BullMQ jobs. This needs a technical spike; see proposed ADR-017.
+4. The adapter resolves the sender using Baileys JID/LID identities, routes the OWNER to the dedicated OWNER path, or automatically provisions an unknown non-OWNER sender as a USER.
+5. The current message content is passed through a transient in-process path. Persist only justified provider event/message identifiers and operational metadata for deduplication and idempotency; do not place message bodies into PostgreSQL-backed BullMQ jobs. Validate duplicate events, reconnect, and ambiguous outcomes under ADR-018.
 5. The runtime resolves the USER and relevant virtual bot configuration, then invokes the required platform capability/provider adapter.
-6. The WhatsApp adapter sends the required outbound message through the official Cloud API without persisting a durable copy of its body.
+6. The WhatsApp adapter sends the required outbound message through the Baileys socket without persisting a durable copy of its body.
 7. Delivery status and operational outcomes may be recorded as minimal metadata.
 
 The transient processing/handoff and retry approach is not yet selected. It must preserve the approved no-message-persistence boundary while meeting webhook reliability requirements.
@@ -273,7 +273,7 @@ The transient processing/handoff and retry approach is not yet selected. It must
 | ORM | Prisma ORM 8 | A valid contract-driven alternative; consider if higher-level data-model abstraction is prioritized and its new major release passes the Neon integration spike. |
 | Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
 | Queue | Managed cloud queue | A valid alternative if a cloud provider is selected and managed operations are preferable. Keep a queue interface so the provider can change. |
-| WhatsApp | Unofficial WhatsApp Web libraries (e.g., Baileys) | Not an official Meta integration. QR pairing may be technically simpler, but protocol changes, account restrictions, security/session handling, and WhatsApp policy compliance require a separate risk assessment. Manual/off-platform commercial arrangements do not remove these risks. No connector is approved by this comparison alone. |
+| WhatsApp | Meta Cloud API | Official API integration with webhook delivery and business onboarding, but no longer selected by the OWNER. It may be reconsidered only through a separate approved transport change. |
 
 ## 9. Decisions deliberately left open
 
@@ -283,9 +283,9 @@ The following are not selected or fully specified yet:
 - Whether a dedicated Redis/Valkey service will be needed later for high-throughput queueing or resource isolation.
 - Exact Alibaba API/product surface, specific model, region, endpoint, generation parameters, model routing, failover behavior, and commercial limits. Alibaba is approved as the initial provider; these implementation details remain open.
 - AI SDK / integration library and whether LangGraph is justified by actual workflow requirements.
-- Exact Meta Coexistence onboarding path, Embedded Signup / Tech Provider eligibility, Master Bot number verification, Cloud API permissions/token lifecycle/webhook setup, OWNER bootstrap/recovery, app-originated echo handling, and Groups API incompatibility implications.
+- Baileys policy/compliance eligibility and any required written consent; QR/pairing UX; encrypted auth-state persistence; recovery/revocation; reconnect and single-socket ownership; JID/LID alias mapping; Node.js 26/Hostless compatibility; and group capability testing.
 - Public website pages, design, copy, SEO, domain, supported languages, legal footer, and content governance. The static/no-backend scope is approved under ADR-015.
-- OWNER commands/path details; USER lifecycle beyond first-interaction enrollment; Meta BSUID/phone alias update and account recovery rules; tool authorization and confirmation policy.
+- OWNER commands/path details; USER lifecycle beyond first-interaction enrollment; Baileys JID/LID alias update and account recovery rules; tool authorization and confirmation policy.
 - Object storage vendor.
 - Observability backend and alerting provider.
 - Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
@@ -302,9 +302,9 @@ A separate user-facing web authentication provider and a separate third-party se
 - Test BullMQ's PostgreSQL backend with Neon's direct (non-pooled) URL; verify `LISTEN` / `NOTIFY`, pool sizing, dedicated listener counts, graceful shutdown, and Neon `max_connections` capacity.
 - Benchmark BullMQ PostgreSQL backend throughput and latency using representative Bot Cloud job types; compare with a Redis/Valkey backend only if the workload needs a separate queue datastore.
 - Verify a transactional outbox path for business transactions that must reliably schedule follow-up jobs; make consumers idempotent.
-- Build a technical spike that receives and validates a WhatsApp webhook and sends a controlled response through a test number, while proving that full message content is not persisted in PostgreSQL/BullMQ payloads or observability data. Validate the transient processing and retry approach before treating the webhook-to-worker design as ready.
-- Confirm the OWNER-controlled Meta Business Portfolio/WABA, register and verify the dedicated Master Bot number, validate Cloud API permissions/token/webhook configuration, test OWNER identity resolution from the separate personal number, and check Groups API eligibility.
-- Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
+- Build a Baileys technical spike that pairs a test Master Bot account, receives a live socket event, and sends a controlled response while proving that message content and session credentials are not persisted or exposed in PostgreSQL/BullMQ payloads or observability data. Validate auth-state protection, reconnect, idempotency, and runtime compatibility before production.
+- Confirm the Master Bot WhatsApp Business app is active on the OWNER-controlled primary phone, pair the Bot Cloud runtime as a linked device, validate OWNER identity resolution from the separate personal number, and test required Baileys group capabilities.
+- Validate Baileys reconnects, duplicate socket events, rate limiting, and safe outbound retry behavior.
 - Test tenant isolation between two USER accounts.
 - Confirm worker idempotency for delayed and retried jobs.
 - Estimate minimum production cost for database, queue/cache, compute, storage, AI usage, and WhatsApp messaging.
@@ -325,13 +325,13 @@ The following foundation and initial product-interface decisions are approved:
 10. **Approved:** Initial AI provider is Alibaba Cloud behind a provider-neutral adapter; AI use is limited to reasoning and tool selection/execution, not chatbot conversations (ADR-010 / ADR-016).
 11. **Approved:** Public website is informational/static with no website backend, dashboard, user login, or private data (ADR-015).
 12. **Approved:** One dedicated Master Bot WhatsApp Business Number is the shared sender; the OWNER uses a separate personal WhatsApp identity to contact and operate it (ADR-013).
-13. **Approved direction:** Use the Master Bot number in WhatsApp Business mobile app + Cloud API through Meta Coexistence, subject to eligibility validation and the documented Groups API limitation (ADR-014).
+13. **Superseded:** Meta Business App + Cloud API Coexistence was replaced by the Baileys linked-device model (ADR-018).
 14. **Approved:** OWNER has a dedicated interaction path and non-OWNER senders are automatically enrolled as USERs on first valid interaction (PD-012 / PD-013).
-15. **Approved:** Use official Meta sender identifiers, including BSUID; phone numbers are optional aliases (PD-014).
+15. **Superseded:** Meta BSUID webhook mapping was replaced by Baileys JID/LID identity mapping (PD-020 / ADR-018).
 16. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
 17. **Proposed:** GitHub Actions for CI and Hostless for deployment/CD; OWNER approval pending.
 
-Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Meta Coexistence eligibility and onboarding, OWNER bootstrap/recovery, webhook retry design, BOT Grup alternative feasibility, website content, Hostless deployment topology, CI/CD approval, backup/recovery targets, observability, and exact package/repository tooling.
+Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, OWNER bootstrap/recovery, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, CI/CD approval, backup/recovery targets, observability, and exact package/repository tooling.
 
 Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
