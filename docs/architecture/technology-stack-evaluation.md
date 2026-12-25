@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and socket event decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -195,7 +195,7 @@ Use Baileys behind an internal WhatsApp transport adapter. The Master Bot WhatsA
 The OWNER has selected Baileys despite its unofficial status. Do not misrepresent it as an official WhatsApp integration. The WhatsApp Business App Terms restrict third-party applications that interact with the Business App without prior written consent; resolve the policy/compliance gate before production. If authorization is unavailable, stop rollout and propose an officially supported alternative.
 
 The integration layer should separate:
-- inbound webhook verification and parsing;
+- inbound socket-event validation and parsing;
 - normalized internal message/event contracts;
 - Meta BSUID-based sender identity resolution (phone number optional);
 - OWNER-specific routing and automatic first-interaction USER enrollment;
@@ -204,7 +204,7 @@ The integration layer should separate:
 - outbound message composition and delivery;
 - provider errors, rate limits, retries, and delivery-status events.
 
-Do not create an internal message archive. Full inbound/outbound message content and complete webhook payloads must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient event-processing, reconnect, and retry design must be validated as part of foundation engineering.
+Do not create an internal message archive. Full inbound/outbound message content and complete provider event objects must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient event-processing, reconnect, and retry design must be validated as part of foundation engineering.
 
 #### Linked-device policy and group capability dependency
 
@@ -253,7 +253,7 @@ This is a proposed layout, not a committed repository restructure.
 
 1. WhatsApp delivers a live event through the Baileys linked-device socket.
 2. The WhatsApp adapter normalizes the event and passes only the data needed for the current operation to the processing pipeline.
-3. The API records only the minimum justified event metadata; it does not persist the message body or complete webhook payload.
+3. The API records only the minimum justified event metadata; it does not persist the message body or complete provider event object.
 4. The adapter resolves the sender using Baileys JID/LID identities, routes the OWNER to the dedicated OWNER path, or automatically provisions an unknown non-OWNER sender as a USER.
 5. The current message content is passed through a transient in-process path. Persist only justified provider event/message identifiers and operational metadata for deduplication and idempotency; do not place message bodies into PostgreSQL-backed BullMQ jobs. Validate duplicate events, reconnect, and ambiguous outcomes under ADR-018.
 6. The runtime resolves the USER and relevant virtual bot configuration, then invokes the required platform capability/provider adapter.
@@ -273,7 +273,7 @@ The transient processing/handoff and retry approach still requires a technical s
 | ORM | Prisma ORM 8 | A valid contract-driven alternative; consider if higher-level data-model abstraction is prioritized and its new major release passes the Neon integration spike. |
 | Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
 | Queue | Managed cloud queue | A valid alternative if a cloud provider is selected and managed operations are preferable. Keep a queue interface so the provider can change. |
-| WhatsApp | Meta Cloud API | Official API integration with webhook delivery and business onboarding, but no longer selected by the OWNER. It may be reconsidered only through a separate approved transport change. |
+| WhatsApp | Meta Cloud API | Official API integration with socket event delivery and business onboarding, but no longer selected by the OWNER. It may be reconsidered only through a separate approved transport change. |
 
 ## 9. Decisions deliberately left open
 
@@ -327,7 +327,7 @@ The following foundation and initial product-interface decisions are approved:
 12. **Approved:** One dedicated Master Bot WhatsApp Business Number is the shared sender; the OWNER uses a separate personal WhatsApp identity to contact and operate it (ADR-013).
 13. **Superseded:** Meta Business App + Cloud API Coexistence was replaced by the Baileys linked-device model (ADR-018).
 14. **Approved:** OWNER has a dedicated interaction path and non-OWNER senders are automatically enrolled as USERs on first valid interaction (PD-012 / PD-013).
-15. **Superseded:** Meta BSUID webhook mapping was replaced by Baileys JID/LID identity mapping (PD-020 / ADR-018).
+15. **Superseded:** Meta BSUID socket event mapping was replaced by Baileys JID/LID identity mapping (PD-020 / ADR-018).
 16. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
 17. **Proposed:** GitHub Actions for CI and Hostless for deployment/CD; OWNER approval pending.
 
