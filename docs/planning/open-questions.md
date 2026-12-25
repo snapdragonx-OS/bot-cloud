@@ -13,12 +13,13 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Architecture decisions ADR-001 through ADR-018 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, and AI reasoning/tool-only boundary. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
+- [x] Architecture decisions ADR-001 through ADR-019 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, AI reasoning/tool-only boundary, and npm Workspaces package-manager decision. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
 - [x] No website authentication provider or website backend is required for the public informational site; no separate third-party secrets manager is required initially. Backend runtime secret handling remains mandatory.
-- [ ] Approve package manager and workspace structure.
+- [x] Select npm Workspaces as the official package manager/workspace baseline. See ADR-019.
+- [ ] Define exact workspace members, package boundaries, dependency direction, build order, and whether npm scripts alone are sufficient or Turborepo is justified.
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
