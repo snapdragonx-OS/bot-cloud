@@ -1,29 +1,45 @@
 # Decision and Requirement Traceability Matrix
 
-**Status:** Initial baseline  
+**Status:** Initial baseline — updated for PD-001 through PD-017  
 **Last updated:** 2026-12-25
 
-This matrix helps ensure that approved decisions are reflected in specifications and that later requirements are connected to tests and implementation.
+This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
 
 ## Approved product decision coverage
 
-| Decision ID | Decision summary | Canonical record | Related specification | Remaining traceability work |
+| Decision ID | Decision summary | Canonical record | Related specification / ADR | Remaining traceability work |
 |---|---|---|---|---|
-| PD-001 | WhatsApp is the product channel. | Product Decisions | Product Overview, Architecture Overview | Define and test integration requirements for the approved Meta WhatsApp Cloud API. |
-| PD-002 | Earlier model: OWNER's WhatsApp number was the shared sender. | Product Decisions / Decision Log | Historical decision; superseded by PD-011 | Retained for decision history only; no current implementation requirement. |
-| PD-003 | Virtual bots are Bot Cloud configurations, not separate WhatsApp accounts. | Product Decisions | Product Overview, Glossary | Define bot ownership, routing, and isolation behavior. |
-| PD-004 | Earlier model: OWNER's normal WhatsApp sender was the platform sender. | Product Decisions / Decision Log | Historical decision; superseded by PD-011 | Retained for decision history only; no current implementation requirement. |
-| PD-005 | Product roles are OWNER and USER only. | Product Decisions | Product Overview, Glossary | Define permissions and ownership boundaries. |
-| PD-006 | Initial onboarding prompt is fixed. | Product Decisions | Onboarding | Derive and test the exact first-contact response behavior. |
-| PD-007 | Initial choices are BOT Private and BOT Grup. | Product Decisions | Onboarding | Define selection, routing, and follow-up behavior for each path. |
-| PD-008 | Do not assume central permanent retention of all conversation history. | Product Decisions | Product Decisions, Architecture Overview | Define persistent data, transient context, operational logs, retention, and deletion. |
-| PD-009 | BOT Private is for personal use by the USER who configures it. | Product Decisions | BOT Private Specification, Product Glossary | Define initial feature, access channel, routing, feature lifecycle, and personal context behavior after the Foundation Readiness Gate. |
-| PD-010 | Bot Cloud is not an AI chatbot; no internal conversation archive or persistent conversational memory. | Product Decisions | Product Overview, Architecture Overview, ADR-012 | Verify no message-body/transcript persistence in database, queue payloads, logs, traces, or error reports. |
-| PD-011 | Dedicated Master Bot Cloud API sender plus separate OWNER personal WhatsApp identity. | Product Decisions, ADR-013 | Product Overview, Glossary, Architecture Overview | Verify Meta onboarding, sender registration, OWNER bootstrap, identity mapping, and authorization tests. |
+| PD-001 | WhatsApp is the product channel. | Product Decisions | Product Overview, Architecture Overview | Test official Meta Cloud API integration and Coexistence constraints. |
+| PD-002 | Earlier model: OWNER's WhatsApp number was the shared sender. | Product Decisions / Decision Log | Historical decision; superseded by PD-011 | Retained for history only. |
+| PD-003 | Virtual bots are Bot Cloud configurations, not separate WhatsApp accounts. | Product Decisions | Product Overview, Glossary | Define bot ownership, configuration, routing, and isolation after feature discovery. |
+| PD-004 | Earlier model: OWNER's normal WhatsApp sender was the platform sender. | Product Decisions / Decision Log | Historical decision; superseded by PD-011 | Retained for history only. |
+| PD-005 | Product roles are OWNER and USER only. | Product Decisions | Product Overview, Glossary | Define and test role permissions and ownership boundaries. |
+| PD-006 | Initial USER onboarding prompt is fixed. | Product Decisions | Onboarding | Test exact first-time non-OWNER response. |
+| PD-007 | Initial USER choices are BOT Private and BOT Grup. | Product Decisions | Onboarding | Define selection and follow-up behavior after Foundation Readiness Gate; validate BOT Grup feasibility separately. |
+| PD-008 | Do not persist WhatsApp message bodies or full conversation transcripts. | Product Decisions | Architecture Overview, ADR-012 | Verify no message content leaks into database, queues, logs, traces, backups, or error reporting. |
+| PD-009 | BOT Private is for personal use by the USER who configures it. | Product Decisions | BOT Private Specification, Glossary | Defer feature discovery until after Foundation Readiness Gate. |
+| PD-010 | Bot Cloud is not an AI chatbot; no internal conversation archive or persistent conversational memory. | Product Decisions | Product Overview, Architecture Overview, ADR-012 | Test transient message handling and content-free operational records. |
+| PD-011 | Dedicated Master Bot Cloud API sender plus separate OWNER personal WhatsApp identity. | Product Decisions | Product Overview, Glossary, ADR-013 | Validate Meta account onboarding, number registration, OWNER bootstrap, and sender-to-account mapping. |
+| PD-012 | A recognized OWNER is routed into a dedicated OWNER path. | Product Decisions | Onboarding, ADR-013 / ADR-016 | Test OWNER recognition and isolation from USER onboarding; detailed OWNER commands remain TBD. |
+| PD-013 | A non-OWNER becomes a USER through first valid interaction; no manual website signup. | Product Decisions | Onboarding | Test automatic account provisioning, duplicate delivery handling, and minimum USER record creation. |
+| PD-014 | Use official Meta sender identity, including BSUID where present; phone number is an optional alias. | Product Decisions | Product Overview, Glossary, ADR-017 (proposed) | Test webhook fixtures with BSUID, missing phone fields, and business-scoped uniqueness. |
+| PD-015 | Master Bot should use official WhatsApp Business App + Cloud API Coexistence. | Product Decisions | Product Overview, ADR-014 | Validate Embedded Signup/Tech Provider eligibility, mobile-app sync, app echoes, throughput, and Groups API exclusion. |
+| PD-016 | AI only reasons about current input and selects/operates authorized tools. | Product Decisions | Product Overview, ADR-016, ADR-010 | Test structured tool selection, schema validation, authorization, idempotency, and no persistent prompt/response storage. |
+| PD-017 | Public informational website only; no website backend or dashboard. | Product Decisions | Product Overview, ADR-015 | Test Next.js static export and Hostless static deployment; approve website content before public release. |
+
+## Architecture decision and technical validation coverage
+
+| ADR | Topic | Status | Required evidence |
+|---|---|---|---|
+| ADR-013 | Separate Master Bot sender and OWNER identity | Approved | Secure OWNER bootstrap, identity mapping, and Meta Cloud API tests. |
+| ADR-014 | WhatsApp Business App + Cloud API Coexistence | Approved direction; eligibility validation required | Complete official Coexistence onboarding; verify app/API 1:1 sync, app echoes, 20 mps ceiling, and known feature limitations. |
+| ADR-015 | Static public informational website | Approved | Static export and Hostless Site deployment without website backend. |
+| ADR-016 | AI reasoning and tool execution only | Approved | Structured reasoning/tool-selection contract, backend authorization, and provider substitution tests. |
+| ADR-017 | Webhook retry and idempotency | Proposed; technical spike required | Signature validation, deduplication, retry behavior, status progression, outbound ambiguity, and no message-body persistence. |
 
 ## Requirement-to-test traceability
 
-No approved FR, NFR, DATA, SEC, or INT requirements have been registered yet.
+No approved FR, NFR, DATA, SEC, or INT requirement records have been registered yet. Product decisions are approved, but they still need conversion into atomic, testable foundation and feature requirements.
 
 When requirements are approved, add one row per requirement:
 
