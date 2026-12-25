@@ -10,7 +10,7 @@ Use these terms consistently across product, planning, and architecture document
 | Master WhatsApp Number | The OWNER-controlled WhatsApp number used as the shared platform sender identity. | Not a separate number for each USER. |
 | Shared Sender Identity | The WhatsApp sender identity seen by message recipients when the platform sends outbound messages. | Remains the OWNER's identity. |
 | Virtual Bot | A Bot Cloud configuration and runtime experience associated with a USER. | Not an independent WhatsApp account or phone number. |
-| BOT Private | The user-facing onboarding option for a private-mode bot experience. | Detailed meaning and behavior are TBD. |
+| BOT Private | A virtual bot mode intended for the personal use of the USER who configures it. | The feature set and detailed interaction flow are still being designed. |
 | BOT Grup | The user-facing onboarding option for a group-mode bot experience. | Detailed meaning, behavior, and API feasibility are TBD. |
 | Onboarding | The initial interaction that directs a first-time contact to BOT Private or BOT Grup. | Initial prompt and choices are approved; subsequent steps are TBD. |
 | Runtime Context | Temporary information used while processing an interaction. | Retention and storage behavior must be specified. |
