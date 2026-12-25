@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Decision owner:** OWNER  
 **Last updated:** 2026-12-25  
-**Related decisions:** ADR-001 through ADR-011  
+**Related decisions:** ADR-001 through ADR-013  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
 ## 1. Purpose and sequencing rule
