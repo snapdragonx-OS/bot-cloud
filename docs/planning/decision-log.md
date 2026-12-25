@@ -60,11 +60,11 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Technical consequence:** The webhook-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
 
 ### PD-011 — Separate Master Bot sender and OWNER WhatsApp identity
-- **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number connected through Meta Cloud API as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot.
+- **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot. The current transport connection is defined by PD-020 / ADR-018.
 - **Status:** Approved
 - **Approver:** OWNER
 - **Context:** The OWNER confirmed the two-number arrangement on 2026-12-25 after clarification of how the platform sender and human OWNER identity differ.
-- **Consequences:** The Master Bot number is the only shared outbound sender. The OWNER's personal number is stored as a validated application identity and is not hardcoded or used as the Cloud API sender. The earlier PD-002 and PD-004 sender assumptions are superseded.
+- **Consequences:** The Master Bot number is the only shared outbound sender. The OWNER's personal identity is stored as an application identity and is not hardcoded or used as the shared sender. The earlier PD-002 and PD-004 sender assumptions are superseded. The later transport selection is recorded in PD-020 / ADR-018.
 - **Technical record:** See [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](../architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md).
 
 ### PD-012 — Dedicated OWNER interaction path
@@ -81,19 +81,19 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Context:** The OWNER stated that simply interacting with the bot, like a normal chat, is sufficient.
 - **Technical consequence:** On the first valid inbound interaction from an unrecognized non-OWNER sender, the platform automatically provisions the minimum USER account and links the official WhatsApp identity. The normal first-contact onboarding prompt remains applicable. Account recovery, suspension, and deletion rules remain open.
 
-### PD-014 — Official Meta WhatsApp identity for sender mapping
-- **Decision:** Use the official WhatsApp sender identity fields supplied by Meta webhooks, including Business-Scoped User ID (BSUID) where available. Do not rely solely on phone-number fields.
-- **Status:** Approved
+### PD-014 — Earlier Meta webhook identity mapping
+- **Decision:** The earlier identity rule used official Meta webhook fields, including BSUID where available, and treated phone numbers as optional aliases.
+- **Status:** Superseded by PD-020
 - **Approver:** OWNER
-- **Context:** The OWNER instructed that the official WhatsApp mechanism and official identity must be used.
-- **Technical consequence:** Implement canonical identity mapping using the Meta-provided business-scoped identity (for example, contacts[].user_id / messages[].from_user_id), scoped to the relevant Meta business context. Phone numbers remain optional aliases where provided. See ADR-017.
+- **Context:** This was the identity model for the earlier Meta Cloud API integration direction.
+- **Consequence:** Baileys JID/LID identity mapping is now the active provider-identity model. See PD-020 / ADR-018.
 
-### PD-015 — Master Bot WhatsApp Business App and Cloud API Coexistence
-- **Decision:** The dedicated Master Bot number should remain usable in the WhatsApp Business mobile app while being connected to Cloud API through Meta's official Coexistence onboarding.
-- **Status:** Approved direction; Meta eligibility and limitations must be validated
+### PD-015 — Earlier Meta Business App + Cloud API Coexistence direction
+- **Decision:** The earlier direction was to keep the Master Bot number usable in the WhatsApp Business mobile app while connected to Cloud API through Meta's official Coexistence onboarding.
+- **Status:** Superseded by PD-020
 - **Approver:** OWNER
-- **Context:** The OWNER confirmed use of WhatsApp Business on a mobile phone.
-- **Technical consequences:** Use Meta's official Embedded Signup / Business App onboarding. Coexistence has a documented 20 mps throughput limit; Groups API is unavailable for WhatsApp Business app phone numbers and group chats are not synchronized. BOT Grup feasibility on this number is therefore unresolved. See ADR-014.
+- **Context:** This was the previous approach for keeping the Master Bot available in the mobile app and on a server.
+- **Consequence:** The active model is now the WhatsApp Business app as primary device plus a Baileys-linked companion device, as recorded in PD-020 / ADR-018.
 
 ### PD-016 — AI reasoning and tool execution only
 - **Decision:** AI is used to reason about current user input and select/operate authorized platform tools. It is not a free-form chatbot and does not maintain persistent conversation memory.
@@ -123,6 +123,14 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Context:** The OWNER specified that the first step must be language selection, followed by onboarding, so users do not have to guess what to type or do.
 - **Consequences:** Show a bilingual language selector with clickable choices. After selection, route a recognized OWNER to the dedicated OWNER path or continue a USER through the selected-language onboarding. The USER's initial choices remain BOT Private and BOT Grup. The ID greeting remains exactly "Hi, mau di mulai dimana ?"; the English equivalent and the ability to change locale later remain open for final definition.
 - **Related specification:** [Onboarding Specification](../product/onboarding.md) (FLOW-001).
+
+### PD-020 — Baileys linked-device transport and pinned version
+- **Decision:** Use Baileys as the primary WhatsApp connection transport. Keep the Master Bot WhatsApp Business app on an OWNER-controlled primary phone and connect the Bot Cloud runtime as a linked/companion device. Pin the initial implementation baseline to the exact package version @whiskeysockets/baileys@7.2.4.
+- **Status:** Approved — production policy/compliance and technical gates remain
+- **Approver:** OWNER
+- **Context:** On 2026-12-25, the OWNER selected Baileys and requested the most stable available version. The v7.2.4 release had a longer usage window and higher observed seven-day registry downloads than the newly published v7.3.0 at the evaluation date; v7.2.4 is above the maintainers' published 7.2.2 security floor.
+- **Consequences:** Replace the active Meta Cloud API, Coexistence, and webhook transport assumptions with the Baileys linked-device model. Use Baileys JID/LID identities rather than Meta BSUID webhook fields. Keep the two-number product identity model and no-message-archive rule. Baileys is unofficial; production requires current policy review and any required written authorization, as well as pairing, auth-state security, reconnect, identity, idempotency, and Node.js 26/Hostless validation.
+- **Technical record:** See [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](../architecture/decisions/ADR-018-baileys-linked-device-transport.md).
 
 ## How to add an entry
 
