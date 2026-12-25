@@ -43,9 +43,9 @@ The first-contact response and the two initial choices are already approved. Cla
 
 1. What is the first feature or capability that should be available in BOT Private?
 2. What other personal-use features do you expect to provide later?
-3. How does the USER access and interact with BOT Private through the shared WhatsApp sender?
+3. How does the USER access and interact with BOT Private through the shared Master Bot WhatsApp number?
 4. Is BOT Private exclusively usable by its configuring USER, with no other person operating that private instance?
-5. What should happen if another person sends a message to the OWNER's shared WhatsApp number?
+5. What should happen if another person sends a message to the platform's Master Bot WhatsApp number?
 6. Can one USER create more than one BOT Private instance?
 7. Which settings should the USER be able to customize?
 8. How should a USER enable, disable, or pause a feature?
@@ -156,4 +156,4 @@ The first-contact response and the two initial choices are already approved. Cla
 
 ## Current discovery focus
 
-Continue with **D. BOT Private — the first personal-use feature**. Do not design the complete feature catalogue before the OWNER has described the first capability.
+Continue with foundation engineering as defined in the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md). Product-specific feature discovery, including BOT Private feature selection, is deferred until the Foundation Readiness Gate passes.
