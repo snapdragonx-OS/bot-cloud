@@ -18,20 +18,20 @@ This directory contains the maintained product, planning, requirements, architec
 12. [Decision Log](planning/decision-log.md) — chronological decision history.
 13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
 14. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
-1. [Architecture Overview](architecture/overview.md) — current architectural framing.
-2. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
-3. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
-4. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
-5. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
-6. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved web frontend foundation.
-7. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
-8. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
-9. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
-10. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved BullMQ queue backend and Neon PostgreSQL connection requirements.
-11. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved application hosting platform and deployment-only Docker boundary.
-12. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — approved initial AI provider and mandatory vendor abstraction.
-13. [ADR-011 — WhatsApp Operations and Dashboard-Only Web](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — approved WhatsApp-only operations and dashboard-only initial web scope.
-14. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+15. [Architecture Overview](architecture/overview.md) — current architectural framing.
+16. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
+17. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
+18. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
+19. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
+20. [ADR-004 — Next.js 16 App Router and React 19](architecture/decisions/ADR-004-nextjs-16-react-frontend.md) — approved web frontend foundation.
+21. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
+22. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
+23. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
+24. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved BullMQ queue backend and Neon PostgreSQL connection requirements.
+25. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved application hosting platform and deployment-only Docker boundary.
+26. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — approved initial AI provider and mandatory vendor abstraction.
+27. [ADR-011 — WhatsApp Operations and Dashboard-Only Web](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — approved WhatsApp-only operations and dashboard-only initial web scope.
+28. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
