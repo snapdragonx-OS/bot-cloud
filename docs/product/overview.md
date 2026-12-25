@@ -1,5 +1,10 @@
 # Product Overview
 
+**Status:** DRAFT — high-level summary  
+**Version:** 0.1  
+**Approval authority:** OWNER  
+**Last updated:** 2026-12-25
+
 ## 1. Purpose
 
 Bot Cloud is a WhatsApp-focused platform for creating and operating virtual bot experiences. It is intended to give each platform user a separately configured bot experience while the platform operates through a shared WhatsApp sender identity owned by the platform owner.
@@ -33,6 +38,6 @@ How users identify, select, manage, and access their bot remains subject to the 
 - The product must not assume WhatsApp API capabilities that have not been verified.
 - Data collection and retention must be minimized and justified by a documented requirement.
 
-## 6. Status
+## 6. Status and unresolved areas
 
 This overview captures the current high-level direction. It is not a complete functional specification. Detailed flows, permissions, lifecycle rules, limits, billing, and technical choices remain open until explicitly designed and approved.
