@@ -11,7 +11,7 @@
 
 The OWNER clarified that Bot Cloud is **not an AI chatbot product**. WhatsApp is the operational messaging surface, and Bot Cloud does not need to create a second archive of the user's inbound and outbound messages. The user-facing message history remains within WhatsApp's own experience; Bot Cloud should handle message content only as needed to perform the platform's approved operations.
 
-The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job data is persisted by that backend, so placing full WhatsApp message bodies or webhook payloads into queue jobs would indirectly store message content in the platform database. The same data-minimization rule must apply to logs, traces, and error reporting.
+The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job data is persisted by that backend, so placing full WhatsApp message bodies or provider event payloads into queue jobs would indirectly store message content in the platform database. The same data-minimization rule must apply to logs, traces, and error reporting.
 
 ## Decision
 
@@ -19,9 +19,9 @@ The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job d
 2. **No internal transcript archive:** Do not create a durable conversation-history store or persistent conversational-memory subsystem for accumulating WhatsApp chats.
 3. **No message-body persistence:** Do not persist inbound or outbound WhatsApp message content or full conversation transcripts in Bot Cloud's application database.
 4. **Transient processing only:** Message content may be handled transiently when required to process a currently received event and produce the corresponding operation. Transient handling does not authorize durable retention.
-5. **No payload leakage through infrastructure:** Do not place full message bodies or complete webhook payloads in persisted BullMQ PostgreSQL job payloads, application logs, traces, metrics labels, error dumps, or diagnostic exports.
-6. **Minimum platform metadata only:** Persistent database records may include account and identity relationships, bot configuration, ownership and routing references, webhook/event identifiers needed for idempotency, delivery outcomes, usage counters, and security/operational metadata—but only where a documented platform requirement justifies each field.
-7. **WhatsApp remains the message-history surface:** Bot Cloud must not mirror message history into its own database. Do not assume that historical messages can be fetched from the WhatsApp Cloud API unless a separately validated official capability establishes that.
+5. **No payload leakage through infrastructure:** Do not place full message bodies or complete provider event payloads in persisted BullMQ PostgreSQL job payloads, application logs, traces, metrics labels, error dumps, or diagnostic exports.
+6. **Minimum platform metadata only:** Persistent database records may include account and identity relationships, bot configuration, ownership and routing references, provider event/message identifiers needed for idempotency, delivery outcomes, usage counters, and security/operational metadata—but only where a documented platform requirement justifies each field.
+7. **WhatsApp remains the message-history surface:** Bot Cloud must not mirror message history into its own database. Do not assume that historical messages can be fetched from the WhatsApp transport unless a separately validated official capability establishes that.
 8. **Asynchronous handoff remains a foundation task:** The technical design must provide reliable inbound processing and any required delivery/retry behavior without persisting message bodies in PostgreSQL-backed BullMQ jobs. The exact transient handoff or processing pattern is not selected by this ADR and must be validated before the Foundation Readiness Gate passes.
 
 ## Consequences
@@ -29,7 +29,7 @@ The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job d
 - PostgreSQL remains the system of record for platform configuration, identity, ownership, routing, and justified operational metadata—not a message archive.
 - There is no foundation requirement to implement chat transcript storage or conversational memory.
 - Queue jobs and observability systems must be content-minimized by design, not merely by convention.
-- The current webhook-to-worker and outbound retry design requires a technical validation step because reliable asynchronous processing must not depend on a durable copy of message content.
+- The current socket-event-to-worker and outbound retry design requires a technical validation step because reliable asynchronous processing must not depend on a durable copy of message content.
 - Metadata fields and their retention periods still require a documented inventory and OWNER review.
 - This decision does not define user-facing BOT Private or BOT Grup features.
 
@@ -39,8 +39,8 @@ Before the Foundation Readiness Gate:
 
 1. Review database schemas and migrations to ensure no message-body or conversation-transcript storage is introduced.
 2. Verify persisted BullMQ job data contains no full inbound/outbound message body or complete webhook payload.
-3. Verify application logs, traces, metrics, and error reports do not record message content or complete webhook payloads.
-4. Demonstrate a repeatable WhatsApp test flow that processes an inbound event and delivers the required outbound response without creating a durable internal copy of the message content.
+3. Verify application logs, traces, metrics, and error reports do not record message content or complete provider event payloads.
+4. Demonstrate a repeatable Baileys linked-device test flow that processes a live socket event and delivers the required outbound response without creating a durable internal copy of the message content.
 5. Document the transient processing/handoff design, retry behavior, failure modes, and any data that is retained as operational metadata.
 6. Document each retained metadata field, its purpose, access boundary, and retention period.
 
