@@ -61,17 +61,19 @@ The first response and choices are already documented. Design only the parts tha
 
 ## Stage 4 — BOT Private
 
-Do not assume what BOT Private means. First establish who interacts with the bot, who configures it, who receives its replies, and how the virtual bot is separated from other users' bots.
+**Confirmed concept:** BOT Private is intended for personal use by the USER who configures it (PD-009).
 
-Then define:
-- creation and configuration;
-- activation and access;
-- message routing;
-- interaction behavior;
-- lifecycle and error cases;
-- user controls and ownership boundaries.
+Continue discovery in this order:
+1. Identify the first personal-use feature to design.
+2. Define the intended user experience for that feature.
+3. Clarify how the USER accesses and interacts with BOT Private through the shared sender.
+4. Define the feature's inputs, outputs, configuration, and controls.
+5. Define success, error, cancel, and recovery behavior.
+6. Identify data, privacy, and security implications.
+7. Derive testable requirements and acceptance criteria.
+8. Expand the remaining personal-use feature catalogue after the first feature is understood.
 
-**Output:** BOT Private feature specification, flow diagrams, requirements, and acceptance criteria.
+**Output:** BOT Private feature catalogue, detailed feature specifications, flow diagrams, requirements, and acceptance criteria.
 
 ## Stage 5 — BOT Grup and feasibility gate
 
