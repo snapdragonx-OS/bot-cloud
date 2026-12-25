@@ -195,14 +195,16 @@ Use Baileys behind an internal WhatsApp transport adapter. The Master Bot WhatsA
 The OWNER has selected Baileys despite its unofficial status. Do not misrepresent it as an official WhatsApp integration. The WhatsApp Business App Terms restrict third-party applications that interact with the Business App without prior written consent; resolve the policy/compliance gate before production. If authorization is unavailable, stop rollout and propose an officially supported alternative.
 
 The integration layer should separate:
-- inbound socket-event validation and parsing;
+- Baileys socket initialization, lifecycle, and event normalization;
+- QR/pairing and OWNER-only connection setup;
 - normalized internal message/event contracts;
-- Meta BSUID-based sender identity resolution (phone number optional);
+- JID/LID sender identity resolution (phone number optional);
 - OWNER-specific routing and automatic first-interaction USER enrollment;
 - transient message-content handling for the current operation;
-- app-originated echo events from Business App Coexistence;
+- history-sync filtering and classification of non-live events;
 - outbound message composition and delivery;
-- provider errors, rate limits, retries, and delivery-status events.
+- encrypted auth-state persistence, revocation, and recovery;
+- provider errors, rate limits, reconnects, duplicate events, and delivery metadata where available;
 
 Do not create an internal message archive. Full inbound/outbound message content and complete provider event objects must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient event-processing, reconnect, and retry design must be validated as part of foundation engineering.
 
