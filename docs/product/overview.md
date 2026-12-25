@@ -7,7 +7,7 @@
 
 ## 1. Purpose
 
-Bot Cloud is a WhatsApp-focused platform for creating and operating virtual bot experiences. It is intended to give each platform user a separately configured bot experience while the platform operates through a shared WhatsApp sender identity owned by the platform owner.
+Bot Cloud is a WhatsApp-integrated platform for creating and operating separately configured virtual bot setups for platform users through one shared WhatsApp sender identity owned by the platform OWNER. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
 
 This is a platform for configured bot experiences, not a promise that each user receives a separate WhatsApp account or phone number.
 
@@ -36,8 +36,10 @@ How users identify, select, manage, and access their bot remains subject to the 
 - Telegram is not part of the current product scope.
 - The sender display identity is not to be modified for individual users.
 - The product must not assume WhatsApp API capabilities that have not been verified.
-- Data collection and retention must be minimized and justified by a documented requirement.
+- Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's internal database.
+- Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
+- Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
 
 ## 6. Status and unresolved areas
 
-This overview captures the current high-level direction. It is not a complete functional specification. Detailed flows, permissions, lifecycle rules, limits, billing, and technical choices remain open until explicitly designed and approved.
+This overview captures the current high-level direction. It is not a complete functional specification. Detailed flows, permissions, lifecycle rules, limits, billing, and technical choices remain open until explicitly designed and approved. The exact transient webhook-to-runtime processing pattern and the minimum operational metadata/retention policy remain technical design tasks.
