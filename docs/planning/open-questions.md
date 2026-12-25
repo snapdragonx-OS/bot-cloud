@@ -13,7 +13,7 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md) and [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Core technology decisions ADR-001 through ADR-011 are recorded.
+- [x] Core technology decisions ADR-001 through ADR-012 are recorded, including the no-internal-message-archive boundary.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Initial web application is dashboard-only; OWNER and USER operations take place through WhatsApp. See ADR-011.
@@ -58,10 +58,10 @@ See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md
 
 ## Data, privacy, and security
 
-- [ ] List minimum persistent data required for accounts, bot configuration, ownership, routing, and operations.
-- [ ] Define transient message and runtime-context handling.
-- [ ] Decide whether an optional conversation-history feature is needed.
-- [ ] Define retention and deletion rules for each data category.
+- [x] Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
+- [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, event idempotency, and delivery status.
+- [ ] Define transient message-content processing and a reliable webhook-to-runtime/retry handoff without persistent message-body storage.
+- [ ] Define purpose, access boundaries, and retention/deletion rules for each retained metadata category.
 - [ ] Define OWNER and USER access boundaries.
 - [ ] Define tenant-isolation, abuse-prevention, and security requirements.
 
