@@ -18,8 +18,9 @@ This document lists product decisions that have been explicitly established so f
 | PD-005 | The product has only two roles: OWNER and USER. | Approved |
 | PD-006 | The initial onboarding response is: "Hi, mau di mulai dimana ?" | Approved |
 | PD-007 | The initial onboarding offers BOT Private and BOT Grup. | Approved |
-| PD-008 | Do not assume that complete conversation histories must be stored permanently in the central database. | Approved as a data-minimization principle |
+| PD-008 | Do not persist inbound/outbound WhatsApp message bodies or full conversation transcripts in Bot Cloud's internal database; handle message content transiently only as needed. | Approved |
 | PD-009 | BOT Private is intended for personal use by the USER who configures it; its feature set and detailed interaction flow will be designed separately. | Approved as initial product definition |
+| PD-010 | Bot Cloud is not an AI chatbot product and must not be designed around accumulating chat transcripts or persistent conversational memory. WhatsApp remains the user's messaging surface; Bot Cloud retains only justified platform and operational metadata. | Approved |
 
 ## Constraints and interpretation
 
@@ -27,7 +28,7 @@ This document lists product decisions that have been explicitly established so f
 - Outbound messages from the shared number retain the platform OWNER's WhatsApp sender identity.
 - Data required for routing, account ownership, configuration, and operational reliability must be evaluated separately from conversation-history retention.
 - WhatsApp's own storage on a user's device is controlled by WhatsApp. Bot Cloud cannot directly write to or manage that local WhatsApp database.
-- Any temporary message/context handling must be specified when designing the runtime.
+- Message content may be processed transiently for the current operation, but this does not permit durable message-body storage or persistent conversation memory. See PD-008 and PD-010.
 - PD-009 defines the intended personal-use audience only. It does not decide the feature catalogue, access channel, bot setup process, message-routing rules, or data behavior.
 
 ## Not yet decided
@@ -40,7 +41,8 @@ This document lists product decisions that have been explicitly established so f
 - Bot configuration fields and customization options.
 - Bot activation, pause, deletion, and ownership transfer.
 - Routing and bot-selection mechanism.
-- Conversation context strategy and exact retention periods.
+- Minimum operational metadata fields and their retention periods.
+- Reliable transient webhook-to-runtime handoff and retry behavior without persisting message content.
 - Dashboard and monitoring requirements.
 - Pricing, quotas, and payment.
 - Technology stack, hosting, database, queue, and deployment model.
