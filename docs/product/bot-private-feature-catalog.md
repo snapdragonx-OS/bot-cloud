@@ -17,17 +17,15 @@ The ideas below are proposals for OWNER consideration. They are not approved req
 
 ## 2. Product direction
 
-Recommended positioning:
+**No BOT Private product positioning or feature set is approved yet.**
 
-**BOT Private — a personal AI assistant inside WhatsApp.**
-
-The assistant should help a USER handle personal information and everyday tasks through a familiar chat interface. Its capabilities should be modular so that features can be introduced and improved independently.
+The previous recommendation to position BOT Private as a personal AI assistant inside WhatsApp is withdrawn. It conflicts with the OWNER's clarification in PD-010 that Bot Cloud is not an AI chatbot product. Revisit the product direction only after the Foundation Readiness Gate; do not treat this catalogue as an instruction to build a chat-first assistant.
 
 ## 3. Proposed core features
 
 | Proposal | Feature | User value | Suggested priority |
 |---|---|---|---|
-| PF-01 | AI Personal Assistant | Ask questions, explain topics, brainstorm, plan, and get help with everyday tasks. | Foundation |
+| PF-01 | AI Personal Assistant | Ask questions, explain topics, brainstorm, plan, and get help with everyday tasks. | Withdrawn — conflicts with PD-010 |
 | PF-02 | Smart Notes and Personal Knowledge | Explicitly save notes, ideas, links, and useful information; search and retrieve saved items. | High |
 | PF-03 | Smart Reminder and Task Manager | Create tasks and reminders using natural language; track due dates and completion. | High |
 | PF-04 | User-Controlled Personal Memory | Save selected preferences or facts for personalization, with controls to view, change, and delete them. | High |
@@ -49,21 +47,14 @@ The assistant should help a USER handle personal information and everyday tasks 
 | PF-15 | Personal Automation | Run approved actions based on schedules, conditions, or events. | Later |
 | PF-16 | Workflow Builder | Let a USER compose multi-step personal workflows. | Later |
 
-## 5. Suggested MVP composition
+## 5. MVP status
 
-The following is a recommendation for discussion, not an approved MVP:
-
-1. **AI Personal Assistant** as the main interaction experience.
-2. **Smart Notes** for explicit save, list, search, and delete actions.
-3. **Basic Tasks and Reminders** for one-time tasks and due dates.
-4. **User-Controlled Memory** for explicitly selected personalization data.
-
-This combination provides an immediately useful personal assistant while establishing the foundations for later features. A reminder system that sends outbound messages proactively also needs provider-policy and delivery-window design before implementation.
+The earlier suggested MVP composition is withdrawn because it was built around the now-rejected personal AI assistant positioning. **No MVP feature set or default feature priority is approved.** The OWNER will decide product scope after the Foundation Readiness Gate. All remaining entries in this catalogue are unapproved proposals only.
 
 ## 6. Product and privacy principles to consider
 
 - Do not treat every message as something that should be permanently remembered.
-- Separate full conversation history from explicitly saved notes and selected personal-memory items.
+- Do not persist WhatsApp conversation history or message transcripts. Any future, explicitly approved notes or preference data must be a separate product data category with its own purpose, access, and retention rules; it must not be derived by archiving chat messages.
 - Give the USER clear controls to view, correct, and delete saved information.
 - Explain when a feature needs external services, permissions, or additional data.
 - Require confirmation before consequential external actions, purchases, messages to third parties, or destructive operations.
@@ -95,5 +86,5 @@ These platform features are interaction options, not product decisions. Do not a
 
 - **Approved feature proposals:** None yet.
 - **Approved MVP feature set:** Not defined.
-- **Next step:** OWNER selects one proposed feature for detailed discovery and specification.
+- **Next step:** After the Foundation Readiness Gate, OWNER defines the product direction and may select, reject, or replace any proposal before detailed discovery.
 - **Implementation status:** NOT STARTED.
