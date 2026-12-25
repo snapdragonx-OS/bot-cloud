@@ -13,7 +13,7 @@ AI is a bounded reasoning component used to understand the current user input an
 
 ## 2. Product model
 
-- **OWNER:** Owns and operates the Bot Cloud platform, controls the Meta Business Portfolio/WABA and Master Bot integration, and uses a separate personal WhatsApp identity to contact and operate the Master Bot.
+- **OWNER:** Owns and operates the Bot Cloud platform, controls the Master Bot WhatsApp Business app on the primary phone and its linked-device setup, and uses a separate personal WhatsApp identity to contact and operate the Master Bot.
 - **USER:** Uses Bot Cloud by interacting with the Master Bot through WhatsApp. Initial USER enrollment happens automatically on a first valid interaction; no separate website signup is required.
 
 ### 2.1 Language selection and onboarding
