@@ -27,7 +27,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
-- [ ] Establish logging, error monitoring, health checks, alerts, backup/restore, secret rotation, and incident procedures.
+- [ ] Establish logging, error monitoring, health checks, alerts, backup/restore, secret rotation, and incident procedures. Review the recommended GitHub Actions CI + Hostless CD split and Neon recovery plan (7-day PITR target if plan allows, daily encrypted external backup/30-day retention, monthly restore drill; proposed RPO 24h/RTO 4h) in the Pre-Implementation Blocker Register; OWNER approval remains pending.
 - [ ] Establish unit, integration, contract, end-to-end, and CI verification for the foundation.
 - [ ] Validate the Foundation Readiness Gate with repeatable evidence and obtain explicit OWNER acceptance before product feature implementation.
 
@@ -56,18 +56,18 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Use Meta's official Business App + Cloud API Coexistence onboarding direction for the Master Bot number, subject to eligibility and limitations. See PD-015 / ADR-014.
 - [x] Use official Meta sender identity fields including BSUID where available; phone fields are optional aliases. See PD-014.
 - [x] Route recognized OWNER senders to the dedicated OWNER path and automatically enroll new non-OWNER senders as USERs. See PD-012 / PD-013.
-- [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
+- [x] Meta currently documents Groups API as unavailable for WhatsApp Business app phone numbers. The approved Master Bot Coexistence direction therefore conflicts with Groups API; BOT Grup needs a separately approved alternative if it requires that API.
 - [x] Proposed webhook verification, retry, deduplication, and idempotency design is documented in ADR-017. Technical spike and evidence remain required; the synchronous metadata-only approach is not yet accepted as production-ready.
 - [ ] Define secure OWNER identity bootstrap, account recovery, identity replacement/phone alias updates, and removal/revocation procedures.
 - [ ] Complete the technical mapping of a validated Meta sender identity to its OWNER/USER account, virtual bot configuration, ownership scope, and tenant-isolation rules.
-- [ ] Validate the approved shared Master Bot sender behavior and separate OWNER identity against Meta's documented Cloud API capabilities.
+- [ ] Validate the selected Coexistence onboarding, 1:1 app/API synchronization, app-echo webhook events, documented 20 mps throughput, and official BSUID identity fields against actual Meta test assets.
 - [ ] Define how proactive notifications and reminders respect WhatsApp template and opt-in requirements.
 
 ## Data, privacy, and security
 
 - [x] Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
 - [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, event idempotency, and delivery status.
-- [ ] Define transient message-content processing and a reliable webhook-to-runtime/retry handoff without persistent message-body storage.
+- [x] A proposed synchronous webhook processing and metadata-only idempotency design is documented in ADR-017; the technical spike must validate it before acceptance. No message-body persistence is permitted.
 - [ ] Define purpose, access boundaries, and retention/deletion rules for each retained metadata category.
 - [ ] Define OWNER and USER access boundaries.
 - [ ] Define tenant-isolation, abuse-prevention, and security requirements.
