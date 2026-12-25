@@ -242,14 +242,14 @@ Approve the foundation in these decisions, one at a time:
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
 2. Server runtime: evaluate and approve Node.js and the LTS line separately.
 3. Backend framework and architecture style: NestJS + modular monolith.
-3. Frontend framework: Next.js.
-4. Database and ORM: PostgreSQL + Prisma.
-5. Queue and background jobs: BullMQ + Redis/Valkey.
-6. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
-7. WhatsApp integration: official Cloud API adapter.
-8. Authentication, storage, hosting, and observability providers.
+4. Frontend framework: Next.js.
+5. Database and ORM: PostgreSQL + Prisma.
+6. Queue and background jobs: BullMQ + Redis/Valkey.
+7. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
+8. WhatsApp integration: official Cloud API adapter.
+9. Authentication, storage, hosting, and observability providers.
 
-Record each accepted choice as an Architecture Decision Record (ADR) or technology decision and update the approved stack register. Do not treat this evaluation as approval by itself.
+Record each accepted choice as an Architecture Decision Record (ADR) or technology decision. Do not treat this evaluation as approval by itself.
 
 ## 12. Official references
 
