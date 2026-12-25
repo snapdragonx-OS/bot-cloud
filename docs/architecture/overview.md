@@ -8,7 +8,7 @@
 
 ## 1. Architectural objective
 
-Support multiple user-owned virtual bot configurations through one platform-owned WhatsApp sender connection while preserving isolation between users.
+Support multiple USER-owned virtual bot configurations through one dedicated platform-wide Master Bot WhatsApp Business Number connected to Meta Cloud API. The OWNER uses a separate personal WhatsApp identity to contact and operate that Master Bot sender, while USERs interact through their own WhatsApp accounts.
 
 ## 2. Approved application foundation
 
@@ -22,9 +22,9 @@ The OWNER has approved:
 - **BullMQ 6.x + `@nestjs/bullmq` 12.x with the Neon PostgreSQL backend** as the approved background job and queue foundation.
 - **Hostless** as the approved application hosting and deployment platform; Docker is deployment/runtime-only and is not used for local development.
 - **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter so the provider can be replaced without rewriting business logic.
-- **WhatsApp as the sole operational channel** for OWNER and USER; the initial Next.js web application is a dashboard only, with no separate user-facing web authentication provider.
+- **WhatsApp as the sole operational channel** for OWNER and USER; the approved connection is Meta WhatsApp Business Platform Cloud API with a dedicated Master Bot sender and a separate OWNER personal WhatsApp identity (ADR-013). The initial Next.js web application is a dashboard only, with no separate user-facing web authentication provider.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md), and [ADR-012](decisions/ADR-012-whatsapp-owned-message-content.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md), and [ADR-012](decisions/ADR-012-whatsapp-owned-message-content.md), and [ADR-013](decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -32,9 +32,9 @@ Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP 
 
 The following are responsibility areas for investigation, not a finalized service decomposition:
 
-- **WhatsApp integration:** Receives provider events and sends outbound messages through the owner's connected sender.
+- **WhatsApp integration:** Receives Meta Cloud API webhook events and sends outbound messages from the platform's dedicated Master Bot WhatsApp Business Number.
 - **Webhook ingress:** Accepts provider events and validates authenticity.
-- **Identity and ownership:** Resolves the platform USER associated with a virtual bot configuration.
+- **Identity and ownership:** Resolves the validated sender identity to the OWNER or USER account. The OWNER's personal WhatsApp identity is separate from the Master Bot sender identity.
 - **Routing:** Determines which virtual bot configuration should handle an inbound interaction.
 - **Bot runtime:** Executes the selected bot's configured behavior.
 - **Feature modules:** Provide independent personal and group capabilities as their specifications are approved.
@@ -52,7 +52,7 @@ The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, Pos
 
 All OWNER and USER product operations are carried out through WhatsApp. The initial web application is a dashboard only and does not issue bot commands, change bot configuration, or perform operational writes. No separate user-facing web authentication provider is selected for the initial release.
 
-Inbound WhatsApp sender identity must be validated and mapped to the correct OWNER or USER account. Backend authorization, account ownership, and tenant isolation remain mandatory. Dashboard viewer access and data-visibility rules must be defined before private or account-specific information is exposed.
+Inbound WhatsApp sender identity must be validated and mapped to the correct OWNER or USER account. The dedicated Master Bot number is the shared Cloud API sender; the OWNER's personal WhatsApp number is a separate identity used to contact it and authorize OWNER operations. Backend authorization, account ownership, and tenant isolation remain mandatory. Dashboard viewer access and data-visibility rules must be defined before private or account-specific information is exposed.
 
 Deployed runtime credentials (Neon URLs, WhatsApp credentials, Alibaba API keys, and webhook secrets) are supplied through Hostless environment variables and its built-in Secrets feature. A separate third-party secrets manager is not required initially. Never place secrets in Git, client-side bundles, or application logs.
 
