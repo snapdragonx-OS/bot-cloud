@@ -22,6 +22,12 @@ This document lists product decisions that have been explicitly established so f
 | PD-009 | BOT Private is intended for personal use by the USER who configures it; its feature set and detailed interaction flow will be designed separately. | Approved as initial product definition |
 | PD-010 | Bot Cloud is not an AI chatbot product and must not be designed around accumulating chat transcripts or persistent conversational memory. WhatsApp remains the user's messaging surface; Bot Cloud retains only justified platform and operational metadata. | Approved |
 | PD-011 | Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number connected through Meta Cloud API as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot. | Approved |
+| PD-012 | When the sender is recognized as the OWNER, route the interaction to a dedicated OWNER path instead of the normal USER onboarding path. | Approved |
+| PD-013 | A person becomes a USER simply by interacting with the Master Bot through WhatsApp. No separate website registration or manual signup step is required for initial account enrollment. | Approved |
+| PD-014 | Identify WhatsApp senders using the official identity fields provided by Meta webhooks, including BSUID where present. Phone-number fields are optional aliases and must not be the sole identity key. | Approved |
+| PD-015 | The Master Bot number should remain usable in the WhatsApp Business mobile app alongside Cloud API through Meta's official Coexistence onboarding, subject to Meta eligibility and capability limitations. | Approved direction; feasibility validation required |
+| PD-016 | AI is used only to reason about current user input and select/operate authorized platform tools. It is not a free-form chatbot and has no persistent conversation memory. | Approved |
+| PD-017 | The website is a normal public informational/product website. It is not a dashboard and does not require its own backend, database, authentication, or user-account functions. | Approved |
 
 ## Constraints and interpretation
 
@@ -29,28 +35,30 @@ This document lists product decisions that have been explicitly established so f
 - The OWNER's personal WhatsApp identity is separate from the Master Bot number. It is used by the OWNER to contact and operate the Master Bot; it is not the platform's outbound sender.
 - Outbound Bot Cloud messages are sent from the Master Bot number, not the OWNER's personal number.
 - A virtual bot is a Bot Cloud concept, not an independent WhatsApp account or sender number.
+- When Meta supplies a BSUID in the webhook, use that official business-scoped identifier as the primary WhatsApp identity reference. Preserve its exact value and scope it to the relevant Meta business context. Store a phone number only when Meta provides it and when a documented purpose requires it.
+- A validated first interaction creates a USER account/identity automatically. The ordinary USER entry experience continues to use the approved first-contact prompt and options. A recognized OWNER is routed to the dedicated OWNER path instead.
+- The OWNER path is separate, but its commands, menu, and detailed behaviors have not yet been specified.
+- The Master Bot mobile-app direction uses Meta's official Business App + Cloud API Coexistence flow, not QR pairing. Coexistence has API capability limitations; BOT Grup feasibility on this number remains blocked pending Meta rules and later OWNER decisions.
+- AI only receives the current input and minimum relevant context required for reasoning/tool selection. Tool execution remains inside the permission-checked Bot Cloud backend.
+- The public website contains only approved public information and links visitors to the Master Bot; it does not expose private data or operate Bot Cloud.
 - Data required for routing, account ownership, configuration, and operational reliability must be evaluated separately from conversation-history retention.
-- WhatsApp's own storage on a user's device is controlled by WhatsApp. Bot Cloud cannot directly write to or manage that local WhatsApp database.
-- Message content may be processed transiently for the current operation, but this does not permit durable message-body storage or persistent conversation memory. See PD-008 and PD-010.
-- PD-009 defines the intended personal-use audience only. It does not decide the feature catalogue, access channel, bot setup process, message-routing rules, or data behavior.
+- Message content may be processed transiently for the current operation, but this does not permit durable message-body storage or persistent conversation memory. See PD-008, PD-010, and ADR-012.
 
 ## Not yet decided
 
-- Detailed BOT Private feature catalogue and priorities.
-- Detailed BOT Private onboarding and interaction flow.
-- How BOT Private is accessed and how a USER interacts with it through the shared Master Bot number.
-- Detailed BOT Grup flow.
-- User sign-up, verification, and account recovery.
-- OWNER identity bootstrap, phone-number changes, and account-recovery procedure.
-- Bot configuration fields and customization options.
-- Bot activation, pause, deletion, and ownership transfer.
-- Routing and bot-selection mechanism.
+- Exact OWNER commands, menu, confirmation rules, and help behavior.
+- USER account state lifecycle after automatic first-contact enrollment (for example blocked/suspended/deleted states), beyond the approved initial enrollment rule.
+- Account recovery, identity replacement, and phone-number change procedures.
+- BOT Private feature catalogue and priorities.
+- Detailed BOT Private onboarding and interaction flow after initial entry.
+- Detailed BOT Grup flow and an alternative architecture if Groups API is unavailable on the Coexistence number.
+- Bot configuration fields, capabilities, activation, pause, deletion, and ownership transfer.
 - Minimum operational metadata fields and their retention periods.
-- Reliable transient webhook-to-runtime handoff and retry behavior without persisting message content.
-- Dashboard and monitoring requirements.
-- Pricing, quotas, and payment.
-- Technology stack, hosting, database, queue, and deployment model.
-- Exact Meta account onboarding, Cloud API permissions, token lifecycle, webhook setup, and Groups API eligibility.
+- Reliable transient webhook-to-runtime handoff and retry behavior; see proposed ADR-017.
+- Exact Meta Coexistence onboarding route, Tech Provider/Solution Partner requirement, app eligibility, region, token lifecycle, and webhook setup.
+- AI provider model, API surface, region, SDK, cost, limits, and exact tool capability requirements.
+- Website page list, design, copy, supported languages, domain, SEO, legal content, and contact details.
+- CI/CD and database recovery policy; see the Pre-Implementation Blocker Register for recommendations awaiting OWNER approval.
 
 ## Change control
 
