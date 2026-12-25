@@ -17,9 +17,10 @@ This directory contains the maintained product, planning, requirements, architec
 11. [Traceability Matrix](planning/traceability-matrix.md) — links decisions, specifications, requirements, and tests.
 12. [Decision Log](planning/decision-log.md) — chronological decision history.
 13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-14. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
-15. [Architecture Overview](architecture/overview.md) — current architectural framing.
-16. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
+14. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited unresolved decisions, technical validations, and readiness evidence across bootstrap, integration, and release gates.
+15. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
+16. [Architecture Overview](architecture/overview.md) — current architectural framing.
+31. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
 17. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
 18. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
 19. [ADR-003 — Node.js 26 LTS](architecture/decisions/ADR-003-nodejs-26-lts.md) — approved runtime line.
