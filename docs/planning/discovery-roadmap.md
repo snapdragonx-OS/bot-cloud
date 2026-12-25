@@ -24,6 +24,21 @@ Already recorded:
 
 **Output:** Project baseline, product overview, approved decision register, initial onboarding specification.
 
+## Stage 0A — Technology foundation selection (current priority)
+
+Before detailed feature discovery proceeds, evaluate and approve the core language, runtime, backend framework, frontend framework, database, ORM, queue, AI integration strategy, and WhatsApp API integration approach.
+
+Use [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) as the working proposal.
+
+Important boundaries:
+- Approving a framework does not automatically approve a cloud vendor, hosting plan, AI model provider, or database host.
+- Choose a modular foundation without prematurely implementing detailed product features.
+- Re-check framework compatibility and provider constraints before installing packages.
+- The final architecture must still be validated against approved product requirements.
+- No application code is to be started until the OWNER approves the next implementation milestone.
+
+**Output:** OWNER-approved core technology decisions and corresponding ADRs; deployment and provider selections may remain open where information is not yet sufficient.
+
 ## Stage 1 — Product definition and boundaries
 
 Questions:
@@ -77,9 +92,7 @@ Continue discovery in this order:
 
 ## Stage 5 — BOT Grup and feasibility gate
 
-Before committing to a group design, clarify the desired real-world experience. Determine whether the design requires the platform's WhatsApp sender to participate in an ordinary WhatsApp group, or whether the intended behavior is different.
-
-Verify the relevant official WhatsApp/Meta API capabilities, availability, account eligibility, limitations, and policy requirements before approving the design.
+Before committing to a group design, clarify the desired real-world experience. Verify official Meta Groups API eligibility and limitations, including Official Business Account requirements and supported group features.
 
 **Output:** Feasibility report, BOT Grup specification if feasible, or documented alternatives and constraints.
 
@@ -124,11 +137,11 @@ Consolidate approved behavior into uniquely identified requirements. Cover relia
 
 **Output:** Functional requirement register, non-functional requirement register, and traceability matrix.
 
-## Stage 12 — Technical feasibility and architecture
+## Stage 12 — Final architecture validation
 
-Research current provider requirements and compare implementation options against approved requirements. Design integration boundaries, webhook processing, routing, runtime, data model, security, deployment, observability, and recovery. Do not select technologies based on preference alone.
+Validate the selected stack against approved requirements and operational constraints. Complete component boundaries, API contracts, routing, data model, security, deployment, observability, and recovery.
 
-**Output:** Architecture overview, detailed component designs, API contracts, data model, ADRs, and technology decision.
+**Output:** Detailed architecture, data model, API contracts, and any remaining ADRs.
 
 ## Stage 13 — MVP definition and verification
 
