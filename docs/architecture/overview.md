@@ -24,7 +24,7 @@ The OWNER has approved:
 - **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter so the provider can be replaced without rewriting business logic.
 - **WhatsApp as the sole operational channel** for OWNER and USER; the initial Next.js web application is a dashboard only, with no separate user-facing web authentication provider.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), and [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md), and [ADR-012](decisions/ADR-012-whatsapp-owned-message-content.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -64,7 +64,8 @@ These are architectural requirements to validate and refine against the approved
 - Runtime context must be scoped to the correct USER and virtual bot.
 - Routing must not accidentally cross USER boundaries.
 - Provider events must be validated and handled idempotently where applicable.
-- Logs must avoid unnecessary message-content retention.
+- Inbound/outbound message bodies and full transcripts must not be persisted; logs, traces, metrics labels, and error reports must not capture message content.
+- BullMQ's persisted PostgreSQL job payloads must not contain full WhatsApp message bodies or webhook payloads.
 
 ## 7. Database platform
 
@@ -80,15 +81,11 @@ Bound PostgreSQL pools and account for dedicated listener connections against th
 
 ## 9. Data minimization
 
-Do not persist full message histories centrally by default.
+Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete webhook payloads, full chat transcripts, or persistent conversational memory in the platform database. WhatsApp remains the user's messaging surface; Bot Cloud does not mirror the user's message history.
 
-The future design must distinguish:
-- durable platform records (accounts, bot configuration, ownership, routing metadata);
-- operational records (delivery status, errors, usage and audit metadata);
-- transient processing data (message payloads and short-lived context);
-- optional conversation history, if later approved as a product feature.
+The internal database is limited to durable platform records (accounts, bot configuration, ownership, identity and routing references) and minimum justified operational metadata (for example, event identifiers needed for idempotency, delivery outcomes, usage counters, and security/diagnostic metadata). Each retained field must have a documented purpose and retention period.
 
-The exact data model, retention periods, and client-side behavior remain undecided.
+Message content may be handled transiently for the current operation only. It must not leak into PostgreSQL-backed BullMQ job payloads, application logs, traces, metrics labels, or error dumps. The exact reliable transient handoff between webhook and runtime, including retry behavior, remains a foundation engineering task; it must not be solved by persisting message content.
 
 ## 10. WhatsApp capability validation
 
