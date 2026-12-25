@@ -36,7 +36,7 @@ Do not create a microservice for each feature or domain at the beginning. A modu
 
 See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nestjs-modular-monolith.md).
 
-## 4. Proposed primary stack
+## 4. Approved and proposed primary stack
 
 | Layer | Recommendation | Purpose | Status |
 |---|---|---|---|
@@ -44,24 +44,31 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Runtime | Node.js 26 LTS | Primary runtime line for development, CI, and production. | APPROVED — ADR-003 |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
-| HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
-| Web application | Next.js 16 App Router + React 19.x | Approved frontend framework and UI foundation. Dashboard features and first-release scope remain subject to product requirements. | APPROVED — ADR-004 |
+| HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; confirm middleware and integration compatibility during the technical spike. | Proposed |
+| Web application | Next.js 16 App Router + React 19.x | Initial web application is a dashboard only; product operations remain on WhatsApp. | APPROVED — ADR-004 / ADR-011 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
-| ORM / migrations | Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) | TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and official Neon guidance for long-running Node.js servers. | APPROVED — ADR-006 |
-| Alternative ORM | Prisma ORM 8.x | Contract-driven typed data access and migration workflow; technically valid but not selected for the initial baseline. A new adoption requires a separate evaluation and OWNER approval. | NOT SELECTED |
-| Background jobs | BullMQ 6.x + @nestjs/bullmq 12.x | NestJS-managed queue integration, workers, retries, delayed and scheduled jobs, rate limits, priorities, flows, and events. | APPROVED — ADR-008 |
-| Queue datastore | Neon PostgreSQL 18.x (BullMQ PostgreSQL backend) | Reuses the approved database service and the already-approved node-postgres (`pg`) driver; BullMQ owns a separate `bullmq` schema. | APPROVED — ADR-008 |
-| Optional queue fallback | Redis 6.2+ compatible service or Valkey | Deferred alternative if measured throughput, latency, or resource-isolation needs justify a separate queue datastore. Not required by the initial PostgreSQL-backed recommendation. | Deferred alternative |
-| AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
-| Agent orchestration | Application-owned orchestration initially; evaluate LangGraph for complex stateful workflows | Keep simple flows explicit; add a graph runtime when durable multi-step agent behavior is justified. | Proposed |
-| WhatsApp | Official WhatsApp Business Platform Cloud API | Official message API and webhook integration. | Proposed |
-| File storage | S3-compatible object storage | Audio, documents, images, and other binary files. | Proposed |
+| ORM / migrations | Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (pg) | TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and PostgreSQL connectivity. | APPROVED — ADR-006 |
+| Alternative ORM | Prisma ORM 8.x | Technically valid alternative; not selected for the initial baseline. A new adoption requires separate evaluation and OWNER approval. | NOT SELECTED |
+| Background jobs | BullMQ 6.x + @nestjs/bullmq 12.x | Queue integration, workers, retries, delayed and scheduled jobs, rate limits, priorities, flows, and events. | APPROVED — ADR-008 |
+| Queue datastore | Neon PostgreSQL 18.x (BullMQ PostgreSQL backend) | Reuses the approved database service and node-postgres driver; BullMQ owns a separate bullmq schema. | APPROVED — ADR-008 |
+| Optional queue fallback | Redis 6.2+ compatible service or Valkey | Deferred option if benchmarked throughput, latency, or resource isolation requires a separate queue datastore. | Deferred alternative |
+| Initial AI model provider | Alibaba Cloud | Initial provider; all vendor-specific details must remain behind an adapter and externalized runtime configuration. | APPROVED — ADR-010 |
+| AI provider interface | Internal provider-neutral contract and vendor adapters | Prevents business logic from depending on Alibaba or any other provider's SDK, model identifiers, endpoints, and response formats. | REQUIRED — ADR-010 |
+| AI integration library | Vercel AI SDK Core or another compatible library | Candidate library only; selection must preserve the internal provider abstraction and capability checks. | Proposed |
+| Agent orchestration | Application-owned deterministic workflows initially; evaluate LangGraph for complex stateful workflows | Avoids unnecessary orchestration complexity before actual workflows require it. | Proposed |
+| WhatsApp | Official WhatsApp Business Platform Cloud API | Official message API and webhook integration; detailed account onboarding and Groups API eligibility still require validation. | Proposed |
+| Web interaction model | WhatsApp for all OWNER/USER operations; web dashboard only | The web app does not provide bot commands, configuration writes, or operations in the initial release. | APPROVED — ADR-011 |
+| Web authentication | No separate user-facing web authentication provider for the initial release | No browser login is required to perform product operations because operations take place through WhatsApp. Private dashboard data still requires an approved visibility/access rule. | APPROVED direction — ADR-011; dashboard visibility pending |
+| Hosting / deployment platform | Hostless | Initial PaaS for web, API, webhook, and worker hosting; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 |
+| Production packaging | Hostless-managed deployment image/container; Docker is deployment/runtime-only | Container build and execution happen in the deployment environment; Docker and Docker Compose are not used for local development. | APPROVED — ADR-009 |
+| Local development | Native Windows / Node.js toolchain | Run the application and development tools directly on the local machine; do not require Docker Desktop, Docker Engine, or Docker Compose. | APPROVED — ADR-009 |
+| Object storage | S3-compatible object storage | Binary media and documents; vendor remains undecided. | Proposed |
+| Secrets configuration | Hostless environment variables and built-in Secrets / secret groups; no separate third-party secrets manager | Inject runtime credentials into deployed services. Use untracked local environment files for development; never commit secrets. | APPROVED — ADR-009 / ADR-011 |
 | Monorepo/package manager | pnpm Workspaces + Turborepo | Shared packages and consistent scripts across web, API, and workers. | Proposed |
-| Local development | Docker Compose | Reproducible local PostgreSQL and queue/cache environment. | Proposed |
-| Production packaging | Docker/OCI containers | Portable deployment across hosting providers. | Proposed |
-| Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs. | Proposed |
-| CI | GitHub Actions | Automated checks, tests, and build verification. | Proposed |
+| Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs; backend remains undecided. | Proposed |
+| CI | GitHub Actions and/or Hostless built-in deployment pipeline | Automated checks and deployment workflow; separate test/build checks still need definition. | Proposed |
+
 
 Versions are major-line recommendations based on official documentation available on 2026-12-25. Before implementation, verify each package's latest stable patch, security advisories, and compatibility matrix; do not install alpha, beta, release-candidate, or canary versions for production without explicit justification.
 
@@ -169,11 +176,15 @@ PostgreSQL remains the durable system of record for user and platform data. Queu
 
 ### 5.6 AI provider abstraction and orchestration
 
-Use the Vercel AI SDK Core as a provider integration layer candidate for common model operations, structured output, streaming, and tool invocation.
+Alibaba Cloud is approved as Bot Cloud's **initial AI model provider** under [ADR-010](decisions/ADR-010-alibaba-ai-provider.md). This is an initial provider choice, not a permanent platform dependency.
 
-Put an internal provider interface between Bot Cloud business logic and external model vendors. The rest of the application should request capabilities from the platform's provider layer instead of depending directly on a vendor-specific SDK or model name.
+A provider-neutral internal interface and vendor-specific adapter boundary are mandatory. Bot runtime and feature modules must call the internal interface, not Alibaba-specific SDKs, model IDs, endpoint URLs, request types, or response structures. Provider adapters translate vendor protocols, responses, streaming events, usage metadata, and errors into platform-owned contracts.
 
-Do not select AI model providers, specific models, or an AI gateway vendor in this document.
+Provider selection, model ID, endpoint/base URL, generation options, and credentials must be externalized from business-logic source code. For deployed workloads, use Hostless environment variables and built-in Secrets / secret groups for credentials. Do not commit secrets to Git or expose them in client-side bundles or logs. A separate third-party secrets manager is not required for the initial release.
+
+Alibaba Cloud Model Studio documents an OpenAI-compatible API for Qwen and selected third-party model families. This is a candidate integration route only: the exact Alibaba API/product, model, region, endpoint, protocol, and SDK are not selected by ADR-010. Verify the chosen model's actual capabilities, endpoint, limits, and regional requirements before implementation.
+
+Keep Vercel AI SDK Core as a candidate integration library only; it is not yet an approved dependency. Validate that the chosen library preserves the internal provider boundary and exposes the capabilities Bot Cloud requires.
 
 Start with explicit, deterministic application workflows around model calls. Consider LangGraph only when actual requirements need durable long-running state, branching agent workflows, human approval steps, or resumable execution. Do not introduce an agent framework just because the product uses AI.
 
@@ -233,7 +244,7 @@ bot-cloud/
 │   └── observability/       # Logging and telemetry conventions
 │
 ├── infra/
-│   └── local/               # Docker Compose and local PostgreSQL development services
+│   └── deployment/          # Hostless deployment configuration and runtime assets; no local Docker Compose
 │
 └── docs/
 ```
@@ -267,21 +278,21 @@ The exact identity resolution, conversation routing, and data persistence rules 
 
 ## 9. Decisions deliberately left open
 
-The following are not selected yet:
+The following are not selected or fully specified yet:
 
-- Hosting/cloud vendor and deployment region.
-- Managed services versus self-hosted infrastructure.
-- Whether a dedicated Redis/Valkey service is needed later for high-throughput queueing or caching; it is not required by the initial PostgreSQL-backed queue recommendation.
-- Authentication provider and exact account login method.
+- Hostless deployment region, resource sizing, and exact web/API/worker resource mapping.
+- Whether a dedicated Redis/Valkey service will be needed later for high-throughput queueing or resource isolation.
+- Exact Alibaba API/product surface, specific model, region, endpoint, generation parameters, model routing, failover behavior, and commercial limits. Alibaba is approved as the initial provider; these implementation details remain open.
+- AI SDK / integration library and whether LangGraph is justified by actual workflow requirements.
+- WhatsApp Business Account setup, phone-number onboarding route, and Official Business Account (OBA) eligibility for Groups API.
+- Dashboard metrics, pages, OWNER/USER data visibility, and access rules before private or account-specific information is exposed. The dashboard-only scope is approved under ADR-011.
+- User identity mapping, phone-number changes, account recovery, and authorization rules based on validated WhatsApp sender identities.
 - Object storage vendor.
-- AI model providers, specific models, routing, failover, and commercial limits.
-- Secrets manager.
-- Observability backend.
-- Payment provider.
-- Exact WhatsApp API account onboarding route and OBA status.
-- Whether a web dashboard is required for the first public release and which dashboard capabilities belong in the initial product scope. The frontend framework itself is approved by ADR-004.
+- Observability backend and alerting provider.
+- Payment provider and commercial model, if required by product scope.
+- Exact monorepo/package manager and CI implementation.
 
-These decisions depend on product requirements, expected usage, budget, and operating preferences.
+A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
 
 ## 10. Risks and validation tasks
 
@@ -301,7 +312,7 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 11. Decision status and next steps
 
-The core application, database, and initial queue foundation decisions below are approved. Remaining technology choices continue through OWNER review:
+The following foundation and initial product-interface decisions are approved:
 
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
 2. **Approved:** Runtime: Node.js 26 LTS (ADR-003).
@@ -309,13 +320,16 @@ The core application, database, and initial queue foundation decisions below are
 4. **Approved:** Frontend framework: Next.js 16 App Router + React 19.x (ADR-004).
 5. **Approved:** Database hosting provider: Neon (ADR-005).
 6. **Approved:** Database engine baseline: PostgreSQL 18.x (ADR-007).
-7. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) (ADR-006).
-8. **Approved:** Queue and background jobs: BullMQ 6.x + `@nestjs/bullmq` 12.x using the Neon PostgreSQL backend (ADR-008). Redis/Valkey remains a deferred fallback if benchmarks justify a separate datastore.
-9. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
-10. WhatsApp integration: official Cloud API adapter.
-11. Authentication, storage, hosting, and observability providers.
+7. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (pg) (ADR-006).
+8. **Approved:** Queue and background jobs: BullMQ 6.x + @nestjs/bullmq 12.x using the Neon PostgreSQL backend (ADR-008). Redis/Valkey remains a deferred fallback if benchmarks justify a separate datastore.
+9. **Approved:** Application hosting and deployment platform: Hostless; Docker is deployment/runtime-only and is not used for local development (ADR-009).
+10. **Approved:** Initial AI model provider: Alibaba Cloud, behind a mandatory provider-neutral adapter and externalized configuration (ADR-010).
+11. **Approved:** Web application is dashboard-only; all OWNER and USER operations take place through WhatsApp; no separate user-facing web authentication provider is required for the initial release (ADR-011).
+12. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
 
-Record each accepted choice as an Architecture Decision Record (ADR) or technology decision. Do not treat this evaluation as approval by itself.
+Remaining decisions are the exact Alibaba API/model and AI SDK, WhatsApp integration details and account eligibility, dashboard data visibility, object storage, observability, payment, and exact package/repository tooling.
+
+Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
 ## 12. Official references
 
@@ -350,6 +364,12 @@ All references below were checked on 2026-12-25.
 - BullMQ introduction: https://docs.bullmq.io/guide/introduction
 - BullMQ architecture: https://docs.bullmq.io/guide/architecture
 - BullMQ PostgreSQL backend: https://docs.bullmq.io/guide/postgresql
+- Hostless overview and resource types: https://docs.hostless.cloud/overview
+- Hostless app build and runtime lifecycle: https://docs.hostless.cloud/app/overview
+- Hostless environment variables: https://docs.hostless.cloud/app/envvars
+- Hostless Secrets and references: https://docs.hostless.cloud/app/secrets
+- Alibaba Cloud Model Studio OpenAI-compatible API: https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope
+- Alibaba Cloud Model Studio Base URL overview: https://www.alibabacloud.com/help/en/model-studio/base-url
 - BullMQ NestJS integration: https://docs.bullmq.io/guide/nestjs
 - NestJS queues and PostgreSQL backend configuration: https://docs.nestjs.com/application/queues
 - NestJS transactional outbox: https://docs.nestjs.com/reliability/outbox
