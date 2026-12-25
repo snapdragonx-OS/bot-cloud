@@ -56,7 +56,7 @@ The NestJS backend remains part of the Bot Cloud platform for the Baileys linked
 - Telegram is not part of the current product scope.
 - The shared outbound sender is the dedicated Master Bot WhatsApp Business Number, not the OWNER's personal WhatsApp number.
 - The platform must preserve Baileys JID/LID identity forms and must not assume every identity includes a usable phone-number alias.
-- Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
+- Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
 - Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
 - BOT Grup remains subject to validation of Baileys group receive/send behavior and required group capabilities. The former Meta Groups API / Coexistence restriction is no longer the selected integration basis.
@@ -69,4 +69,4 @@ This is not a decision that Bot Cloud is free, nor does it establish a free tier
 
 ## 9. Status and unresolved areas
 
-The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
+The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
