@@ -9,7 +9,7 @@
 
 ## Context
 
-Bot Cloud needs background processing for work that should not block WhatsApp webhook acknowledgement or ordinary API requests. Expected job categories include delayed reminders, scheduled tasks, WhatsApp message delivery and retries, asynchronous AI operations, file processing, and maintenance work.
+Bot Cloud needs background processing for work that should not block WhatsApp event processing or ordinary API requests. Expected job categories include delayed reminders, scheduled tasks, WhatsApp message delivery and retries, asynchronous AI operations, file processing, and maintenance work.
 
 The approved foundation already includes NestJS 12.x, Node.js 26 LTS, Neon PostgreSQL 18.x, and node-postgres (pg) through the Drizzle database stack. The queue decision should fit this foundation without adding an independent datastore unless measured workload requirements justify it. The OWNER has separately approved that Bot Cloud must not persist WhatsApp message bodies or conversation transcripts. Because the selected PostgreSQL backend persists queue job data, full message content must not be placed in BullMQ job payloads; see [ADR-012](ADR-012-whatsapp-owned-message-content.md).
 
@@ -25,7 +25,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 - **Connection capacity:** Each PostgreSQL pool and dedicated listener consumes database connections. Pool sizes and listener counts must be bounded against the selected Neon compute's connection limit.
 - **Data ownership:** BullMQ owns its internal bullmq schema and queue tables. They must not be managed as part of the application's Drizzle schema.
 - **Reliability:** Job processing is at least once; processors must be idempotent.
-- **Message-content boundary:** Persisted BullMQ job payloads must not contain full inbound/outbound WhatsApp message bodies or complete webhook payloads. The transient processing/handoff design for jobs that need message content remains to be validated under ADR-012.
+- **Message-content boundary:** Persisted BullMQ job payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The transient processing/handoff design for jobs that need message content remains to be validated under ADR-012.
 - **Transaction boundary:** A BullMQ Queue.add() call does not participate in an application's Drizzle transaction. Critical business writes and follow-up scheduling need a transactional-outbox pattern.
 - **Operational status:** The queue decision does not select the hosting provider, Neon compute size, worker topology, or production capacity targets.
 
@@ -47,7 +47,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 6. **Connection management:** Bound every pg.Pool, account for dedicated PostgreSQL listener connections, and size total API/worker/queue connections against the actual Neon compute limit.
 7. **Schema ownership:** Let BullMQ manage its internal bullmq schema. Do not create Drizzle models or application migrations for BullMQ's internal tables.
 8. **Reliability:** Job processors must be idempotent. Use a transactional outbox and stable job/message identifiers wherever a business transaction must reliably schedule follow-up work.
-9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp webhook payloads in BullMQ's PostgreSQL backend. Validate a transient processing/handoff design for message-dependent work under ADR-012.
+9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp provider event payloads in BullMQ's PostgreSQL backend. Validate a transient processing/handoff design for message-dependent work under ADR-012.
 10. **Fallback:** Redis 6.2+ compatible service or Valkey may be evaluated if benchmarks demonstrate that queue throughput, latency, or resource isolation is insufficient. A backend change requires an explicit migration plan; queued jobs are not automatically moved between backends.
 
 ## Rationale
