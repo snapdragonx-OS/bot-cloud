@@ -27,7 +27,10 @@ This directory contains the maintained product, planning, requirements, architec
 21. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
 22. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
 23. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved BullMQ queue backend and Neon PostgreSQL connection requirements.
-24. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+24. [ADR-009 — Hostless Hosting and Deployment](architecture/decisions/ADR-009-hostless-hosting-deployment.md) — approved application hosting platform and deployment-only Docker boundary.
+25. [ADR-010 — Alibaba Cloud Initial AI Provider](architecture/decisions/ADR-010-alibaba-ai-provider.md) — approved initial AI provider and mandatory vendor abstraction.
+26. [ADR-011 — WhatsApp Operations and Dashboard-Only Web](architecture/decisions/ADR-011-whatsapp-operations-dashboard-only.md) — approved WhatsApp-only operations and dashboard-only initial web scope.
+27. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
