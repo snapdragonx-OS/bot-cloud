@@ -96,7 +96,7 @@ NestJS v12.3 introduces the native NodeAdapter and its documentation recommends 
 
 Use **Next.js 16 App Router + React 19.x + TypeScript** for the Bot Cloud web frontend. Select the latest compatible stable patch releases during project bootstrap and pin the exact package versions in the lockfile.
 
-This approval selects the frontend framework; it does not define the dashboard's feature set or decide whether a dashboard is required in the first public release. Account settings, bot configuration, saved information, task management, and OWNER-level platform controls remain examples to evaluate through product discovery, not approved scope.
+The initial web scope is approved as a **dashboard only** under [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md). The dashboard's exact metrics, pages, and OWNER/USER data visibility remain to be specified. It is not an operational control panel: bot commands, bot configuration changes, and all other OWNER/USER operations take place through WhatsApp.
 
 The WhatsApp webhook, bot runtime, and background workers must not depend on the Next.js frontend being available. Keep the NestJS backend independently deployable.
 
