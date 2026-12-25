@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Decision owner:** OWNER  
 **Last updated:** 2026-12-25  
-**Related decisions:** ADR-001 through ADR-013  
+**Related decisions:** ADR-001 through ADR-016; proposed webhook design ADR-017  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
 ## 1. Purpose and sequencing rule
@@ -24,13 +24,13 @@ This plan does not authorize product feature implementation. It defines the work
 
 - Repository and workspace bootstrap.
 - Native local development environment on Windows/Node.js; no local Docker or Docker Compose.
-- Minimal Next.js dashboard application shell.
+- Public Next.js informational website shell built as static output; no website backend, dashboard, user login, or website database.
 - NestJS backend and webhook application shell.
 - Background worker process using the approved BullMQ PostgreSQL backend.
 - Shared TypeScript contracts, configuration, and validation conventions.
 - Neon development/test environment separation and controlled schema migrations.
-- Core platform concepts required for safe operation: OWNER and USER identity, WhatsApp sender identity mapping, ownership boundaries, tenant isolation, and bot-routing interfaces.
-- Official Meta WhatsApp Business Platform Cloud API integration using the approved two-number model: a dedicated Master Bot sender and separate OWNER personal WhatsApp identity; include a test-number technical smoke test.
+- Core platform concepts required for safe operation: official Meta sender identity (BSUID where present), OWNER-specific routing, automatic USER enrollment on first valid interaction, ownership boundaries, tenant isolation, and bot-routing interfaces.
+- Official Meta WhatsApp Business Platform Cloud API integration using the approved two-number model and official WhatsApp Business App + Cloud API Coexistence onboarding for the Master Bot, subject to eligibility. The OWNER personal WhatsApp identity is separate. Include a test-number smoke test and validate app-originated echo events, BSUID identity, and Groups API limitations.
 - Alibaba AI provider adapter boundary and a provider contract test; provider-specific code stays isolated and configurable.
 - Hostless deployment layout, environment configuration, and Docker/container build at deployment runtime only.
 - Logging, health checks, test automation, security controls, and operational documentation.
@@ -53,7 +53,7 @@ A technical smoke test or mock used to validate an integration is not considered
 ### F1. Repository and developer workflow
 
 - Choose and approve the package manager and workspace strategy.
-- Define the repository structure for the dashboard, API/webhook, worker, and shared packages.
+- Define the repository structure for the static website, API/webhook, worker, and shared packages.
 - Establish TypeScript compiler/module settings compatible with Node.js 26 and NestJS 12.
 - Establish linting, formatting, type checking, test conventions, build scripts, and dependency/version pinning.
 - Establish Git ignore rules, example environment files with placeholders, and secret-handling conventions.
@@ -63,7 +63,7 @@ A technical smoke test or mock used to validate an integration is not considered
 
 ### F2. Application process boundaries
 
-- Establish the Next.js dashboard shell.
+- Establish the Next.js static informational website shell and verify its output does not require a request-time application server.
 - Establish the NestJS API/webhook application shell.
 - Establish the BullMQ worker process using shared domain packages.
 - Establish explicit module boundaries and dependency directions.
@@ -99,18 +99,18 @@ A technical smoke test or mock used to validate an integration is not considered
 
 ### F5. WhatsApp integration foundation
 
-- Confirm the OWNER-controlled Meta Business Portfolio/WABA; add, verify, and register the dedicated Master Bot WhatsApp Business Number for Cloud API; define permissions, access-token lifecycle, webhook configuration, and test-number strategy.
-- Keep the OWNER's personal WhatsApp number/account separate from the Master Bot sender. Resolve the OWNER identity from validated inbound webhook sender identity and store the identity-to-OWNER mapping in the application database.
+- Confirm the OWNER-controlled Meta Business Portfolio/WABA and official Coexistence onboarding path. Validate required Tech Provider/Solution Partner or Embedded Signup eligibility before provisioning the Master Bot number. Register/verify the number, configure Cloud API permissions, access-token lifecycle, webhook, and a controlled test environment.
+- Keep the OWNER's personal WhatsApp identity separate from the Master Bot sender. Resolve it using the official Meta-provided sender identifier (BSUID where present) and route it to the dedicated OWNER path. Store the validated identity-to-OWNER mapping in the application database.
 - Do not hardcode the OWNER personal number in source code or use a permanent OWNER phone-number environment variable as the normal authorization mechanism. Define a controlled one-time bootstrap and a secure recovery/number-change path.
-- Define webhook verification, request authenticity checks, event parsing, normalized internal contracts, duplicate-event handling, and delivery-status processing.
+- Define webhook verification, request authenticity checks, event parsing, normalized internal contracts, BSUID-based identity resolution, duplicate-event handling, Coexistence app-echo distinction, and delivery-status processing.
 - Keep message bodies and complete webhook payloads transient; persist only the minimum event identifiers and operational metadata required for idempotency/reliability.
-- Define how validated sender identities map to OWNER and USER accounts before enabling real product operations. The OWNER personal WhatsApp identity must be distinct from the dedicated Master Bot Cloud API sender identity.
+- Implement the agreed identity rule: recognized OWNER -> dedicated OWNER path; unknown valid non-OWNER sender -> automatically provision minimum USER account and enter approved USER onboarding. The OWNER personal WhatsApp identity must remain distinct from the dedicated Master Bot Cloud API sender identity.
 - Establish an outbound message adapter and provider-error normalization.
 - Validate applicable opt-in, customer-service window, approved template, and rate-limit handling.
 - Use a Meta test number or controlled test environment for the integration smoke test.
 - Treat Groups API eligibility as a separate feasibility gate; do not block one-to-one integration tests on BOT Grup feature design.
 
-**Evidence:** A valid test webhook is verified, normalized, and processed once despite duplicate delivery; a controlled test response can be sent from the dedicated Master Bot number and its status metadata recorded. A separate OWNER personal WhatsApp identity is correctly resolved to the OWNER account, while a normal USER cannot obtain OWNER privileges. Tests prove that message bodies and complete webhook payloads are not persisted.
+**Evidence:** A valid Coexistence-enabled test webhook is verified and normalized; BSUID identity mapping works with phone-number fields present and absent; OWNER traffic routes to the OWNER path; a new non-OWNER sender is automatically enrolled once; app-originated echoes are distinguished; duplicates do not repeat tool side effects; controlled outbound delivery and status updates work. No message body or full webhook payload is persisted.
 
 ### F6. Queue and asynchronous processing foundation
 
@@ -127,26 +127,26 @@ A technical smoke test or mock used to validate an integration is not considered
 
 ### F7. AI provider foundation
 
-- Define platform-owned AI request, response, streaming, usage, error, and capability contracts.
+- Define the minimum provider-neutral contract for current-input reasoning and structured tool-selection/execution results. Streaming is not a foundation requirement unless later justified.
 - Implement the Alibaba adapter behind the internal provider interface.
 - Keep provider ID, model ID, endpoint, region, generation settings, and credentials external to business logic.
 - Choose and validate the exact Alibaba API surface, model, region, and SDK for the initial integration test.
 - Add a mock provider and contract tests to demonstrate that domain logic does not depend on Alibaba.
-- Test only the generic provider operations needed to validate the contract; do not implement product-specific AI features.
+- Test only current-input reasoning and structured tool-selection capabilities. Do not implement a chatbot conversation loop, persistent memory, or product-specific tools/features.
 - Do not add a second provider or LangGraph unless a concrete foundation requirement justifies it.
 
-**Evidence:** The Alibaba adapter passes provider contract tests and can be replaced by a mock adapter without changes to domain/business logic.
+**Evidence:** The Alibaba adapter (or a provider-neutral contract plus mock if a live adapter is explicitly deferred) supports the approved reasoning/tool-selection contract and can be replaced by a mock without changes to authorization or domain rules.
 
 ### F8. Hostless deployment foundation
 
-- Verify Hostless resource types and define the initial deployment mapping for dashboard, API/webhook, and worker processes.
+- Verify Hostless resource types and define the initial deployment mapping for the static informational website, NestJS API/webhook, and worker. The website is a static Site; only the platform API/webhook and worker are server-side processes.
 - Define build and start commands, runtime versions, health checks, ports, environment variables, and deployment configuration.
 - Keep Docker/container image build and execution inside the Hostless deployment/runtime process; do not require Docker locally.
 - Verify Hostless can reach Neon using the correct pooled and direct connections.
 - Verify Hostless Secrets injection, deploy, restart, logs, and rollback behavior.
 - Define development/test and production service separation.
 
-**Evidence:** A non-production deployment from the repository runs the dashboard, API/webhook, and worker; each reports health and can reach its required dependencies.
+**Evidence:** The static website is deployed and served without a backend; the non-production API/webhook and worker run separately with health checks and reach their required dependencies.
 
 ### F9. Security, reliability, and operations
 
@@ -166,7 +166,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Establish unit, integration, end-to-end, and contract-test layers.
 - Run formatting, lint, type checks, tests, and builds in CI.
 - Test the complete foundation path with fixtures and test credentials:
-  inbound webhook -> verification/normalization -> identity/routing boundary -> transient message-content handoff (design to be validated) -> runtime/worker -> AI adapter or mock -> outbound WhatsApp adapter. Persist only operational metadata; no message body or full webhook payload may enter PostgreSQL/BullMQ job data or observability output.
+  inbound Coexistence webhook -> signature verification/normalization -> BSUID identity resolution -> OWNER route or automatic USER enrollment -> transient current-input reasoning -> authorized tool registry -> outbound WhatsApp adapter. Proposed initial processing is synchronous with a metadata-only idempotency ledger (ADR-017); any ephemeral handoff requires a separate validated design. Persist no message body, full webhook payload, prompt, or model response as conversation history.
 - Maintain a traceability link from architectural decisions to foundational requirements and tests.
 - Document local setup, deployment, environment variables, migrations, recovery, and troubleshooting.
 
@@ -178,15 +178,15 @@ Product feature development may begin only after all mandatory criteria below ar
 
 - [ ] All foundational ADRs and implementation choices are internally consistent; remaining proposals are either approved or explicitly excluded from the foundation.
 - [ ] Repository bootstrap, package manager, workspace, TypeScript module configuration, lint, type-check, test, and build workflows are stable.
-- [ ] Dashboard, API/webhook, and worker process shells start and build independently.
+- [ ] Static informational website exports and deploys without a website backend; API/webhook and worker process shells build and start independently.
 - [ ] Local development works on the native Windows/Node.js environment without Docker.
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
 - [ ] BullMQ PostgreSQL backend works with a direct Neon connection; pool/listener budgets, retries, shutdown, and idempotency are verified, and persisted job payloads exclude message content.
 - [ ] A reliable transient webhook-to-runtime handoff and retry path is demonstrated without persisting message bodies in PostgreSQL/BullMQ or observability systems.
-- [ ] The dedicated Master Bot number is registered with the intended WABA and Cloud API; webhook verification, inbound normalization, duplicate-event handling, controlled outbound delivery from the Master Bot number, and delivery-status processing pass integration tests without persisting message bodies or complete webhook payloads.
-- [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account; USER identities map to their own accounts; unauthorized senders cannot obtain OWNER privileges; ownership and routing contracts are tested with isolated identities.
-- [ ] Alibaba adapter passes provider contract tests, uses external configuration, and can be substituted with a mock provider without domain changes.
-- [ ] Hostless non-production deployment successfully runs the dashboard, API/webhook, and worker with runtime secrets injected securely.
+- [ ] The dedicated Master Bot number successfully completes Meta's official Coexistence onboarding; Cloud API and WhatsApp Business mobile app coexist as documented; webhook verification, BSUID-based normalization, app-echo distinction, duplicate-event handling, controlled outbound delivery, and delivery-status processing pass tests without persisting message bodies or complete webhook payloads.
+- [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account and receives the dedicated OWNER route; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; unauthorized senders cannot obtain OWNER privileges; tenant isolation is tested.
+- [ ] AI reasoning/tool-selection adapter meets the approved bounded scope, uses external configuration, validates structured output, and can be substituted with a mock provider without changing authorization or domain rules.
+- [ ] Hostless non-production deployment successfully serves the static public website and runs the separate API/webhook and worker with runtime secrets injected securely.
 - [ ] Security, logging, health checks, error handling, backup/restore, and operational runbooks meet the agreed foundation baseline.
 - [ ] CI passes from a clean checkout; the end-to-end foundation smoke test is repeatable.
 - [ ] Requirements, architecture records, test evidence, known limitations, and deferred items are traceable and documented.
@@ -213,11 +213,11 @@ The following foundational items still need resolution or verification:
 - Package manager and workspace tooling.
 - Exact NestJS module system / ESM setup, test runner, and HTTP adapter.
 - Neon development/test branch strategy and access separation.
-- Minimal OWNER/USER identity and routing contracts, including secure OWNER bootstrap/recovery and sender-to-account mapping.
-- Exact Meta Cloud API onboarding, Master Bot number verification/registration, credentials, permissions, token lifecycle, webhook setup, and test-number path.
+- Minimal OWNER/USER identity and routing contracts, including secure OWNER bootstrap/recovery, BSUID mapping, automatic USER enrollment, and sender-to-account mapping.
+- Exact Meta Coexistence eligibility and Embedded Signup/Tech Provider path, Master Bot number verification/registration, credentials, permissions, token lifecycle, webhook setup, app-echo behavior, and test-number path.
 - Exact Alibaba API/product surface, model, region, endpoint, SDK, and capability set.
 - Hostless deployment resource mapping, runtime limits, region, and resource sizing.
-- Minimum dashboard viewer access policy and what data may be exposed.
+- Public website content, design, SEO, domain, supported languages, legal/contact information, and content approval. The website has no backend or private-data functions.
 - Logging/metrics/error monitoring baseline and recovery expectations.
 - Agreed foundation-level capacity and performance targets.
 
