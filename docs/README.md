@@ -10,11 +10,13 @@ This directory contains the maintained product, planning, requirements, architec
 4. [Product Overview](product/overview.md) — current high-level product direction.
 5. [Product Decisions](product/decisions.md) — current register of approved decisions.
 6. [Product Glossary](product/glossary.md) — canonical terms and definitions.
-7. [Requirements Register](requirements/requirements-register.md) — central index of approved requirements.
-8. [Traceability Matrix](planning/traceability-matrix.md) — links decisions, specifications, requirements, and tests.
-9. [Decision Log](planning/decision-log.md) — chronological decision history.
-10. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-11. [Architecture Overview](architecture/overview.md) — current architectural framing.
+7. [BOT Private Specification](product/bot-private.md) — initial personal-use definition and unresolved design scope.
+8. [Product Onboarding](product/onboarding.md) — current initial entry experience.
+9. [Requirements Register](requirements/requirements-register.md) — central index of approved requirements.
+10. [Traceability Matrix](planning/traceability-matrix.md) — links decisions, specifications, requirements, and tests.
+11. [Decision Log](planning/decision-log.md) — chronological decision history.
+12. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+13. [Architecture Overview](architecture/overview.md) — current architectural framing.
 
 ## Templates
 
