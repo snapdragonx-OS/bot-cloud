@@ -54,7 +54,7 @@ A technical smoke test or mock used to validate an integration is not considered
 
 - Use npm Workspaces as the approved package-manager/workspace baseline under ADR-019 and maintain one root package-lock.json.
 - Define the exact workspace members and repository structure for the static website, API/socket runtime, worker, and shared packages.
-- Decide whether npm scripts are sufficient for build/test orchestration or whether Turborepo is justified; this remains open under G0-03.
+- Use npm scripts for root-level and workspace-level build/test orchestration without Turborepo, as approved by ADR-020. Define explicit task order and root entry points once workspace members and dependencies are designed.
 - Establish TypeScript compiler/module settings compatible with Node.js 26 and NestJS 12.
 - Establish linting, formatting, type checking, test conventions, build scripts, and dependency/version pinning.
 - Establish Git ignore rules, example environment files with placeholders, and secret-handling conventions.
@@ -182,7 +182,7 @@ A technical smoke test or mock used to validate an integration is not considered
 Product feature development may begin only after all mandatory criteria below are satisfied and the OWNER explicitly accepts the gate.
 
 - [ ] All foundational ADRs and implementation choices are internally consistent; remaining proposals are either approved or explicitly excluded from the foundation.
-- [ ] Repository bootstrap uses npm Workspaces and a committed root package-lock.json; clean installation with npm ci, workspace scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable.
+- [ ] Repository bootstrap uses npm Workspaces and a committed root package-lock.json; clean installation with npm ci, explicit root/workspace npm scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable. Required task order is explicit and does not depend on a dedicated task orchestrator.
 - [ ] Static informational website exports and deploys without a website backend; API/socket runtime and worker process shells build and start independently.
 - [ ] Local development works on the native Windows/Node.js environment without Docker.
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
@@ -215,7 +215,7 @@ After the gate, each product capability still requires:
 
 The following foundational items still need resolution or verification:
 
-- Exact workspace member layout, package boundaries, dependency direction, build order, and build/task orchestration (npm scripts vs Turborepo). The package manager is settled by ADR-019.
+- Exact workspace member layout, package boundaries, dependency direction, build order, and root/workspace script conventions. npm Workspaces and npm-script orchestration are settled by ADR-019 and ADR-020.
 - Exact NestJS module system / ESM setup, test runner, and HTTP adapter.
 - Neon development/test branch strategy and access separation.
 - Minimal OWNER/USER identity and routing contracts, including secure OWNER bootstrap/recovery, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
