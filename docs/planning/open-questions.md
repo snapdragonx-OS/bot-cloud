@@ -13,7 +13,7 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md) and [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Core technology decisions ADR-001 through ADR-012 are recorded, including the no-internal-message-archive boundary.
+- [x] Core technology decisions ADR-001 through ADR-013 are recorded, including the no-internal-message-archive boundary and the approved two-number Meta Cloud API connection model.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Initial web application is dashboard-only; OWNER and USER operations take place through WhatsApp. See ADR-011.
@@ -21,8 +21,8 @@ See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md
 - [ ] Approve package manager and workspace structure.
 - [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
 - [ ] Define Neon development/test branch strategy and separate access from production.
-- [ ] Define foundational OWNER/USER identity, WhatsApp sender mapping, ownership, tenant-isolation, and routing contracts.
-- [ ] Confirm Meta Business Portfolio, WABA, master number, Cloud API onboarding, permissions, test-number access, and webhook setup.
+- [ ] Define foundational OWNER/USER identity, separate Master Bot sender and OWNER personal identity mapping, controlled OWNER bootstrap/recovery, ownership, tenant-isolation, and routing contracts.
+- [ ] Set up and validate the OWNER-controlled Meta Business Portfolio/WABA, dedicated Master Bot number verification/registration, Cloud API permissions, access-token lifecycle, test-number path, and webhook setup.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [ ] Define minimum dashboard viewer access and data-visibility policy before displaying private/account-specific data.
@@ -48,12 +48,14 @@ See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md
 
 ## WhatsApp integration and feasibility
 
-**Status:** Split by scope. Foundation-level Cloud API integration and one-to-one test webhook validation are current work; BOT Grup feasibility and detailed group behavior remain deferred product work.
+**Status:** The official Meta WhatsApp Business Platform Cloud API and two-number model are approved under ADR-013. Foundation-level connection setup and one-to-one test webhook validation are current work; BOT Grup feasibility and detailed group behavior remain deferred product work.
 
+- [x] Use one dedicated Master Bot WhatsApp Business Number as the shared Cloud API sender and a separate OWNER personal WhatsApp identity to contact and operate it. See PD-011 / ADR-013.
 - [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
 - [ ] Define webhook verification, event handling, retries, and idempotency.
+- [ ] Define secure OWNER identity bootstrap, validated sender-to-account mapping, phone-number change, and recovery procedures.
 - [ ] Define how an inbound interaction is associated with the correct USER and virtual bot.
-- [ ] Verify the intended shared-sender behavior against the selected provider's documented capabilities.
+- [ ] Validate the approved shared Master Bot sender behavior and separate OWNER identity against Meta's documented Cloud API capabilities.
 - [ ] Define how proactive notifications and reminders respect WhatsApp template and opt-in requirements.
 
 ## Data, privacy, and security
