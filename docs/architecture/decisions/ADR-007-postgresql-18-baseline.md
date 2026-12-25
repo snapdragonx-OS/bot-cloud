@@ -19,7 +19,7 @@ Neon documents PostgreSQL 18 as the default for new projects and automatically r
 1. **Database engine baseline:** PostgreSQL **18.x** is the approved standard major-version line for Bot Cloud.
 2. Use PostgreSQL 18 for new Bot Cloud Neon projects, environments, and database compatibility testing unless a future ADR supersedes this decision.
 3. The existing Neon production branch was observed on PostgreSQL **18.7** on 2026-12-25. This is the recorded observed patch version, not a permanent patch pin.
-4. **Minor/patch release policy:** Use the latest supported PostgreSQL 18 minor release made available by Neon. Neon manages PostgreSQL minor updates and applies them to computes after rollout, typically on the next compute restart. Do not attempt to hold a Neon compute on an older minor release or perform unsupported minor downgrades.
+4. **Minor-release policy:** Use the latest supported PostgreSQL 18 minor release made available by Neon. Neon manages PostgreSQL minor updates and applies them to computes after rollout, typically on the next compute restart. Do not attempt to hold a Neon compute on an older minor release or perform unsupported minor downgrades.
 5. Review PostgreSQL release notes and Neon rollout announcements for any manual application action required after a minor update.
 6. Major-version upgrades (for example, from 18 to 19) require a separate compatibility evaluation, migration plan, test evidence, and explicit OWNER approval. Do not automatically move production to another major version.
 7. Keep the approved Drizzle ORM / Drizzle Kit / node-postgres stack compatible with PostgreSQL 18.x. Any new extension or database-specific feature must be checked against Neon's PostgreSQL 18 extension catalogue before use.
