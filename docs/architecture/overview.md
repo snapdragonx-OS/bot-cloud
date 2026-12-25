@@ -10,11 +10,11 @@
 
 Support multiple user-owned virtual bot configurations through one platform-owned WhatsApp sender connection while preserving isolation between users.
 
-## 2. Proposed architectural style
+## 2. Approved architectural style
 
-The current recommendation is a **modular monolith** for the initial platform. Keep domain boundaries explicit in one codebase and run background workers separately when required, without creating a network of microservices at the beginning.
+The OWNER has approved a **Modular Monolith** for the initial backend through [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md). Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules.
 
-This remains a proposal until the OWNER approves the technology foundation and the detailed requirements validate it.
+Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
 ## 3. Conceptual responsibilities
 
@@ -34,7 +34,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-No framework, hosting provider, database vendor, queue vendor, AI model provider, or deployment provider is approved by this document yet.
+**Approved backend foundation:** NestJS 12.x + Modular Monolith (ADR-002). The frontend framework, database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -66,4 +66,4 @@ Meta currently documents the Groups API, but access requires Official Business A
 
 ## 8. Architecture decision status
 
-This document is not an approval of a specific architecture. Detailed component boundaries, API contracts, identity/routing rules, storage, security, scaling, and deployment will be documented after requirements are designed and validated.
+This document records the approved high-level backend style, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
