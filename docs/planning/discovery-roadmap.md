@@ -16,7 +16,7 @@ Do not treat completion of a conversation as approval. A stage is complete only 
 
 Already recorded:
 - WhatsApp-focused product.
-- One shared sender identity controlled by OWNER.
+- One dedicated Master Bot WhatsApp Business Number connected to Meta Cloud API as the shared sender, plus a separate OWNER personal WhatsApp identity used to contact and operate it.
 - Virtual bot configurations belong to individual USER accounts; they are not separate WhatsApp accounts or sender numbers.
 - Product roles are OWNER and USER only.
 - Initial onboarding prompt and the BOT Private / BOT Grup choices.
@@ -26,9 +26,9 @@ Already recorded:
 
 ## Stage 0A — Technology foundation selection
 
-**Status:** Core decisions recorded in ADR-001 through ADR-011.
+**Status:** Core decisions recorded in ADR-001 through ADR-013.
 
-The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial AI provider behind a replaceable adapter, and the WhatsApp-only operational model with a dashboard-only web application.
+The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial AI provider behind a replaceable adapter, the dashboard-only web application, and the two-number Meta WhatsApp Cloud API connection model.
 
 See the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) and the individual ADRs.
 
