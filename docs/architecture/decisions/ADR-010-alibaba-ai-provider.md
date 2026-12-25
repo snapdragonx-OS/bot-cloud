@@ -21,7 +21,7 @@ Alibaba Cloud Model Studio currently documents OpenAI-compatible APIs for Qwen a
 - **Replaceability:** Alibaba is not a permanent platform lock-in decision. Bot Cloud must retain the ability to integrate another provider later.
 - **No provider hardcoding:** Domain and business logic must not directly depend on Alibaba-specific SDK types, endpoint URLs, model identifiers, or response structures.
 - **Adapter boundary:** Provider-specific API calls and response translation belong behind internal provider adapters and normalized application contracts.
-- **Externalized configuration:** Provider ID, model ID, endpoint/base URL, generation options, and credentials must be supplied through configuration or a secure configuration source, not source-code constants. Secrets must not be committed to Git.
+- **Externalized configuration:** Provider ID, model ID, endpoint/base URL, and generation options must be supplied through runtime configuration, not source-code constants. Store deployed Alibaba credentials in Hostless environment variables or built-in Secrets; do not commit secrets to Git.
 - **Capability handling:** The application must not assume every provider supports identical features. Capabilities such as tool/function calling, structured output, streaming, multimodal input, and context limits must be represented and validated.
 - **Unselected details:** Exact Alibaba product/API surface, model choices, region, API key strategy, pricing, rate limits, routing, and failover remain open.
 
@@ -38,7 +38,7 @@ Alibaba Cloud Model Studio currently documents OpenAI-compatible APIs for Qwen a
 1. **Initial AI model provider:** Adopt **Alibaba Cloud** as the initial provider for Bot Cloud model inference.
 2. **Provider abstraction is mandatory:** Add an internal AI provider interface and vendor-specific adapters. Bot runtime and feature modules must call the internal interface, not Alibaba SDKs or endpoints directly.
 3. **No hardcoded vendor/model:** Do not hardcode Alibaba as the only available provider, and do not hardcode model IDs, base URLs, API keys, or provider-specific request settings in business logic.
-4. **Externalize configuration:** Resolve provider selection, model identifier, endpoint, and generation settings from configurable runtime/platform configuration. Store secrets only in a secure secret source; the specific secrets manager and configuration UI/storage are not selected by this ADR.
+4. **Externalize configuration:** Resolve provider selection, model identifier, endpoint, and generation settings from configurable runtime/platform configuration. Store deployed provider credentials in Hostless environment variables or built-in Secrets. A separate third-party secrets manager is not required initially.
 5. **Normalize outputs and errors:** Translate provider responses, streaming events, usage metadata, and errors to platform-owned contracts before they reach domain logic.
 6. **Declare capabilities:** Each adapter must expose or validate the capabilities required by a feature. The application must handle unsupported capabilities explicitly rather than silently assuming provider parity.
 7. **Future provider changes:** A future provider change may require adding or updating an adapter and validating its capabilities, but it must not require rewriting the Bot Cloud domain/business logic.
@@ -56,7 +56,7 @@ Alibaba Cloud Model Studio currently documents OpenAI-compatible APIs for Qwen a
 
 - Alibaba Cloud is the initial provider, but not a permanent exclusive provider.
 - The codebase must contain an internal provider contract and adapter boundary before AI calls are used by product features.
-- Provider configuration and secrets must be managed outside source-code constants.
+- Provider selection and model configuration must remain external to business-logic constants. Deployed API credentials are injected through Hostless environment variables / Secrets, not source code.
 - Adding another vendor requires an adapter, compatibility tests, capability mapping, and configuration; provider switching is not assumed to be a universal one-line URL change.
 - The use of Vercel AI SDK Core or another integration library remains a separate technology decision.
 - Exact model, endpoint, region, commercial plan, quota handling, routing, fallback, and model evaluation remain open.
@@ -69,7 +69,7 @@ Before production:
 2. Compare API protocol and SDK options, including the documented OpenAI-compatible Model Studio API if suitable.
 3. Test authentication, endpoint configuration, model selection, request/response normalization, streaming, tool calling, structured outputs, token/usage accounting, rate limits, retries, and error handling for the chosen model.
 4. Confirm the model's actual supported capabilities and limits rather than relying on vendor-wide assumptions.
-5. Verify that provider credentials and endpoint/model settings are externalized and that no secret or model ID is embedded as a business-logic constant.
+5. Verify provider credentials are injected through Hostless environment variables / Secrets and that no secret, endpoint, or model ID is embedded as a business-logic constant.
 6. Add a mock provider adapter and contract tests to verify that Bot Cloud runtime logic is provider-neutral.
 7. Demonstrate replacing the Alibaba adapter with a second test adapter without changing Bot Cloud domain/business logic.
 
@@ -77,7 +77,7 @@ Before production:
 
 - Alibaba Cloud Model Studio OpenAI-compatible API: https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope
 - Alibaba Cloud Model Studio Base URL overview: https://www.alibabacloud.com/help/en/model-studio/base-url
-- Alibaba Cloud Model Studio SDK installation: https://www.alibabacloud.com/help/en/model-studio/install-sdk
+- Alibaba Cloud Model Studio SDK installation: https://www.alibabacloud.com/help/en/model-studio/install-sdk\n- Hostless environment variables and secrets: https://docs.hostless.cloud/app/envvars\n- Hostless shared Secrets and references: https://docs.hostless.cloud/app/secrets
 
 ## Approval
 
