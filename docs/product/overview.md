@@ -1,7 +1,7 @@
 # Product Overview
 
 **Status:** DRAFT — high-level product model  
-**Version:** 0.2  
+**Version:** 0.3  
 **Approval authority:** OWNER  
 **Last updated:** 2026-12-25
 
@@ -9,37 +9,52 @@
 
 Bot Cloud is a WhatsApp-integrated platform for creating and operating separately configured virtual bot setups for platform users through one dedicated platform-wide Master Bot WhatsApp Business Number connected to Meta Cloud API. The OWNER uses a separate personal WhatsApp number/account to identify themselves and operate the Master Bot. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
 
-This is a platform for configured bot experiences, not a promise that each user receives a separate WhatsApp account or phone number.
+AI is a bounded reasoning component used to understand the current user input and select/operate authorized platform tools. It is not an open-ended chatbot personality.
 
 ## 2. Product model
 
 - **OWNER:** Owns and operates the Bot Cloud platform, controls the Meta Business Portfolio/WABA and Master Bot integration, and uses a separate personal WhatsApp identity to contact and operate the Master Bot.
-- **USER:** Uses Bot Cloud and configures their own virtual bot experience through WhatsApp.
+- **USER:** Uses Bot Cloud by interacting with the Master Bot through WhatsApp. Initial USER enrollment happens automatically on a first valid interaction; no separate website signup is required.
 
 ## 3. Master sender and OWNER identity model
 
 The platform uses one dedicated Master Bot WhatsApp Business Number connected through Meta's official Cloud API. This number is the shared sender for all Bot Cloud outbound messages and the WhatsApp entry point used by OWNER and USER.
 
+The same Master Bot number is intended to remain usable through the WhatsApp Business mobile app via Meta's official Coexistence onboarding. Eligibility, partner requirements, message synchronization, throughput, and feature limitations must be validated before number provisioning.
+
 The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal number is not registered as the platform's Cloud API sender and is not the number recipients see on Bot Cloud outbound messages.
+
+When an inbound sender is recognized as the OWNER, the platform routes the interaction to a dedicated OWNER path. Other unrecognized senders are automatically provisioned as USERs after their first valid interaction and enter the approved first-contact onboarding.
+
+## 4. Identity model
+
+Use official sender identity information delivered by Meta's WhatsApp webhook. Current Meta webhook documentation includes a Business-Scoped User ID (BSUID), for example contacts[].user_id and messages[].from_user_id. If a person has adopted a WhatsApp username, phone-number fields such as wa_id and from may be omitted. Store and compare the Meta-provided identifier in its exact form and relevant business scope; store phone number only as an optional alias when available and justified.
 
 A user's virtual bot is represented by platform-side configuration, routing, and isolated runtime context. The system must not represent a virtual bot as an independently registered WhatsApp account or number.
 
-## 4. User experience target
+## 5. AI and tool execution boundary
 
-A user should be able to configure and operate a virtual bot experience as their own within the platform, even though outbound messages use the shared Master Bot sender identity.
+AI is used to reason about the current input, understand intent, and select/operate relevant tools. Bot Cloud remains responsible for tool registration, schema validation, permission checks, account ownership, tenant isolation, side-effect safeguards, and tool invocation. AI must not receive a complete conversation archive or maintain persistent conversational memory.
 
-How users identify, select, manage, and access their bot remains subject to the detailed BOT Private and BOT Grup specifications.
+Exact user-facing response wording and behavior are still governed by the approved product flows; this overview does not turn AI into a free-form chat responder.
 
-## 5. Scope boundaries
+## 6. Website
+
+The web presence is a public informational/product website. It explains Bot Cloud and provides a WhatsApp entry link. It does not include a dashboard, user login, private data, application API, database, or a dedicated website backend. The approved Next.js frontend is intended to be built as static output and hosted as a Hostless static site, subject to validation.
+
+The NestJS backend remains part of the Bot Cloud platform for WhatsApp webhooks, sender identity, routing, reasoning/tool orchestration, and Cloud API messaging. It is not a website backend.
+
+## 7. Scope boundaries
 
 - WhatsApp is in scope.
 - Telegram is not part of the current product scope.
 - The shared outbound sender is the dedicated Master Bot WhatsApp Business Number, not the OWNER's personal WhatsApp number.
-- The product must not assume WhatsApp API capabilities that have not been verified.
-- Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's internal database.
+- The platform must use Meta-supported identity fields and must not assume every webhook contains a visible phone number.
+- Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
 - Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
+- BOT Grup remains subject to provider capability and eligibility. The Coexistence mode currently conflicts with the documented Groups API eligibility rules for WhatsApp Business app phone numbers.
 
-## 6. Status and unresolved areas
+## 8. Status and unresolved areas
 
-The high-level two-number WhatsApp model is approved. Detailed USER onboarding, OWNER bootstrap/recovery, BOT Private and BOT Grup behavior, routing, permissions, and feature scope remain subject to separate discovery and approval.
+The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, and public static website scope are recorded. Meta Coexistence eligibility and onboarding, OWNER bootstrap/recovery, webhook retry design, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
