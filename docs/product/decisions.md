@@ -29,6 +29,7 @@ This document lists product decisions that have been explicitly established so f
 | PD-016 | AI is used only to reason about current user input and select/operate authorized platform tools. It is not a free-form chatbot and has no persistent conversation memory. | Approved |
 | PD-017 | The website is a normal public informational/product website. It is not a dashboard and does not require its own backend, database, authentication, or user-account functions. | Approved |
 | PD-018 | Paid plans, subscriptions, payment gateway, automated billing, quotas/usage charging, and in-platform monetization are excluded from the current implementation scope. The OWNER will handle any commercial discussion, agreements, and payment manually/off-platform, including face-to-face with users. This does not establish that Bot Cloud is free or set any pricing/free tier. | Approved — current scope boundary |
+| PD-019 | A sender without a saved locale must choose Bahasa Indonesia (ID) or English (EN) before entering the role-specific OWNER or USER interaction flow. Save the preference and use it for subsequent Bot Cloud interactions. | Approved |
 
 ## Constraints and interpretation
 
