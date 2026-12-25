@@ -1,0 +1,269 @@
+# Technology Stack Evaluation
+
+**Document ID:** TECH-EVAL-001  
+**Status:** DRAFT — recommendation for OWNER review  
+**Version:** 0.1  
+**Approval authority:** OWNER  
+**Created:** 2026-12-25  
+**Last updated:** 2026-12-25  
+**Implementation status:** NOT STARTED
+
+## 1. Purpose
+
+This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
+
+It is a recommendation, not an approved technology decision. No framework, hosting vendor, database vendor, AI model provider, or paid service is locked by this document.
+
+## 2. Product and engineering context
+
+The foundation must support:
+
+- One OWNER-controlled WhatsApp sender identity shared by the platform.
+- Separate USER accounts and isolated virtual bot configurations.
+- Private bot experiences and a group mode, subject to WhatsApp API capability and eligibility.
+- Multiple modular capabilities that can be introduced independently.
+- AI model and tool-provider abstraction to avoid unnecessary vendor lock-in.
+- Webhook-driven message intake and outbound delivery.
+- Background work such as reminders, scheduled tasks, retries, and longer-running operations.
+- Data minimization: do not persist complete message histories centrally by default.
+- Growth without requiring a microservices architecture from the first release.
+
+## 3. Architectural recommendation
+
+Start with a **modular monolith**, not microservices.
+
+The backend should be one cohesive codebase with clear domain modules. Run HTTP/webhook handling and background workers as separate processes from the same codebase when needed. This separates workload types without creating network and deployment complexity between many services.
+
+A future module can be extracted into a separate service only when scaling, reliability, team ownership, or operational requirements justify the cost.
+
+## 4. Proposed primary stack
+
+| Layer | Recommendation | Purpose | Status |
+|---|---|---|---|
+| Primary language | TypeScript | Shared language across backend, dashboard, contracts, and AI integrations. | Proposed |
+| Runtime | Node.js 26 LTS | Server-side runtime; use an Active or Maintenance LTS release. | Proposed |
+| Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | Proposed |
+| HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
+| Web application | Next.js 16 App Router + React | USER and OWNER web dashboard when its requirements are defined. | Proposed |
+| Database | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. | Proposed |
+| ORM / migrations | Prisma ORM 8.x | Typed data access and schema/migration workflow. | Proposed |
+| Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
+| Queue/cache store | Redis-compatible service or Valkey | Queue backend, short-lived cache, and coordination. | Proposed |
+| AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
+| Agent orchestration | Application-owned orchestration initially; evaluate LangGraph for complex stateful workflows | Keep simple flows explicit; add a graph runtime when durable multi-step agent behavior is justified. | Proposed |
+| WhatsApp | Official WhatsApp Business Platform Cloud API | Official message API and webhook integration. | Proposed |
+| File storage | S3-compatible object storage | Audio, documents, images, and other binary files. | Proposed |
+| Monorepo/package manager | pnpm Workspaces + Turborepo | Shared packages and consistent scripts across web, API, and workers. | Proposed |
+| Local development | Docker Compose | Reproducible local PostgreSQL and queue/cache environment. | Proposed |
+| Production packaging | Docker/OCI containers | Portable deployment across hosting providers. | Proposed |
+| Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs. | Proposed |
+| CI | GitHub Actions | Automated checks, tests, and build verification. | Proposed |
+
+Versions are major-line recommendations based on official documentation available on 2026-12-25. Before implementation, verify each package's latest stable patch, security advisories, and compatibility matrix; do not install alpha, beta, release-candidate, or canary versions for production without explicit justification.
+
+## 5. Why these choices
+
+### 5.1 TypeScript and Node.js
+
+Use TypeScript as the primary language to reduce context switching and share validated contracts between the frontend, backend, worker processes, and AI tools.
+
+As of 2026-12-25, Node.js 26 is listed as an LTS release. Production applications should use an Active LTS or Maintenance LTS release, not an Alpha or Current release.
+
+Python is not required for the initial backend. A separate Python service can be introduced later if a concrete workload—such as specialized document, audio, image, or machine-learning processing—benefits from its ecosystem.
+
+### 5.2 NestJS backend
+
+NestJS is the recommended backend because Bot Cloud has several domains that need consistent boundaries: user identity, onboarding, WhatsApp integration, routing, bot runtime, feature modules, memory, scheduling, and operations.
+
+Use a modular structure and enforce boundaries through module interfaces. Do not create a microservice for every module.
+
+NestJS v12.3 introduces the native NodeAdapter and its documentation recommends it for new applications. Confirm third-party middleware compatibility during the initial technical spike; use another adapter only when a required dependency makes it necessary.
+
+### 5.3 Next.js dashboard
+
+Use Next.js App Router for the web application, with TypeScript and React. The dashboard can support account settings, feature configuration, saved information, task management, and OWNER-level platform settings as those requirements are approved.
+
+The WhatsApp webhook and bot runtime must not depend on the Next.js frontend being available. Keep the backend independently deployable.
+
+### 5.4 PostgreSQL and Prisma
+
+PostgreSQL is a good fit for the platform's relational ownership model: USERS, virtual bots, configuration, enabled features, permissions, operational records, scheduled tasks, and billing records if introduced.
+
+Recommendation: begin on PostgreSQL 18 rather than adopting PostgreSQL 19.0 immediately. PostgreSQL 19 was released on 2026-11-19, so it is a very recent major release as of this evaluation date. Re-evaluate PostgreSQL 19 after its early production ecosystem and extension support mature. PostgreSQL 18 remains supported through November 2030.
+
+Prisma ORM is proposed for typed database access and migrations. Keep important database constraints, transaction boundaries, indexes, and tenant isolation explicit; do not rely on application typing alone for data integrity.
+
+### 5.5 Background work and queues
+
+Use BullMQ with a Redis-compatible service or Valkey for asynchronous work such as:
+- delayed reminders and recurring schedules;
+- AI tasks that should not block webhook acknowledgement;
+- message sending and retry coordination;
+- file processing;
+- maintenance and cleanup jobs.
+
+BullMQ provides at-least-once job delivery. Workers must therefore be idempotent: receiving the same event or job more than once must not create duplicate user-visible actions.
+
+PostgreSQL remains the durable system of record. Queue state and caches must not become the only copy of important user data or configuration.
+
+For reliability, consider a transactional outbox pattern: commit the important business event in PostgreSQL, then publish a queue job from that durable record.
+
+### 5.6 AI provider abstraction and orchestration
+
+Use the Vercel AI SDK Core as a provider integration layer candidate for common model operations, structured output, streaming, and tool invocation.
+
+Put an internal provider interface between Bot Cloud business logic and external model vendors. The rest of the application should request capabilities from the platform's provider layer instead of depending directly on a vendor-specific SDK or model name.
+
+Do not select AI model providers, specific models, or an AI gateway vendor in this document.
+
+Start with explicit, deterministic application workflows around model calls. Consider LangGraph only when actual requirements need durable long-running state, branching agent workflows, human approval steps, or resumable execution. Do not introduce an agent framework just because the product uses AI.
+
+### 5.7 WhatsApp integration
+
+Use the official Meta WhatsApp Business Platform Cloud API through its HTTP Graph API and webhooks. Keep it behind an internal WhatsApp adapter so the business logic does not depend on Graph API payloads throughout the codebase.
+
+Do not build the production foundation around unofficial WhatsApp Web automation libraries or browser-session emulation. Meta's Business Platform documentation describes Cloud API and webhooks as the supported programmatic integration route and states that unauthorized third-party tools are prohibited.
+
+The integration layer should separate:
+- inbound webhook verification and parsing;
+- normalized internal message/event contracts;
+- sender and recipient identity mapping;
+- message-type handling;
+- outbound message composition and delivery;
+- provider errors, rate limits, retries, and delivery-status events.
+
+#### Groups API dependency
+
+Meta currently documents an official Groups API. However, eligibility and limits materially affect BOT Grup:
+- the business must have Official Business Account (OBA) status;
+- Groups API is not available for WhatsApp Business app phone numbers or numbers onboarded to Multi-solution Conversations;
+- maximum group participants: 8;
+- maximum groups: 10,000 per business number;
+- one Cloud API business per group;
+- text, media, and text/media templates are supported, while interactive messages are not supported in groups.
+
+Therefore, validate the OWNER's intended WhatsApp account setup and OBA eligibility before treating BOT Grup as technically approved. Do not assume normal one-to-one Cloud API behavior is identical to group behavior.
+
+#### Messaging window dependency
+
+WhatsApp template messages are the documented route for sending messages outside the customer service window. Reminder and proactive notification features must account for template approval, opt-in, pricing, and applicable messaging rules. A scheduler does not bypass WhatsApp policy.
+
+### 5.8 Storage and files
+
+Keep structured user and platform data in PostgreSQL. Store binary documents and media in an S3-compatible object store, with metadata and access references in PostgreSQL.
+
+The object storage vendor remains undecided until pricing, region, lifecycle, access control, and bandwidth requirements are compared.
+
+## 6. Proposed application layout
+
+Illustrative monorepo layout:
+
+```text
+bot-cloud/
+├── apps/
+│   ├── web/                 # Next.js dashboard
+│   ├── api/                 # NestJS REST API and WhatsApp webhook
+│   └── worker/              # Background job process from shared domain modules
+│
+├── packages/
+│   ├── contracts/           # Shared schemas and API contracts
+│   ├── database/            # Prisma schema, migrations, database utilities
+│   ├── ai/                  # Provider adapters and orchestration interfaces
+│   ├── whatsapp/            # Meta Cloud API adapter and normalized events
+│   ├── config/              # Typed shared configuration
+│   └── observability/       # Logging and telemetry conventions
+│
+├── infra/
+│   └── local/               # Docker Compose and local development services
+│
+└── docs/
+```
+
+This is a proposed layout, not a committed repository restructure.
+
+## 7. Architectural flow (conceptual)
+
+1. Meta sends an event to the NestJS webhook endpoint.
+2. The webhook verifies the request, normalizes the payload, and accepts it quickly.
+3. The API records the minimum durable event metadata and schedules processing.
+4. A worker resolves the USER and the relevant virtual bot context.
+5. The bot runtime calls approved features and the selected AI provider adapter.
+6. The WhatsApp adapter sends the response through the official Cloud API.
+7. Delivery status and operational outcomes are processed asynchronously.
+
+The exact identity resolution, conversation routing, and data persistence rules remain subject to product design and Meta capability validation.
+
+## 8. Alternatives considered
+
+| Area | Alternative | Why it is not the primary recommendation |
+|---|---|---|
+| Backend | Fastify or Hono directly | Leaner HTTP frameworks, but more application conventions and domain structure must be assembled manually. Reconsider if NestJS proves too heavy for the actual scope. |
+| Backend | Express | Familiar ecosystem, but less compelling than NestJS for the required domain structure. |
+| Frontend | Vite + React SPA | Good for a client-only dashboard, but Next.js offers integrated routing and server rendering if the dashboard later needs them. |
+| Database | MongoDB | Document flexibility is useful for some data, but core account ownership, entitlements, configuration relations, and billing favor relational integrity. |
+| ORM | Drizzle | A valid SQL-first alternative; compare if fine-grained SQL control becomes more important than Prisma's schema-led workflow. |
+| Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
+| Queue | Managed cloud queue | A valid alternative if a cloud provider is selected and managed operations are preferable. Keep a queue interface so the provider can change. |
+| WhatsApp | Unofficial WhatsApp Web libraries | Not recommended for a paid platform foundation; use the official supported API and its documented requirements. |
+
+## 9. Decisions deliberately left open
+
+The following are not selected yet:
+
+- Hosting/cloud vendor and deployment region.
+- Managed services versus self-hosted infrastructure.
+- PostgreSQL hosting vendor.
+- Redis or Valkey hosting vendor.
+- Authentication provider and exact account login method.
+- Object storage vendor.
+- AI model providers, specific models, routing, failover, and commercial limits.
+- Secrets manager.
+- Observability backend.
+- Payment provider.
+- Exact WhatsApp API account onboarding route and OBA status.
+- Whether a dashboard is required for the first public release.
+
+These decisions depend on product requirements, expected usage, budget, and operating preferences.
+
+## 10. Risks and validation tasks
+
+- Verify compatibility of NestJS, Node.js 26 LTS, Prisma ORM 8, and required plugins before locking versions.
+- Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
+- Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
+- Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
+- Test tenant isolation between two USER accounts.
+- Confirm worker idempotency for delayed and retried jobs.
+- Estimate minimum production cost for database, queue/cache, compute, storage, AI usage, and WhatsApp messaging.
+
+## 11. Proposed approval sequence
+
+Approve the foundation in these decisions, one at a time:
+
+1. Primary language and runtime: TypeScript + Node.js.
+2. Backend framework and architecture style: NestJS + modular monolith.
+3. Frontend framework: Next.js.
+4. Database and ORM: PostgreSQL + Prisma.
+5. Queue and background jobs: BullMQ + Redis/Valkey.
+6. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
+7. WhatsApp integration: official Cloud API adapter.
+8. Authentication, storage, hosting, and observability providers.
+
+Record each accepted choice as an Architecture Decision Record (ADR) or technology decision and update the approved stack register. Do not treat this evaluation as approval by itself.
+
+## 12. Official references
+
+All references below were checked on 2026-12-25.
+
+- Node.js release schedule: https://nodejs.org/en/about/previous-releases
+- NestJS HTTP adapters and performance: https://docs.nestjs.com/techniques/performance
+- NestJS releases: https://github.com/nestjs/nest/releases
+- Next.js App Router: https://nextjs.org/docs/app
+- Next.js v16 upgrade guide: https://nextjs.org/docs/app/guides/upgrading/version-16
+- PostgreSQL versioning policy: https://www.postgresql.org/support/versioning/
+- Prisma ORM: https://www.prisma.io/docs/orm
+- BullMQ introduction: https://docs.bullmq.io/guide/introduction
+- BullMQ architecture: https://docs.bullmq.io/guide/architecture
+- Vercel AI SDK: https://ai-sdk.dev/docs/introduction
+- LangGraph overview: https://docs.langchain.com/oss/javascript/langgraph/overview
+- Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
+- Meta WhatsApp Groups API: https://developers.facebook.com/documentation/business-messaging/whatsapp/groups
