@@ -1,0 +1,56 @@
+# ADR-019 — npm Workspaces Package Manager
+
+**Status:** APPROVED  
+**Date:** 2026-12-25  
+**Version:** 1.0  
+**Decision owner:** OWNER  
+**Related decisions:** ADR-001 — TypeScript and JavaScript; ADR-003 — Node.js 26 LTS; ADR-004 — Next.js 16 App Router and React 19; ADR-002 — NestJS Modular Monolith
+
+## Context
+
+Bot Cloud is planned as a single repository containing multiple application processes and shared packages, including the public Next.js website, the NestJS/Baileys backend runtime, background workers, and shared contracts/configuration.
+
+The OWNER's Windows development environment was checked on 2026-12-25 and reported Node.js 26.13.1, npm 11.20.0, and Corepack 0.32.0. The `pnpm` command was not available in the current PowerShell environment. Both npm and pnpm support workspaces, but introducing a second package manager would add an installation and maintenance step.
+
+## Decision
+
+1. **Package manager:** Use **npm** as the official package manager for the Bot Cloud repository.
+2. **Workspace support:** Use **npm Workspaces** for the repository's multi-package workspace.
+3. **Lockfile:** Maintain one authoritative root `package-lock.json` and commit it to Git. Do not maintain parallel npm/pnpm lockfiles or package-manager lockfiles inside individual workspaces.
+4. **Repeatable installation:** Use `npm install` for normal dependency changes and `npm ci` for clean, reproducible installation in CI and clean-environment verification.
+5. **Package manager consistency:** Repository scripts, contributor documentation, and CI must use npm commands. Do not require contributors to install pnpm or Corepack for the approved baseline.
+6. **Workspace membership:** The root workspace declaration must list only the applications and packages that are actually created. The exact workspace paths, package boundaries, dependency direction, and build order remain an engineering design task.
+7. **Task orchestration:** This decision does not select Turborepo or another task orchestrator. Evaluate whether npm scripts are sufficient after the workspace layout and build/test tasks are defined. Add an orchestrator only when the actual task graph justifies it.
+8. **Version management:** The observed npm 11.20.0 version is the OWNER's current environment baseline, not a permanent package-manager version pin. During bootstrap, select and document the exact npm version policy compatible with the approved Node.js 26 LTS toolchain.
+
+## Rationale
+
+- npm is already installed and working in the OWNER's Windows environment.
+- npm Workspaces provide native multi-package workspace support without requiring an additional package-manager installation.
+- A single package manager and lockfile reduce setup variance, lockfile conflicts, and contributor friction.
+- The planned website, backend, worker, and shared packages can be managed in one repository while retaining independent build and runtime boundaries.
+- The choice keeps the initial foundation simple. A dedicated task orchestrator can be evaluated later based on real build/test dependencies rather than assumed complexity.
+
+## Consequences
+
+- The repository baseline uses npm Workspaces and a root `package-lock.json`.
+- Setup instructions and CI workflows must use npm.
+- pnpm is not selected and must not be introduced into the repository without a new OWNER-approved decision.
+- Exact workspace folder layout, package naming, shared-package boundaries, script conventions, and task orchestration remain open under G0-03 and G0-04 in the Pre-Implementation Blocker Register.
+- This decision does not authorize source-code bootstrap or approve product feature implementation.
+
+## Validation plan
+
+Before the Foundation Readiness Gate:
+
+1. Create the root workspace configuration after the repository structure is approved.
+2. Verify `npm install` and `npm ci` from a clean Windows checkout using the approved Node.js 26 LTS toolchain.
+3. Verify workspace-local dependency resolution and scripts for the website, backend, worker, and shared packages.
+4. Verify the root lockfile fully represents the workspace dependency graph and that clean CI installation is deterministic.
+5. Verify build and test scripts execute in the required dependency order without relying on an unapproved task orchestrator.
+6. Record the exact npm version and local setup commands in the developer documentation.
+
+## Approval
+
+- **OWNER approval:** On 2026-12-25, the OWNER selected npm after reviewing the available environment and package-manager options.
+- **Implementation status:** NOT STARTED — this ADR records the decision only; no package installation or source-code bootstrap is authorized by this record.
