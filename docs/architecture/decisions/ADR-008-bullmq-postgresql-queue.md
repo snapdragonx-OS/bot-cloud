@@ -79,7 +79,7 @@ Before production:
 4. Verify the pooled Neon endpoint is not used by the BullMQ PostgreSQL backend.
 5. Calculate and test total pg.Pool connections and dedicated listeners across expected API, worker, queue, and event-listener processes; confirm adequate Neon connection headroom.
 6. Test graceful worker startup/shutdown, retries, delayed jobs, scheduling, duplicate delivery, and idempotent processing.
-7. Verify persisted queue payloads contain no full WhatsApp message body or complete webhook payload; document how message-dependent processing and retries work without durable content storage.
+7. Verify persisted queue payloads contain no full WhatsApp message body or complete provider event object; document how message-dependent processing and retries work without durable content storage.
 8. Implement and test the transactional-outbox relay for operations that require reliable follow-up jobs after a database commit.
 9. Benchmark representative reminders, WhatsApp delivery, AI tasks, file processing, and maintenance jobs under realistic concurrency. Compare with Redis/Valkey only if PostgreSQL-backed performance or resource contention is inadequate.
 10. Test operational recovery, monitoring, queue backlog visibility, and failure handling before production deployment.
