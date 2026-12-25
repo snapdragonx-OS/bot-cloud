@@ -56,12 +56,16 @@ For each capability, define:
 9. Acceptance criteria.
 10. Related decisions and requirements.
 
-## 5. First discovery task
+## 5. Proposed feature ideas
+
+See the separate [BOT Private Proposed Feature Catalog](bot-private-feature-catalog.md). The catalog contains recommendations only; it is not an approved feature commitment or MVP scope.
+
+## 6. First discovery task
 
 Identify the first personal-use feature that should be designed for BOT Private.
 
 Do not design the complete feature catalogue or choose implementation technologies until the OWNER has explained the intended first capability and its expected behavior.
 
-## 6. Implementation status
+## 7. Implementation status
 
 **NOT STARTED.** This document records product discovery only; it does not authorize or specify implementation.
