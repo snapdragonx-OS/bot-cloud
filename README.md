@@ -3,10 +3,10 @@
 Bot Cloud is a WhatsApp-integrated platform for creating and operating user-configured virtual bot setups through one dedicated Master Bot WhatsApp Business Number connected to Meta's official WhatsApp Business Platform Cloud API. It is **not an AI chatbot product**.
 
 The platform has a two-number model:
-- The **Master Bot WhatsApp Business Number** is the single shared sender and WhatsApp entry point for Bot Cloud. It is registered with Meta Cloud API and is controlled through the OWNER's Meta Business Portfolio/WABA.
+- The **Master Bot WhatsApp Business Number** is the single shared sender and WhatsApp entry point for Bot Cloud. It is controlled through the OWNER's Meta Business Portfolio/WABA.
 - The **OWNER WhatsApp Identity** is the OWNER's separate personal WhatsApp number/account used to contact and operate the Master Bot. It is not the platform's outbound sender and is stored as an application identity record rather than hardcoded in source code.
 
-The platform separates each USER's virtual bot configuration and runtime context. It does not create independent WhatsApp accounts or sender numbers for each USER.
+The Master Bot number is intended to remain usable through the WhatsApp Business mobile app and Cloud API using Meta's official **Coexistence** onboarding. This is not QR-code or WhatsApp Web pairing. Coexistence eligibility and limitations must be validated before onboarding.
 
 ## Project status
 
@@ -16,19 +16,21 @@ The platform separates each USER's virtual bot configuration and runtime context
 
 ## Product principles
 
-- WhatsApp is the target messaging platform.
-- The platform has two product roles: OWNER and USER. There is no Admin role in the product model.
-- Users configure virtual bot experiences; they do not receive a separate WhatsApp sender number or identity.
+- WhatsApp is the target platform for all OWNER and USER operations.
+- The platform has two product roles: OWNER and USER. There is no Admin role.
+- The OWNER's identity is recognized through official Meta sender identity fields and routed to a dedicated OWNER path.
+- A non-OWNER becomes a USER through their first valid interaction with the Master Bot. No separate website signup or manual registration is required for initial enrollment.
+- Use official Meta webhook identity fields, including Business-Scoped User ID (BSUID) where supplied. Phone-number fields are optional aliases and must not be the sole identity key.
 - All Bot Cloud outbound messages use the dedicated Master Bot number, not the OWNER's personal WhatsApp number.
-- The OWNER uses a separate personal WhatsApp identity to contact and operate the Master Bot.
-- The official Meta WhatsApp Business Platform Cloud API is the approved connection technology. QR-code pairing, WhatsApp Web sessions, and unofficial WhatsApp Web automation are not part of the approved connection model.
-- User-specific bot configuration and runtime context must remain isolated.
-- Do not store inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's internal database. Handle message content transiently only when needed; retain only justified platform and operational metadata.
-- Product flows are owner-designed. Undecided behavior must remain explicitly marked as undecided rather than assumed.
+- Users configure virtual bot experiences; they do not receive separate WhatsApp sender numbers or independent WhatsApp accounts.
+- AI is used only to reason about the current input and select/operate authorized tools. It is not a free-form chatbot and does not maintain persistent conversational memory.
+- The public website is a normal informational/product website. It has no backend, dashboard, login, database, or private account functions.
+- Do not store inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database. Handle message content transiently only when needed; retain only justified platform and operational metadata.
+- Product features must be approved before implementation. Foundation engineering comes first.
 
-## Current onboarding entry point
+## Current USER onboarding entry point
 
-When a person sends any first message to the platform's Master Bot WhatsApp number, the platform responds:
+When a non-OWNER sends their first valid message to the Master Bot WhatsApp number, the platform responds:
 
 > Hi, mau di mulai dimana ?
 
@@ -37,32 +39,38 @@ The available choices are:
 - BOT Private
 - BOT Grup
 
-Only this entry point and these two choices are currently defined. The subsequent steps for both paths are **not yet specified**.
+The OWNER does not receive this normal USER onboarding. A recognized OWNER is routed to a separate OWNER interaction path. The detailed OWNER commands and the steps after the USER selects either choice are not yet specified.
 
-## Important platform boundary
+## Important platform boundaries
 
 Virtual bot configurations are platform-side setups, not separate WhatsApp accounts. All outbound messages use the dedicated Master Bot WhatsApp Business identity. The OWNER's separate personal WhatsApp identity is used to contact the Master Bot and authorize OWNER operations; it is not the sender shown to USERs.
 
-The Master Bot number is onboarded through Meta Business/WhatsApp Manager and registered for Cloud API use. This is not QR-code pairing with WhatsApp Web. The OWNER's identity is stored in the application database after a controlled bootstrap; it is not hardcoded in application source code or kept as a permanent phone-number environment variable.
+The public website is static and informational. It explains the product and links to the Master Bot. It does not run Bot Cloud operations and does not require a backend. A separate NestJS platform backend is still required for Meta webhooks, sender identity, OWNER/USER routing, authorized tool execution, and Cloud API messaging.
 
-Bot Cloud does not create a second archive of inbound or outbound message content; WhatsApp remains the user's messaging surface. WhatsApp API capabilities and eligibility—especially group messaging—must be verified against current official Meta documentation before the BOT Grup flow or architecture is committed.
+AI receives only the current input and the minimum context needed to reason and select tools. The backend validates tool schemas, permissions, ownership, tenant isolation, idempotency, and side effects. Bot Cloud does not create a second archive of WhatsApp message content.
+
+**Coexistence limitation:** Meta documents that Groups API is unavailable for WhatsApp Business app phone numbers, and group chats are not synchronized between the app and Cloud API. Therefore, BOT Grup cannot be assumed to work through the Coexistence-enabled Master Bot number. Any alternative requires a separate approved design.
 
 ## Documentation map
 
 Start with the [Documentation Index](docs/README.md).
 
-- [Documentation Guide](docs/DOCUMENTATION_GUIDE.md)
-- [Discovery Roadmap](docs/planning/discovery-roadmap.md)
-- [Question Bank](docs/planning/question-bank.md)
 - [Product Overview](docs/product/overview.md)
 - [Product Decisions](docs/product/decisions.md)
 - [Product Glossary](docs/product/glossary.md)
 - [Onboarding](docs/product/onboarding.md)
+- [Discovery Roadmap](docs/planning/discovery-roadmap.md)
+- [Pre-Implementation Blocker Register](docs/planning/pre-implementation-blocker-register.md)
+- [Foundation Engineering and Readiness Plan](docs/planning/foundation-readiness-plan.md)
+- [Requirements Register](docs/requirements/requirements-register.md)
 - [Architecture Overview](docs/architecture/overview.md)
+- [Technology Stack Evaluation](docs/architecture/technology-stack-evaluation.md)
 - [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](docs/architecture/decisions/ADR-012-whatsapp-owned-message-content.md)
 - [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](docs/architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md)
-- [Open Questions](docs/planning/open-questions.md)
-- [Decision Log](docs/planning/decision-log.md)
+- [ADR-014 — WhatsApp Business App + Cloud API Coexistence](docs/architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md)
+- [ADR-015 — Public Informational Website; No Website Backend](docs/architecture/decisions/ADR-015-public-informational-website-static-only.md)
+- [ADR-016 — AI Reasoning and Tool Execution Only](docs/architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md)
+- [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](docs/architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — proposed technical design; spike required.
 
 ## How decisions are managed
 
