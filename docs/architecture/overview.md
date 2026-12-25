@@ -40,7 +40,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework is approved by ADR-004. The database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework is approved by ADR-004, and Neon is the approved managed PostgreSQL provider under ADR-005. The exact PostgreSQL major version, ORM, queue provider, AI model provider, hosting for application compute, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -52,7 +52,13 @@ These are architectural requirements to validate and refine against the approved
 - Provider events must be validated and handled idempotently where applicable.
 - Logs must avoid unnecessary message-content retention.
 
-## 6. Data minimization
+## 6. Database platform
+
+Neon is the approved managed PostgreSQL provider (ADR-005). The exact PostgreSQL major version and ORM remain open. Normal API and worker traffic should use Neon's pooled connection by default; schema migrations and operations requiring a stable session should use a direct connection, subject to the selected driver and ORM's compatibility validation.
+
+See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md).
+
+## 7. Data minimization
 
 Do not persist full message histories centrally by default.
 
@@ -64,12 +70,12 @@ The future design must distinguish:
 
 The exact data model, retention periods, and client-side behavior remain undecided.
 
-## 7. WhatsApp capability validation
+## 8. WhatsApp capability validation
 
 The architecture must be based on the selected official WhatsApp API and its documented capabilities.
 
 Meta currently documents the Groups API, but access requires Official Business Account status and the feature has group-size and message-type limitations. See the [Technology Stack Evaluation](technology-stack-evaluation.md) and the official [Groups API documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups).
 
-## 8. Architecture decision status
+## 9. Architecture decision status
 
 This document records the approved high-level backend/runtime foundation, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
