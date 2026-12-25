@@ -33,7 +33,7 @@ The OWNER also queried `pg_extension` on the same database. The only installed e
 - Neon provides managed PostgreSQL with pooled and direct connection options suited to distinct application and operational workloads.
 - The provider choice keeps the database based on PostgreSQL rather than introducing a proprietary data model.
 - Recording PostgreSQL 18.7 as the observed production-branch version provides concrete compatibility evidence while keeping the platform-wide major-version decision open until extensions and ORM/driver requirements are checked.
-- Keeping ORM selection separate allows a deliberate compatibility and maintainability evaluation.
+- Recording the ORM choice in a separate ADR keeps the database hosting decision independent from the application-side database access tooling.
 
 ## Consequences
 
