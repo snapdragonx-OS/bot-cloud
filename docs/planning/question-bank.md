@@ -125,15 +125,15 @@ The first-contact response and the two initial choices are already approved. Cla
 5. What operational information does OWNER need through the OWNER WhatsApp path?
 6. Which operational alerts or technical errors should be reported to OWNER, and through which WhatsApp mechanism?
 
-## K. Commercial model
+## K. Commercial model — deferred
 
-1. Is Bot Cloud free, paid, or hybrid?
-2. What is the billing unit?
-3. Are there plans, quotas, and top-ups?
-4. What happens when payment fails or a plan expires?
-5. Are there trial accounts or free usage limits?
-6. Which usage events must be recorded for billing?
-7. Are there refunds, cancellations, or account suspension rules?
+**Current decision:** Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are excluded from the current implementation scope (PD-018). The OWNER handles commercial discussions, agreements, and payment manually/off-platform, including face-to-face. This does not mean Bot Cloud is free or define a free tier, price, or commercial terms.
+
+The questions below are retained for possible future discovery only. Do not treat them as current foundation blockers or implementation requirements. Reopen this section only after an explicit OWNER-approved scope change.
+
+1. What commercial model should apply if automation is later approved?
+2. Would plans, quotas, or usage accounting be required?
+3. What payment, refund, cancellation, or account-enforcement behavior would be needed?
 
 ## L. Reliability and scale
 
