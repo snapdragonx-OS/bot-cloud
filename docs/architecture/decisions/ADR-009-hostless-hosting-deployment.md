@@ -42,7 +42,9 @@ The OWNER also established a clear development/deployment boundary: Docker is no
 4. **Docker deployment boundary:** Docker/container image build and execution are reserved for the deployment/runtime environment. Hostless may create a deployable image from its build process or a configured Dockerfile; the local development workflow must not require building or running that image.
 5. **Database remains Neon:** Continue using Neon PostgreSQL as the approved database service. Selecting Hostless does not replace or migrate the database to Hostless-managed PostgreSQL.
 6. **Queue remains BullMQ PostgreSQL:** Continue using the BullMQ PostgreSQL backend on Neon according to ADR-008.
-7. Do not assume that Hostless's availability of databases, object storage, or other services automatically selects those services for Bot Cloud.\n8. **No dedicated secrets manager:** Do not add a separate third-party secrets-management product for the initial release. Use Hostless environment variables and built-in Secrets / secret groups to inject database URLs, WhatsApp credentials, Alibaba provider keys, and other runtime secrets into deployed resources.\n9. Keep secret values out of Git, build output, client-side bundles, and application logs. Use local environment files excluded from source control for local development.
+7. Do not assume that Hostless's availability of databases, object storage, or other services automatically selects those services for Bot Cloud.
+8. **No dedicated secrets manager:** Do not add a separate third-party secrets-management product for the initial release. Use Hostless environment variables and built-in Secrets / secret groups to inject database URLs, WhatsApp credentials, Alibaba provider keys, and other runtime secrets into deployed resources.
+9. Keep secret values out of Git, build output, client-side bundles, and application logs. Use local environment files excluded from source control for local development.
 
 ## Rationale
 
@@ -59,7 +61,8 @@ The OWNER also established a clear development/deployment boundary: Docker is no
 - Docker-related build configuration, if needed, belongs to deployment assets and must not become a local setup prerequisite.
 - Hostless resource limits, region, persistent disk requirements, networking, health checks, environment variables, logs, and deployment rollback behavior must be validated before production.
 - Neon remains a separately managed database service and must be connected securely from Hostless.
-- No dedicated external secrets manager is selected. Hostless's built-in environment variables and Secrets feature are the initial deployment secret-injection mechanism.\n- This ADR does not approve an object storage vendor, deployment resource sizing, or the exact frontend/API resource split.
+- No dedicated external secrets manager is selected. Hostless's built-in environment variables and Secrets feature are the initial deployment secret-injection mechanism.
+- This ADR does not approve an object storage vendor, deployment resource sizing, or the exact frontend/API resource split.
 
 ## Validation plan
 
@@ -78,7 +81,9 @@ Before production:
 
 - Hostless overview and resource types: https://docs.hostless.cloud/overview
 - Hostless app build and runtime lifecycle: https://docs.hostless.cloud/app/overview
-- Hostless Dockerfile/image deployment: https://hostless.cloud/solutions/docker\n- Hostless environment variables and secrets: https://docs.hostless.cloud/app/envvars\n- Hostless shared Secrets and references: https://docs.hostless.cloud/app/secrets
+- Hostless Dockerfile/image deployment: https://hostless.cloud/solutions/docker
+- Hostless environment variables and secrets: https://docs.hostless.cloud/app/envvars
+- Hostless shared Secrets and references: https://docs.hostless.cloud/app/secrets
 - Neon connection methods: https://neon.com/docs/connect/choose-connection
 - BullMQ PostgreSQL backend: https://docs.bullmq.io/guide/postgresql
 
