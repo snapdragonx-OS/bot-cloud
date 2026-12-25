@@ -54,7 +54,7 @@ These are architectural requirements to validate and refine against the approved
 
 ## 6. Database platform
 
-Neon is the approved managed PostgreSQL provider (ADR-005). The exact PostgreSQL major version and ORM remain open. Normal API and worker traffic should use Neon's pooled connection by default; schema migrations and operations requiring a stable session should use a direct connection, subject to the selected driver and ORM's compatibility validation.
+Neon is the approved managed PostgreSQL provider (ADR-005). The existing `bot-cloud` / `production` / `neondb` environment reported PostgreSQL 18.7 in a read-only version query on 2026-12-25. PostgreSQL 18.x is therefore the leading baseline candidate, but its platform-wide adoption is not yet approved. The ORM remains open. Normal API and worker traffic should use Neon's pooled connection by default; schema migrations and operations requiring a stable session should use a direct connection, subject to the selected driver and ORM's compatibility validation.
 
 See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md).
 
