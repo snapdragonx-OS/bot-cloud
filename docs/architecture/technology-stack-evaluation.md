@@ -25,12 +25,12 @@ The foundation must support:
 - Bounded AI reasoning to interpret current user input and select/operate authorized tools, behind a provider-neutral adapter; no chatbot personality or persistent memory.
 - Baileys socket-event-driven message intake and outbound delivery, with a dedicated OWNER path and automatic USER enrollment on first valid interaction.
 - Background work such as reminders, scheduled tasks, retries, and longer-running operations.
-- Do not persist inbound/outbound WhatsApp message bodies, full webhook payloads, chat transcripts, or persistent conversational memory in Bot Cloud's database. Process message content transiently and retain only justified platform/operational metadata.
+- Do not persist inbound/outbound WhatsApp message bodies, full provider event payloads, chat transcripts, or persistent conversational memory in Bot Cloud's database. Process message content transiently and retain only justified platform/operational metadata.
 - Growth without requiring a microservices architecture from the first release.
 
 ## 3. Approved architectural style — ADR-002
 
-The OWNER has approved a **Modular Monolith** as the initial backend architecture. The backend will be one cohesive codebase with clear NestJS domain modules. HTTP/webhook handling and background workers may run as separate processes while sharing the same codebase and domain modules.
+The OWNER has approved a **Modular Monolith** as the initial backend architecture. The backend will be one cohesive codebase with clear NestJS domain modules. HTTP API handling, WhatsApp socket runtime, and background workers may run as separate processes while sharing the same codebase and domain modules.
 
 Do not create a microservice for each feature or domain at the beginning. A module may be extracted into a separate service only when measured scaling, reliability, deployment, security, or team-ownership requirements justify the additional operational complexity.
 
@@ -60,7 +60,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | WhatsApp | Baileys linked-device transport | The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; Bot Cloud connects as a companion device. Pin @whiskeysockets/baileys@7.2.4 exactly. This is an unofficial integration, not Meta Cloud API or Coexistence. | APPROVED — ADR-018; policy/compliance and technical validation required |
 | Web interaction model | WhatsApp for all OWNER/USER operations; public informational website | All operations remain in WhatsApp. The public website explains the product and links to the Master Bot; it does not operate the platform. | APPROVED — ADR-011 / ADR-015 |
 | Web authentication | None for the public informational website | The site has no private user data, user account, or dashboard and therefore no website login/authentication backend. | NOT REQUIRED — ADR-015 |
-| Hosting / deployment platform | Hostless | Host the static public website as a Site and the NestJS webhook/API and worker as separate platform resources; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 / ADR-015 |
+| Hosting / deployment platform | Hostless | Host the static public website as a Site and the NestJS API/WhatsApp socket runtime and worker as separate platform resources; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 / ADR-015 |
 | Production packaging | Hostless-managed deployment image/container; Docker is deployment/runtime-only | Container build and execution happen in the deployment environment; Docker and Docker Compose are not used for local development. | APPROVED — ADR-009 |
 | Local development | Native Windows / Node.js toolchain | Run the application and development tools directly on the local machine; do not require Docker Desktop, Docker Engine, or Docker Compose. | APPROVED — ADR-009 |
 | Object storage | S3-compatible object storage | Binary media and documents; vendor remains undecided. | Proposed |
@@ -167,12 +167,12 @@ If benchmarks later show that queue throughput or resource isolation is insuffic
 #### Job types to validate
 
 - delayed reminders and recurring schedules;
-- asynchronous AI tasks that should not block webhook acknowledgement;
+- asynchronous AI tasks that should not block the active event-processing path;
 - WhatsApp message delivery, retry, and status processing;
 - file and media processing;
 - maintenance and cleanup jobs.
 
-PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete webhook payloads. The reliable transient handoff for work that needs message content remains an explicit technical spike; do not solve it by persisting message bodies.
+PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The reliable transient handoff for work that needs message content remains an explicit technical spike; do not solve it by persisting message bodies.
 
 ### 5.6 AI provider abstraction and orchestration
 
@@ -204,7 +204,7 @@ The integration layer should separate:
 - outbound message composition and delivery;
 - provider errors, rate limits, retries, and delivery-status events.
 
-Do not create an internal message archive. Full inbound/outbound message content and complete webhook payloads must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient processing and retry design must be validated as part of foundation engineering.
+Do not create an internal message archive. Full inbound/outbound message content and complete webhook payloads must not be written to the application database, persisted BullMQ job data, logs, traces, or error reports. The transient event-processing, reconnect, and retry design must be validated as part of foundation engineering.
 
 #### Linked-device policy and group capability dependency
 
@@ -214,7 +214,7 @@ BOT Grup remains deferred until the pinned Baileys release is tested for the req
 
 #### Messaging window dependency
 
-WhatsApp template messages are the documented route for sending messages outside the customer service window. Reminder and proactive notification features must account for template approval, opt-in, pricing, and applicable messaging rules. A scheduler does not bypass WhatsApp policy.
+Do not assume Meta Cloud API message-template rules, customer-service windows, or delivery-status semantics apply unchanged to Baileys. Reminder and proactive notification behavior must be checked against the current WhatsApp Business App terms, user expectations/consent, anti-spam restrictions, and the capabilities of the linked-device session. A scheduler does not bypass WhatsApp policy.
 
 ### 5.8 Storage and files
 
@@ -256,11 +256,11 @@ This is a proposed layout, not a committed repository restructure.
 3. The API records only the minimum justified event metadata; it does not persist the message body or complete webhook payload.
 4. The adapter resolves the sender using Baileys JID/LID identities, routes the OWNER to the dedicated OWNER path, or automatically provisions an unknown non-OWNER sender as a USER.
 5. The current message content is passed through a transient in-process path. Persist only justified provider event/message identifiers and operational metadata for deduplication and idempotency; do not place message bodies into PostgreSQL-backed BullMQ jobs. Validate duplicate events, reconnect, and ambiguous outcomes under ADR-018.
-5. The runtime resolves the USER and relevant virtual bot configuration, then invokes the required platform capability/provider adapter.
-6. The WhatsApp adapter sends the required outbound message through the Baileys socket without persisting a durable copy of its body.
-7. Delivery status and operational outcomes may be recorded as minimal metadata.
+6. The runtime resolves the USER and relevant virtual bot configuration, then invokes the required platform capability/provider adapter.
+7. The WhatsApp adapter sends the required outbound message through the Baileys socket without persisting a durable copy of its body.
+8. Delivery status and operational outcomes may be recorded as minimal metadata.
 
-The transient processing/handoff and retry approach is not yet selected. It must preserve the approved no-message-persistence boundary while meeting webhook reliability requirements.
+The transient processing/handoff and retry approach still requires a technical spike. It must preserve the approved no-message-persistence boundary while meeting socket-event reliability requirements.
 
 ## 8. Alternatives considered
 
@@ -382,8 +382,9 @@ All references below were checked on 2026-12-25.
 - LangGraph overview: https://docs.langchain.com/oss/javascript/langgraph/overview
 - Meta WhatsApp Business Platform overview: https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
 - Meta WhatsApp Groups API: https://developers.facebook.com/documentation/business-messaging/whatsapp/groups
-- Meta WhatsApp Business App Coexistence: https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users
-- Meta WhatsApp webhooks and BSUID: https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview
+- Baileys v7.2.4 release: https://github.com/WhiskeySockets/Baileys/releases/tag/v7.2.4
+- Baileys security policy: https://github.com/WhiskeySockets/Baileys/security
+- WhatsApp Terms for WhatsApp Business App: https://www.whatsapp.com/legal/WhatsApp-Terms-for-WhatsApp-Business-App
 - Next.js static export: https://nextjs.org/docs/app/guides/static-exports
 - Hostless static sites: https://docs.hostless.cloud/overview
 - Hostless deployments and rollbacks: https://docs.hostless.cloud/app/deployments
