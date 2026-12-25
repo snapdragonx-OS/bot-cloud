@@ -19,8 +19,9 @@ The OWNER has approved:
 - **Node.js 26 LTS** as the runtime line for development, CI, and production.
 - **Neon** as the managed PostgreSQL provider.
 - **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`)** as the approved database access and migration stack.
+- **BullMQ 6.x + `@nestjs/bullmq` 12.x with the Neon PostgreSQL backend** as the approved background job and queue foundation.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), and [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -42,7 +43,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, and PostgreSQL 18.x baseline are approved under ADR-004 through ADR-007. The current queue recommendation is BullMQ 6.x + `@nestjs/bullmq` 12.x using Neon PostgreSQL as its backend, but this remains pending OWNER approval. AI model provider, application compute hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, PostgreSQL 18.x baseline, and BullMQ PostgreSQL queue foundation are approved under ADR-004 through ADR-008. AI model provider, application compute hosting, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
@@ -60,11 +61,11 @@ Neon is the approved managed PostgreSQL provider (ADR-005), and **PostgreSQL 18.
 
 See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM](decisions/ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](decisions/ADR-007-postgresql-18-baseline.md), and the [Technology Stack Evaluation](technology-stack-evaluation.md).
 
-## 7. Background job and queue candidate
+## 7. Background jobs and queue — approved by ADR-008
 
-The current stack-aligned queue recommendation is BullMQ 6.x with `@nestjs/bullmq` 12.x using the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. This is a proposal, not an approved queue decision. BullMQ's PostgreSQL backend requires a direct Neon connection because it uses `LISTEN` / `NOTIFY`; do not route this backend through the pooled `-pooler` endpoint. Drizzle runtime queries may continue using the pooled endpoint. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership and validate connection counts, throughput, and transactional-outbox requirements before production.
+Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. The backend must use a direct, non-pooled Neon connection because it relies on `LISTEN` / `NOTIFY`; do not use the pooled `-pooler` endpoint for BullMQ. Ordinary Drizzle runtime queries may continue using the pooled endpoint, while Drizzle Kit migrations use a direct connection. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership.
 
-Redis/Valkey remains a possible separate backend if benchmarks later justify higher throughput or resource isolation. See the [Technology Stack Evaluation](technology-stack-evaluation.md) for compatibility details and validation tasks.
+Bound PostgreSQL pools and account for dedicated listener connections against the selected Neon compute's connection limit. Job processors must be idempotent. Use a transactional outbox for business operations where database commits and follow-up job scheduling must be reliable. Benchmark throughput, latency, and resource contention before production. Redis/Valkey remains a fallback only if measured workload requirements justify a separate queue datastore; outstanding jobs require an explicit drain or migration plan when changing backends. See [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md) for the validation tasks.
 
 ## 8. Data minimization
 
