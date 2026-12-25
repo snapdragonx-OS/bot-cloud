@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Last updated:** 2026-12-25  
 **Decision authority:** OWNER  
-**Related records:** ADR-001 through ADR-016, proposed ADR-017, PD-001 through PD-018, [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), [Open Questions](open-questions.md), [Requirements Register](../requirements/requirements-register.md)
+**Related records:** ADR-001 through ADR-018 (ADR-014 and ADR-017 are superseded historical records), PD-001 through PD-020, [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), [Open Questions](open-questions.md), [Requirements Register](../requirements/requirements-register.md)
 
 ## 1. Purpose
 
@@ -29,7 +29,7 @@ The following are treated as established inputs to this register:
 - WhatsApp is the product operations channel. The public web presence is an informational static website with no backend, dashboard, login, or private data.
 - Foundation work must precede BOT Private, BOT Grup, and other product-feature implementation.
 - Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope under PD-018. The OWNER handles any commercial discussions, agreements, and payment manually/off-platform, including face-to-face. This does not establish that Bot Cloud is free.
-- The approved technical stack is recorded in ADR-001 through ADR-013 and ADR-018. The selected Baileys transport has not yet passed policy/compliance or technical validation.
+- The active approved architecture baseline is recorded in ADR-001 through ADR-013, ADR-015, ADR-016, and ADR-018. ADR-014 and ADR-017 are superseded historical records. The selected Baileys transport has not yet passed policy/compliance or technical validation.
 
 ## 3. Gate definitions
 
