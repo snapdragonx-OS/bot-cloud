@@ -7,7 +7,7 @@
 
 ## 1. Product summary
 
-Bot Cloud is a WhatsApp-integrated platform for creating and operating separately configured virtual bot setups for platform users through one dedicated platform-wide Master Bot WhatsApp Business Number connected to Meta Cloud API. The OWNER uses a separate personal WhatsApp number/account to identify themselves and operate the Master Bot. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
+Bot Cloud is a WhatsApp-integrated platform for creating and operating separately configured virtual bot setups for platform users through one dedicated platform-wide Master Bot WhatsApp Business Number. The WhatsApp Business app remains on an OWNER-controlled primary phone, while the Bot Cloud backend connects as a linked device using Baileys (ADR-018). The OWNER uses a separate personal WhatsApp number/account to identify themselves and operate the Master Bot. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
 
 AI is a bounded reasoning component used to understand the current user input and select/operate authorized platform tools. It is not an open-ended chatbot personality.
 
@@ -24,17 +24,17 @@ After language selection, a recognized OWNER enters the dedicated OWNER path. A 
 
 ## 3. Master sender and OWNER identity model
 
-The platform uses one dedicated Master Bot WhatsApp Business Number connected through Meta's official Cloud API. This number is the shared sender for all Bot Cloud outbound messages and the WhatsApp entry point used by OWNER and USER.
+The platform uses one dedicated Master Bot WhatsApp Business Number. Its WhatsApp Business app stays signed in on an OWNER-controlled primary phone. Bot Cloud connects to that account as a linked device through Baileys, which supplies the server-side send/receive transport. This number is the shared sender for all Bot Cloud outbound messages and the WhatsApp entry point used by OWNER and USER.
 
-The same Master Bot number is intended to remain usable through the WhatsApp Business mobile app via Meta's official Coexistence onboarding. Eligibility, partner requirements, message synchronization, throughput, and feature limitations must be validated before number provisioning.
+The Master Bot number remains usable in the WhatsApp Business mobile app because that app is the primary device; Bot Cloud pairs as a companion device. This is not Meta Cloud API Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol, and production use is gated by the policy/compliance review and technical validation in ADR-018.
 
-The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal number is not registered as the platform's Cloud API sender and is not the number recipients see on Bot Cloud outbound messages.
+The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal account is not the shared platform sender and is not the number recipients see on Bot Cloud outbound messages.
 
 When an inbound sender is recognized as the OWNER, the platform routes the interaction to a dedicated OWNER path. Other unrecognized senders are automatically provisioned as USERs after their first valid interaction and enter the approved first-contact onboarding.
 
 ## 4. Identity model
 
-Use official sender identity information delivered by Meta's WhatsApp webhook. Current Meta webhook documentation includes a Business-Scoped User ID (BSUID), for example contacts[].user_id and messages[].from_user_id. If a person has adopted a WhatsApp username, phone-number fields such as wa_id and from may be omitted. Store and compare the Meta-provided identifier in its exact form and relevant business scope; store phone number only as an optional alias when available and justified.
+Use WhatsApp identities emitted by Baileys, including JID and LID forms where available. Preserve the exact provider identifier and its type/scope, and map validated identities and aliases to OWNER/USER records. Do not assume a phone number is always available or use it as the sole canonical identity key. Meta BSUID webhook fields are not the identity source for the selected Baileys transport.
 
 A user's virtual bot is represented by platform-side configuration, routing, and isolated runtime context. The system must not represent a virtual bot as an independently registered WhatsApp account or number.
 
@@ -48,18 +48,18 @@ Exact user-facing response wording and behavior are still governed by the approv
 
 The web presence is a public informational/product website. It explains Bot Cloud and provides a WhatsApp entry link. It does not include a dashboard, user login, private data, application API, database, or a dedicated website backend. The approved Next.js frontend is intended to be built as static output and hosted as a Hostless static site, subject to validation.
 
-The NestJS backend remains part of the Bot Cloud platform for WhatsApp webhooks, sender identity, routing, reasoning/tool orchestration, and Cloud API messaging. It is not a website backend.
+The NestJS backend remains part of the Bot Cloud platform for the Baileys linked-device socket, sender identity, routing, reasoning/tool orchestration, and WhatsApp message delivery. It is not a website backend.
 
 ## 7. Scope boundaries
 
 - WhatsApp is in scope.
 - Telegram is not part of the current product scope.
 - The shared outbound sender is the dedicated Master Bot WhatsApp Business Number, not the OWNER's personal WhatsApp number.
-- The platform must use Meta-supported identity fields and must not assume every webhook contains a visible phone number.
+- The platform must preserve Baileys JID/LID identity forms and must not assume every identity includes a usable phone-number alias.
 - Do not persist inbound/outbound WhatsApp message bodies, complete webhook payloads, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
 - Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
-- BOT Grup remains subject to provider capability and eligibility. The Coexistence mode currently conflicts with the documented Groups API eligibility rules for WhatsApp Business app phone numbers.
+- BOT Grup remains subject to validation of Baileys group receive/send behavior and required group capabilities. The former Meta Groups API / Coexistence restriction is no longer the selected integration basis.
 
 ## 8. Current commercial scope
 
@@ -69,4 +69,4 @@ This is not a decision that Bot Cloud is free, nor does it establish a free tier
 
 ## 9. Status and unresolved areas
 
-The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Meta Coexistence eligibility and onboarding, OWNER bootstrap/recovery, webhook retry design, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
+The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, official Meta identity handling, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
