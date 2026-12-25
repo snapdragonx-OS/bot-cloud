@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.2  
+**Version:** 0.3  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), and frontend framework (ADR-004) are approved; the remaining selections are still proposals.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), and database hosting provider (ADR-005) are approved. The exact PostgreSQL major version, ORM, and other remaining selections are still open.
 
 ## 2. Product and engineering context
 
@@ -46,8 +46,9 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
 | Web application | Next.js 16 App Router + React 19.x | Approved frontend framework and UI foundation. Dashboard features and first-release scope remain subject to product requirements. | APPROVED — ADR-004 |
-| Database | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. | Proposed |
-| ORM / migrations | Prisma ORM 8.x | Typed data access and schema/migration workflow. | Proposed |
+| Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
+| Database engine/version | PostgreSQL; major version TBD (Neon default: 18; 19 also supported) | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Confirm extension requirements before selecting the major version. | Provider approved; version OPEN |
+| ORM / migrations | Prisma ORM 8.x | Candidate for typed data access and schema/migration workflow; Neon connection compatibility must be validated. | Proposed |
 | Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
 | Queue/cache store | Redis-compatible service or Valkey | Queue backend, short-lived cache, and coordination. | Proposed |
 | AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
@@ -90,13 +91,15 @@ This approval selects the frontend framework; it does not define the dashboard's
 
 The WhatsApp webhook, bot runtime, and background workers must not depend on the Next.js frontend being available. Keep the NestJS backend independently deployable.
 
-### 5.4 PostgreSQL and Prisma
+### 5.4 Neon, PostgreSQL, and ORM selection
 
-PostgreSQL is a good fit for the platform's relational ownership model: USERS, virtual bots, configuration, enabled features, permissions, operational records, scheduled tasks, and billing records if introduced.
+**Approved provider:** The OWNER has selected **Neon** as Bot Cloud's managed PostgreSQL provider. See [ADR-005](decisions/ADR-005-neon-postgresql-provider.md). Neon is the hosting/service platform; PostgreSQL remains the database engine.
 
-Recommendation: begin on PostgreSQL 18 rather than adopting PostgreSQL 19.0 immediately. PostgreSQL 19 was released on 2026-11-19, so it is a very recent major release as of this evaluation date. Re-evaluate PostgreSQL 19 after its early production ecosystem and extension support mature. PostgreSQL 18 remains supported through November 2030.
+Neon currently supports PostgreSQL 14 through 19. PostgreSQL 18 is the default for new Neon projects. PostgreSQL 19 is available too, but Neon documents that the Data API and data anonymization are not yet supported on PostgreSQL 19 and that some extensions are still unavailable. For a new project, PostgreSQL 18 is the conservative starting recommendation unless a concrete requirement justifies PostgreSQL 19. The exact major version remains open until required extensions and project needs are checked.
 
-Prisma ORM is proposed for typed database access and migrations. Keep important database constraints, transaction boundaries, indexes, and tenant isolation explicit; do not rely on application typing alone for data integrity.
+Use Neon's pooled connection string for normal API and worker application traffic by default. Use the direct connection string for schema migrations and operations requiring a stable PostgreSQL session. Neon pooling uses PgBouncer transaction mode, so session-dependent features such as session-level advisory locks, LISTEN / NOTIFY, and temporary tables must not be assumed to work through the pooled URL.
+
+**ORM remains open:** Prisma ORM 8.x is still a candidate, not an approved project selection. Prisma ORM 8 is now generally available for PostgreSQL and supports PostgreSQL 15 and later; however, the exact integration, driver, configuration, migration workflow, and pooled/direct connection behavior must be tested with the chosen Neon version before approval. Keep important database constraints, transaction boundaries, indexes, and tenant isolation explicit; do not rely on application typing alone for data integrity.
 
 ### 5.5 Background work and queues
 
@@ -217,7 +220,6 @@ The following are not selected yet:
 
 - Hosting/cloud vendor and deployment region.
 - Managed services versus self-hosted infrastructure.
-- PostgreSQL hosting vendor.
 - Redis or Valkey hosting vendor.
 - Authentication provider and exact account login method.
 - Object storage vendor.
@@ -232,7 +234,9 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 10. Risks and validation tasks
 
-- Verify compatibility of NestJS 12.x, Node.js 26.x, Prisma ORM 8, and required plugins before locking exact package versions.
+- Verify compatibility of NestJS 12.x, Node.js 26.x, the selected Neon PostgreSQL major version, Prisma ORM 8 (if selected), the PostgreSQL driver, and required plugins before locking exact package versions.
+- Confirm the Neon region, plan, compute configuration, branch strategy, backup/restore needs, and required PostgreSQL extensions.
+- Test Neon's pooled runtime URL and direct migration URL from the NestJS API and worker processes; verify application behavior under connection pooling and compute wake-up.
 - Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
 - Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
 - Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
@@ -248,11 +252,12 @@ Approve the remaining foundation decisions one at a time:
 2. **Approved:** Runtime: Node.js 26 LTS (ADR-003).
 3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
 4. **Approved:** Frontend framework: Next.js 16 App Router + React 19.x (ADR-004).
-5. Database and ORM: PostgreSQL + Prisma.
-6. Queue and background jobs: BullMQ + Redis/Valkey.
-7. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
-8. WhatsApp integration: official Cloud API adapter.
-9. Authentication, storage, hosting, and observability providers.
+5. **Approved:** Database hosting provider: Neon (ADR-005).
+6. Database engine/version and ORM: select the PostgreSQL major version and decide whether to adopt Prisma ORM 8.
+7. Queue and background jobs: BullMQ + Redis/Valkey.
+8. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
+9. WhatsApp integration: official Cloud API adapter.
+10. Authentication, storage, hosting, and observability providers.
 
 Record each accepted choice as an Architecture Decision Record (ADR) or technology decision. Do not treat this evaluation as approval by itself.
 
@@ -269,8 +274,13 @@ All references below were checked on 2026-12-25.
 - Next.js App Router: https://nextjs.org/docs/app
 - Next.js v16 upgrade guide: https://nextjs.org/docs/app/guides/upgrading/version-16
 - Next.js React version support: https://nextjs.org/docs/messages/react-version
-- PostgreSQL versioning policy: https://www.postgresql.org/support/versioning/
-- Prisma ORM: https://www.prisma.io/docs/orm
+- Neon PostgreSQL version support: https://neon.com/docs/postgresql/postgres-version-support
+- Neon PostgreSQL compatibility: https://neon.com/docs/reference/compatibility
+- Neon connection methods: https://neon.com/docs/connect/choose-connection
+- Neon connection pooling: https://neon.com/docs/connect/connection-pooling
+- Neon serverless driver: https://neon.com/docs/serverless/serverless-driver
+- Prisma ORM 8 release status: https://www.prisma.io/docs/orm/release-status
+- Prisma ORM 8 supported databases: https://www.prisma.io/docs/orm/supported-databases
 - BullMQ introduction: https://docs.bullmq.io/guide/introduction
 - BullMQ architecture: https://docs.bullmq.io/guide/architecture
 - Vercel AI SDK: https://ai-sdk.dev/docs/introduction
