@@ -16,10 +16,10 @@ Do not treat completion of a conversation as approval. A stage is complete only 
 
 Already recorded:
 - WhatsApp-focused product.
-- One dedicated Master Bot WhatsApp Business Number connected to Meta Cloud API as the shared sender, plus a separate OWNER personal WhatsApp identity used to contact and operate it.
-- The Master Bot number should also remain usable in WhatsApp Business mobile app through official Meta Coexistence onboarding; eligibility and limitations require validation.
+- One dedicated Master Bot WhatsApp Business Number remains active in the WhatsApp Business app on an OWNER-controlled primary phone; the Bot Cloud runtime connects as a Baileys linked device. The OWNER uses a separate personal WhatsApp identity to contact and operate it.
+- The Master Bot WhatsApp Business app remains the primary device; Baileys connects the Bot Cloud runtime as a companion device. The Baileys policy/compliance gate and technical limitations require validation.
 - Recognized OWNER senders route to a dedicated OWNER path; first valid interaction from a non-OWNER sender automatically enrolls a USER.
-- Sender identity uses official Meta webhook identifiers, including BSUID where supplied; phone-number fields are optional aliases.
+- Sender identity uses Baileys JID/LID forms and validated aliases; phone-number fields are optional and may be unavailable.
 - AI is limited to reasoning about current input and selecting/operating authorized tools, not chatbot behavior or persistent memory.
 - The public website is an informational static site with no website backend, dashboard, or login.
 - Virtual bot configurations belong to individual USER accounts; they are not separate WhatsApp accounts or sender numbers.
@@ -31,9 +31,9 @@ Already recorded:
 
 ## Stage 0A — Technology foundation selection
 
-**Status:** ADR-001 through ADR-016 record the approved core stack and latest product/architecture boundaries; ADR-017 webhook retry design remains a proposal pending technical validation.
+**Status:** ADR-001 through ADR-018 record the approved core stack and current product/architecture boundaries. ADR-014 and ADR-018 are historical the selected provider linked-device/socket event records superseded by ADR-018.
 
-The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial reasoning provider behind a replaceable adapter, the public static informational website with no backend, the two-number Meta WhatsApp sender/OWNER identity model, and the Coexistence direction for the Master Bot number.
+The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial reasoning provider behind a replaceable adapter, the public static informational website with no backend, the two-number Master Bot sender/OWNER identity model, and Baileys linked-device transport with the exact initial baseline @whiskeysockets/baileys@7.2.4.
 
 See the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) and the individual ADRs.
 
@@ -49,11 +49,11 @@ Use the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md
 
 Foundation engineering includes:
 - repository/workspace bootstrap and native local development without Docker;
-- Next.js static informational website shell, NestJS API/webhook shell, and BullMQ worker shell (the website itself does not need a backend);
+- Next.js static informational website shell, NestJS API/Baileys socket-runtime shell, and BullMQ worker shell (the website itself does not need a backend);
 - shared contracts, configuration validation, TypeScript/build/test tooling, and CI;
 - Neon development/test isolation, migration workflow, and foundational OWNER/USER identity and tenant-isolation contracts;
-- WhatsApp Cloud API + official Coexistence webhook and outbound integration smoke tests using a controlled test environment; verify BSUID, OWNER routing, automatic USER enrollment, app echoes, and message-body non-persistence;
-- validate the proposed synchronous webhook processing and metadata-only idempotency design (ADR-017); any ephemeral handoff must be separately reviewed and must not place message content in PostgreSQL-backed BullMQ jobs;
+- Baileys linked-device integration smoke tests using a controlled test account; verify QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, OWNER routing, automatic USER enrollment, reconnect/recovery, outbound delivery, and message-body non-persistence;
+- validate Baileys socket-event processing, duplicate handling, reconnect, and metadata-only idempotency under ADR-018; any ephemeral handoff must be separately reviewed and must not place message content in PostgreSQL-backed BullMQ jobs;
 - AI reasoning/tool-selection provider contract, isolated Alibaba adapter, and mock-provider tests; no chatbot or persistent memory;
 - BullMQ PostgreSQL backend verification with Neon's direct connection;
 - Hostless deployment layout and non-production deployment validation;
@@ -132,7 +132,7 @@ Continue discovery in this order:
 
 ## Stage 5 — BOT Grup and feasibility gate
 
-Before committing to a group design, clarify the desired real-world experience. Verify official Meta Groups API eligibility and limitations, including Official Business Account requirements and supported group features.
+Before committing to a group design, clarify the desired real-world experience. Verify Baileys group receive/send behavior, participant events, administrative capabilities, and Master Bot account behavior using the pinned release.
 
 **Output:** Feasibility report, BOT Grup specification if feasible, or documented alternatives and constraints.
 
