@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001) and backend framework / architecture style (ADR-002) are approved; the remaining selections are still proposals.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), and runtime line (ADR-003) are approved; the remaining selections are still proposals.
 
 ## 2. Product and engineering context
 
@@ -41,7 +41,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Layer | Recommendation | Purpose | Status |
 |---|---|---|---|
 | Primary language | TypeScript-first; JavaScript supported | TypeScript is the primary authoring language; JavaScript remains supported for runtime/ecosystem compatibility. | APPROVED — ADR-001 |
-| Runtime | Node.js 26 LTS candidate | Server-side runtime candidate; runtime selection is not included in ADR-001. | Proposed |
+| Runtime | Node.js 26 LTS | Primary runtime line for development, CI, and production. | APPROVED — ADR-003 |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
@@ -64,11 +64,13 @@ Versions are major-line recommendations based on official documentation availabl
 
 ## 5. Why these choices
 
-### 5.1 TypeScript and JavaScript
+### 5.1 TypeScript, JavaScript, and Node.js
 
-**Approved:** TypeScript is the primary authoring language. JavaScript remains supported for the Node.js ecosystem, runtime execution, libraries, and tooling where appropriate. See [ADR-001](decisions/ADR-001-typescript-javascript.md).
+**Approved language:** TypeScript is the primary authoring language. JavaScript remains supported for the Node.js ecosystem, runtime execution, libraries, and tooling where appropriate. See [ADR-001](decisions/ADR-001-typescript-javascript.md).
 
-Node.js is the recommended runtime candidate, but it is not approved by ADR-001. As of 2026-12-25, Node.js 26 is Active LTS, Node.js 24 is Maintenance LTS, and Node.js 27 is Alpha. The next decision should select the runtime and LTS line separately.
+**Approved runtime:** Node.js 26 LTS is the primary runtime line for development, CI, and production. See [ADR-003](decisions/ADR-003-nodejs-26-lts.md).
+
+The OWNER's local environment has Node.js 26.13.1 and npm 11.20.0. Official Node.js release information lists v26 as LTS; v26.13.1 is available in the official download archive. Use current security-patched releases within the 26.x line and verify exact patch versions during project bootstrap.
 
 Python is not required for the initial backend. A separate Python service can be introduced later if a concrete workload—such as specialized document, audio, image, or machine-learning processing—benefits from its ecosystem.
 
@@ -228,7 +230,7 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 10. Risks and validation tasks
 
-- Verify compatibility of NestJS, Node.js 26 LTS, Prisma ORM 8, and required plugins before locking versions.
+- Verify compatibility of NestJS 12.x, Node.js 26.x, Prisma ORM 8, and required plugins before locking exact package versions.
 - Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
 - Confirm the OWNER's business portfolio, WhatsApp Business Account, phone number registration path, and Groups API eligibility.
 - Validate webhook retries, duplicate events, rate limiting, and outbound message windows.
@@ -238,10 +240,10 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 11. Proposed approval sequence
 
-Approve the foundation in these decisions, one at a time:
+Approve the remaining foundation decisions one at a time:
 
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
-2. Server runtime: evaluate and approve Node.js and the LTS line separately.
+2. **Approved:** Runtime: Node.js 26 LTS (ADR-003).
 3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
 4. Frontend framework: Next.js.
 5. Database and ORM: PostgreSQL + Prisma.
@@ -257,6 +259,8 @@ Record each accepted choice as an Architecture Decision Record (ADR) or technolo
 All references below were checked on 2026-12-25.
 
 - Node.js release schedule: https://nodejs.org/en/about/previous-releases
+- Node.js 26.13.1 release: https://nodejs.org/en/blog/release/v26.13.1
+- Node.js 26.13.1 archive: https://nodejs.org/en/download/archive/v26.13.1
 - NestJS HTTP adapters and performance: https://docs.nestjs.com/techniques/performance
 - NestJS releases: https://github.com/nestjs/nest/releases
 - Next.js App Router: https://nextjs.org/docs/app
