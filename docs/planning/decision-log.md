@@ -109,6 +109,13 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Context:** The OWNER specified that the web presence should be a normal website with information and explanations about the Bot Cloud product.
 - **Technical consequence:** Use the approved Next.js frontend as a static site and deploy the static output to Hostless Sites, subject to build validation. The NestJS backend remains necessary for WhatsApp platform operations, not for the website. See ADR-015.
 
+### PD-018 — Automated commercial features excluded from current implementation scope
+- **Decision:** Paid plans, subscription management, payment gateway, automated billing, quota/usage charging, and in-platform monetization are excluded from current implementation scope. The OWNER will handle commercial discussions, agreements, and payment manually/off-platform, including face-to-face with users.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER instructed that paid-plan/product monetization scope should be removed for now and that commercial arrangements can be handled manually with users face-to-face.
+- **Consequences:** Do not implement paid plans, subscriptions, payment integrations, billing automation, usage charging, refunds/invoices, or self-service monetization in the current baseline. This does not declare Bot Cloud free or establish a free tier, price, or commercial terms. Manual commercial arrangements remain outside the product codebase. Revisit only through an explicit OWNER-approved scope change.
+
 ## How to add an entry
 
 For each new decision, record:
