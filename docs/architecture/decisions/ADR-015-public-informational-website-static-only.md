@@ -11,7 +11,7 @@
 
 The OWNER clarified that the web presence should be a normal public-facing product website with information and explanations about Bot Cloud. It is not a dashboard, user control panel, or backend application.
 
-The website is separate from the Bot Cloud server-side platform that must receive Meta webhooks, identify WhatsApp senders, route operations, and call tools.
+The website is separate from the Bot Cloud server-side platform. The NestJS backend runs the Baileys linked-device socket runtime, normalizes inbound socket events, identifies WhatsApp senders, routes authorized operations, invokes tools, and sends outbound messages. This backend is part of the Bot Cloud platform, not a website backend.
 
 ## Decision
 
@@ -22,7 +22,7 @@ The website is separate from the Bot Cloud server-side platform that must receiv
 5. **No private data:** Do not display OWNER/USER account data, operational status, configuration, internal metrics, or other private platform information on the public site.
 6. **WhatsApp entry:** Public calls to action may link users to the Master Bot WhatsApp number using a WhatsApp click-to-chat link. The site itself does not process or store WhatsApp messages.
 7. **Content governance:** Publicly describe only product capabilities that have been approved. BOT Private and BOT Grup feature descriptions must remain carefully scoped until their specifications and external feasibility are approved.
-8. **Separate platform backend:** This ADR removes the dashboard-specific web backend requirement; it does not remove the NestJS backend required for Meta webhook ingress, sender identity, routing, tool orchestration, and Cloud API message delivery.
+8. **Separate platform backend:** This ADR removes the dashboard-specific website-backend requirement; it does not remove the NestJS backend required for Baileys socket-event ingress, sender identity, routing, tool orchestration, and outbound WhatsApp message delivery.
 
 ## Rationale
 
