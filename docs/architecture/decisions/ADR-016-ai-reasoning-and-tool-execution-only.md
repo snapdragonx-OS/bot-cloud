@@ -49,7 +49,7 @@ The OWNER clarified that Bot Cloud is not an AI chatbot. AI is used as a reasoni
 ## Official references
 
 - Alibaba Cloud Model Studio compatibility and APIs: https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope
-- Meta WhatsApp webhooks: https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview
+- Baileys project and protocol adapter: https://github.com/WhiskeySockets/Baileys
 
 ## Approval
 
