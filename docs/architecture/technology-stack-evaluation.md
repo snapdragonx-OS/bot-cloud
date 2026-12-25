@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.8  
+**Version:** 0.9  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), and database hosting provider (ADR-005) are approved. The PostgreSQL major-version baseline is approved by ADR-007. The ORM selection is approved by ADR-006. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), frontend framework (ADR-004), database hosting provider (ADR-005), ORM selection (ADR-006), PostgreSQL major-version baseline (ADR-007), and background jobs / queue choice (ADR-008) are approved. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -50,8 +50,8 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
 | ORM / migrations | Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) | TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and official Neon guidance for long-running Node.js servers. | APPROVED — ADR-006 |
 | Alternative ORM | Prisma ORM 8.x | Contract-driven typed data access and migration workflow; technically valid but not selected for the initial baseline. A new adoption requires a separate evaluation and OWNER approval. | NOT SELECTED |
-| Background jobs | BullMQ 6.x + @nestjs/bullmq 12.x | NestJS-managed queue integration, workers, retries, delayed and scheduled jobs, rate limits, priorities, flows, and events. | Proposed recommendation — OWNER approval pending |
-| Queue datastore | Neon PostgreSQL 18.x (BullMQ PostgreSQL backend) | Reuses the approved database service and the already-approved node-postgres (`pg`) driver; BullMQ owns a separate `bullmq` schema. | Proposed recommendation — OWNER approval pending |
+| Background jobs | BullMQ 6.x + @nestjs/bullmq 12.x | NestJS-managed queue integration, workers, retries, delayed and scheduled jobs, rate limits, priorities, flows, and events. | APPROVED — ADR-008 |
+| Queue datastore | Neon PostgreSQL 18.x (BullMQ PostgreSQL backend) | Reuses the approved database service and the already-approved node-postgres (`pg`) driver; BullMQ owns a separate `bullmq` schema. | APPROVED — ADR-008 |
 | Optional queue fallback | Redis 6.2+ compatible service or Valkey | Deferred alternative if measured throughput, latency, or resource-isolation needs justify a separate queue datastore. Not required by the initial PostgreSQL-backed recommendation. | Deferred alternative |
 | AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
 | Agent orchestration | Application-owned orchestration initially; evaluate LangGraph for complex stateful workflows | Keep simple flows explicit; add a graph runtime when durable multi-step agent behavior is justified. | Proposed |
@@ -125,9 +125,9 @@ The selection is approved, but implementation testing is not complete. Before pr
 
 ### 5.5 Background work and queues
 
-#### Stack-aligned recommendation — pending OWNER approval
+#### Approved queue decision — ADR-008
 
-Use **BullMQ 6.x + `@nestjs/bullmq` 12.x with BullMQ's PostgreSQL backend**, backed by the already-approved Neon PostgreSQL 18.x service. Use the already-approved node-postgres (`pg`) driver; do not add Redis or Valkey solely to support the initial queue.
+Use **BullMQ 6.x + `@nestjs/bullmq` 12.x with BullMQ's PostgreSQL backend**, backed by the already-approved Neon PostgreSQL 18.x service. Use the already-approved node-postgres (`pg`) driver; do not add Redis or Valkey solely to support the initial queue. This choice is approved by [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md).
 
 Compatibility with the approved foundation:
 - NestJS documents `@nestjs/bullmq` integration with a configurable `backendFactory`; the PostgreSQL factory is `createPostgresBackend`.
@@ -299,9 +299,9 @@ These decisions depend on product requirements, expected usage, budget, and oper
 - Confirm worker idempotency for delayed and retried jobs.
 - Estimate minimum production cost for database, queue/cache, compute, storage, AI usage, and WhatsApp messaging.
 
-## 11. Proposed approval sequence
+## 11. Decision status and next steps
 
-Approve the remaining foundation decisions one at a time:
+The core application, database, and initial queue foundation decisions below are approved. Remaining technology choices continue through OWNER review:
 
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
 2. **Approved:** Runtime: Node.js 26 LTS (ADR-003).
@@ -310,10 +310,10 @@ Approve the remaining foundation decisions one at a time:
 5. **Approved:** Database hosting provider: Neon (ADR-005).
 6. **Approved:** Database engine baseline: PostgreSQL 18.x (ADR-007).
 7. **Approved:** ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) (ADR-006).
-7. Queue and background jobs: **proposed, pending OWNER approval** — BullMQ 6.x + `@nestjs/bullmq` 12.x on the Neon PostgreSQL backend; Redis/Valkey deferred unless benchmarks justify a separate datastore.
-8. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
-9. WhatsApp integration: official Cloud API adapter.
-10. Authentication, storage, hosting, and observability providers.
+8. **Approved:** Queue and background jobs: BullMQ 6.x + `@nestjs/bullmq` 12.x using the Neon PostgreSQL backend (ADR-008). Redis/Valkey remains a deferred fallback if benchmarks justify a separate datastore.
+9. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
+10. WhatsApp integration: official Cloud API adapter.
+11. Authentication, storage, hosting, and observability providers.
 
 Record each accepted choice as an Architecture Decision Record (ADR) or technology decision. Do not treat this evaluation as approval by itself.
 
