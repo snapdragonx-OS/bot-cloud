@@ -97,6 +97,13 @@ Use ISO dates (YYYY-MM-DD). Increase the document version when an approved speci
 - Separate user-visible text from internal identifiers and technical names.
 - Record why a decision was made when the rationale affects future design.
 
+### Repository language convention
+
+- Write all repository documentation, specifications, ADRs, planning records, comments intended for maintainers, and README explanations in English.
+- Keep non-English text only when it is an intentional user-facing product string for a supported locale. Label that text explicitly with its locale (for example, **ID locale copy**) and keep the surrounding explanation in English.
+- For UI copy shown before a locale has been selected, a bilingual string may be used when necessary to make the language selector understandable. Label it as pre-locale UI copy.
+- Do not use Indonesian prose in technical explanations, decision rationales, commit documentation, or internal project notes.
+
 ## 8. Required structure for a feature specification
 
 Use the Feature Specification template. At minimum, define:
