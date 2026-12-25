@@ -26,6 +26,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 | PD-015 | Master Bot should use official WhatsApp Business App + Cloud API Coexistence. | Product Decisions | Product Overview, ADR-014 | Validate Embedded Signup/Tech Provider eligibility, mobile-app sync, app echoes, throughput, and Groups API exclusion. |
 | PD-016 | AI only reasons about current input and selects/operates authorized tools. | Product Decisions | Product Overview, ADR-016, ADR-010 | Test structured tool selection, schema validation, authorization, idempotency, and no persistent prompt/response storage. |
 | PD-017 | Public informational website only; no website backend or dashboard. | Product Decisions | Product Overview, ADR-015 | Test Next.js static export and Hostless static deployment; approve website content before public release. |
+| PD-018 | Automated paid plans, subscriptions, payments, billing, usage charging, and in-platform monetization are excluded from the current scope; OWNER handles commercial arrangements manually/off-platform. | Product Decisions | Product Overview, Pre-Implementation Blocker Register | Verify no payment/billing/monetization modules or requirements are introduced without a separate OWNER-approved scope change. Manual arrangements do not imply a free product or free tier. |
 
 ## Architecture decision and technical validation coverage
 
