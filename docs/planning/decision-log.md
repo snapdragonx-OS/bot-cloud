@@ -1,47 +1,61 @@
 # Decision Log
 
-Append new decisions in chronological order. Do not silently rewrite historical decisions; record superseding decisions with a reference to the earlier entry.
+This is the chronological history of product decisions. IDs are shared with the Product Decisions register; do not create a second ID for the same decision.
+
+Append new entries in chronological order. Do not silently rewrite historical decisions; record superseding decisions with a reference to the earlier PD ID.
 
 ## 2026-12-25
 
-### DEC-001 — WhatsApp is the product channel
+### PD-001 — WhatsApp is the product channel
 - **Decision:** The product is focused on WhatsApp.
 - **Status:** Approved
-- **Owner:** OWNER
+- **Approver:** OWNER
 
-### DEC-002 — Shared owner-controlled sender
-- **Decision:** Users operate virtual bot experiences through the owner's shared WhatsApp sender identity. This does not create separate WhatsApp sender accounts or numbers.
+### PD-002 — Shared owner-controlled sender
+- **Decision:** The platform uses the OWNER's WhatsApp number as the shared sender identity.
 - **Status:** Approved
-- **Owner:** OWNER
+- **Approver:** OWNER
 
-### DEC-003 — Sender identity remains unchanged
-- **Decision:** The platform does not need to modify the owner's normal WhatsApp display identity for each user.
+### PD-003 — Virtual bots are platform configurations, not separate WhatsApp accounts
+- **Decision:** USERS operate virtual bot experiences/configurations within Bot Cloud; they do not receive separate WhatsApp sender numbers or independent WhatsApp accounts.
 - **Status:** Approved
-- **Owner:** OWNER
+- **Approver:** OWNER
 
-### DEC-004 — Product roles
+### PD-004 — Sender identity remains unchanged
+- **Decision:** The OWNER's normal WhatsApp sender identity does not need to be modified for individual USERS.
+- **Status:** Approved
+- **Approver:** OWNER
+
+### PD-005 — Product roles
 - **Decision:** The only product roles are OWNER and USER. There is no Admin role.
 - **Status:** Approved
-- **Owner:** OWNER
+- **Approver:** OWNER
 
-### DEC-005 — Initial onboarding prompt and choices
-- **Decision:** On any user's first message, respond with "Hi, mau di mulai dimana ?" and offer BOT Private and BOT Grup.
+### PD-006 — Initial onboarding prompt
+- **Decision:** On a person's first message to the platform's master WhatsApp number, respond with: "Hi, mau di mulai dimana ?"
 - **Status:** Approved
-- **Owner:** OWNER
+- **Approver:** OWNER
 
-### DEC-006 — Conversation-history minimization
-- **Decision:** Do not assume that all message contents or full conversation histories must be stored permanently in a central database. Define the minimum operational data and transient context requirements separately.
-- **Status:** Approved as a design principle
-- **Owner:** OWNER
+### PD-007 — Initial onboarding choices
+- **Decision:** Offer BOT Private and BOT Grup as the two initial choices.
+- **Status:** Approved
+- **Approver:** OWNER
+
+### PD-008 — Conversation-history minimization
+- **Decision:** Do not assume that all message contents or full conversation histories must be stored permanently in a central database. Define minimum operational data and transient context requirements separately.
+- **Status:** Approved as a data-minimization principle
+- **Approver:** OWNER
 
 ## How to add an entry
 
 For each new decision, record:
-- ID
-- Date
-- Context/problem
-- Options considered (when applicable)
-- Final decision
-- Rationale
-- Consequences/constraints
-- Approval status and approving owner
+- The existing or newly assigned PD ID.
+- Date.
+- Context/problem.
+- Options considered (when applicable).
+- Final decision.
+- Rationale.
+- Consequences and constraints.
+- Approval status and approving owner.
+
+For a changed decision, reference the prior PD ID and explain what it supersedes. Product Decisions remains the current decision register.
