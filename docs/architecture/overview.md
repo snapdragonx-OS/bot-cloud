@@ -1,98 +1,128 @@
 # Architecture Overview
 
-**Status:** DRAFT — initial architectural framing only  
-**Version:** 0.1  
+**Status:** DRAFT — high-level architecture with approved product boundaries  
+**Version:** 0.2  
 **Implementation status:** NOT STARTED  
 **Approval authority:** OWNER  
 **Last updated:** 2026-12-25
 
 ## 1. Architectural objective
 
-Support multiple USER-owned virtual bot configurations through one dedicated platform-wide Master Bot WhatsApp Business Number connected to Meta Cloud API. The OWNER uses a separate personal WhatsApp identity to contact and operate that Master Bot sender, while USERs interact through their own WhatsApp accounts.
+Support multiple USER-owned virtual bot configurations through one dedicated Master Bot WhatsApp Business Number connected to Meta's official WhatsApp Business Platform Cloud API. The OWNER uses a separate personal WhatsApp identity to contact and operate the Master Bot, while USERs interact through their own WhatsApp accounts.
+
+The Master Bot number is intended to remain usable in the WhatsApp Business mobile app through Meta's official Coexistence onboarding, subject to eligibility and documented limitations (ADR-014).
 
 ## 2. Approved application foundation
 
 The OWNER has approved:
-- **Next.js 16 App Router + React 19.x + TypeScript** as the web frontend foundation.
+
+- **Next.js 16 App Router + React 19.x + TypeScript** as the frontend foundation, used for a public static informational website only (ADR-015).
 - **NestJS 12.x** as the backend framework.
 - **Modular Monolith** as the initial backend architecture style.
 - **Node.js 26 LTS** as the runtime line for development, CI, and production.
 - **Neon** as the managed PostgreSQL provider.
 - **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`)** as the approved database access and migration stack.
-- **BullMQ 6.x + `@nestjs/bullmq` 12.x with the Neon PostgreSQL backend** as the approved background job and queue foundation.
+- **BullMQ 6.x + `@nestjs/bullmq` 12.x with the Neon PostgreSQL backend** as the approved background job and queue foundation. Persisted jobs must never contain full message bodies.
 - **Hostless** as the approved application hosting and deployment platform; Docker is deployment/runtime-only and is not used for local development.
-- **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter so the provider can be replaced without rewriting business logic.
-- **WhatsApp as the sole operational channel** for OWNER and USER; the approved connection is Meta WhatsApp Business Platform Cloud API with a dedicated Master Bot sender and a separate OWNER personal WhatsApp identity (ADR-013). The initial Next.js web application is a dashboard only, with no separate user-facing web authentication provider.
+- **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter. AI is limited to reasoning about current input and selecting/operating tools (ADR-016).
+- **Meta WhatsApp Business Platform Cloud API** as the official WhatsApp integration, with a dedicated Master Bot sender and separate OWNER personal WhatsApp identity (ADR-013).
+- **Meta Business App + Cloud API Coexistence** as the approved direction for using the Master Bot number through the WhatsApp Business mobile app, subject to feasibility validation (ADR-014).
+- **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md), and [ADR-012](decisions/ADR-012-whatsapp-owned-message-content.md), and [ADR-013](decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-017](decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) for individual decisions and their status.
 
-Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
+Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp webhook/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
 ## 3. Conceptual responsibilities
 
 The following are responsibility areas for investigation, not a finalized service decomposition:
 
-- **WhatsApp integration:** Receives Meta Cloud API webhook events and sends outbound messages from the platform's dedicated Master Bot WhatsApp Business Number.
-- **Webhook ingress:** Accepts provider events and validates authenticity.
-- **Identity and ownership:** Resolves the validated sender identity to the OWNER or USER account. The OWNER's personal WhatsApp identity is separate from the Master Bot sender identity.
-- **Routing:** Determines which virtual bot configuration should handle an inbound interaction.
-- **Bot runtime:** Executes the selected bot's configured behavior.
-- **Feature modules:** Provide independent personal and group capabilities as their specifications are approved.
-- **Configuration storage:** Persists user and bot configuration data.
-- **Background workers:** Process scheduled tasks, retries, and work that should not block webhook handling.
-- **Operational telemetry:** Records delivery outcomes, failures, usage counters, and diagnostic metadata.
+- **Public website:** Static public information about Bot Cloud, approved product explanations, and a click-to-chat entry link. No backend, database, login, or dashboard.
+- **WhatsApp integration:** Receives Meta Cloud API webhook events and sends outbound messages from the dedicated Master Bot WhatsApp Business Number.
+- **Webhook ingress:** Verifies Meta signatures, validates and normalizes events, handles delivery retries and duplicates, and protects raw message content from persistence.
+- **Identity and ownership:** Resolves official Meta sender identifiers and maps them to OWNER or USER account records.
+- **Enrollment and routing:** Recognizes the OWNER and routes to a dedicated OWNER path. Automatically enrolls a new non-OWNER sender as a USER on the first valid interaction.
+- **AI reasoning:** Interprets the current user input and selects structured platform tools. It does not provide a chatbot persona or persistent conversational memory.
+- **Tool registry and execution:** Validates tool schemas, permissions, ownership, idempotency, and side-effect safeguards before executing operations.
+- **Configuration storage:** Persists account, identity, ownership, bot configuration, and only justified operational metadata.
+- **Background workers:** Process durable metadata-only jobs, scheduled work, retries, and maintenance that does not require a persisted message body.
+- **Operational telemetry:** Records delivery outcomes, failures, usage counters, and diagnostic metadata without logging message bodies or secrets.
 
-## 4. Technology proposal
+## 4. Product interaction boundary
 
-See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
+The Master Bot number is the shared outbound sender. The OWNER's personal WhatsApp identity is separate and is used to contact and operate the Master Bot.
 
-The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, PostgreSQL 18.x baseline, BullMQ PostgreSQL queue foundation, Hostless hosting platform, Alibaba as the initial AI provider, and WhatsApp-only operations with a dashboard-only web surface are approved under ADR-004 through ADR-011. Exact Alibaba API/model, Hostless resource mapping, dashboard data visibility, and HTTP adapter remain open.
+On each inbound event, the backend resolves Meta's official sender identity. When the sender matches the registered OWNER identity, the event routes to the dedicated OWNER path. Otherwise, a known USER is resolved or an unknown valid sender is automatically enrolled as a USER. The first-contact USER prompt and BOT Private / BOT Grup choices remain the approved entry experience; the exact OWNER menu and subsequent user flows remain open.
 
-## 5. Product interaction boundary
+The public website is informational only. It must not issue bot commands, modify configuration, display private account data, or rely on an application backend.
 
-All OWNER and USER product operations are carried out through WhatsApp. The initial web application is a dashboard only and does not issue bot commands, change bot configuration, or perform operational writes. No separate user-facing web authentication provider is selected for the initial release.
+## 5. WhatsApp identity and Coexistence boundary
 
-Inbound WhatsApp sender identity must be validated and mapped to the correct OWNER or USER account. The dedicated Master Bot number is the shared Cloud API sender; the OWNER's personal WhatsApp number is a separate identity used to contact it and authorize OWNER operations. Backend authorization, account ownership, and tenant isolation remain mandatory. Dashboard viewer access and data-visibility rules must be defined before private or account-specific information is exposed.
+Use official Meta webhook identifiers. Current Meta webhook examples include a Business-Scoped User ID (BSUID) in fields such as `contacts[].user_id` and `messages[].from_user_id`. When a user has adopted a WhatsApp username, phone-number fields such as `wa_id` and `from` may be omitted. The exact Meta-provided identity must be preserved and scoped to the relevant business context; a phone number is an optional alias, not the sole canonical identity.
 
-Deployed runtime credentials (Neon URLs, WhatsApp credentials, Alibaba API keys, and webhook secrets) are supplied through Hostless environment variables and its built-in Secrets feature. A separate third-party secrets manager is not required initially. Never place secrets in Git, client-side bundles, or application logs.
+The approved Master Bot mobile-app direction is Meta's official Business App + Cloud API Coexistence onboarding. Meta documents that one-to-one messaging can be synchronized between the app and Cloud API, but the app/Cloud API combination has a fixed 20 messages-per-second throughput, group chats are not synchronized, and Groups API is unavailable for WhatsApp Business app phone numbers.
 
-## 6. Isolation requirements
+Therefore:
+- Validate Coexistence eligibility and the required Embedded Signup / Tech Provider path before number provisioning.
+- Do not import historical app chat history into Bot Cloud.
+- Distinguish app-originated message echoes from inbound USER messages.
+- Do not implement BOT Grup on the Coexistence Master Bot number unless Meta's official eligibility rules change or the OWNER approves a separate architecture.
 
-These are architectural requirements to validate and refine against the approved product flows:
+## 6. AI reasoning and tool execution boundary
+
+AI reasons about the current user input, interprets intent, and selects or prepares structured tool calls. Bot Cloud's backend remains authoritative for tool registration, input schema validation, sender permissions, account ownership, tenant isolation, safety checks, idempotency, and tool invocation.
+
+Send only the current input and minimum context required for the operation. Do not send complete chat history or unrelated account data. AI prompts, responses, and tool context must not become a persistent conversation archive. Exact user-facing response wording remains governed by approved product flows.
+
+See [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), [ADR-012](decisions/ADR-012-whatsapp-owned-message-content.md), and [ADR-016](decisions/ADR-016-ai-reasoning-and-tool-execution-only.md).
+
+## 7. Isolation requirements
+
+These are architectural requirements to validate and refine against approved product flows:
 
 - A USER must not read or modify another USER's bot configuration.
-- Runtime context must be scoped to the correct USER and virtual bot.
+- Runtime context must be scoped to the correct OWNER/USER and virtual bot.
+- OWNER-only operations must be available only to the registered OWNER identity.
 - Routing must not accidentally cross USER boundaries.
-- Provider events must be validated and handled idempotently where applicable.
-- Inbound/outbound message bodies and full transcripts must not be persisted; logs, traces, metrics labels, and error reports must not capture message content.
+- Provider events must be validated and handled idempotently.
+- Inbound/outbound message bodies, AI prompts/responses, and complete webhook payloads must not be persisted.
+- Logs, traces, metrics labels, and error reports must not capture message content or credentials.
 - BullMQ's persisted PostgreSQL job payloads must not contain full WhatsApp message bodies or webhook payloads.
 
-## 7. Database platform
+## 8. Database platform
 
 Neon is the approved managed PostgreSQL provider (ADR-005), and **PostgreSQL 18.x is the approved database baseline (ADR-007)**. The existing `bot-cloud` / `production` / `neondb` environment reported PostgreSQL 18.7 in a read-only version query on 2026-12-25. The patch version is not pinned; Neon manages supported minor updates. **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) are the approved database access and migration tools (ADR-006).** Normal API and worker traffic should use Neon's pooled connection by default; schema migrations should use a direct connection.
 
-See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM](decisions/ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](decisions/ADR-007-postgresql-18-baseline.md), and the [Technology Stack Evaluation](technology-stack-evaluation.md).
+The application database is for accounts, Meta identity mapping, ownership, configuration, routing, and justified operational metadata. It is not a message archive.
 
-## 8. Background jobs and queue — approved by ADR-008
+## 9. Background jobs and webhook processing
 
-Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. The backend must use a direct, non-pooled Neon connection because it relies on `LISTEN` / `NOTIFY`; do not use the pooled `-pooler` endpoint for BullMQ. Ordinary Drizzle runtime queries may continue using the pooled endpoint, while Drizzle Kit migrations use a direct connection. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership.
+Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. The backend must use a direct, non-pooled Neon connection because it relies on `LISTEN` / `NOTIFY`; do not use the pooled `-pooler` endpoint for BullMQ. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership.
 
-Bound PostgreSQL pools and account for dedicated listener connections against the selected Neon compute's connection limit. Job processors must be idempotent. Use a transactional outbox for business operations where database commits and follow-up job scheduling must be reliable. Benchmark throughput, latency, and resource contention before production. Redis/Valkey remains a fallback only if measured workload requirements justify a separate queue datastore; outstanding jobs require an explicit drain or migration plan when changing backends. See [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md) for the validation tasks.
+BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete webhook payloads.
 
-## 9. Data minimization
+Meta webhook retries, duplicates, delayed delivery, and out-of-order status events must be handled using stable provider IDs and metadata-only idempotency records. The proposed initial processing path is direct/synchronous request processing with message content held in process memory, with no durable message-body queue. This is documented as a proposal in [ADR-017](decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) and requires a technical spike before acceptance. If a longer-running operation requires a transient handoff, it needs a separately reviewed design with explicit TTL and loss/retry behavior.
 
-Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete webhook payloads, full chat transcripts, or persistent conversational memory in the platform database. WhatsApp remains the user's messaging surface; Bot Cloud does not mirror the user's message history.
+## 10. Data minimization
 
-The internal database is limited to durable platform records (accounts, bot configuration, ownership, identity and routing references) and minimum justified operational metadata (for example, event identifiers needed for idempotency, delivery outcomes, usage counters, and security/diagnostic metadata). Each retained field must have a documented purpose and retention period.
+Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete webhook payloads, full chat transcripts, prompts/responses as conversation history, or persistent conversational memory in the platform database.
 
-Message content may be handled transiently for the current operation only. It must not leak into PostgreSQL-backed BullMQ job payloads, application logs, traces, metrics labels, or error dumps. The exact reliable transient handoff between webhook and runtime, including retry behavior, remains a foundation engineering task; it must not be solved by persisting message content.
+The internal database is limited to durable platform records (accounts, bot configuration, ownership, Meta identity mapping and routing references) and minimum justified operational metadata (for example, provider message/event identifiers needed for idempotency, delivery outcomes, usage counters, and security/diagnostic metadata). Each retained field must have a documented purpose and retention period.
 
-## 10. WhatsApp capability validation
+Message content may be handled transiently for the current operation only. It must not leak into PostgreSQL-backed BullMQ job payloads, application logs, traces, metrics labels, or error dumps.
 
-The architecture must be based on the selected official WhatsApp API and its documented capabilities.
+## 11. Public website deployment boundary
 
-Meta currently documents the Groups API, but access requires Official Business Account status and the feature has group-size and message-type limitations. See the [Technology Stack Evaluation](technology-stack-evaluation.md) and the official [Groups API documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups).
+The website uses the approved Next.js 16 / React 19 foundation as a static export hosted by Hostless Sites, subject to validation. There is no request-time website server, website API, website database, login, or dashboard. The NestJS backend remains necessary for WhatsApp Cloud API webhooks, routing, and tool execution; it is not part of the public website.
 
-## 11. Architecture decision status
+## 12. Remaining architecture validation
 
-This document records the approved high-level backend/runtime foundation, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
+This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
+- Repository/package manager and workspace.
+- NestJS HTTP adapter, ESM setup, and test tooling.
+- OWNER bootstrap/recovery and USER account lifecycle beyond first-contact enrollment.
+- Meta Coexistence eligibility, Embedded Signup requirements, app echo behavior, and Group API incompatibility implications.
+- Webhook retry/idempotency technical spike.
+- Exact Alibaba product/model/region and tool-calling capability.
+- Hostless resource mapping for static website, NestJS API/webhook, and worker.
+- CI/CD, backup/restore, observability, and recovery policy.
