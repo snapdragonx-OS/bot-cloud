@@ -19,7 +19,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [x] PostgreSQL major-version baseline: PostgreSQL 18.x approved. Existing Neon `bot-cloud` / `production` / `neondb` reports 18.7; Neon manages supported minor updates. See ADR-007.
 - [x] ORM and migration tooling: Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) approved. See ADR-006.
 - [ ] Before implementation, verify exact stable package patches, Neon pooled runtime connectivity, direct migration connectivity, transaction behavior, connection-pool lifecycle, and tenant-isolation queries against PostgreSQL 18.7.
-- [ ] Decide background job and queue technology.
+- [ ] OWNER decision: approve BullMQ 6.x + `@nestjs/bullmq` 12.x using the Neon PostgreSQL backend, with `pg` direct connections and bounded pools; keep Redis/Valkey as a fallback if benchmarks require more throughput or resource isolation.
 - [ ] Decide AI provider abstraction and initial orchestration approach.
 - [ ] Decide the preferred infrastructure operating model: managed cloud services or self-managed containers/VPS.
 - [ ] Determine the authentication approach after the account and login experience is defined.
