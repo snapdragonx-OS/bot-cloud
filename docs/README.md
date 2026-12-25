@@ -26,7 +26,8 @@ This directory contains the maintained product, planning, requirements, architec
 20. [ADR-005 — Neon PostgreSQL Provider](architecture/decisions/ADR-005-neon-postgresql-provider.md) — approved managed database provider.
 21. [ADR-006 — Drizzle ORM and Drizzle Kit](architecture/decisions/ADR-006-drizzle-orm-postgresql.md) — approved ORM, migration tooling, and PostgreSQL driver.
 22. [ADR-007 — PostgreSQL 18 Baseline](architecture/decisions/ADR-007-postgresql-18-baseline.md) — approved database major-version baseline.
-23. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+23. [ADR-008 — BullMQ PostgreSQL Queue](architecture/decisions/ADR-008-bullmq-postgresql-queue.md) — approved BullMQ queue backend and Neon PostgreSQL connection requirements.
+24. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Templates
 
