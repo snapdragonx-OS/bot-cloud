@@ -20,8 +20,11 @@ The OWNER has approved:
 - **Neon** as the managed PostgreSQL provider.
 - **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`)** as the approved database access and migration stack.
 - **BullMQ 6.x + `@nestjs/bullmq` 12.x with the Neon PostgreSQL backend** as the approved background job and queue foundation.
+- **Hostless** as the approved application hosting and deployment platform; Docker is deployment/runtime-only and is not used for local development.
+- **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter so the provider can be replaced without rewriting business logic.
+- **WhatsApp as the sole operational channel** for OWNER and USER; the initial Next.js web application is a dashboard only, with no separate user-facing web authentication provider.
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), and [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md), [ADR-005](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006](decisions/ADR-006-drizzle-orm-postgresql.md), and [ADR-007](decisions/ADR-007-postgresql-18-baseline.md), [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md), [ADR-009](decisions/ADR-009-hostless-hosting-deployment.md), [ADR-010](decisions/ADR-010-alibaba-ai-provider.md), and [ADR-011](decisions/ADR-011-whatsapp-operations-dashboard-only.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -43,9 +46,17 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, PostgreSQL 18.x baseline, and BullMQ PostgreSQL queue foundation are approved under ADR-004 through ADR-008. AI model provider, application compute hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework, Neon managed PostgreSQL provider, Drizzle ORM stack, PostgreSQL 18.x baseline, BullMQ PostgreSQL queue foundation, Hostless hosting platform, Alibaba as the initial AI provider, and WhatsApp-only operations with a dashboard-only web surface are approved under ADR-004 through ADR-011. Exact Alibaba API/model, Hostless resource mapping, dashboard data visibility, and HTTP adapter remain open.
 
-## 5. Isolation requirements
+## 5. Product interaction boundary
+
+All OWNER and USER product operations are carried out through WhatsApp. The initial web application is a dashboard only and does not issue bot commands, change bot configuration, or perform operational writes. No separate user-facing web authentication provider is selected for the initial release.
+
+Inbound WhatsApp sender identity must be validated and mapped to the correct OWNER or USER account. Backend authorization, account ownership, and tenant isolation remain mandatory. Dashboard viewer access and data-visibility rules must be defined before private or account-specific information is exposed.
+
+Deployed runtime credentials (Neon URLs, WhatsApp credentials, Alibaba API keys, and webhook secrets) are supplied through Hostless environment variables and its built-in Secrets feature. A separate third-party secrets manager is not required initially. Never place secrets in Git, client-side bundles, or application logs.
+
+## 6. Isolation requirements
 
 These are architectural requirements to validate and refine against the approved product flows:
 
@@ -55,19 +66,19 @@ These are architectural requirements to validate and refine against the approved
 - Provider events must be validated and handled idempotently where applicable.
 - Logs must avoid unnecessary message-content retention.
 
-## 6. Database platform
+## 7. Database platform
 
 Neon is the approved managed PostgreSQL provider (ADR-005), and **PostgreSQL 18.x is the approved database baseline (ADR-007)**. The existing `bot-cloud` / `production` / `neondb` environment reported PostgreSQL 18.7 in a read-only version query on 2026-12-25. The patch version is not pinned; Neon manages supported minor updates. **Drizzle ORM 0.45.x + Drizzle Kit 0.31.x + node-postgres (`pg`) are the approved database access and migration tools (ADR-006).** Normal API and worker traffic should use Neon's pooled connection by default; schema migrations should use a direct connection.
 
 See [ADR-005 — Neon as the Managed PostgreSQL Provider](decisions/ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM](decisions/ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](decisions/ADR-007-postgresql-18-baseline.md), and the [Technology Stack Evaluation](technology-stack-evaluation.md).
 
-## 7. Background jobs and queue — approved by ADR-008
+## 8. Background jobs and queue — approved by ADR-008
 
 Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL backend on Neon PostgreSQL 18.x. The backend must use a direct, non-pooled Neon connection because it relies on `LISTEN` / `NOTIFY`; do not use the pooled `-pooler` endpoint for BullMQ. Ordinary Drizzle runtime queries may continue using the pooled endpoint, while Drizzle Kit migrations use a direct connection. Keep BullMQ's internal `bullmq` schema under BullMQ's migration ownership.
 
 Bound PostgreSQL pools and account for dedicated listener connections against the selected Neon compute's connection limit. Job processors must be idempotent. Use a transactional outbox for business operations where database commits and follow-up job scheduling must be reliable. Benchmark throughput, latency, and resource contention before production. Redis/Valkey remains a fallback only if measured workload requirements justify a separate queue datastore; outstanding jobs require an explicit drain or migration plan when changing backends. See [ADR-008](decisions/ADR-008-bullmq-postgresql-queue.md) and the [Technology Stack Evaluation](technology-stack-evaluation.md) for the validation tasks.
 
-## 8. Data minimization
+## 9. Data minimization
 
 Do not persist full message histories centrally by default.
 
@@ -79,12 +90,12 @@ The future design must distinguish:
 
 The exact data model, retention periods, and client-side behavior remain undecided.
 
-## 9. WhatsApp capability validation
+## 10. WhatsApp capability validation
 
 The architecture must be based on the selected official WhatsApp API and its documented capabilities.
 
 Meta currently documents the Groups API, but access requires Official Business Account status and the feature has group-size and message-type limitations. See the [Technology Stack Evaluation](technology-stack-evaluation.md) and the official [Groups API documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/groups).
 
-## 10. Architecture decision status
+## 11. Architecture decision status
 
 This document records the approved high-level backend/runtime foundation, not a complete detailed architecture. Component boundaries, API contracts, identity/routing rules, storage, security, scaling, HTTP adapter, and deployment will be documented after requirements are designed and validated.
