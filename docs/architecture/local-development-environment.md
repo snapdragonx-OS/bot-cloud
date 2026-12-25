@@ -15,19 +15,22 @@ v26.13.1
 
 PS C:\Users\Admin> npm -v
 11.20.0
+
+PS F:\> npx @nestjs/cli@latest --version
+12.1.0
 ```
 
 | Component | Observed version | Status |
 |---|---:|---|
-| Node.js | 26.13.1 | Installed on OWNER's Windows development machine |
+| Node.js | 26.13.1 | Installed; matches the approved Node.js 26 LTS runtime line |
 | npm | 11.20.0 | Installed with the Node.js environment |
 | NestJS CLI | 12.1.0 | Successfully executed via npx; global installation not confirmed |
 
-## 2. Interpretation
+## 2. Runtime decision
 
-This file records the local environment observed in the OWNER's terminal. It does not, by itself, approve the production runtime version or deployment environment.
+The OWNER approved Node.js 26 LTS as the primary Bot Cloud runtime through [ADR-003](decisions/ADR-003-nodejs-26-lts.md).
 
-The Node.js 26 LTS line remains the leading runtime candidate in the technology evaluation. The production runtime decision must be recorded separately after explicit OWNER approval and compatibility validation with the selected framework and dependencies.
+The approved decision is the Node.js 26.x LTS release line. The observed local patch version is 26.13.1. Use the latest compatible security-patched 26.x release during new environment setup and routine maintenance; do not treat 26.13.1 as a permanent patch lock.
 
 ## 3. NestJS CLI verification
 
@@ -39,7 +42,7 @@ npx @nestjs/cli@latest --version
 
 The command returned `12.1.0`. This confirms the CLI package can be downloaded and executed through npx. It does not mean the CLI was installed globally, and it does not create a NestJS application.
 
-NestJS's current CLI documentation requires Node.js v26 or later for the Nest schematics on the Node 26 line. The observed Node.js v26.13.1 satisfies that documented generator requirement.
+The observed Node.js v26.13.1 satisfies the documented Node 26 generator requirement for the selected NestJS 12.x line.
 
 Official reference: https://docs.nestjs.com/cli/overview
 
