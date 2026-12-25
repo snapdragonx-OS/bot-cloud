@@ -10,14 +10,15 @@
 
 Support multiple user-owned virtual bot configurations through one platform-owned WhatsApp sender connection while preserving isolation between users.
 
-## 2. Approved backend foundation
+## 2. Approved application foundation
 
 The OWNER has approved:
+- **Next.js 16 App Router + React 19.x + TypeScript** as the web frontend foundation.
 - **NestJS 12.x** as the backend framework.
 - **Modular Monolith** as the initial backend architecture style.
 - **Node.js 26 LTS** as the runtime line for development, CI, and production.
 
-See [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md) and [ADR-003](decisions/ADR-003-nodejs-26-lts.md).
+See [ADR-001](decisions/ADR-001-typescript-javascript.md), [ADR-002](decisions/ADR-002-nestjs-modular-monolith.md), [ADR-003](decisions/ADR-003-nodejs-26-lts.md), and [ADR-004](decisions/ADR-004-nextjs-16-react-frontend.md).
 
 Use one cohesive backend codebase with explicit NestJS domain modules. The HTTP API/webhook application and background workers may run as separate processes while sharing domain modules. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -39,7 +40,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 See the separate [Technology Stack Evaluation](technology-stack-evaluation.md) for the current researched recommendation and alternatives.
 
-The frontend framework, database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
+The frontend framework is approved by ADR-004. The database, ORM, queue provider, AI model provider, hosting, deployment provider, and HTTP adapter remain open.
 
 ## 5. Isolation requirements
 
