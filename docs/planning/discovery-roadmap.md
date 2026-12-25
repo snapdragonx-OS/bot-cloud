@@ -1,0 +1,153 @@
+# Product and Technical Discovery Roadmap
+
+**Status:** DRAFT — working plan for OWNER review  
+**Approval authority:** OWNER  
+**Purpose:** Define the order of discovery so that specifications are complete and mutually consistent before implementation.
+
+## Working method
+
+We will handle one stage at a time. The OWNER explains the intended product behavior; recommendations and research are kept separate from approved decisions. At the end of each topic, the specification is updated and checked for consistency.
+
+Do not treat completion of a conversation as approval. A stage is complete only when its required outputs are documented and approved.
+
+## Stage 0 — Project foundation
+
+**Status:** Initial foundation documented
+
+Already recorded:
+- WhatsApp-focused product.
+- One shared sender identity controlled by OWNER.
+- Virtual bot configurations belong to individual USER accounts; they are not separate WhatsApp accounts or sender numbers.
+- Product roles are OWNER and USER only.
+- Initial onboarding prompt and the BOT Private / BOT Grup choices.
+- Data minimization principle for centrally stored conversation history.
+
+**Output:** Project baseline, product overview, approved decision register, initial onboarding specification.
+
+## Stage 1 — Product definition and boundaries
+
+Questions:
+- What exact problem does Bot Cloud solve?
+- Who is the intended USER?
+- What does it mean, in practical terms, for a USER to feel like the owner of a virtual bot?
+- What is explicitly in scope and out of scope?
+- What does a successful first version look like?
+
+**Output:** Product vision, goals, target users, scope and exclusions, success criteria.
+
+## Stage 2 — Accounts, ownership, and access
+
+Questions:
+- How does a person become a USER?
+- What identifies a USER account?
+- How is a WhatsApp identity linked to a Bot Cloud account?
+- Can one USER own multiple virtual bots?
+- Can a bot have more than one authorized operator?
+- What can OWNER see, control, or recover?
+
+**Output:** Account and ownership model, access rules, account lifecycle.
+
+## Stage 3 — Shared entry point and onboarding
+
+The first response and choices are already documented. Design only the parts that remain undefined:
+- returning-user behavior;
+- selection handling;
+- invalid input;
+- cancel, back, restart, and timeout behavior;
+- recognition and routing after onboarding;
+- behavior when a USER already has an active setup.
+
+**Output:** Complete shared onboarding flow and state definitions.
+
+## Stage 4 — BOT Private
+
+Do not assume what BOT Private means. First establish who interacts with the bot, who configures it, who receives its replies, and how the virtual bot is separated from other users' bots.
+
+Then define:
+- creation and configuration;
+- activation and access;
+- message routing;
+- interaction behavior;
+- lifecycle and error cases;
+- user controls and ownership boundaries.
+
+**Output:** BOT Private feature specification, flow diagrams, requirements, and acceptance criteria.
+
+## Stage 5 — BOT Grup and feasibility gate
+
+Before committing to a group design, clarify the desired real-world experience. Determine whether the design requires the platform's WhatsApp sender to participate in an ordinary WhatsApp group, or whether the intended behavior is different.
+
+Verify the relevant official WhatsApp/Meta API capabilities, availability, account eligibility, limitations, and policy requirements before approving the design.
+
+**Output:** Feasibility report, BOT Grup specification if feasible, or documented alternatives and constraints.
+
+## Stage 6 — Virtual bot behavior and configuration
+
+Questions:
+- What can a USER configure?
+- How is behavior defined: guided settings, natural-language instructions, templates, commands, or another mechanism?
+- What can the bot do and what must it never do?
+- Are integrations or external tools supported?
+- How are changes previewed, tested, and published?
+
+**Output:** Bot configuration model, capability list, runtime behavior rules, versioning and publishing rules.
+
+## Stage 7 — Bot lifecycle and usage rules
+
+Define creation, activation, pause, resume, edit, reset, deletion, limits, concurrency, and failure behavior. Decide whether usage limits or quotas are needed and what they measure.
+
+**Output:** Lifecycle specification, usage rules, limits, and user-visible states.
+
+## Stage 8 — Data, privacy, and security
+
+Define the minimum persistent data, transient processing context, operational logs, retention, deletion, export, access, and tenant isolation. Distinguish data stored by WhatsApp from data handled by Bot Cloud. The platform cannot directly manage WhatsApp's local device database.
+
+**Output:** Data inventory, retention rules, privacy requirements, security requirements, and isolation tests.
+
+## Stage 9 — Platform interface and operations
+
+Determine whether a web dashboard or other interface is needed and what it should control or display. Define operational monitoring, diagnostics, support boundaries, alerts, and OWNER controls without inventing an Admin role.
+
+**Output:** Interface requirements, operational workflows, monitoring and support design.
+
+## Stage 10 — Commercial model and safeguards
+
+Define plans, pricing, billing, quotas, payments, refunds, abuse prevention, rate limits, and account enforcement only if these are in scope.
+
+**Output:** Commercial requirements and platform safeguards.
+
+## Stage 11 — Functional and non-functional requirements
+
+Consolidate approved behavior into uniquely identified requirements. Cover reliability, performance, scalability, availability, maintainability, observability, accessibility where applicable, and recovery expectations.
+
+**Output:** Functional requirement register, non-functional requirement register, and traceability matrix.
+
+## Stage 12 — Technical feasibility and architecture
+
+Research current provider requirements and compare implementation options against approved requirements. Design integration boundaries, webhook processing, routing, runtime, data model, security, deployment, observability, and recovery. Do not select technologies based on preference alone.
+
+**Output:** Architecture overview, detailed component designs, API contracts, data model, ADRs, and technology decision.
+
+## Stage 13 — MVP definition and verification
+
+Choose what must ship in the first version and what is intentionally deferred. Define measurable acceptance criteria, test scenarios, test data, and release blockers.
+
+**Output:** MVP scope, excluded scope, acceptance test plan, and release criteria.
+
+## Stage 14 — Implementation readiness review
+
+Check that no critical requirement is unresolved, specifications agree, external constraints are validated, and all selected architecture decisions trace to approved requirements.
+
+**Output:** OWNER-approved implementation baseline. Only after this gate should implementation begin.
+
+## Stage completion checklist
+
+A stage is complete when:
+- [ ] Required questions have clear answers or explicit TBD entries.
+- [ ] Assumptions are labeled and are not presented as approved behavior.
+- [ ] Requirements have stable IDs where appropriate.
+- [ ] Related decisions and dependencies are linked.
+- [ ] The specification has been checked against existing approved decisions.
+- [ ] Acceptance criteria are testable where the stage defines behavior.
+- [ ] OWNER has explicitly approved the output.
+- [ ] Repository records have been updated.
