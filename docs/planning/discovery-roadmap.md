@@ -24,27 +24,56 @@ Already recorded:
 
 **Output:** Project baseline, product overview, approved decision register, initial onboarding specification.
 
-## Stage 0A — Technology foundation selection (current priority)
+## Stage 0A — Technology foundation selection
 
-Before detailed feature discovery proceeds, evaluate and approve the core language, runtime, backend framework, frontend framework, database, ORM, queue, AI integration strategy, and WhatsApp API integration approach.
+**Status:** Core decisions recorded in ADR-001 through ADR-011.
 
-Use [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) as the working proposal.
+The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial AI provider behind a replaceable adapter, and the WhatsApp-only operational model with a dashboard-only web application.
 
-Already approved:
-- TypeScript-first development with JavaScript supported (ADR-001).
-- Node.js 26 LTS runtime line (ADR-003).
-- NestJS 12.x backend framework and Modular Monolith architecture (ADR-002).
+See the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) and the individual ADRs.
 
-Important boundaries:
-- Approving a framework does not automatically approve a cloud vendor, hosting plan, AI model provider, or database host.
-- Choose a modular foundation without prematurely implementing detailed product features.
-- Re-check framework compatibility and provider constraints before installing packages.
-- The final architecture must still be validated against approved product requirements.
-- No application code is to be started until the OWNER approves the next implementation milestone.
+Remaining technology details are tracked separately; approval of a major technology does not mean package patches, integration settings, deployment topology, or operational readiness have already been validated.
 
-**Output:** OWNER-approved core technology decisions and corresponding ADRs; deployment and provider selections may remain open where information is not yet sufficient.
+**Output:** Approved core technology choices and corresponding ADRs. This stage is substantially complete; implementation compatibility and integration verification move to Stage 0B.
+ 
+## Stage 0B — Foundation engineering (current priority)
 
-## Stage 1 — Product definition and boundaries
+**Sequencing rule:** Complete the platform foundation before starting BOT Private, BOT Grup, or any other product feature implementation. Product feature selection and detailed feature discovery are intentionally deferred; they are not prerequisites for foundation engineering.
+
+Use the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md) as the work breakdown and proposed exit checklist.
+
+Foundation engineering includes:
+- repository/workspace bootstrap and native local development without Docker;
+- Next.js dashboard shell, NestJS API/webhook shell, and BullMQ worker shell;
+- shared contracts, configuration validation, TypeScript/build/test tooling, and CI;
+- Neon development/test isolation, migration workflow, and foundational OWNER/USER identity and tenant-isolation contracts;
+- WhatsApp Cloud API webhook and outbound integration smoke tests using a controlled test environment;
+- Alibaba provider-neutral contract, isolated adapter, and mock-provider tests;
+- BullMQ PostgreSQL backend verification with Neon's direct connection;
+- Hostless deployment layout and non-production deployment validation;
+- security, operational logging, health checks, recovery, and technical documentation.
+
+Technical smoke tests, mocks, and infrastructure skeletons are allowed. They are not product features and must not be presented as released user capabilities.
+
+**Important boundary:** Platform primitives needed for security and safe operation (OWNER/USER identity, WhatsApp sender mapping, ownership, tenant isolation, and routing contracts) are part of the foundation. Detailed BOT Private / BOT Grup behavior, feature catalogues, and user-facing workflows remain deferred.
+
+No application code is started until the OWNER explicitly authorizes the foundation bootstrap milestone.
+
+**Output:** A working, tested, documented platform base and evidence for each item in the Foundation Readiness Gate.
+ 
+## Stage 0C — Foundation Readiness Gate
+
+**Status:** Not started.
+
+The OWNER reviews the evidence defined in the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md). Product feature implementation remains blocked until all mandatory foundation criteria pass and the OWNER explicitly accepts the gate.
+
+Passing this gate is not blanket approval for every future feature or unrestricted public production launch. Each capability still requires its own approved specification, requirements, acceptance criteria, and release approval.
+
+**Output:** OWNER-accepted foundation baseline and explicit authorization to begin post-foundation product discovery and feature implementation.
+
+## Stage 1 — Product definition and boundaries (deferred until after Foundation Readiness Gate)
+
+Detailed product-feature discovery begins only after Stage 0C passes. Feature work must not be pulled forward merely to populate the foundation.
 
 Questions:
 - What exact problem does Bot Cloud solve?
@@ -154,7 +183,7 @@ Choose what must ship in the first version and what is intentionally deferred. D
 
 **Output:** MVP scope, excluded scope, acceptance test plan, and release criteria.
 
-## Stage 14 — Implementation readiness review
+## Stage 14 — Feature implementation readiness review
 
 Check that no critical requirement is unresolved, specifications agree, external constraints are validated, and all selected architecture decisions trace to approved requirements.
 
