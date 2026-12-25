@@ -11,7 +11,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and other product feature implementation are deferred until the Foundation Readiness Gate passes. Their detailed feature selection is not a blocker for foundation engineering.
 
-See the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md) and [Discovery Roadmap](discovery-roadmap.md).
+See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
 - [x] Core technology decisions ADR-001 through ADR-013 are recorded, including the no-internal-message-archive boundary and the approved two-number Meta Cloud API connection model.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
