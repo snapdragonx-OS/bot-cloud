@@ -11,9 +11,9 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Status:** Approved
 - **Approver:** OWNER
 
-### PD-002 — Shared owner-controlled sender
-- **Decision:** The platform uses the OWNER's WhatsApp number as the shared sender identity.
-- **Status:** Approved
+### PD-002 — Earlier shared owner-controlled sender model
+- **Decision:** The earlier model used the OWNER's WhatsApp number as the shared sender identity.
+- **Status:** Superseded by PD-011
 - **Approver:** OWNER
 
 ### PD-003 — Virtual bots are platform configurations, not separate WhatsApp accounts
@@ -21,9 +21,9 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Status:** Approved
 - **Approver:** OWNER
 
-### PD-004 — Sender identity remains unchanged
-- **Decision:** The OWNER's normal WhatsApp sender identity does not need to be modified for individual USERS.
-- **Status:** Approved
+### PD-004 — Earlier sender identity model
+- **Decision:** The earlier model used the OWNER's normal WhatsApp sender identity as the platform sender.
+- **Status:** Superseded by PD-011
 - **Approver:** OWNER
 
 ### PD-005 — Product roles
@@ -58,6 +58,14 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Approver:** OWNER
 - **Context:** The OWNER clarified that message input/output already belongs to the WhatsApp messaging mechanism and does not need to be copied into Bot Cloud's database.
 - **Technical consequence:** The webhook-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
+
+### PD-011 — Separate Master Bot sender and OWNER WhatsApp identity
+- **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number connected through Meta Cloud API as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot.
+- **Status:** Approved
+- **Approver:** OWNER
+- **Context:** The OWNER confirmed the two-number arrangement on 2026-12-25 after clarification of how the platform sender and human OWNER identity differ.
+- **Consequences:** The Master Bot number is the only shared outbound sender. The OWNER's personal number is stored as a validated application identity and is not hardcoded or used as the Cloud API sender. The earlier PD-002 and PD-004 sender assumptions are superseded.
+- **Technical record:** See [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](../architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md).
 
 ## How to add an entry
 
