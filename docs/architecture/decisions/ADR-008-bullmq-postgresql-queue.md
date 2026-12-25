@@ -4,14 +4,14 @@
 **Date:** 2026-12-25  
 **Version:** 1.0  
 **Decision owner:** OWNER  
-**Related decisions:** [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-005 — Neon PostgreSQL Provider](ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM and node-postgres](ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](ADR-007-postgresql-18-baseline.md)  
+**Related decisions:** [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-005 — Neon PostgreSQL Provider](ADR-005-neon-postgresql-provider.md), [ADR-006 — Drizzle ORM and node-postgres](ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](ADR-007-postgresql-18-baseline.md), [ADR-012 — No Internal Conversation Archive](ADR-012-whatsapp-owned-message-content.md)  
 **Related evaluation:** [Technology Stack Evaluation](../technology-stack-evaluation.md)
 
 ## Context
 
 Bot Cloud needs background processing for work that should not block WhatsApp webhook acknowledgement or ordinary API requests. Expected job categories include delayed reminders, scheduled tasks, WhatsApp message delivery and retries, asynchronous AI operations, file processing, and maintenance work.
 
-The approved foundation already includes NestJS 12.x, Node.js 26 LTS, Neon PostgreSQL 18.x, and node-postgres (pg) through the Drizzle database stack. The queue decision should fit this foundation without adding an independent datastore unless measured workload requirements justify it.
+The approved foundation already includes NestJS 12.x, Node.js 26 LTS, Neon PostgreSQL 18.x, and node-postgres (pg) through the Drizzle database stack. The queue decision should fit this foundation without adding an independent datastore unless measured workload requirements justify it. The OWNER has separately approved that Bot Cloud must not persist WhatsApp message bodies or conversation transcripts. Because the selected PostgreSQL backend persists queue job data, full message content must not be placed in BullMQ job payloads; see [ADR-012](ADR-012-whatsapp-owned-message-content.md).
 
 BullMQ 6.x provides a PostgreSQL backend in addition to its Redis backend. The NestJS integration supports a configurable backend factory, including the PostgreSQL backend factory. The PostgreSQL backend uses PostgreSQL notifications to wake workers and maintains a dedicated listener connection.
 
@@ -25,6 +25,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 - **Connection capacity:** Each PostgreSQL pool and dedicated listener consumes database connections. Pool sizes and listener counts must be bounded against the selected Neon compute's connection limit.
 - **Data ownership:** BullMQ owns its internal bullmq schema and queue tables. They must not be managed as part of the application's Drizzle schema.
 - **Reliability:** Job processing is at least once; processors must be idempotent.
+- **Message-content boundary:** Persisted BullMQ job payloads must not contain full inbound/outbound WhatsApp message bodies or complete webhook payloads. The transient processing/handoff design for jobs that need message content remains to be validated under ADR-012.
 - **Transaction boundary:** A BullMQ Queue.add() call does not participate in an application's Drizzle transaction. Critical business writes and follow-up scheduling need a transactional-outbox pattern.
 - **Operational status:** The queue decision does not select the hosting provider, Neon compute size, worker topology, or production capacity targets.
 
@@ -46,7 +47,8 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 6. **Connection management:** Bound every pg.Pool, account for dedicated PostgreSQL listener connections, and size total API/worker/queue connections against the actual Neon compute limit.
 7. **Schema ownership:** Let BullMQ manage its internal bullmq schema. Do not create Drizzle models or application migrations for BullMQ's internal tables.
 8. **Reliability:** Job processors must be idempotent. Use a transactional outbox and stable job/message identifiers wherever a business transaction must reliably schedule follow-up work.
-9. **Fallback:** Redis 6.2+ compatible service or Valkey may be evaluated if benchmarks demonstrate that queue throughput, latency, or resource isolation is insufficient. A backend change requires an explicit migration plan; queued jobs are not automatically moved between backends.
+9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp webhook payloads in BullMQ's PostgreSQL backend. Validate a transient processing/handoff design for message-dependent work under ADR-012.
+10. **Fallback:** Redis 6.2+ compatible service or Valkey may be evaluated if benchmarks demonstrate that queue throughput, latency, or resource isolation is insufficient. A backend change requires an explicit migration plan; queued jobs are not automatically moved between backends.
 
 ## Rationale
 
@@ -64,6 +66,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 - The PostgreSQL backend may deliver lower throughput than Redis for comparable workloads; the actual difference depends on job shape, concurrency, and network latency.
 - Drizzle transactions and BullMQ queue insertion are separate operations. The application must use a transactional outbox for critical atomic business-work scheduling.
 - Job handlers must safely handle retries and duplicate execution.
+- Persisted queue payloads cannot be used as a message-content archive. Retry and asynchronous processing behavior that requires message content needs a compliant transient handoff as defined for validation under ADR-012.
 - If switching to Redis/Valkey later, plan to drain or explicitly transfer outstanding jobs; backend compatibility does not automatically migrate queued data.
 - This ADR approves the technology choice, not production sizing, deployment topology, package patch versions, or implementation readiness.
 
@@ -76,9 +79,10 @@ Before production:
 4. Verify the pooled Neon endpoint is not used by the BullMQ PostgreSQL backend.
 5. Calculate and test total pg.Pool connections and dedicated listeners across expected API, worker, queue, and event-listener processes; confirm adequate Neon connection headroom.
 6. Test graceful worker startup/shutdown, retries, delayed jobs, scheduling, duplicate delivery, and idempotent processing.
-7. Implement and test the transactional-outbox relay for operations that require reliable follow-up jobs after a database commit.
-8. Benchmark representative reminders, WhatsApp delivery, AI tasks, file processing, and maintenance jobs under realistic concurrency. Compare with Redis/Valkey only if PostgreSQL-backed performance or resource contention is inadequate.
-9. Test operational recovery, monitoring, queue backlog visibility, and failure handling before production deployment.
+7. Verify persisted queue payloads contain no full WhatsApp message body or complete webhook payload; document how message-dependent processing and retries work without durable content storage.
+8. Implement and test the transactional-outbox relay for operations that require reliable follow-up jobs after a database commit.
+9. Benchmark representative reminders, WhatsApp delivery, AI tasks, file processing, and maintenance jobs under realistic concurrency. Compare with Redis/Valkey only if PostgreSQL-backed performance or resource contention is inadequate.
+10. Test operational recovery, monitoring, queue backlog visibility, and failure handling before production deployment.
 
 ## Official references
 
