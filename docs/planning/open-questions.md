@@ -72,12 +72,12 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Define OWNER and USER access boundaries.
 - [ ] Define tenant-isolation, abuse-prevention, and security requirements.
 
-## Platform operations and commercial model
+## Platform operations and commercial scope
 
 - [x] No dashboard or website operations are in scope; the public website is informational only. See ADR-015.
 - [ ] Define the exact OWNER WhatsApp commands/menu and product-operational permissions; the detailed OWNER path is not yet specified.
 - [ ] Define monitoring, diagnostics, alerts, and failure handling.
-- [ ] Define usage measurement, limits, plans, pricing, payments, and billing if in scope.
+- [x] Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope. The OWNER handles commercial discussions, agreements, and payment manually/off-platform, including face-to-face. This does not establish that Bot Cloud is free or set pricing/free tier. See PD-018.
 - [ ] Define service safeguards and account enforcement.
 
 ## Technical design and implementation readiness
