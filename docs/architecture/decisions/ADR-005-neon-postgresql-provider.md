@@ -4,7 +4,7 @@
 **Date:** 2026-12-25  
 **Approver:** OWNER  
 **Related evaluation:** [Technology Stack Evaluation](../technology-stack-evaluation.md)  
-**Related decisions:** [ADR-001 — TypeScript and JavaScript](ADR-001-typescript-javascript.md), [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-003 — Node.js 26 LTS](ADR-003-nodejs-26-lts.md), [ADR-006 — Drizzle ORM](ADR-006-drizzle-orm-postgresql.md)
+**Related decisions:** [ADR-001 — TypeScript and JavaScript](ADR-001-typescript-javascript.md), [ADR-002 — NestJS 12.x and Modular Monolith](ADR-002-nestjs-modular-monolith.md), [ADR-003 — Node.js 26 LTS](ADR-003-nodejs-26-lts.md), [ADR-006 — Drizzle ORM](ADR-006-drizzle-orm-postgresql.md), [ADR-007 — PostgreSQL 18 Baseline](ADR-007-postgresql-18-baseline.md)
 
 ## Context
 
@@ -20,7 +20,7 @@ The OWNER also queried `pg_extension` on the same database. The only installed e
 
 1. **Database hosting provider:** Use **Neon** as the managed PostgreSQL provider for Bot Cloud's hosted database environment.
 2. **Database engine:** Use PostgreSQL through Neon. Neon is the selected hosting provider; it is not a different relational database engine.
-3. **PostgreSQL major version:** Not yet fixed as a platform-wide requirement by this ADR. The existing `production` branch currently reports PostgreSQL **18.7**. Treat PostgreSQL 18.x as the leading baseline candidate because it is already running in the OWNER's Neon project, then confirm the required extensions and ORM/driver compatibility before locking the project's standard major line. PostgreSQL 18 is Neon's default for new projects; PostgreSQL 19 is also supported but currently has documented feature and extension limitations.
+3. **PostgreSQL major version:** PostgreSQL **18.x is approved** as the Bot Cloud standard major-version baseline by [ADR-007](ADR-007-postgresql-18-baseline.md). The existing `production` branch currently reports PostgreSQL **18.7**; this is the observed minor release, not a permanent patch pin. Neon manages minor-version rollouts within the selected major line.
 4. **Runtime connection pattern:** Prefer Neon's pooled connection string for normal application traffic, including API and worker database operations, unless a specific operation requires a direct session.
 5. **Direct connection usage:** Use Neon's direct connection string for schema migrations and tools or operations that require a stable PostgreSQL session, following the current Neon guidance.
 6. **Connection-pool constraints:** Neon's pooled connection uses PgBouncer in transaction mode. Application code must not assume session state survives between transactions and must not use session-dependent PostgreSQL features through the pooled connection unless their compatibility has been explicitly verified.
@@ -32,7 +32,7 @@ The OWNER also queried `pg_extension` on the same database. The only installed e
 - The OWNER already uses Neon, avoiding an unnecessary change of database provider.
 - Neon provides managed PostgreSQL with pooled and direct connection options suited to distinct application and operational workloads.
 - The provider choice keeps the database based on PostgreSQL rather than introducing a proprietary data model.
-- Recording PostgreSQL 18.7 as the observed production-branch version provides concrete compatibility evidence while keeping the platform-wide major-version decision open until extensions and ORM/driver requirements are checked.
+- Recording PostgreSQL 18.7 as the observed production-branch version provided concrete environment evidence for the OWNER's approval of PostgreSQL 18.x as the standard major-version line (ADR-007).
 - Recording the ORM choice in a separate ADR keeps the database hosting decision independent from the application-side database access tooling.
 
 ## Consequences
@@ -42,12 +42,12 @@ The OWNER also queried `pg_extension` on the same database. The only installed e
 - Database migrations must use the direct connection path where required by Neon guidance.
 - Review use of temporary tables, session variables, LISTEN / NOTIFY, prepared statements, and session-level advisory locks before relying on them through a pooled connection.
 - The application must handle connection errors and compute wake-up latency appropriately for the selected Neon plan and autosuspend configuration.
-- The chosen PostgreSQL major version and exact package patch versions / connection settings require validation before implementation.
+- PostgreSQL 18.x is the approved major-version baseline; exact application package patches and connection settings still require validation before implementation.
 
 ## Validation plan
 
 Before implementation:
-1. Confirm the Neon project region, plan, compute configuration, branch strategy, and whether PostgreSQL 18.x should become the standard major line; the existing production branch has been observed on PostgreSQL 18.7.
+1. Confirm the Neon project region, plan, compute configuration, and branch strategy. PostgreSQL 18.x is approved as the standard major line by ADR-007; the existing production branch was observed on PostgreSQL 18.7.
 2. Compare the application's approved requirements with Neon’s PostgreSQL 18 extension catalogue. The current `neondb` installed-extension query returned only `plpgsql` 1.0; install optional extensions only when a defined feature or integration requires them.
 3. Test connection establishment, TLS, pooled runtime connections, and direct migration connections from the approved Node.js 26 environment.
 4. Test the approved Drizzle / node-postgres stack against both connection modes and the selected PostgreSQL version.
@@ -72,5 +72,5 @@ Before implementation:
 ## Approval
 
 - **OWNER approval:** Neon selected by the OWNER in project discussion on 2026-12-25.
-- **Environment evidence:** Existing Neon `bot-cloud` / `production` / `neondb` returned PostgreSQL 18.7 and listed only `plpgsql` 1.0 among installed extensions on 2026-12-25. These observations do not independently approve a platform-wide PostgreSQL major-version policy or establish the full Neon extension catalogue.
+- **Environment evidence:** Existing Neon `bot-cloud` / `production` / `neondb` returned PostgreSQL 18.7 and listed only `plpgsql` 1.0 among installed extensions on 2026-12-25. The OWNER subsequently approved PostgreSQL 18.x as the platform baseline through ADR-007; the installed-extension query is not the full Neon extension catalogue.
 - **Implementation status:** NOT STARTED.
