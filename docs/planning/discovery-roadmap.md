@@ -17,6 +17,11 @@ Do not treat completion of a conversation as approval. A stage is complete only 
 Already recorded:
 - WhatsApp-focused product.
 - One dedicated Master Bot WhatsApp Business Number connected to Meta Cloud API as the shared sender, plus a separate OWNER personal WhatsApp identity used to contact and operate it.
+- The Master Bot number should also remain usable in WhatsApp Business mobile app through official Meta Coexistence onboarding; eligibility and limitations require validation.
+- Recognized OWNER senders route to a dedicated OWNER path; first valid interaction from a non-OWNER sender automatically enrolls a USER.
+- Sender identity uses official Meta webhook identifiers, including BSUID where supplied; phone-number fields are optional aliases.
+- AI is limited to reasoning about current input and selecting/operating authorized tools, not chatbot behavior or persistent memory.
+- The public website is an informational static site with no website backend, dashboard, or login.
 - Virtual bot configurations belong to individual USER accounts; they are not separate WhatsApp accounts or sender numbers.
 - Product roles are OWNER and USER only.
 - Initial onboarding prompt and the BOT Private / BOT Grup choices.
@@ -26,9 +31,9 @@ Already recorded:
 
 ## Stage 0A — Technology foundation selection
 
-**Status:** Core decisions recorded in ADR-001 through ADR-013.
+**Status:** ADR-001 through ADR-016 record the approved core stack and latest product/architecture boundaries; ADR-017 webhook retry design remains a proposal pending technical validation.
 
-The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial AI provider behind a replaceable adapter, the dashboard-only web application, and the two-number Meta WhatsApp Cloud API connection model.
+The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial reasoning provider behind a replaceable adapter, the public static informational website with no backend, the two-number Meta WhatsApp sender/OWNER identity model, and the Coexistence direction for the Master Bot number.
 
 See the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md) and the individual ADRs.
 
@@ -44,12 +49,12 @@ Use the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md
 
 Foundation engineering includes:
 - repository/workspace bootstrap and native local development without Docker;
-- Next.js dashboard shell, NestJS API/webhook shell, and BullMQ worker shell;
+- Next.js static informational website shell, NestJS API/webhook shell, and BullMQ worker shell (the website itself does not need a backend);
 - shared contracts, configuration validation, TypeScript/build/test tooling, and CI;
 - Neon development/test isolation, migration workflow, and foundational OWNER/USER identity and tenant-isolation contracts;
-- WhatsApp Cloud API webhook and outbound integration smoke tests using a controlled test environment, without persisting message bodies or complete webhook payloads;
-- a reliable transient webhook-to-runtime/retry handoff that does not place message content in PostgreSQL-backed BullMQ jobs;
-- Alibaba provider-neutral contract, isolated adapter, and mock-provider tests;
+- WhatsApp Cloud API + official Coexistence webhook and outbound integration smoke tests using a controlled test environment; verify BSUID, OWNER routing, automatic USER enrollment, app echoes, and message-body non-persistence;
+- validate the proposed synchronous webhook processing and metadata-only idempotency design (ADR-017); any ephemeral handoff must be separately reviewed and must not place message content in PostgreSQL-backed BullMQ jobs;
+- AI reasoning/tool-selection provider contract, isolated Alibaba adapter, and mock-provider tests; no chatbot or persistent memory;
 - BullMQ PostgreSQL backend verification with Neon's direct connection;
 - Hostless deployment layout and non-production deployment validation;
 - security, operational logging, health checks, recovery, and technical documentation.
@@ -154,11 +159,11 @@ Define the minimum platform and operational metadata, transient message processi
 
 **Output:** Data inventory, retention rules, privacy requirements, security requirements, and isolation tests.
 
-## Stage 9 — Platform interface and operations
+## Stage 9 — Public website and platform operations
 
-Determine whether a web dashboard or other interface is needed and what it should control or display. Define operational monitoring, diagnostics, support boundaries, alerts, and OWNER controls without inventing an Admin role.
+The public website is already decided as a static informational/product website with no backend, login, dashboard, or private account data (PD-017 / ADR-015). Define its public pages, design, product explanations, supported languages, SEO, legal/contact content, and Master Bot click-to-chat entry. Separately define platform monitoring, diagnostics, alerts, support boundaries, and OWNER operational information delivered through WhatsApp.
 
-**Output:** Interface requirements, operational workflows, monitoring and support design.
+**Output:** Public website content/design requirements and platform operational monitoring/support design.
 
 ## Stage 10 — Commercial model and safeguards
 
