@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.4  
+**Version:** 0.5  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -48,7 +48,8 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Web application | Next.js 16 App Router + React 19.x | Approved frontend framework and UI foundation. Dashboard features and first-release scope remain subject to product requirements. | APPROVED — ADR-004 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x is the leading baseline candidate; existing Neon production branch reports 18.7 | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Verify extension and ORM/driver requirements before locking the standard major version. | Observed 18.7; standard version decision OPEN |
-| ORM / migrations | Prisma ORM 8.x | Candidate for typed data access and schema/migration workflow; Neon connection compatibility must be validated. | Proposed |
+| ORM / migrations | Drizzle ORM 0.45 + Drizzle Kit 0.31 | Recommended candidate: TypeScript schema, SQL-like typed queries, inspectable SQL migrations, and an official Neon guide for long-running Node.js servers. | Proposed recommendation — OWNER approval pending |
+| Alternative ORM | Prisma ORM 8.x | Contract-driven typed data access and migration workflow; PostgreSQL is GA, but v8 is a very recent major release with a redesigned contract, query API, and CLI. | Evaluated alternative — not selected |
 | Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
 | Queue/cache store | Redis-compatible service or Valkey | Queue backend, short-lived cache, and coordination. | Proposed |
 | AI integration | Vercel AI SDK Core behind internal provider adapters | Multi-provider model access, structured outputs, tool calls, and streaming. | Proposed |
@@ -103,7 +104,31 @@ Neon currently supports PostgreSQL 14 through 19. PostgreSQL 18 is the default f
 
 Use Neon's pooled connection string for normal API and worker application traffic by default. Use the direct connection string for schema migrations and operations requiring a stable PostgreSQL session. Neon pooling uses PgBouncer transaction mode, so session-dependent features such as session-level advisory locks, LISTEN / NOTIFY, and temporary tables must not be assumed to work through the pooled URL.
 
-**ORM remains open:** Prisma ORM 8.x is still a candidate, not an approved project selection. Prisma ORM 8 is now generally available for PostgreSQL and supports PostgreSQL 15 and later; however, the exact integration, driver, configuration, migration workflow, and pooled/direct connection behavior must be tested with the chosen Neon version before approval. Keep important database constraints, transaction boundaries, indexes, and tenant isolation explicit; do not rely on application typing alone for data integrity.
+**ORM remains open:** The OWNER has not approved an ORM yet. The current recommendation is **Drizzle ORM 0.45 + Drizzle Kit 0.31**, with Prisma ORM 8 retained as the principal alternative.
+
+#### Prisma ORM 8
+
+Prisma ORM 8 is generally available for PostgreSQL and supports PostgreSQL 15 and later. It provides a contract-driven data model, typed query API, and migration workflow. However, Prisma ORM 8.0.1 was published on 2026-12-22, only three days before this evaluation. It is a major redesign: `schema.prisma` is replaced by a contract file, queries use a new API, and CLI/migration workflows have changed. PostgreSQL is Generally Available, but the new major version has limited real-world production history at the time of this evaluation.
+
+Prisma remains a valid choice if the project values a more declarative data contract and higher-level query abstraction. It should first pass an implementation spike against the existing Neon PostgreSQL 18.7 environment.
+
+#### Drizzle ORM 0.45
+
+Drizzle is a TypeScript-first SQL-like ORM. Its query builder stays close to SQL, supports typed relational queries, transactions, and parameterized raw SQL. The Neon integration guide currently documents stable `drizzle-orm 0.45` and `drizzle-kit 0.31` for a Node.js server using `pg`. Drizzle's 1.0 line is still documented as a release candidate, so do not use the release-candidate packages for the initial production baseline.
+
+Drizzle Kit can generate SQL migration files from the TypeScript schema, and migrations can be reviewed and edited before being applied. This is a good fit for a PostgreSQL-first project where the team wants to see and control the SQL sent to the database.
+
+#### Recommendation — pending OWNER approval
+
+Prefer **Drizzle ORM 0.45 + Drizzle Kit 0.31 + node-postgres (`pg`)** as the initial Bot Cloud ORM baseline. Use Neon's pooled connection for normal API/worker runtime traffic and a direct connection for schema migration operations. Keep the exact package patches pinned in the lockfile after a compatibility spike.
+
+Reasons:
+- Neon publishes a direct integration guide for Drizzle and identifies the `pg` path for long-running Node.js servers.
+- The stable versions in that guide avoid adopting Drizzle 1.0 release candidates.
+- Drizzle's SQL-like approach gives explicit control over PostgreSQL queries, constraints, transactions, and migrations.
+- Prisma ORM 8 is technically compatible with the PostgreSQL major version in use, but its 8.0 release is too recent to prefer over the documented stable Drizzle path without first validating it.
+
+This recommendation does not approve the ORM. Before implementation, verify connection pooling, direct migrations, transaction behavior, PostgreSQL 18.7 data types, query performance for representative Bot Cloud entities, and tenant-isolation constraints. Keep important database constraints, transaction boundaries, indexes, and tenant isolation explicit; do not rely on application typing alone for data integrity.
 
 ### 5.5 Background work and queues
 
@@ -179,7 +204,7 @@ bot-cloud/
 │
 ├── packages/
 │   ├── contracts/           # Shared schemas and API contracts
-│   ├── database/            # Prisma schema, migrations, database utilities
+│   ├── database/            # ORM schema, SQL migrations, database utilities
 │   ├── ai/                  # Provider adapters and orchestration interfaces
 │   ├── whatsapp/            # Meta Cloud API adapter and normalized events
 │   ├── config/              # Typed shared configuration
@@ -213,7 +238,7 @@ The exact identity resolution, conversation routing, and data persistence rules 
 | Backend | Express | Familiar ecosystem, but less compelling than NestJS for the required domain structure. |
 | Frontend | Vite + React SPA | Good for a client-only dashboard, but Next.js offers integrated routing and server rendering if the dashboard later needs them. |
 | Database | MongoDB | Document flexibility is useful for some data, but core account ownership, entitlements, configuration relations, and billing favor relational integrity. |
-| ORM | Drizzle | A valid SQL-first alternative; compare if fine-grained SQL control becomes more important than Prisma's schema-led workflow. |
+| ORM | Prisma ORM 8 | A valid contract-driven alternative; consider if higher-level data-model abstraction is prioritized and its new major release passes the Neon integration spike. |
 | Agent runtime | LangGraph from day one | Valuable for complex stateful agent workflows, but adds orchestration concepts before the product's actual workflows are known. |
 | Queue | Managed cloud queue | A valid alternative if a cloud provider is selected and managed operations are preferable. Keep a queue interface so the provider can change. |
 | WhatsApp | Unofficial WhatsApp Web libraries | Not recommended for a paid platform foundation; use the official supported API and its documented requirements. |
@@ -238,7 +263,9 @@ These decisions depend on product requirements, expected usage, budget, and oper
 
 ## 10. Risks and validation tasks
 
-- Verify compatibility of NestJS 12.x, Node.js 26.x, the selected Neon PostgreSQL major version, Prisma ORM 8 (if selected), the PostgreSQL driver, and required plugins before locking exact package versions.
+- Verify compatibility of NestJS 12.x, Node.js 26.x, Neon PostgreSQL 18.7, the selected ORM, PostgreSQL driver, and required plugins before locking exact package versions.
+- For the recommended Drizzle path, verify the pinned stable Drizzle ORM / Drizzle Kit versions and the node-postgres driver against Neon's pooled and direct endpoints.
+- If Prisma ORM 8 remains under consideration, run a separate spike for the new contract, query API, CLI, migrations, and PostgreSQL 18.7 compatibility.
 - Confirm the Neon region, plan, compute configuration, branch strategy, backup/restore needs, and required PostgreSQL extensions.
 - Test Neon's pooled runtime URL and direct migration URL from the NestJS API and worker processes; verify application behavior under connection pooling and compute wake-up.
 - Build a small technical spike that receives a WhatsApp webhook, validates it, queues a job, and sends a response through a test number.
@@ -257,7 +284,7 @@ Approve the remaining foundation decisions one at a time:
 3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
 4. **Approved:** Frontend framework: Next.js 16 App Router + React 19.x (ADR-004).
 5. **Approved:** Database hosting provider: Neon (ADR-005).
-6. Database engine/version and ORM: select the PostgreSQL major version and decide whether to adopt Prisma ORM 8.
+6. Database engine/version and ORM: confirm PostgreSQL 18.x as the standard baseline and decide whether to approve the recommended Drizzle ORM path or choose Prisma ORM 8.
 7. Queue and background jobs: BullMQ + Redis/Valkey.
 8. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
 9. WhatsApp integration: official Cloud API adapter.
@@ -286,6 +313,12 @@ All references below were checked on 2026-12-25.
 - Neon serverless driver: https://neon.com/docs/serverless/serverless-driver
 - Prisma ORM 8 release status: https://www.prisma.io/docs/orm/release-status
 - Prisma ORM 8 supported databases: https://www.prisma.io/docs/orm/supported-databases
+- Prisma ORM 8 core concepts: https://www.prisma.io/docs/orm/core-concepts
+- Prisma ORM 8 migrations: https://www.prisma.io/docs/orm/migrations/how-migrations-work
+- Drizzle PostgreSQL guide: https://orm.drizzle.team/docs/get-started-postgresql
+- Drizzle Neon integration: https://orm.drizzle.team/docs/connect-neon
+- Neon Drizzle guide (stable package versions for Node.js): https://neon.com/docs/guides/drizzle
+- Drizzle migrations: https://orm.drizzle.team/docs/migrations
 - BullMQ introduction: https://docs.bullmq.io/guide/introduction
 - BullMQ architecture: https://docs.bullmq.io/guide/architecture
 - Vercel AI SDK: https://ai-sdk.dev/docs/introduction
