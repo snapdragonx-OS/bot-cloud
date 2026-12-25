@@ -1,7 +1,10 @@
 # Architecture Overview
 
-**Status:** Initial architectural framing only  
-**Implementation:** Not started
+**Status:** DRAFT — initial architectural framing only  
+**Version:** 0.1  
+**Implementation status:** NOT STARTED  
+**Approval authority:** OWNER  
+**Last updated:** 2026-12-25
 
 ## 1. Architectural objective
 
@@ -22,6 +25,8 @@ The following are responsibility areas for investigation, not a finalized servic
 No specific framework, hosting provider, database, queue, or deployment topology has been selected.
 
 ## 3. Isolation requirements
+
+These are architectural requirements to validate and refine against the approved product flows:
 
 - A USER must not read or modify another USER's bot configuration.
 - Runtime context must be scoped to the correct user and bot.
