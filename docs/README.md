@@ -20,7 +20,8 @@ This directory contains the maintained product, planning, requirements, architec
 14. [Architecture Overview](architecture/overview.md) — current architectural framing.
 15. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation for OWNER review.
 16. [ADR-001 — TypeScript and JavaScript](architecture/decisions/ADR-001-typescript-javascript.md) — approved primary language decision.
-17. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js and npm versions on the OWNER's Windows machine.
+17. [ADR-002 — NestJS 12.x and Modular Monolith](architecture/decisions/ADR-002-nestjs-modular-monolith.md) — approved backend framework and architecture style.
+18. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js and npm versions on the OWNER's Windows machine.
 
 ## Templates
 
