@@ -2,7 +2,7 @@
 
 **Document ID:** TECH-EVAL-001  
 **Status:** DRAFT — evaluation with individually approved decisions  
-**Version:** 0.1  
+**Version:** 0.2  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-25  
@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), and runtime line (ADR-003) are approved; the remaining selections are still proposals.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). The language decision (ADR-001), backend framework / architecture style (ADR-002), runtime line (ADR-003), and frontend framework (ADR-004) are approved; the remaining selections are still proposals.
 
 ## 2. Product and engineering context
 
@@ -45,7 +45,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
 | HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; NestJS v12.3 documentation recommends it for new applications. | Proposed |
-| Web application | Next.js 16 App Router + React | USER and OWNER web dashboard when its requirements are defined. | Proposed |
+| Web application | Next.js 16 App Router + React 19.x | Approved frontend framework and UI foundation. Dashboard features and first-release scope remain subject to product requirements. | APPROVED — ADR-004 |
 | Database | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. | Proposed |
 | ORM / migrations | Prisma ORM 8.x | Typed data access and schema/migration workflow. | Proposed |
 | Background jobs | BullMQ 6.x | Queue, worker, retry, delayed job, priority, and scheduled job handling. | Proposed |
@@ -82,11 +82,13 @@ Use a modular structure and enforce boundaries through module interfaces. Do not
 
 NestJS v12.3 introduces the native NodeAdapter and its documentation recommends it for new applications. The NodeAdapter remains a separate proposal; confirm third-party middleware compatibility during the initial technical spike before selecting it.
 
-### 5.3 Next.js dashboard
+### 5.3 Next.js frontend — approved by ADR-004
 
-Use Next.js App Router for the web application, with TypeScript and React. The dashboard can support account settings, feature configuration, saved information, task management, and OWNER-level platform settings as those requirements are approved.
+Use **Next.js 16 App Router + React 19.x + TypeScript** for the Bot Cloud web frontend. Select the latest compatible stable patch releases during project bootstrap and pin the exact package versions in the lockfile.
 
-The WhatsApp webhook and bot runtime must not depend on the Next.js frontend being available. Keep the backend independently deployable.
+This approval selects the frontend framework; it does not define the dashboard's feature set or decide whether a dashboard is required in the first public release. Account settings, bot configuration, saved information, task management, and OWNER-level platform controls remain examples to evaluate through product discovery, not approved scope.
+
+The WhatsApp webhook, bot runtime, and background workers must not depend on the Next.js frontend being available. Keep the NestJS backend independently deployable.
 
 ### 5.4 PostgreSQL and Prisma
 
@@ -224,7 +226,7 @@ The following are not selected yet:
 - Observability backend.
 - Payment provider.
 - Exact WhatsApp API account onboarding route and OBA status.
-- Whether a dashboard is required for the first public release.
+- Whether a web dashboard is required for the first public release and which dashboard capabilities belong in the initial product scope. The frontend framework itself is approved by ADR-004.
 
 These decisions depend on product requirements, expected usage, budget, and operating preferences.
 
@@ -245,7 +247,7 @@ Approve the remaining foundation decisions one at a time:
 1. **Approved:** Primary authoring language: TypeScript-first, with JavaScript supported (ADR-001).
 2. **Approved:** Runtime: Node.js 26 LTS (ADR-003).
 3. **Approved:** Backend framework and architecture style: NestJS 12.x + Modular Monolith (ADR-002).
-4. Frontend framework: Next.js.
+4. **Approved:** Frontend framework: Next.js 16 App Router + React 19.x (ADR-004).
 5. Database and ORM: PostgreSQL + Prisma.
 6. Queue and background jobs: BullMQ + Redis/Valkey.
 7. AI integration strategy: provider abstraction + AI SDK; define conditions for LangGraph.
@@ -263,8 +265,10 @@ All references below were checked on 2026-12-25.
 - Node.js 26.13.1 archive: https://nodejs.org/en/download/archive/v26.13.1
 - NestJS HTTP adapters and performance: https://docs.nestjs.com/techniques/performance
 - NestJS releases: https://github.com/nestjs/nest/releases
+- Next.js support policy: https://nextjs.org/support-policy
 - Next.js App Router: https://nextjs.org/docs/app
 - Next.js v16 upgrade guide: https://nextjs.org/docs/app/guides/upgrading/version-16
+- Next.js React version support: https://nextjs.org/docs/messages/react-version
 - PostgreSQL versioning policy: https://www.postgresql.org/support/versioning/
 - Prisma ORM: https://www.prisma.io/docs/orm
 - BullMQ introduction: https://docs.bullmq.io/guide/introduction
