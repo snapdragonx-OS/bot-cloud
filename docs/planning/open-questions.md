@@ -16,7 +16,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [x] Frontend framework: Next.js 16 App Router + React 19.x. See ADR-004.
 - [ ] Decide whether a web dashboard is required in the first public release and which capabilities belong in its initial scope.
 - [x] Database hosting provider: Neon managed PostgreSQL. See ADR-005.
-- [ ] Select the PostgreSQL major version for the Neon project after checking required extensions (Neon default is PostgreSQL 18; PostgreSQL 19 is also available).
+- [ ] Confirm whether PostgreSQL 18.x should be the standard Bot Cloud major-version baseline. The existing Neon `bot-cloud` / `production` / `neondb` environment reports PostgreSQL 18.7; check required extensions before approval.
 - [ ] Decide whether to use Prisma ORM 8 or another PostgreSQL data-access approach; validate Neon connection compatibility.
 - [ ] Decide background job and queue technology.
 - [ ] Decide AI provider abstraction and initial orchestration approach.
