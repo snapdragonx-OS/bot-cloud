@@ -100,7 +100,8 @@ bot-cloud/
 
 - WhatsApp is the target platform for all OWNER and USER operations.
 - The platform has two product roles: OWNER and USER. There is no Admin role.
-- The OWNER's identity is recognized through official Meta sender identity fields and routed to a dedicated OWNER path.
+- The OWNER's identity is recognized through official Meta sender identity fields and routed to a dedicated OWNER path after locale selection when no locale preference is saved.
+- Senders without a saved locale select Bahasa Indonesia (ID) or English (EN) before the role-specific flow; the preference is saved and reused (PD-019).
 - A non-OWNER becomes a USER through their first valid interaction with the Master Bot. No separate website signup or manual registration is required for initial enrollment.
 - Use official Meta webhook identity fields, including Business-Scoped User ID (BSUID) where supplied. Phone-number fields are optional aliases and must not be the sole identity key.
 - All Bot Cloud outbound messages use the dedicated Master Bot number, not the OWNER's personal WhatsApp number.
@@ -111,18 +112,32 @@ bot-cloud/
 - Product features must be approved before implementation. Foundation engineering comes first.
 - Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope. The OWNER may handle commercial arrangements and payment manually/off-platform, including face-to-face; this does not mean Bot Cloud is free.
 
-## Current USER onboarding entry point
+## Current onboarding entry point
 
-When a non-OWNER sends their first valid message to the Master Bot WhatsApp number, the platform responds:
+A sender without a saved Bot Cloud language preference must first select a locale:
+
+- **Bahasa Indonesia (ID)**
+- **English (EN)**
+
+This language selector appears before the role-specific interaction path and applies to both OWNER and USER. The selected locale is saved and reused in subsequent interactions; the sender is not asked to choose a language again on every message.
+
+After language selection:
+
+- A recognized OWNER is routed to the dedicated OWNER interaction path.
+- A non-OWNER USER continues to the normal USER onboarding.
+
+The initial USER onboarding prompt in Bahasa Indonesia (ID) remains:
 
 > Hi, mau di mulai dimana ?
 
-The available choices are:
+The English equivalent is currently a draft: "Hi, where would you like to start?"
+
+The initial clickable choices remain:
 
 - BOT Private
 - BOT Grup
 
-The OWNER does not receive this normal USER onboarding. A recognized OWNER is routed to a separate OWNER interaction path. The detailed OWNER commands and the steps after the USER selects either choice are not yet specified.
+The OWNER does not receive the normal USER onboarding. The detailed OWNER menu and the steps after a USER selects either choice are not yet specified. See [Onboarding Specification](docs/product/onboarding.md) and PD-019.
 
 ## Important platform boundaries
 
