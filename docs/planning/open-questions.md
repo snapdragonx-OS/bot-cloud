@@ -7,10 +7,18 @@
 
 This file tracks unresolved topics and research dependencies. It does not decide product behavior on behalf of the OWNER. Use the Question Bank for the detailed questions; update this file as topics are resolved.
 
-## Current next discovery item
+## Current next discovery item — technology foundation
 
-- [ ] **BOT Private feature definition:** Identify the first personal-use feature to design, then capture its behavior and boundaries.
-- [ ] **BOT Private access and routing:** Define how the USER accesses their private bot through the shared WhatsApp sender, without assuming a separate number or identity.
+- [ ] Review the [Technology Stack Evaluation](../architecture/technology-stack-evaluation.md).
+- [ ] Decide whether TypeScript and Node.js are the primary language/runtime.
+- [ ] Decide whether NestJS is the backend framework and whether to use the modular-monolith approach.
+- [ ] Decide whether Next.js is the dashboard framework and whether the dashboard is in the initial product scope.
+- [ ] Decide PostgreSQL major version and ORM.
+- [ ] Decide background job and queue technology.
+- [ ] Decide AI provider abstraction and initial orchestration approach.
+- [ ] Decide the preferred infrastructure operating model: managed cloud services or self-managed containers/VPS.
+- [ ] Determine the authentication approach after the account and login experience is defined.
+- [ ] Confirm the WhatsApp Business Account setup and Official Business Account (OBA) eligibility needed for Groups API.
 
 ## Confirmed so far
 
@@ -28,11 +36,11 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 ## WhatsApp integration and feasibility
 
-- [ ] Select the official WhatsApp API product and account setup.
 - [ ] Verify current group messaging support, availability, eligibility, limitations, and requirements using official Meta documentation.
 - [ ] Define webhook verification, event handling, retries, and idempotency.
 - [ ] Define how an inbound interaction is associated with the correct USER and virtual bot.
 - [ ] Verify the intended shared-sender behavior against the selected provider's documented capabilities.
+- [ ] Define how proactive notifications and reminders respect WhatsApp template and opt-in requirements.
 
 ## Data, privacy, and security
 
@@ -54,7 +62,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 ## Technical design and implementation readiness
 
 - [ ] Define functional and non-functional requirements.
-- [ ] Compare implementation technologies against approved requirements and provider constraints.
+- [ ] Validate package and framework compatibility for the approved stack.
 - [ ] Design integration boundaries, routing, bot runtime, and data model.
 - [ ] Design secrets management, observability, backups, and recovery.
 - [ ] Define test strategy, acceptance criteria, and release process.
@@ -62,4 +70,4 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 ## Priority order
 
-Follow the [Discovery Roadmap](discovery-roadmap.md). Do not choose a technology stack or start implementation before critical product flows, provider feasibility, data rules, and MVP requirements are sufficiently defined and approved.
+Review and approve the technology foundation first, as requested by the OWNER. Product details and the final architecture must still be validated against actual requirements and external provider constraints before implementation begins.
