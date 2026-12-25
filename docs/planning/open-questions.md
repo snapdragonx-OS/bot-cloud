@@ -13,7 +13,8 @@ This file tracks unresolved topics and research dependencies. It does not decide
 - [x] Primary language decision: TypeScript-first, with JavaScript supported. See ADR-001.
 - [x] Runtime decision: Node.js 26 LTS for development, CI, and production. See ADR-003.
 - [x] Backend framework and architecture style: NestJS 12.x + Modular Monolith. See ADR-002.
-- [ ] Decide whether Next.js is the dashboard framework and whether the dashboard is in the initial product scope.
+- [x] Frontend framework: Next.js 16 App Router + React 19.x. See ADR-004.
+- [ ] Decide whether a web dashboard is required in the first public release and which capabilities belong in its initial scope.
 - [ ] Decide PostgreSQL major version and ORM.
 - [ ] Decide background job and queue technology.
 - [ ] Decide AI provider abstraction and initial orchestration approach.
@@ -54,8 +55,7 @@ This file tracks unresolved topics and research dependencies. It does not decide
 
 ## Platform operations and commercial model
 
-- [ ] Decide whether a web dashboard is required.
-- [ ] Define USER and OWNER operational views and controls.
+- [ ] Define USER and OWNER dashboard/operational views and controls, subject to the approved dashboard launch scope.
 - [ ] Define monitoring, diagnostics, alerts, and failure handling.
 - [ ] Define usage measurement, limits, plans, pricing, payments, and billing if in scope.
 - [ ] Define service safeguards and account enforcement.
