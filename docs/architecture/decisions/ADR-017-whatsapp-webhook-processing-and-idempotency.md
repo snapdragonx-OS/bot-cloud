@@ -60,6 +60,6 @@ BullMQ's selected PostgreSQL backend persists job data. Full message bodies ther
 
 ## Approval
 
-- **OWNER instruction:** "gunakan mekanisme yang sesuai beserta informasi yang relevan" on 2026-12-25. The OWNER delegated the webhook retry/idempotency mechanism to the technical design.
+- **OWNER instruction:** On 2026-12-25, the OWNER delegated selection of an appropriate webhook retry/idempotency mechanism to the technical design, using the relevant technical information.
 - **Recommendation status:** Proposed; synchronous/no-durable-body path must pass the technical spike before acceptance.
 - **Implementation status:** NOT STARTED.
