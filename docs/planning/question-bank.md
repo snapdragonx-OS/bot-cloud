@@ -21,22 +21,20 @@ Questions already answered in approved project records must not be asked again u
 
 1. What is the minimum USER account state lifecycle after automatic enrollment (active, blocked, suspended, deleted)?
 2. How are identity replacement, phone-number alias changes, and account recovery handled?
-4. Can one USER create multiple virtual bots?
-5. Can a virtual bot be shared with another USER?
-6. Can ownership or access be transferred?
-7. What account recovery process is expected?
-8. Which actions are reserved for OWNER?
+3. Can one USER create multiple virtual bots?
+4. Can a virtual bot be shared with another USER?
+5. Can ownership or access be transferred?
+6. Which actions are reserved for OWNER?
 
 ## C. Shared WhatsApp entry point
 
 The first-contact response and the two initial choices are already approved. Clarify only the remaining behavior:
 
-1. How should returning users be recognized?
-2. What happens when a user sends a message instead of selecting a choice?
+1. How should the platform handle an inbound webhook that lacks a usable official sender identity or fails signature/structure validation?
+2. What happens when a user sends a free-form message instead of selecting one of the initial choices?
 3. How does a user cancel, go back, restart, or change a selection?
 4. What happens after an incomplete onboarding session or long inactivity?
-5. Can the same WhatsApp contact have more than one active Bot Cloud session?
-6. How should the platform respond when the sender cannot be matched to a USER account?
+5. Can the same WhatsApp identity have more than one active Bot Cloud session?
 
 ## D. BOT Private — meaning and experience
 
@@ -51,7 +49,7 @@ The first-contact response and the two initial choices are already approved. Cla
 7. Which settings should the USER be able to customize?
 8. How should a USER enable, disable, or pause a feature?
 9. What should happen when a feature is unavailable or fails?
-10. What personal data or context, if any, should BOT Private remember between interactions?
+10. What user-approved application data, if any, may a BOT Private capability save independently of WhatsApp conversation history? Persistent conversation transcripts and conversational memory remain out of scope (PD-010 / ADR-012).
 
 ## E. BOT Grup — meaning and experience
 
@@ -71,7 +69,7 @@ The first-contact response and the two initial choices are already approved. Cla
 ## F. Bot behavior and configuration
 
 1. What properties can the USER configure?
-2. Is configuration done through WhatsApp, a web dashboard, templates, or a combination?
+2. How should configuration be expressed through WhatsApp: guided choices, structured commands, templates, or AI-interpreted input? The public website is not an operations interface.
 3. Can the USER supply instructions or prompts?
 4. Are predefined templates available?
 5. Can bots call external services or APIs?
@@ -116,7 +114,7 @@ The first-contact response and the two initial choices are already approved. Cla
 7. What should happen when a provider credential is revoked or compromised?
 8. What security events must be logged and for how long?
 
-## J. Dashboard and operational controls
+## J. Public website and platform operations
 
 **Resolved:** The public website is informational/product-only, static, and has no backend, dashboard, login, database, or private account data (PD-017 / ADR-015).
 
