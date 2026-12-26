@@ -140,6 +140,7 @@ Start with the [Documentation Index](docs/README.md).
 - [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
 - ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities.
 - [ADR-022 — Foundation Bootstrap and Runtime Boundaries](docs/architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — OWNER-approved bootstrap, synchronous message processing, test isolation, and CI/CD split.
+- [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](docs/architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter and Vitest / ESLint / Prettier baseline.
 
 ## How decisions are managed
 
