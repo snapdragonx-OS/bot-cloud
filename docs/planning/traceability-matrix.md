@@ -19,7 +19,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 | PD-008 | Do not persist WhatsApp message bodies or full conversation transcripts. | Product Decisions | Architecture Overview, ADR-012 | Verify no message content leaks into database, queues, logs, traces, backups, or error reporting. |
 | PD-009 | BOT Private is for personal use by the USER who configures it. | Product Decisions | BOT Private Specification, Glossary | Defer feature discovery until after Foundation Readiness Gate. |
 | PD-010 | Bot Cloud is not an AI chatbot; no internal conversation archive or persistent conversational memory. | Product Decisions | Product Overview, Architecture Overview, ADR-012 | Test transient message handling and content-free operational records. |
-| PD-011 | Dedicated Master Bot sender plus separate OWNER personal WhatsApp identity. | Product Decisions | Product Overview, Glossary, ADR-013 | Validate the Master Bot primary phone, linked-device setup, OWNER bootstrap, and sender-to-account mapping. |
+| PD-011 | Dedicated Master Bot sender plus separate OWNER personal WhatsApp identity. | Product Decisions | Product Overview, Glossary, ADR-013 | Validate the Master Bot primary phone, linked-device setup, deployment-configured OWNER and Master Bot numbers, and sender-to-account mapping. |
 | PD-012 | A recognized OWNER is routed into a dedicated OWNER path. | Product Decisions | Onboarding, ADR-013 / ADR-016 | Test OWNER recognition and isolation from USER onboarding; detailed OWNER commands remain TBD. |
 | PD-013 | A non-OWNER becomes a USER through first valid interaction; no manual website signup. | Product Decisions | Onboarding | Test automatic account provisioning, duplicate delivery handling, and minimum USER record creation. |
 | PD-014 | Earlier Meta webhook / BSUID identity mapping. | Product Decisions | Historical decision; superseded by PD-020 / ADR-018 | Retained for history only; validate Baileys JID/LID mapping under PD-020. |
@@ -34,7 +34,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 
 | ADR | Topic | Status | Required evidence |
 |---|---|---|---|
-| ADR-013 | Separate Master Bot sender and OWNER identity | Approved — identity model retained; transport superseded | Secure OWNER bootstrap, JID/LID mapping, linked-device ownership, and session recovery tests. |
+| ADR-013 | Separate Master Bot sender and OWNER identity | Approved — identity model retained; transport superseded | Deployment-configured OWNER identity, JID/LID mapping, linked-device ownership, and session recovery tests. |
 | ADR-014 | WhatsApp Business App + Cloud API Coexistence | Superseded by ADR-018 | Historical record only; no active implementation requirements. |
 | ADR-015 | Static public informational website | Approved | Static export and Hostless Site deployment without website backend. |
 | ADR-016 | AI reasoning and tool execution only | Approved | Structured reasoning/tool-selection contract, backend authorization, and provider substitution tests. |
@@ -43,7 +43,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 | ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Workspace layout is approved by ADR-021; dependency/build order must be implemented and verified. |
 | ADR-020 | npm scripts for initial build/task orchestration; no Turborepo initially | Approved | Verify root/workspace scripts expose required workflows, enforce explicit task order, and propagate failures. |
 | ADR-021 | Workspace structure and package responsibilities | Approved | Verify the seven approved workspace members, dependency direction, package ownership, and no circular dependencies. |
-| ADR-022 | Foundation bootstrap and runtime boundaries | Approved | Verify one-time OWNER bootstrap secret, OWNER-only recovery authorization, synchronous message processing, metadata-only BullMQ, test-account isolation, and CI/CD responsibility split. |
+| ADR-022 | Foundation bootstrap and runtime boundaries | Approved | Verify deployment-configured OWNER and Master Bot numbers, OWNER-only recovery authorization, synchronous message processing, metadata-only BullMQ, test-account isolation, and CI/CD responsibility split. |
 | ADR-023 | Initial HTTP adapter and engineering quality toolchain | Approved — compatibility validation pending | NodeAdapter compatibility spike; pinned Vitest/ESLint/Prettier versions and repeatable CI checks. |
 
 ## Requirement-to-test traceability
@@ -74,7 +74,7 @@ Before approving a specification or implementation change, check:
 
 | Decision | Canonical record | Requirement IDs | Verification |
 |---|---|---|---|
-| One-time OWNER bootstrap secret | ADR-022 | FR-001, SEC-001 | One-time use, atomic consumption, replay rejection, secret redaction |
+| Deployment-configured OWNER and Master Bot identities | ADR-022 | FR-001, SEC-001 | Startup validation, OWNER routing enforcement, deployment-only number changes, and configuration redaction |
 | Synchronous message processing; metadata-only queue | ADR-022, ADR-012, ADR-018 | FR-002, NFR-001, DATA-001, INT-002 | Queue/database/log/trace inspection and crash/reconnect/idempotency tests |
 | Metadata-minimization recommendation; retention approval pending | ADR-022, blocker G0-14 | DATA-002 | Field inventory and OWNER approval record |
 | Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and test pairing evidence |
@@ -88,10 +88,10 @@ Before approving a specification or implementation change, check:
 | Topic | Canonical specification | Blocker | Verification / approval |
 |---|---|---|---|
 | ESM + NodeNext server module baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-05 | Node.js 26 clean build/runtime compatibility evidence |
-| NestJS NodeAdapter recommendation | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-06 | OWNER confirmation + adapter compatibility spike |
-| Vitest + ESLint + Prettier recommendation | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-07 | OWNER confirmation + repeatable CI checks |
+| NestJS NodeAdapter | ADR-023; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-06 | OWNER approval recorded; adapter compatibility spike and exact version pinning |
+| Vitest + ESLint + Prettier toolchain | ADR-023; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-07 | OWNER approval recorded; compatible versions pinned and repeatable CI checks |
 | API/worker lifecycle and configuration | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-08 / G0-09 | Startup, readiness, shutdown, config validation tests |
-| OWNER recovery and identity/data model | ADR-022; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-10 / G0-12 / G0-13 | OWNER-only authorization; verify out-of-band proof, recovery audit trail, Baileys fixtures, ERD and tenant-isolation tests |
+| OWNER identity and minimum data model | ADR-022; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-10 / G0-12 / G0-13 | Deployment-variable validation, OWNER-only routing, Baileys fixtures, ERD and tenant-isolation tests |
 | Metadata inventory and synchronous message reliability | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Field-level inventory + OWNER retention approval; crash/reconnect/outbound tests and risk review |
 | Metadata-only queue and security baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Strict payload schema tests, threat model, negative security tests |
 | Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
