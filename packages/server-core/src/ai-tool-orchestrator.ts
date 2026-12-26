@@ -1,12 +1,12 @@
-import {
-  type AiProviderContinuationMessage,
+import type {
+  AiProviderContinuationMessage,
   type AiProviderGateway,
   type AiProviderRequest,
   type AiProviderResponse,
   type AiProviderRoute,
   type AiProviderToolCall,
 } from './ai-provider-gateway.js';
-import { ToolExecutionRegistry, type ToolExecutionContext } from './tool-execution-registry.js';
+import type { ToolExecutionRegistry, ToolExecutionContext } from './tool-execution-registry.js';
 
 export interface AiToolOrchestratorOptions {
   readonly maxToolRounds?: number;
