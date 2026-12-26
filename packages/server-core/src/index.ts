@@ -41,3 +41,29 @@ export async function processInboundMessage<TContent, TResult>(
 ): Promise<TResult> {
   return handler(message.content, message.sender);
 }
+
+export type InitialInteraction =
+  | { readonly next: 'SELECT_LOCALE'; readonly role: BotCloudRole }
+  | { readonly next: 'OWNER_FLOW'; readonly role: 'OWNER'; readonly locale: 'id' | 'en' }
+  | { readonly next: 'USER_FIRST_CONTACT'; readonly role: 'USER'; readonly locale: 'id' | 'en' }
+  | { readonly next: 'USER_HOME'; readonly role: 'USER'; readonly locale: 'id' | 'en' };
+
+/**
+ * Locale selection is required before entering either role-specific experience.
+ * Enrollment persistence is deliberately left to the application/database layer.
+ */
+export function resolveInitialInteraction(
+  sender: ProviderIdentity,
+  registeredOwnerIdentities: readonly ProviderIdentity[],
+  savedLocale: 'id' | 'en' | undefined,
+  isAlreadyEnrolled: boolean,
+): InitialInteraction {
+  const { role } = resolveSenderRole(sender, registeredOwnerIdentities);
+
+  if (!savedLocale) return { next: 'SELECT_LOCALE', role };
+  if (role === 'OWNER') return { next: 'OWNER_FLOW', role, locale: savedLocale };
+
+  return isAlreadyEnrolled
+    ? { next: 'USER_HOME', role, locale: savedLocale }
+    : { next: 'USER_FIRST_CONTACT', role, locale: savedLocale };
+}
