@@ -43,3 +43,9 @@ describe('Baileys auth-state encryption envelope', () => {
     expect(() => decryptAuthState(tampered, key)).toThrow('decryption failed');
   });
 });
+
+  it('rejects decryption with a different key', () => {
+    const encrypted = encryptAuthState(Buffer.from('state'), randomBytes(32), 'key-v1');
+
+    expect(() => decryptAuthState(encrypted, randomBytes(32))).toThrow('decryption failed');
+  });
