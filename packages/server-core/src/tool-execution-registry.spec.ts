@@ -18,6 +18,7 @@ describe('ToolExecutionRegistry', () => {
 
     registry.register({
       name: 'user.lookup',
+      description: 'Look up a user.',
       allowedRoles: ['USER'],
       inputSchema: z.object({ query: z.string().min(1) }),
       execute,
@@ -35,6 +36,7 @@ describe('ToolExecutionRegistry', () => {
 
     registry.register({
       name: 'owner.recovery',
+      description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
       inputSchema: z.object({}),
       execute,
