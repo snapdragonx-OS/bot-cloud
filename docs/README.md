@@ -54,6 +54,7 @@ This directory contains the maintained product, planning, requirements, architec
 20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
 21. ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities. The exact canonical file path remains to be reconciled; do not create a duplicate ADR.
 22. [ADR-022 — Foundation Bootstrap and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — one-time OWNER bootstrap, synchronous message processing, test isolation, and CI/CD split.
+23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 
 ## Templates
 
