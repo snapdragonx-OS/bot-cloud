@@ -108,11 +108,10 @@ async function connect() {
       const statusCode = update.lastDisconnect?.error?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
 
-      process.stderr.write(
-        loggedOut
-          ? 'WhatsApp session logged out. Remove the local auth state only if you intend to pair again.\n'
-          : 'WhatsApp connection closed. Reconnecting in 5 seconds...\n',
-      );
+      const disconnectMessage = loggedOut
+        ? 'WhatsApp session logged out. Remove the local auth state only if you intend to pair again.\n'
+        : 'WhatsApp connection closed. Reconnecting in 5 seconds...\n';
+      process.stderr.write(disconnectMessage);
 
       if (!loggedOut && !shuttingDown) {
         reconnectTimer = setTimeout(() => {
