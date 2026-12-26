@@ -54,6 +54,7 @@ describe('ToolExecutionRegistry', () => {
 
     registry.register({
       name: 'user.lookup',
+      description: 'Look up a user.',
       allowedRoles: ['USER'],
       inputSchema: z.object({ id: z.string().uuid() }),
       execute,
@@ -69,6 +70,7 @@ describe('ToolExecutionRegistry', () => {
     const registry = new ToolExecutionRegistry();
     const definition = {
       name: 'user.lookup',
+      description: 'Look up a user.',
       allowedRoles: ['USER'] as const,
       inputSchema: z.object({}),
       execute: async () => 'ok',
@@ -89,6 +91,7 @@ describe('ToolExecutionRegistry', () => {
     });
     registry.register({
       name: 'owner.recovery',
+      description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
       inputSchema: z.object({}),
       execute: async () => 'owner',
@@ -96,5 +99,34 @@ describe('ToolExecutionRegistry', () => {
 
     expect(registry.listAvailableTools('USER')).toEqual(['user.lookup']);
     expect(registry.listAvailableTools('OWNER')).toEqual(['owner.recovery']);
+  });
+
+  it('exposes only role-authorized JSON schemas to the provider', () => {
+    const registry = new ToolExecutionRegistry();
+    registry.register({
+      name: 'user.lookup',
+      description: 'Look up a user.',
+      allowedRoles: ['USER'],
+      inputSchema: z.object({ query: z.string().min(1) }),
+      execute: async () => 'ok',
+    });
+    registry.register({
+      name: 'owner.recovery',
+      description: 'Recover owner access.',
+      allowedRoles: ['OWNER'],
+      inputSchema: z.object({}),
+      execute: async () => 'ok',
+    });
+
+    expect(registry.listAvailableDefinitions('USER')).toEqual([
+      expect.objectContaining({
+        name: 'user.lookup',
+        description: 'Look up a user.',
+        parameters: expect.objectContaining({
+          type: 'object',
+          properties: expect.objectContaining({ query: expect.objectContaining({ type: 'string' }) }),
+        }),
+      }),
+    ]);
   });
 });
