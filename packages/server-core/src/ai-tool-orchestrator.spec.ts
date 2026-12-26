@@ -26,10 +26,13 @@ function setup(
 
 describe('AiToolOrchestrator', () => {
   it('executes authorized tool calls and returns the final provider response', async () => {
-    const generate = vi.fn<AiProvider['generate']>().mockResolvedValueOnce({
+    const generate = vi
+      .fn<AiProvider['generate']>()
+      .mockResolvedValueOnce({
         toolCalls: [{ id: 'call-1', name: 'user.lookup', input: { query: 'sanji' } }],
         finishReason: 'tool-calls',
-      }).mockResolvedValueOnce({
+      })
+      .mockResolvedValueOnce({
         outputText: 'User found.',
         toolCalls: [],
         finishReason: 'completed',
