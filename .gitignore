@@ -10,3 +10,18 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+# WhatsApp linked-device credentials and local auth state
+auth/
+auth-state/
+auth_info_baileys/
+**/auth-state/
+**/auth_info_baileys/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Deployment tooling
+.vercel/
