@@ -13,8 +13,10 @@ class InMemoryOwnedBotRepository implements OwnedBotRepository {
     return [...this.records.values()].find((record) => record.userAccountId === userAccountId);
   }
 
-  async findByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined> {
-    return [...this.records.values()].find((record) => record.phoneNumber === phoneNumber);
+  async findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined> {
+    return [...this.records.values()].find(
+      (record) => record.phoneNumber === phoneNumber && record.status !== 'DISCONNECTED',
+    );
   }
 
   async insert(record: OwnedBotRecord): Promise<void> {
