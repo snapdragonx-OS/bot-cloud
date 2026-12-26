@@ -13,11 +13,11 @@ This document lists product decisions that have been explicitly established so f
 |---|---|---|
 | PD-001 | The product targets WhatsApp. | Approved |
 | PD-002 | The earlier model used the OWNER's WhatsApp number as the shared sender identity. | Superseded by PD-011 |
-| PD-003 | USERS operate virtual bot experiences/configurations within the platform; they do not receive separate WhatsApp sender numbers or independent WhatsApp accounts. | Approved |
+| PD-003 | BOT PRIVATE and BOT GRUP are platform-operated bot experiences using the Master Bot sender; OWN BOT is the separately connected USER-owned number model defined by PD-021. | Approved — clarified by PD-021 |
 | PD-004 | The earlier model kept the OWNER's normal WhatsApp sender identity as the platform sender. | Superseded by PD-011 |
 | PD-005 | The product has only two roles: OWNER and USER. | Approved |
 | PD-006 | The initial onboarding response for the ID locale is the exact string: "Hi, mau di mulai dimana ?" | Approved |
-| PD-007 | The initial onboarding offers BOT Private and BOT Grup. | Approved |
+| PD-007 | The initial USER onboarding offers BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE and BOT GRUP use the platform Master Bot number; OWN BOT uses the USER's connected number. | Approved |
 | PD-008 | Do not persist inbound/outbound WhatsApp message bodies or full conversation transcripts in Bot Cloud's internal database; handle message content transiently only as needed. | Approved |
 | PD-009 | BOT Private is intended for personal use by the USER who configures it; its feature set and detailed interaction flow will be designed separately. | Approved as initial product definition |
 | PD-010 | Bot Cloud is not an AI chatbot product and must not be designed around accumulating chat transcripts or persistent conversational memory. WhatsApp remains the user's messaging surface; Bot Cloud retains only justified platform and operational metadata. | Approved |
@@ -31,13 +31,14 @@ This document lists product decisions that have been explicitly established so f
 | PD-018 | Paid plans, subscriptions, payment gateway, automated billing, quotas/usage charging, and in-platform monetization are excluded from the current implementation scope. The OWNER will handle any commercial discussion, agreements, and payment manually/off-platform, including face-to-face with users. This does not establish that Bot Cloud is free or set any pricing/free tier. | Approved — current scope boundary |
 | PD-019 | A sender without a saved locale must choose Bahasa Indonesia (ID) or English (EN) before entering the role-specific OWNER or USER interaction flow. Save the preference and use it for subsequent Bot Cloud interactions. | Approved |
 | PD-020 | Use Baileys as the primary WhatsApp linked-device transport. Keep the Master Bot WhatsApp Business app on an OWNER-controlled primary phone, link the Bot Cloud runtime as a companion device, and pin @whiskeysockets/baileys@7.2.4 as the initial implementation baseline. Baileys is unofficial; implementation proceeds and transport selection is closed. Production use remains subject to applicable platform terms, legal obligations, and security/technical readiness. | Approved — OWNER-confirmed; implementation proceeds |
+| PD-021 | Bot Cloud offers BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE/GRUP continue to use the platform Master Bot number. OWN BOT uses one WhatsApp number owned by each USER, connected through a separate authorized linked-device session; the USER may disconnect it at any time. Its shared capability architecture supports SHARED PRIVATE and SHARED GRUP, with SHARED GRUP enabled initially and SHARED PRIVATE modeled but disabled until separately approved. | Approved — initial product direction |
 
 ## Constraints and interpretation
 
 - The Master Bot number is a dedicated platform-wide WhatsApp Business app account on an OWNER-controlled primary phone. Bot Cloud connects to it as a linked device using Baileys under ADR-018; Meta Cloud API and Coexistence are not the selected transport.
 - The OWNER's personal WhatsApp identity is separate from the Master Bot number. It is used by the OWNER to contact and operate the Master Bot; it is not the platform's outbound sender.
-- Outbound Bot Cloud messages are sent from the Master Bot number, not the OWNER's personal number.
-- A virtual bot is a Bot Cloud concept, not an independent WhatsApp account or sender number.
+- BOT PRIVATE and BOT GRUP outbound messages are sent from the Master Bot number, not the OWNER's personal number. OWN BOT outbound messages use the connected USER-owned number (PD-021).
+- BOT PRIVATE and BOT GRUP are platform-operated bot experiences that use the dedicated Master Bot sender. OWN BOT is the explicit exception: it uses a USER-owned WhatsApp number connected through its own linked-device session (PD-021).
 - Use the provider identities emitted by Baileys, including JID and LID forms where available. Preserve exact values and their type/scope, and link validated aliases to OWNER/USER records. A phone number may be stored as an optional alias but must not be the only canonical identity key. See PD-020 / ADR-018.
 - A validated first interaction creates a USER account/identity automatically. Before entering the role-specific experience, a sender without a saved locale must choose ID or EN; the preference is saved and used in later interactions. After locale selection, a USER receives the approved first-contact prompt and options, while a recognized OWNER is routed to the dedicated OWNER path.
 - The OWNER path is separate, but its commands, menu, and detailed behaviors have not yet been specified.
@@ -54,6 +55,7 @@ This document lists product decisions that have been explicitly established so f
 - Whether and how a sender can change their saved locale later; final English onboarding wording and localized descriptions for BOT Private/BOT Grup.
 - USER account state lifecycle after automatic first-contact enrollment (for example blocked/suspended/deleted states), beyond the approved initial enrollment rule.
 - Account recovery, identity replacement, and phone-number change procedures.
+- Exact OWN BOT pairing UX, session recovery/revocation, and reconnect policy; see PD-021 and ADR-024.
 - BOT Private feature catalogue and priorities.
 - Detailed BOT Private onboarding and interaction flow after initial entry.
 - Detailed BOT Grup flow and validation of Baileys group receive/send behavior and required group capabilities.
