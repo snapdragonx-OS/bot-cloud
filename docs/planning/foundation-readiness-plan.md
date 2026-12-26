@@ -1,11 +1,11 @@
 # Foundation Engineering and Readiness Plan
 
 **Document ID:** PLAN-FOUNDATION-001  
-**Status:** PROPOSED — foundation-first sequence approved; detailed exit criteria require OWNER review  
-**Version:** 0.1  
+**Status:** IN PROGRESS — foundation bootstrap authorized; product feature gate remains mandatory  
+**Version:** 0.2  
 **Decision owner:** OWNER  
-**Last updated:** 2026-12-25  
-**Related decisions:** ADR-001 through ADR-019; ADR-014 and ADR-017 are superseded historical records  
+**Last updated:** 2026-12-26  
+**Related decisions:** ADR-001 through ADR-022; ADR-014 and ADR-017 are superseded historical records  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
 ## 1. Purpose and sequencing rule
@@ -16,7 +16,7 @@ The platform foundation must be built, integrated, tested, documented, and accep
 
 Choosing the first BOT Private feature or finalizing the entire future feature catalogue is **not a prerequisite for foundation engineering**.
 
-This plan does not authorize product feature implementation. It defines the work and evidence required to establish a stable platform base. The detailed checklist below is a proposed readiness standard and remains subject to OWNER review.
+This plan does not authorize product feature implementation. It defines the work and evidence required to establish a stable platform base. The detailed checklist is the engineering execution baseline. Each technical acceptance test must produce evidence; the OWNER retains acceptance authority for the Foundation Readiness Gate.
 
 ## 2. Scope boundary
 
@@ -53,8 +53,8 @@ A technical smoke test or mock used to validate an integration is not considered
 ### F1. Repository and developer workflow
 
 - Use npm Workspaces as the approved package-manager/workspace baseline under ADR-019 and maintain one root package-lock.json.
-- Define the exact workspace members and repository structure for the static website, API/socket runtime, worker, and shared packages.
-- Use npm scripts for root-level and workspace-level build/test orchestration without Turborepo, as approved by ADR-020. Define explicit task order and root entry points once workspace members and dependencies are designed.
+- Implement the exact workspace members and package responsibilities approved in ADR-021: apps/api, apps/worker, apps/website, packages/server-core, packages/contracts, packages/database, and packages/config.
+- Use root and workspace npm scripts without Turborepo. Implement explicit dependency-aware build/test order against the approved ADR-021 graph and verify failure propagation.
 - Establish TypeScript compiler/module settings compatible with Node.js 26 and NestJS 12.
 - Establish linting, formatting, type checking, test conventions, build scripts, and dependency/version pinning.
 - Establish Git ignore rules, example environment files with placeholders, and secret-handling conventions.
@@ -125,7 +125,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Verify worker startup, graceful shutdown, retries, delayed jobs, backoff, deduplication, and job failure visibility.
 - Use idempotent processors.
 - Establish a transactional-outbox pattern for business transactions that must reliably schedule follow-up work.
-- Design and test a reliable transient handoff for socket event message content when asynchronous processing is required; do not put full content into PostgreSQL-backed BullMQ jobs. Determine whether the compliant path should be synchronous or use a separate ephemeral mechanism, without selecting an unapproved datastore.
+- Process current WhatsApp message content synchronously in process memory. BullMQ is limited to durable metadata-only background jobs; no durable or ephemeral message-body handoff is authorized. Measure latency, crash/reconnect behavior, duplicate handling, and outbound ambiguity. If acceptance criteria fail, stop and request a separately reviewed decision.
 - Benchmark representative technical jobs; retain Redis/Valkey only as a future fallback if the measured requirement justifies it.
 
 **Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented. Persisted job payloads contain no full message content, and the transient handoff/retry strategy is documented and tested.
@@ -171,7 +171,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Establish unit, integration, end-to-end, and contract-test layers.
 - Run formatting, lint, type checks, tests, and builds in CI.
 - Test the complete foundation path with fixtures and test credentials:
-  Baileys live socket event -> event normalization and filtering -> JID/LID identity resolution -> OWNER route or automatic USER enrollment -> transient current-input reasoning -> authorized tool registry -> outbound WhatsApp adapter. The initial processing design must use metadata-only idempotency records (ADR-018); any ephemeral handoff requires a separate validated design. Persist no message body, media, complete provider event object, prompt, or model response as conversation history.
+  Baileys live socket event -> event normalization and filtering -> JID/LID identity resolution -> OWNER route or automatic USER enrollment -> transient current-input reasoning -> authorized tool registry -> outbound WhatsApp adapter. The initial processing design must use metadata-only idempotency records (ADR-018); synchronous processing is the approved initial path; any change requires a separately approved ADR. Persist no message body, media, complete provider event object, prompt, or model response as conversation history.
 - Maintain a traceability link from architectural decisions to foundational requirements and tests.
 - Document local setup, deployment, environment variables, migrations, recovery, and troubleshooting.
 
@@ -182,7 +182,7 @@ A technical smoke test or mock used to validate an integration is not considered
 Product feature development may begin only after all mandatory criteria below are satisfied and the OWNER explicitly accepts the gate.
 
 - [ ] All foundational ADRs and implementation choices are internally consistent; remaining proposals are either approved or explicitly excluded from the foundation.
-- [ ] Repository bootstrap uses npm Workspaces and a committed root package-lock.json; clean installation with npm ci, explicit root/workspace npm scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable. Required task order is explicit and does not depend on a dedicated task orchestrator.
+- [ ] Repository bootstrap uses the ADR-021 workspace members and npm Workspaces with a committed root package-lock.json; clean installation with npm ci, explicit root/workspace npm scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable. Required task order is explicit and does not depend on a dedicated task orchestrator.
 - [ ] Static informational website exports and deploys without a website backend; API/socket runtime and worker process shells build and start independently.
 - [ ] Local development works on the native Windows/Node.js environment without Docker.
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
@@ -230,4 +230,21 @@ The following foundational items still need resolution or verification:
 
 - **Sequencing principle:** Foundation-first; defer BOT Private, BOT Grup, and other product feature implementation until the Foundation Readiness Gate passes.
 - **Foundation checklist:** Proposed; OWNER review pending.
-- **Implementation status:** NOT STARTED.
+- **Implementation status:** FOUNDATION BOOTSTRAP AUTHORIZED; source implementation has not yet been committed.
+- **Authorization date:** 2026-12-26.
+- **Authorized scope:** repository/workspace bootstrap, application shells, shared packages, foundational security, integration test harnesses, and technical verification only.
+- **Excluded scope:** BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, and all other deferred product features.
+- **Approved workspace:** ADR-021. **Approved runtime constraints:** ADR-022.
+
+
+## 8. OWNER-approved execution decisions
+
+1. **OWNER bootstrap:** one-time secret from server-side environment configuration; atomically consume and disable it after successful enrollment. Recovery must be a controlled operator procedure.
+2. **Message processing:** synchronous in-memory processing for current WhatsApp message content. BullMQ is limited to durable metadata-only background jobs.
+3. **Metadata retention:** engineering drafts a minimization-first field inventory and proposed retention periods. The schedule is not approved until the OWNER reviews it.
+4. **WhatsApp test isolation:** dedicated test WhatsApp Business account/number and isolated credentials/auth state.
+5. **Backup/recovery:** deferred. G2-02 remains unresolved and blocks Foundation Readiness Gate acceptance.
+6. **CI/CD:** GitHub Actions for CI; Hostless for CD. PR previews are conditional on Hostless support.
+7. **Repository structure:** exactly the ADR-021 workspaces and package responsibilities. Keep ownership boundaries explicit and do not create miscellaneous/duplicate locations.
+
+Foundation bootstrap authorization does not waive the Baileys policy/compliance gate or any Foundation Readiness Gate acceptance criteria.
