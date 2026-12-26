@@ -120,12 +120,12 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
 - The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
 - NestJS HTTP adapter, ESM setup, and test tooling.
-- OWNER bootstrap/recovery and USER account lifecycle beyond first-contact enrollment.
+- OWNER bootstrap method is selected in ADR-022; secure recovery implementation and USER account lifecycle beyond first-contact enrollment remain open.
 - Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
-- Baileys socket-event deduplication and idempotency technical tests.
+- Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
 - Exact Alibaba product/model/region and tool-calling capability.
 - Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
-- CI/CD, backup/restore, observability, and recovery policy.
+- CI/CD responsibility is selected by ADR-022; workflow implementation, backup/recovery policy (deferred by OWNER), observability, and operational evidence remain open.
 
 
 ## 13. Approved workspace and runtime boundaries
