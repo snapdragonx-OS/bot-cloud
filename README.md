@@ -10,8 +10,8 @@ The Master Bot number remains usable through the WhatsApp Business mobile app as
 
 ## Project status
 
-**Stage:** Foundation bootstrap authorized; documentation reconciliation in progress  
-**Implementation status:** Source implementation has not started  
+**Stage:** Conditional foundation bootstrap authorization recorded; G0 closure required before source bootstrap  
+**Implementation status:** Source implementation has not started; G0 closure is a prerequisite  
 **Current commercial scope:** No automated paid plans, payment, billing, or monetization features. The OWNER handles commercial arrangements manually/off-platform; this does not establish a free tier (PD-018).  
 **Documentation language:** English
 
