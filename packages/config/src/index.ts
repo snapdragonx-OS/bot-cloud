@@ -4,12 +4,35 @@ const e164Number = z
   .string()
   .regex(/^\+[1-9]\d{7,14}$/, 'Must be an international E.164 phone number');
 
-const runtimeEnvironmentSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
-  OWNER_WHATSAPP_NUMBER: e164Number,
-  MASTER_BOT_WHATSAPP_NUMBER: e164Number,
+const httpsUrl = z.string().url().refine((value) => new URL(value).protocol === 'https:', {
+  message: 'Must be an HTTPS URL',
 });
+
+const runtimeEnvironmentSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+    OWNER_WHATSAPP_NUMBER: e164Number,
+    MASTER_BOT_WHATSAPP_NUMBER: e164Number,
+    DASHSCOPE_API_KEY: z.string().min(1).optional(),
+    ALIBABA_MODEL_STUDIO_BASE_URL: httpsUrl.optional(),
+    ALIBABA_MODEL_STUDIO_MODEL: z.string().min(1).optional(),
+  })
+  .superRefine((value, context) => {
+    const providerSettings = [
+      value.DASHSCOPE_API_KEY,
+      value.ALIBABA_MODEL_STUDIO_BASE_URL,
+      value.ALIBABA_MODEL_STUDIO_MODEL,
+    ];
+    const configuredCount = providerSettings.filter((setting) => setting !== undefined).length;
+
+    if (configuredCount !== 0 && configuredCount !== providerSettings.length) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Alibaba Model Studio API key, base URL, and model must be configured together.',
+      });
+    }
+  });
 
 export type RuntimeEnvironment = z.infer<typeof runtimeEnvironmentSchema>;
 
