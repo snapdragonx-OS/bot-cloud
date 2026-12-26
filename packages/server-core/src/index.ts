@@ -70,5 +70,7 @@ export function resolveInitialInteraction(
 
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
 export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
+export { AiProviderGateway } from './ai-provider-gateway.js';
+export type { AiProvider, AiProviderRequest, AiProviderResponse, AiProviderRoute, AiProviderToolCall } from './ai-provider-gateway.js';
 export { ToolExecutionRegistry } from './tool-execution-registry.js';
 export type { ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
