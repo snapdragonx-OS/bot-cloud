@@ -62,6 +62,7 @@ This directory contains the maintained product, planning, requirements, architec
 ## OWN BOT implementation
 
 - [OWN BOT Implementation Plan](planning/owned-bot-implementation-plan.md) — staged delivery plan from domain foundation through pairing, routing, and production readiness.
+- [OWN BOT Implementation Work Log — 2026-12-26](planning/owned-bot-implementation-log-2026-12-26.md) — implemented domain contracts, tests, and remaining integration boundaries.
 
 ## Templates
 
