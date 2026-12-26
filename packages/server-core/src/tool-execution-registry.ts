@@ -9,12 +9,20 @@ export interface ToolExecutionContext {
 
 export interface ToolDefinition<TInput = unknown, TOutput = unknown> {
   readonly name: string;
+  readonly description: string;
   readonly allowedRoles: readonly BotCloudRole[];
   readonly inputSchema: z.ZodType<TInput>;
   readonly execute: (input: TInput, context: ToolExecutionContext) => Promise<TOutput>;
 }
 
+export interface AvailableToolDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Readonly<Record<string, unknown>>;
+}
+
 interface RegisteredTool {
+  readonly description: string;
   readonly allowedRoles: readonly BotCloudRole[];
   readonly inputSchema: z.ZodType<unknown>;
   readonly execute: (input: unknown, context: ToolExecutionContext) => Promise<unknown>;
@@ -27,6 +35,9 @@ export class ToolExecutionRegistry {
     if (!/^[a-z][a-z0-9.-]{1,63}$/.test(definition.name)) {
       throw new Error('Tool name is invalid.');
     }
+    if (!definition.description.trim()) {
+      throw new Error('Tool description is required.');
+    }
     if (this.tools.has(definition.name)) {
       throw new Error('Tool is already registered.');
     }
@@ -35,7 +46,8 @@ export class ToolExecutionRegistry {
     }
 
     this.tools.set(definition.name, {
-      allowedRoles: [...definition.allowedRoles],
+      description: definition.description,
+      allowedRoles: [...new Set(definition.allowedRoles)],
       inputSchema: definition.inputSchema,
       execute: async (input, context) => definition.execute(input as TInput, context),
     });
@@ -46,6 +58,17 @@ export class ToolExecutionRegistry {
       .filter(([, tool]) => tool.allowedRoles.includes(role))
       .map(([name]) => name)
       .sort();
+  }
+
+  listAvailableDefinitions(role: BotCloudRole): readonly AvailableToolDefinition[] {
+    return [...this.tools.entries()]
+      .filter(([, tool]) => tool.allowedRoles.includes(role))
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([name, tool]) => ({
+        name,
+        description: tool.description,
+        parameters: tool.inputSchema.toJSONSchema() as Record<string, unknown>,
+      }));
   }
 
   async execute(
