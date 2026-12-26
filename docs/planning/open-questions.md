@@ -25,7 +25,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
-- [x] OWNER bootstrap method selected: one-time server-side environment secret, consumed once and disabled after enrollment (ADR-022). [ ] Implement and test secure recovery, identity replacement/phone alias update, USER lifecycle, ownership, tenant isolation, and routing contracts.
+- [x] OWNER identity source selected: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` deployment variables; changing a number requires redeployment (ADR-022). [ ] Implement and test OWNER/USER identity mapping, phone alias handling, USER lifecycle, ownership, tenant isolation, and routing contracts.
 - [ ] Resolve the Baileys policy/compliance gate, including whether prior written WhatsApp authorization is required and obtainable. Validate Master Bot WhatsApp Business app primary-device ownership, Baileys QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
@@ -63,7 +63,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Route recognized OWNER senders to the dedicated OWNER path and automatically enroll new non-OWNER senders as USERs. See PD-012 / PD-013.
 - [x] The prior Coexistence/Groups API restriction is no longer the selected integration basis. BOT Grup still requires direct validation of group receive/send behavior and required Baileys events before approval.
 - [x] Baileys socket-event handling, reconnect, deduplication, idempotency, and no-message-persistence constraints are recorded in ADR-018. Technical spike and evidence remain required.
-- [x] Select one-time OWNER bootstrap secret method (ADR-022). [ ] Implement and test recovery, identity replacement/phone alias updates, and removal/revocation procedures.
+- [x] OWNER and Master Bot deployment-number configuration and OWNER-only recovery authorization are settled in ADR-022. [ ] Implement and test identity mapping, phone alias updates, and relevant revocation procedures.
 - [ ] Complete the technical mapping of validated Baileys JID/LID identities to OWNER/USER accounts, virtual bot configuration, ownership scope, and tenant-isolation rules.
 - [ ] Validate QR/pairing, encrypted auth-state persistence, restart/reconnect/revocation, single active socket ownership, JID/LID mapping, and interactive UI behavior using the dedicated test WhatsApp Business account/number approved by OWNER (ADR-022).
 - [ ] Define how proactive notifications and reminders respect WhatsApp Business App terms, user expectations/consent, and applicable anti-spam restrictions. Do not assume Cloud API message templates apply to the Baileys transport.
