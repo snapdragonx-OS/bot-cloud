@@ -90,3 +90,10 @@ export type {
 } from './ai-tool-orchestrator.js';
 export { ToolExecutionRegistry } from './tool-execution-registry.js';
 export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
+
+export { WhatsAppInboundPipeline } from './whatsapp-inbound-pipeline.js';
+export type {
+  InboundPipelineDependencies,
+  InboundPipelineMessage,
+  InboundSenderState,
+} from './whatsapp-inbound-pipeline.js';
