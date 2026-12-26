@@ -21,7 +21,7 @@ export interface AiProviderResponse {
 export interface AiProvider {
   /** Stable provider key, independent of model identifiers. */
   readonly providerId: string;
-  generate(request: AiProviderRequest): Promise<AiProviderResponse>;
+  generate(model: string, request: AiProviderRequest): Promise<AiProviderResponse>;
 }
 
 export interface AiProviderRoute {
@@ -63,6 +63,6 @@ export class AiProviderGateway {
       throw new Error('AI provider is not registered.');
     }
 
-    return provider.generate(request);
+    return provider.generate(route.model, request);
   }
 }
