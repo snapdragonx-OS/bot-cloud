@@ -1,0 +1,27 @@
+import { sql } from 'drizzle-orm';
+import { index, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+
+export const ownedBotConnectionStatus = pgEnum('owned_bot_connection_status', ['PAIRING', 'CONNECTED', 'DISCONNECTED']);
+
+export const ownedBotConnection = pgTable(
+  'owned_bot_connections',
+  {
+    id: text('id').primaryKey(),
+    userAccountId: text('user_account_id').notNull(),
+    phoneNumber: text('phone_number').notNull(),
+    status: ownedBotConnectionStatus('status').notNull(),
+    providerIdentityProvider: text('provider_identity_provider'),
+    providerIdentityKind: text('provider_identity_kind'),
+    providerIdentityValue: text('provider_identity_value'),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
+    disconnectedAt: timestamp('disconnected_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    uniqueIndex('owned_bot_connections_user_account_id_uq').on(table.userAccountId),
+    uniqueIndex('owned_bot_connections_active_phone_number_uq')
+      .on(table.phoneNumber)
+      .where(sql`${table.status} <> 'DISCONNECTED'`),
+    index('owned_bot_connections_status_idx').on(table.status),
+  ],
+);

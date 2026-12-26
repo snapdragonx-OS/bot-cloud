@@ -54,6 +54,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         if (!this.transport) throw new Error('WhatsApp transport is not ready.');
         await this.transport.sendButtons(to, text, buttons);
       },
+      sendImage: async (to, image, mimeType, caption) => {
+        if (!this.transport) throw new Error('WhatsApp transport is not ready.');
+        await this.transport.sendImage(to, image, mimeType, caption);
+      },
+      sendDocument: async (to, document, fileName, mimeType, caption) => {
+        if (!this.transport) throw new Error('WhatsApp transport is not ready.');
+        await this.transport.sendDocument(to, document, fileName, mimeType, caption);
+      },
     });
 
     this.transport = startBaileysTransport(state, {

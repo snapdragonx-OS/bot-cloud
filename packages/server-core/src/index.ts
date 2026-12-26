@@ -91,6 +91,22 @@ export type {
 export { ToolExecutionRegistry } from './tool-execution-registry.js';
 export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
 
+export {
+  DEFAULT_IMAGE_MAX_FILE_BYTES,
+  IMAGE_TOOLS_MENU,
+  ImageToolProcessor,
+  ImageToolsSession,
+} from './image-tools.js';
+export type {
+  ImageAiProvider,
+  ImageToolId,
+  ImageToolInput,
+  ImageToolOutput,
+  ImageToolProcessorOptions,
+  ImageToolSessionSnapshot,
+  ImageToolsSessionState,
+} from './image-tools.js';
+
 export { WhatsAppInboundPipeline } from './whatsapp-inbound-pipeline.js';
 export type {
   InboundPipelineDependencies,

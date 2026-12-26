@@ -15,12 +15,25 @@ const httpsUrl = z
     },
   );
 
+const postgresUrl = z
+  .string()
+  .url()
+  .refine(
+    (value) => {
+      const url = new URL(value);
+      return (url.protocol === 'postgres:' || url.protocol === 'postgresql:') && !url.username.includes(' ');
+    },
+    { message: 'Must be a valid PostgreSQL connection URL' },
+  );
+
 const runtimeEnvironmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
     OWNER_WHATSAPP_NUMBER: e164Number,
     MASTER_BOT_WHATSAPP_NUMBER: e164Number,
+    DATABASE_URL: postgresUrl.optional(),
+    DATABASE_DIRECT_URL: postgresUrl.optional(),
     DASHSCOPE_API_KEY: z.string().min(1).optional(),
     ALIBABA_MODEL_STUDIO_BASE_URL: httpsUrl.optional(),
     ALIBABA_MODEL_STUDIO_MODEL: z.string().min(1).optional(),

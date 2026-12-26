@@ -33,6 +33,28 @@ describe('loadRuntimeEnvironment', () => {
     });
   });
 
+  it('accepts separate pooled and direct PostgreSQL URLs', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DATABASE_URL: 'postgresql://runtime:secret@ep-pooler.example.neon.tech/neondb?sslmode=require',
+        DATABASE_DIRECT_URL: 'postgresql://migration:secret@ep.example.neon.tech/neondb?sslmode=require',
+      }),
+    ).toMatchObject({
+      DATABASE_URL: 'postgresql://runtime:secret@ep-pooler.example.neon.tech/neondb?sslmode=require',
+      DATABASE_DIRECT_URL: 'postgresql://migration:secret@ep.example.neon.tech/neondb?sslmode=require',
+    });
+  });
+
+  it('rejects non-PostgreSQL database URLs', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DATABASE_URL: 'https://example.com/database',
+      }),
+    ).toThrow('Runtime configuration is invalid');
+  });
+
   it('rejects partial Alibaba Model Studio configuration', () => {
     expect(() =>
       loadRuntimeEnvironment({

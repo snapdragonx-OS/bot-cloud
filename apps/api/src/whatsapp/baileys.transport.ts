@@ -1,4 +1,9 @@
-import makeWASocket, { type AuthenticationState, type proto } from '@whiskeysockets/baileys';
+import makeWASocket, {
+  downloadMediaMessage,
+  type AuthenticationState,
+  type proto,
+  type WAMessage,
+} from '@whiskeysockets/baileys';
 
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 
@@ -7,6 +12,7 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly content: proto.IMessage;
   readonly receivedAt: Date;
+  readonly downloadImage?: () => Promise<Buffer>;
 }
 
 export interface WhatsAppButton {
@@ -24,6 +30,8 @@ export interface BaileysTransportCallbacks {
 export interface BaileysTransport {
   sendText(to: string, text: string): Promise<void>;
   sendButtons(to: string, text: string, buttons: readonly WhatsAppButton[]): Promise<void>;
+  sendImage(to: string, image: Buffer, mimeType: string, caption?: string): Promise<void>;
+  sendDocument(to: string, document: Buffer, fileName: string, mimeType: string, caption?: string): Promise<void>;
   close(): void;
 }
 
@@ -71,6 +79,10 @@ export function startBaileysTransport(
         },
         content: message.message,
         receivedAt: new Date(),
+        downloadImage: async () => {
+          if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
+          return Buffer.from(await downloadMediaMessage(message as WAMessage, 'buffer', {}));
+        },
       };
 
       void callbacks.onInboundMessage(inbound).catch(() => {
@@ -95,6 +107,17 @@ export function startBaileysTransport(
         headerType: 1,
       };
       await socket.sendMessage(to, payload as never);
+    },
+    sendImage: async (to, image, mimeType, caption) => {
+      await socket.sendMessage(to, { image, mimetype: mimeType, ...(caption ? { caption } : {}) });
+    },
+    sendDocument: async (to, document, fileName, mimeType, caption) => {
+      await socket.sendMessage(to, {
+        document,
+        fileName,
+        mimetype: mimeType,
+        ...(caption ? { caption } : {}),
+      });
     },
     close: () => socket.end(undefined),
   };
