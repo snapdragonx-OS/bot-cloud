@@ -1,0 +1,99 @@
+import type { BotCloudRole, ProviderIdentity } from '@bot-cloud/contracts';
+
+export interface RoleResolution {
+  readonly role: BotCloudRole;
+  readonly reason: 'registered-owner-identity-match' | 'non-owner-identity';
+}
+
+function sameProviderIdentity(left: ProviderIdentity, right: ProviderIdentity): boolean {
+  return left.provider === right.provider && left.kind === right.kind && left.value === right.value;
+}
+
+/**
+ * Resolve roles only from a previously verified provider identity.
+ * A phone-number alias alone must never grant OWNER privileges.
+ */
+export function resolveSenderRole(
+  sender: ProviderIdentity,
+  registeredOwnerIdentities: readonly ProviderIdentity[],
+): RoleResolution {
+  const isOwner = registeredOwnerIdentities.some((owner) => sameProviderIdentity(sender, owner));
+
+  return isOwner
+    ? { role: 'OWNER', reason: 'registered-owner-identity-match' }
+    : { role: 'USER', reason: 'non-owner-identity' };
+}
+
+export interface InMemoryInboundMessage<TContent> {
+  readonly providerMessageId: string;
+  readonly sender: ProviderIdentity;
+  readonly content: TContent;
+  readonly receivedAt: Date;
+}
+
+/**
+ * Keep provider message content scoped to the active request.
+ * Callers must not pass this object to a durable queue or logger.
+ */
+export async function processInboundMessage<TContent, TResult>(
+  message: InMemoryInboundMessage<TContent>,
+  handler: (content: TContent, sender: ProviderIdentity) => Promise<TResult>,
+): Promise<TResult> {
+  return handler(message.content, message.sender);
+}
+
+export type InitialInteraction =
+  | { readonly next: 'SELECT_LOCALE'; readonly role: BotCloudRole }
+  | { readonly next: 'OWNER_FLOW'; readonly role: 'OWNER'; readonly locale: 'id' | 'en' }
+  | { readonly next: 'USER_FIRST_CONTACT'; readonly role: 'USER'; readonly locale: 'id' | 'en' }
+  | { readonly next: 'USER_HOME'; readonly role: 'USER'; readonly locale: 'id' | 'en' };
+
+/**
+ * Locale selection is required before entering either role-specific experience.
+ * Enrollment persistence is deliberately left to the application/database layer.
+ */
+export function resolveInitialInteraction(
+  sender: ProviderIdentity,
+  registeredOwnerIdentities: readonly ProviderIdentity[],
+  savedLocale: 'id' | 'en' | undefined,
+  isAlreadyEnrolled: boolean,
+): InitialInteraction {
+  const { role } = resolveSenderRole(sender, registeredOwnerIdentities);
+
+  if (!savedLocale) return { next: 'SELECT_LOCALE', role };
+  if (role === 'OWNER') return { next: 'OWNER_FLOW', role, locale: savedLocale };
+
+  return isAlreadyEnrolled
+    ? { next: 'USER_HOME', role, locale: savedLocale }
+    : { next: 'USER_FIRST_CONTACT', role, locale: savedLocale };
+}
+
+export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
+export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
+export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
+export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
+export { AiProviderGateway } from './ai-provider-gateway.js';
+export type {
+  AiProvider,
+  AiProviderContinuationMessage,
+  AiProviderRequest,
+  AiProviderResponse,
+  AiProviderRoute,
+  AiProviderTool,
+  AiProviderToolCall,
+} from './ai-provider-gateway.js';
+export { AiToolOrchestrator } from './ai-tool-orchestrator.js';
+export type {
+  AiToolExecutionRecord,
+  AiToolOrchestrationResult,
+  AiToolOrchestratorOptions,
+} from './ai-tool-orchestrator.js';
+export { ToolExecutionRegistry } from './tool-execution-registry.js';
+export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
+
+export { WhatsAppInboundPipeline } from './whatsapp-inbound-pipeline.js';
+export type {
+  InboundPipelineDependencies,
+  InboundPipelineMessage,
+  InboundSenderState,
+} from './whatsapp-inbound-pipeline.js';
