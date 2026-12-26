@@ -1,6 +1,5 @@
-import type { BotCloudRole } from '@bot-cloud/contracts';
-
 import {
+  type AiProviderContinuationMessage,
   type AiProviderGateway,
   type AiProviderRequest,
   type AiProviderResponse,
@@ -71,7 +70,7 @@ export class AiToolOrchestrator {
       tools: availableTools,
       continuation: [],
     };
-    const continuation = [];
+    const continuation: AiProviderContinuationMessage[] = [];
     const executedCallIds = new Set<string>();
     const toolExecutions: AiToolExecutionRecord[] = [];
 
