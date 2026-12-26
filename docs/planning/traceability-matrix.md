@@ -47,7 +47,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 
 ## Requirement-to-test traceability
 
-Initial foundation requirement records FR-001–FR-004, NFR-001–NFR-002, DATA-001–DATA-002, SEC-001–SEC-002, and INT-001–INT-002 are registered in the Requirements Register. Detailed implementation requirements and test IDs remain to be added as foundation work proceeds.
+Initial foundation requirement records FR-001–FR-007, NFR-001–NFR-004, DATA-001–DATA-002, SEC-001–SEC-004, and INT-001–INT-002 are registered in the Requirements Register. Several are IN REVIEW and are not considered approved until the required OWNER decisions and implementation evidence exist. Detailed test IDs remain to be added as foundation work proceeds.
 
 When requirements are approved, add one row per requirement:
 
@@ -80,3 +80,17 @@ Before approving a specification or implementation change, check:
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
 | Backup/recovery deferred | Blocker G2-02 | — | OWNER decision and successful restore test required before G2 closure |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
+
+
+## Foundation engineering proposal traceability
+
+| Topic | Canonical specification | Blocker | Verification / approval |
+|---|---|---|---|
+| ESM + NodeNext server module baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-05 | Node.js 26 clean build/runtime compatibility evidence |
+| NestJS NodeAdapter recommendation | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-06 | OWNER confirmation + adapter compatibility spike |
+| Vitest + ESLint + Prettier recommendation | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-07 | OWNER confirmation + repeatable CI checks |
+| API/worker lifecycle and configuration | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-08 / G0-09 | Startup, readiness, shutdown, config validation tests |
+| OWNER recovery and identity/data model | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-10 / G0-12 / G0-13 | OWNER recovery policy, Baileys fixtures, ERD and tenant-isolation tests |
+| Metadata inventory and synchronous message reliability | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Field-level inventory + OWNER retention approval; crash/reconnect/outbound tests and risk review |
+| Metadata-only queue and security baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Strict payload schema tests, threat model, negative security tests |
+| Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
