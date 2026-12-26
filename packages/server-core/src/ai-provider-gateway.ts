@@ -1,0 +1,68 @@
+export interface AiProviderRequest {
+  /** The current request only; providers must not persist this payload. */
+  readonly input: string;
+  readonly instructions?: string;
+  readonly correlationId: string;
+}
+
+export interface AiProviderToolCall {
+  readonly id: string;
+  readonly name: string;
+  readonly input: unknown;
+}
+
+export interface AiProviderResponse {
+  readonly outputText?: string;
+  readonly toolCalls: readonly AiProviderToolCall[];
+  readonly finishReason: 'completed' | 'tool-calls' | 'max-output';
+  readonly providerRequestId?: string;
+}
+
+export interface AiProvider {
+  /** Stable provider key, independent of model identifiers. */
+  readonly providerId: string;
+  generate(request: AiProviderRequest): Promise<AiProviderResponse>;
+}
+
+export interface AiProviderRoute {
+  readonly providerId: string;
+  readonly model: string;
+}
+
+/**
+ * Provider-neutral gateway. Routing is explicit so application code does not
+ * depend on provider SDKs or model-specific request formats.
+ */
+export class AiProviderGateway {
+  private readonly providers = new Map<string, AiProvider>();
+
+  register(provider: AiProvider): void {
+    if (!/^[a-z][a-z0-9-]{1,31}$/.test(provider.providerId)) {
+      throw new Error('AI provider identifier is invalid.');
+    }
+    if (this.providers.has(provider.providerId)) {
+      throw new Error('AI provider is already registered.');
+    }
+    this.providers.set(provider.providerId, provider);
+  }
+
+  listProviders(): readonly string[] {
+    return [...this.providers.keys()].sort();
+  }
+
+  async generate(
+    route: AiProviderRoute,
+    request: AiProviderRequest,
+  ): Promise<AiProviderResponse> {
+    if (!route.model.trim()) {
+      throw new Error('AI model identifier is required.');
+    }
+
+    const provider = this.providers.get(route.providerId);
+    if (!provider) {
+      throw new Error('AI provider is not registered.');
+    }
+
+    return provider.generate(request);
+  }
+}
