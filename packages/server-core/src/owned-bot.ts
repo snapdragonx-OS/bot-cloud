@@ -130,11 +130,13 @@ export class OwnedBotService {
     }
 
     const record: OwnedBotRecord = {
-      ...existing,
+      id: existing.id,
+      userAccountId: existing.userAccountId,
+      phoneNumber: existing.phoneNumber,
       status: 'CONNECTED',
       providerIdentity: input.providerIdentity,
+      createdAt: existing.createdAt,
       updatedAt: input.now ?? new Date(),
-      disconnectedAt: undefined,
     };
     await this.options.repository.update(record);
     return record;
@@ -146,9 +148,11 @@ export class OwnedBotService {
     if (existing.status === 'DISCONNECTED') return existing;
 
     const record: OwnedBotRecord = {
-      ...existing,
+      id: existing.id,
+      userAccountId: existing.userAccountId,
+      phoneNumber: existing.phoneNumber,
       status: 'DISCONNECTED',
-      providerIdentity: undefined,
+      createdAt: existing.createdAt,
       updatedAt: now,
       disconnectedAt: now,
     };
