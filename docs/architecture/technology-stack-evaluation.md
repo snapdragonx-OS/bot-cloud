@@ -412,7 +412,7 @@ Foundation bootstrap authorization is conditional and becomes executable only af
 
 ## 14. Foundation engineering recommendations
 
-Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model, OWNER recovery, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
+Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model and deployment-configured OWNER identity, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
 
 The NodeAdapter and Vitest toolchain are OWNER-approved under ADR-023; G0-06 and G0-07 remain open only for compatibility evidence and exact version pinning. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
 
