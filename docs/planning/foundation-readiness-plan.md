@@ -1,7 +1,7 @@
 # Foundation Engineering and Readiness Plan
 
 **Document ID:** PLAN-FOUNDATION-001  
-**Status:** IN PROGRESS — foundation bootstrap authorized; product feature gate remains mandatory  
+**Status:** IN PROGRESS — conditional foundation bootstrap authorization recorded; G0 closure required before source bootstrap  
 **Version:** 0.2  
 **Decision owner:** OWNER  
 **Last updated:** 2026-12-26  
@@ -230,7 +230,7 @@ The following foundational items still need resolution or verification:
 
 - **Sequencing principle:** Foundation-first; defer BOT Private, BOT Grup, and other product feature implementation until the Foundation Readiness Gate passes.
 - **Foundation checklist:** Engineering execution baseline; technical evidence pending and OWNER acceptance required at the gate.
-- **Implementation status:** FOUNDATION BOOTSTRAP AUTHORIZED; source implementation has not yet been committed.
+- **Implementation status:** CONDITIONALLY AUTHORIZED; source implementation must not start until documentation reconciliation and all G0 blockers are closed.
 - **Authorization date:** 2026-12-26.
 - **Authorized scope:** repository/workspace bootstrap, application shells, shared packages, foundational security, integration test harnesses, and technical verification only.
 - **Excluded scope:** BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, and all other deferred product features.
@@ -247,4 +247,4 @@ The following foundational items still need resolution or verification:
 6. **CI/CD:** GitHub Actions for CI; Hostless for CD. PR previews are conditional on Hostless support.
 7. **Repository structure:** exactly the ADR-021 workspaces and package responsibilities. Keep ownership boundaries explicit and do not create miscellaneous/duplicate locations.
 
-Foundation bootstrap authorization does not waive the Baileys policy/compliance gate or any Foundation Readiness Gate acceptance criteria.
+Conditional foundation bootstrap authorization does not waive G0 closure, the Baileys policy/compliance gate, or any Foundation Readiness Gate acceptance criteria.
