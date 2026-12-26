@@ -21,9 +21,7 @@ if (!['qr', 'code'].includes(mode)) {
 }
 
 if (mode === 'code' && (!phone || !/^\d{8,15}$/.test(phone))) {
-  process.stderr.write(
-    'Pairing-code mode requires --phone with country code, digits only (example: 6281234567890).\n',
-  );
+  process.stderr.write('Pairing-code mode requires --phone with country code, digits only (example: 6281234567890).\n');
   process.exit(2);
 }
 
