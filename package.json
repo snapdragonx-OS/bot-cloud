@@ -26,8 +26,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "prettier --write \"**/*.{json,ts,tsx,mjs,css}\"",
+    "format:check": "prettier --check \"**/*.{json,ts,tsx,mjs,css}\"",
     "dev:api": "npm run build:packages && npm run dev -w @bot-cloud/api",
     "dev:worker": "npm run build:packages && npm run dev -w @bot-cloud/worker",
     "dev:website": "npm run dev -w @bot-cloud/website"
