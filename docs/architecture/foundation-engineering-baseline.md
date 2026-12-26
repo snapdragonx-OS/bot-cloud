@@ -230,7 +230,7 @@ Each requirement must include stable ID, normative MUST/SHOULD statement, source
 
 ## 12. Open OWNER decisions
 
-1. Define the authorized actor(s) and out-of-band proof for break-glass OWNER recovery.
+1. Define acceptable out-of-band proof of OWNER authority and the operator execution procedure for break-glass recovery; only the OWNER may authorize it.
 2. Review the metadata inventory and proposed retention schedule separately; no retention period is approved by this document.
 3. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
 
