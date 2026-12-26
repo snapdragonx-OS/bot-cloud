@@ -70,6 +70,8 @@ export function resolveInitialInteraction(
 
 export { createBotExecutionContext } from './bot-execution-context.js';
 export type { BotExecutionContext } from './bot-execution-context.js';
+export { GroupAuthorizationError, GroupAuthorizationService, GroupFeatureRegistry } from './group-authorization.js';
+export type { GroupAuthorizedContext, GroupFeatureDefinition } from './group-authorization.js';
 export { IdentityResolutionService } from './identity-resolution.js';
 export type { PersistentUserAccount, ResolvedIdentity, UserIdentityRepository } from './identity-resolution.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
