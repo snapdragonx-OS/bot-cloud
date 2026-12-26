@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 
-import { processInboundMessage, resolveSenderRole } from './index.js';
+import { processInboundMessage, resolveInitialInteraction, resolveSenderRole } from './index.js';
 
 const ownerJid: ProviderIdentity = {
   provider: 'baileys',
@@ -64,5 +64,40 @@ describe('processInboundMessage', () => {
 
     expect(result).toBe('HELLO');
     expect(handler).toHaveBeenCalledWith('hello', ownerJid);
+  });
+});
+
+describe('resolveInitialInteraction', () => {
+  it('requires locale selection before entering OWNER flow', () => {
+    expect(resolveInitialInteraction(ownerJid, [ownerJid], undefined, false)).toEqual({
+      next: 'SELECT_LOCALE',
+      role: 'OWNER',
+    });
+  });
+
+  it('routes a new USER to first-contact flow after locale selection', () => {
+    const user: ProviderIdentity = {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '6281234567899@s.whatsapp.net',
+    };
+    expect(resolveInitialInteraction(user, [ownerJid], 'id', false)).toEqual({
+      next: 'USER_FIRST_CONTACT',
+      role: 'USER',
+      locale: 'id',
+    });
+  });
+
+  it('routes an enrolled USER to the normal experience', () => {
+    const user: ProviderIdentity = {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '6281234567899@s.whatsapp.net',
+    };
+    expect(resolveInitialInteraction(user, [ownerJid], 'en', true)).toEqual({
+      next: 'USER_HOME',
+      role: 'USER',
+      locale: 'en',
+    });
   });
 });
