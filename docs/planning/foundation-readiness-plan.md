@@ -216,9 +216,9 @@ After the gate, each product capability still requires:
 The following foundational items still need resolution or verification:
 
 - Exact workspace member layout, package boundaries, dependency direction, build order, and root/workspace script conventions. npm Workspaces and npm-script orchestration are settled by ADR-019 and ADR-020.
-- ESM is the proposed server module format; NestJS NodeAdapter and Vitest are recommended but require OWNER confirmation under G0-06/G0-07. See [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
+- ESM is the proposed server module format. NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved under ADR-023; compatibility evidence and exact version pinning remain under G0-06/G0-07. See [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 - Neon development/test branch strategy and access separation.
-- Minimal OWNER/USER identity and routing contracts, including secure OWNER bootstrap/recovery, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
+- Minimal OWNER/USER identity and routing contracts, including deployment-configured OWNER/Master Bot numbers, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
 - Baileys policy/compliance eligibility and any required written authorization; exact package pinning; QR/pairing; encrypted auth-state persistence; session recovery/revocation; single-socket ownership; JID/LID alias mapping; group capabilities; Node.js 26/Hostless compatibility; and test-account setup.
 - Exact Alibaba API/product surface, model, region, endpoint, SDK, and capability set.
 - Hostless deployment resource mapping, runtime limits, region, and resource sizing.
@@ -239,7 +239,7 @@ The following foundational items still need resolution or verification:
 
 ## 8. OWNER-approved execution decisions
 
-1. **OWNER bootstrap:** one-time secret from server-side environment configuration; atomically consume and disable it after successful enrollment. Recovery must be a controlled operator procedure.
+1. **OWNER identity:** `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are deployment environment variables. The configured OWNER number is the sole OWNER identity and may authorize OWNER-level recovery; changing a number requires redeployment.
 2. **Message processing:** synchronous in-memory processing for current WhatsApp message content. BullMQ is limited to durable metadata-only background jobs.
 3. **Metadata retention:** engineering drafts a minimization-first field inventory and proposed retention periods. The schedule is not approved until the OWNER reviews it.
 4. **WhatsApp test isolation:** dedicated test WhatsApp Business account/number and isolated credentials/auth state.
