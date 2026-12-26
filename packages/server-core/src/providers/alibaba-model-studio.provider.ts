@@ -57,11 +57,31 @@ export class AlibabaModelStudioProvider implements AiProvider {
   async generate(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
     if (!model.trim()) throw new Error('AI model identifier is required.');
 
-    const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
+    const messages: Array<Record<string, unknown>> = [];
     if (request.instructions?.trim()) {
       messages.push({ role: 'system', content: request.instructions });
     }
     messages.push({ role: 'user', content: request.input });
+
+    for (const item of request.continuation ?? []) {
+      if (item.role === 'assistant-tool-calls') {
+        messages.push({
+          role: 'assistant',
+          content: null,
+          tool_calls: item.toolCalls.map((call) => ({
+            id: call.id,
+            type: 'function',
+            function: { name: call.name, arguments: JSON.stringify(call.input) },
+          })),
+        });
+      } else {
+        messages.push({
+          role: 'tool',
+          tool_call_id: item.toolCallId,
+          content: item.content,
+        });
+      }
+    }
 
     const body: Record<string, unknown> = { model, messages };
     if (request.tools?.length) {
