@@ -16,9 +16,7 @@ describe('Baileys auth-state encryption envelope', () => {
   });
 
   it('rejects keys with the wrong length', () => {
-    expect(() => encryptAuthState(Buffer.from('state'), randomBytes(16), 'key-v1')).toThrow(
-      'exactly 32 bytes',
-    );
+    expect(() => encryptAuthState(Buffer.from('state'), randomBytes(16), 'key-v1')).toThrow('exactly 32 bytes');
   });
 
   it('rejects ciphertext tampering', () => {

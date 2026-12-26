@@ -85,12 +85,10 @@ describe('AlibabaModelStudioProvider', () => {
   });
 
   it('rejects missing credentials and non-HTTPS endpoints', () => {
-    expect(() => new AlibabaModelStudioProvider({ ...options, apiKey: ' ' })).toThrow(
-      'API key is required',
+    expect(() => new AlibabaModelStudioProvider({ ...options, apiKey: ' ' })).toThrow('API key is required');
+    expect(() => new AlibabaModelStudioProvider({ ...options, baseUrl: 'http://localhost:3000/v1' })).toThrow(
+      'must be HTTPS',
     );
-    expect(
-      () => new AlibabaModelStudioProvider({ ...options, baseUrl: 'http://localhost:3000/v1' }),
-    ).toThrow('must be HTTPS');
     expect(
       () =>
         new AlibabaModelStudioProvider({
@@ -101,14 +99,12 @@ describe('AlibabaModelStudioProvider', () => {
   });
 
   it('does not expose provider error response bodies', async () => {
-    const fetchImpl: typeof fetch = vi.fn(
-      async () => new Response('sensitive provider detail', { status: 401 }),
-    );
+    const fetchImpl: typeof fetch = vi.fn(async () => new Response('sensitive provider detail', { status: 401 }));
     const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
 
-    await expect(
-      provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' }),
-    ).rejects.toThrow('HTTP 401');
+    await expect(provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' })).rejects.toThrow(
+      'HTTP 401',
+    );
   });
 
   it('serializes assistant tool calls and tool results for the next model turn', async () => {
@@ -159,42 +155,44 @@ describe('AlibabaModelStudioProvider', () => {
   });
 
   it('rejects an empty assistant response', async () => {
-    const fetchImpl: typeof fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          choices: [{ finish_reason: 'stop', message: { content: null } }],
-        }),
-        { status: 200 },
-      ),
+    const fetchImpl: typeof fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ finish_reason: 'stop', message: { content: null } }],
+          }),
+          { status: 200 },
+        ),
     );
     const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
 
-    await expect(
-      provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' }),
-    ).rejects.toThrow('empty assistant response');
+    await expect(provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' })).rejects.toThrow(
+      'empty assistant response',
+    );
   });
 
   it('rejects malformed tool-call arguments', async () => {
-    const fetchImpl: typeof fetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              finish_reason: 'tool_calls',
-              message: {
-                content: null,
-                tool_calls: [{ id: 'call-1', function: { name: 'account.status', arguments: '{' } }],
+    const fetchImpl: typeof fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: 'tool_calls',
+                message: {
+                  content: null,
+                  tool_calls: [{ id: 'call-1', function: { name: 'account.status', arguments: '{' } }],
+                },
               },
-            },
-          ],
-        }),
-        { status: 200 },
-      ),
+            ],
+          }),
+          { status: 200 },
+        ),
     );
     const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
 
-    await expect(
-      provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' }),
-    ).rejects.toThrow('invalid tool-call JSON');
+    await expect(provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' })).rejects.toThrow(
+      'invalid tool-call JSON',
+    );
   });
 });

@@ -32,9 +32,7 @@ export class AiRuntimeService {
     }
   }
 
-  private readonly defaultRoute:
-    | { readonly providerId: string; readonly model: string }
-    | undefined;
+  private readonly defaultRoute: { readonly providerId: string; readonly model: string } | undefined;
 
   get route(): { readonly providerId: string; readonly model: string } {
     if (!this.defaultRoute) {

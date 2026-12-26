@@ -69,10 +69,7 @@ export class AiProviderGateway {
     return [...this.providers.keys()].sort();
   }
 
-  async generate(
-    route: AiProviderRoute,
-    request: AiProviderRequest,
-  ): Promise<AiProviderResponse> {
+  async generate(route: AiProviderRoute, request: AiProviderRequest): Promise<AiProviderResponse> {
     if (!route.model.trim()) {
       throw new Error('AI model identifier is required.');
     }

@@ -39,6 +39,11 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0",
-    "vitest": "4.0.16"
+    "vitest": "4.1.12"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "protobufjs@7.6.6": true,
+    "@whiskeysockets/baileys@7.2.4": true
   }
 }

@@ -14,16 +14,20 @@ describe('metadata queue contract', () => {
   });
 
   it('rejects message content and arbitrary provider payloads', () => {
-    expect(() => parseMetadataJob({
-      ...validJob,
-      messageBody: 'this must never be queued',
-    })).toThrow();
+    expect(() =>
+      parseMetadataJob({
+        ...validJob,
+        messageBody: 'this must never be queued',
+      }),
+    ).toThrow();
   });
 
   it('rejects malformed identifiers', () => {
-    expect(() => parseMetadataJob({
-      ...validJob,
-      accountId: 'not-a-uuid',
-    })).toThrow();
+    expect(() =>
+      parseMetadataJob({
+        ...validJob,
+        accountId: 'not-a-uuid',
+      }),
+    ).toThrow();
   });
 });

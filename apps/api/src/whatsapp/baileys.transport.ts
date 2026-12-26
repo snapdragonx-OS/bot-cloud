@@ -1,8 +1,4 @@
-import makeWASocket, {
-  type AuthenticationCreds,
-  type AuthenticationState,
-  type proto,
-} from '@whiskeysockets/baileys';
+import makeWASocket, { type AuthenticationCreds, type AuthenticationState, type proto } from '@whiskeysockets/baileys';
 
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 

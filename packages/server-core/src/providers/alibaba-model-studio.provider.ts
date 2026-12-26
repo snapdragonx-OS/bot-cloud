@@ -42,16 +42,8 @@ export class AlibabaModelStudioProvider implements AiProvider {
       throw new Error('Alibaba Model Studio base URL is invalid.');
     }
 
-    if (
-      baseUrl.protocol !== 'https:' ||
-      baseUrl.username ||
-      baseUrl.password ||
-      baseUrl.search ||
-      baseUrl.hash
-    ) {
-      throw new Error(
-        'Alibaba Model Studio base URL must be HTTPS without credentials, query, or fragment.',
-      );
+    if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
+      throw new Error('Alibaba Model Studio base URL must be HTTPS without credentials, query, or fragment.');
     }
 
     this.endpoint = new URL('chat/completions', `${baseUrl.toString().replace(/\/+$/, '')}/`).toString();
@@ -135,10 +127,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
     }
 
     const message = choice.message;
-    const outputText =
-      typeof message.content === 'string' && message.content.length > 0
-        ? message.content
-        : undefined;
+    const outputText = typeof message.content === 'string' && message.content.length > 0 ? message.content : undefined;
 
     const rawToolCalls = message.tool_calls;
     const toolCalls = Array.isArray(rawToolCalls)
