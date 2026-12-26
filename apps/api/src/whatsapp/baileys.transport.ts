@@ -5,19 +5,53 @@ import makeWASocket, {
   type WAMessage,
 } from '@whiskeysockets/baileys';
 
-import type { ProviderIdentity } from '@bot-cloud/contracts';
+import type { BotOutboundSender, GroupMetadataProvider, GroupParticipant, ProviderIdentity, WhatsAppButton } from '@bot-cloud/contracts';
 
 export interface InboundWhatsAppMessage {
+  readonly botId: string;
   readonly providerMessageId: string;
+  readonly chatJid: string;
+  readonly isGroup: boolean;
   readonly sender: ProviderIdentity;
+  readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
 }
 
-export interface WhatsAppButton {
-  readonly id: string;
-  readonly label: string;
+export function toProviderIdentity(jid: string): ProviderIdentity {
+  return {
+    provider: 'baileys',
+    kind: jid.endsWith('@lid') ? 'lid' : 'jid',
+    value: jid,
+  };
+}
+
+export function extractInboundIdentity(
+  botId: string,
+  key: { readonly remoteJid?: string | null; readonly participant?: string | null },
+): {
+  readonly botId: string;
+  readonly chatJid: string;
+  readonly isGroup: boolean;
+  readonly sender: ProviderIdentity;
+  readonly participantIdentity?: ProviderIdentity;
+} | null {
+  const chatJid = key.remoteJid;
+  if (!chatJid) return null;
+
+  const isGroup = chatJid.endsWith('@g.us');
+  const actorJid = isGroup ? key.participant : chatJid;
+  if (!actorJid) return null;
+
+  const sender = toProviderIdentity(actorJid);
+  return {
+    botId,
+    chatJid,
+    isGroup,
+    sender,
+    ...(isGroup ? { participantIdentity: sender } : {}),
+  };
 }
 
 export interface BaileysTransportCallbacks {
@@ -27,11 +61,7 @@ export interface BaileysTransportCallbacks {
   readonly onCredentialsUpdated?: () => Promise<void>;
 }
 
-export interface BaileysTransport {
-  sendText(to: string, text: string): Promise<void>;
-  sendButtons(to: string, text: string, buttons: readonly WhatsAppButton[]): Promise<void>;
-  sendImage(to: string, image: Buffer, mimeType: string, caption?: string): Promise<void>;
-  sendDocument(to: string, document: Buffer, fileName: string, mimeType: string, caption?: string): Promise<void>;
+export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider {
   close(): void;
 }
 
@@ -42,6 +72,7 @@ export interface BaileysTransport {
 export function startBaileysTransport(
   auth: AuthenticationState,
   callbacks: BaileysTransportCallbacks,
+  botId = 'master-bot',
 ): BaileysTransport {
   const socket = makeWASocket({
     auth,
@@ -66,17 +97,13 @@ export function startBaileysTransport(
     for (const message of event.messages) {
       if (message.key.fromMe || !message.message) continue;
 
-      const jid = message.key.participant ?? message.key.remoteJid;
       const providerMessageId = message.key.id;
-      if (!jid || !providerMessageId) continue;
+      const identity = extractInboundIdentity(botId, message.key);
+      if (!identity || !providerMessageId) continue;
 
       const inbound: InboundWhatsAppMessage = {
+        ...identity,
         providerMessageId,
-        sender: {
-          provider: 'baileys',
-          kind: jid.endsWith('@lid') ? 'lid' : 'jid',
-          value: jid,
-        },
         content: message.message,
         receivedAt: new Date(),
         downloadImage: async () => {
@@ -92,8 +119,19 @@ export function startBaileysTransport(
   });
 
   return {
+    botId,
     sendText: async (to, text) => {
       await socket.sendMessage(to, { text });
+    },
+    getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
+      if (targetBotId !== botId) {
+        throw new Error(`Cross-bot metadata mismatch: expected "${botId}", got "${targetBotId}".`);
+      }
+      const metadata = await socket.groupMetadata(groupJid);
+      return metadata.participants.map((p) => ({
+        identity: toProviderIdentity(p.id),
+        isAdmin: p.admin === 'admin' || p.admin === 'superadmin',
+      }));
     },
     sendButtons: async (to, text, buttons) => {
       const payload = {

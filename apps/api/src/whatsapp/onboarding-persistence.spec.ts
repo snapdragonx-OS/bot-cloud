@@ -1,0 +1,102 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { UserAccountRecord } from '@bot-cloud/database';
+
+import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
+import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
+
+function makeSender(): BotOutboundSender {
+  return {
+    botId: 'master-bot',
+    sendText: vi.fn().mockResolvedValue(undefined),
+    sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendImage: vi.fn().mockResolvedValue(undefined),
+    sendDocument: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+function makePersistentStore(): OnboardingUserAccountRepository {
+  const accounts = new Map<string, UserAccountRecord>();
+  const identities = new Map<string, string>();
+
+  return {
+    findByIdentity: async (identity) => {
+      const id = identities.get(`${identity.provider}:${identity.kind}:${identity.value}`);
+      return id ? accounts.get(id) : undefined;
+    },
+    createWithIdentity: async (input) => {
+      const now = input.now ?? new Date();
+      const record: UserAccountRecord = {
+        id: input.id,
+        role: input.role ?? 'USER',
+        ...(input.locale ? { locale: input.locale } : {}),
+        createdAt: now,
+        updatedAt: now,
+      };
+      accounts.set(record.id, record);
+      identities.set(`${input.identity.provider}:${input.identity.kind}:${input.identity.value}`, record.id);
+      return record;
+    },
+    updateLocale: async (userAccountId, locale: SupportedLocale) => {
+      const existing = accounts.get(userAccountId);
+      if (existing) accounts.set(userAccountId, { ...existing, locale, updatedAt: new Date() });
+    },
+    markEnrolled: async (userAccountId) => {
+      const existing = accounts.get(userAccountId);
+      if (existing) accounts.set(userAccountId, { ...existing, enrolledAt: new Date(), updatedAt: new Date() });
+    },
+  };
+}
+
+describe('Phase 2 Persistence Enforcement', () => {
+  it('fails WhatsAppRuntimeService startup when DATABASE_URL is missing', async () => {
+    const runtime = new WhatsAppRuntimeService({
+      NODE_ENV: 'test',
+      PORT: 3000,
+      OWNER_WHATSAPP_NUMBER: '+628111111111',
+      MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
+    });
+
+    await expect(runtime.onModuleInit()).rejects.toThrow();
+  });
+
+  it('rejects WhatsAppOnboardingService construction without a persistent repository', () => {
+    expect(() => new WhatsAppOnboardingService('+628111111111', makeSender(), undefined as never)).toThrow(
+      /userAccountRepository is required/,
+    );
+  });
+
+  it('persists locale and enrollment across WhatsAppOnboardingService recreation', async () => {
+    const store = makePersistentStore();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
+
+    const first = new WhatsAppOnboardingService('+628111111111', makeSender(), store);
+    await first.handle({
+      botId: 'master-bot',
+      providerMessageId: 'm1',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'locale:id' },
+      receivedAt: new Date(),
+    });
+
+    const messenger2 = makeSender();
+    const second = new WhatsAppOnboardingService('+628111111111', messenger2, store);
+    await second.handle({
+      botId: 'master-bot',
+      providerMessageId: 'm2',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'halo' },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger2.sendButtons).toHaveBeenCalledWith(
+      sender.value,
+      'Hi, mau di mulai dimana ?',
+      expect.any(Array),
+    );
+  });
+});

@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+
+import { extractInboundIdentity } from './baileys.transport.js';
+
+describe('Phase 2 Baileys Inbound Identity Extraction', () => {
+  it('extracts private JID and LID messages without group participant', () => {
+    const jidResult = extractInboundIdentity('master-bot', { remoteJid: '628111@s.whatsapp.net' });
+    expect(jidResult).toEqual({
+      botId: 'master-bot',
+      chatJid: '628111@s.whatsapp.net',
+      isGroup: false,
+      sender: { provider: 'baileys', kind: 'jid', value: '628111@s.whatsapp.net' },
+    });
+
+    const lidResult = extractInboundIdentity('master-bot', { remoteJid: '12345@lid' });
+    expect(lidResult).toEqual({
+      botId: 'master-bot',
+      chatJid: '12345@lid',
+      isGroup: false,
+      sender: { provider: 'baileys', kind: 'lid', value: '12345@lid' },
+    });
+  });
+
+  it('preserves both chatJid and participantIdentity for group JID and LID senders', () => {
+    const groupJid = extractInboundIdentity('master-bot', {
+      remoteJid: '120363000@g.us',
+      participant: '628222@s.whatsapp.net',
+    });
+    expect(groupJid).toEqual({
+      botId: 'master-bot',
+      chatJid: '120363000@g.us',
+      isGroup: true,
+      sender: { provider: 'baileys', kind: 'jid', value: '628222@s.whatsapp.net' },
+      participantIdentity: { provider: 'baileys', kind: 'jid', value: '628222@s.whatsapp.net' },
+    });
+
+    const groupLid = extractInboundIdentity('own-bot-1', {
+      remoteJid: '120363000@g.us',
+      participant: '555666@lid',
+    });
+    expect(groupLid).toEqual({
+      botId: 'own-bot-1',
+      chatJid: '120363000@g.us',
+      isGroup: true,
+      sender: { provider: 'baileys', kind: 'lid', value: '555666@lid' },
+      participantIdentity: { provider: 'baileys', kind: 'lid', value: '555666@lid' },
+    });
+  });
+});

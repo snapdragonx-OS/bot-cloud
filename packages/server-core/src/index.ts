@@ -68,6 +68,10 @@ export function resolveInitialInteraction(
     : { next: 'USER_FIRST_CONTACT', role, locale: savedLocale };
 }
 
+export { createBotExecutionContext } from './bot-execution-context.js';
+export type { BotExecutionContext } from './bot-execution-context.js';
+export { IdentityResolutionService } from './identity-resolution.js';
+export type { PersistentUserAccount, ResolvedIdentity, UserIdentityRepository } from './identity-resolution.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
 export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';

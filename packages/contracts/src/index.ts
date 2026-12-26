@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export type BotCloudRole = 'OWNER' | 'USER';
+export type BotKind = 'MASTER_BOT' | 'OWN_BOT';
 export type SupportedLocale = 'id' | 'en';
 export type ProviderIdentityKind = 'jid' | 'lid';
 export const botOptionSchema = z.enum(['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT']);
@@ -10,6 +11,28 @@ export interface ProviderIdentity {
   readonly provider: 'baileys';
   readonly kind: ProviderIdentityKind;
   readonly value: string;
+}
+
+export interface WhatsAppButton {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface BotOutboundSender {
+  readonly botId: string;
+  sendText(to: string, text: string): Promise<void>;
+  sendButtons(to: string, text: string, buttons: readonly WhatsAppButton[]): Promise<void>;
+  sendImage(to: string, image: Buffer, mimeType: string, caption?: string): Promise<void>;
+  sendDocument(to: string, document: Buffer, fileName: string, mimeType: string, caption?: string): Promise<void>;
+}
+
+export interface GroupParticipant {
+  readonly identity: ProviderIdentity;
+  readonly isAdmin: boolean;
+}
+
+export interface GroupMetadataProvider {
+  getGroupParticipants(botId: string, groupJid: string): Promise<readonly GroupParticipant[]>;
 }
 
 export interface HealthStatus {

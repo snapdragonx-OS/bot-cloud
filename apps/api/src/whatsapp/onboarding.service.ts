@@ -1,6 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { proto } from '@whiskeysockets/baileys';
-import type { ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { BotCloudRole, BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { UserAccountRecord } from '@bot-cloud/database';
 import {
+  createBotExecutionContext,
+  IdentityResolutionService,
   IMAGE_TOOLS_MENU,
   DEFAULT_IMAGE_MAX_FILE_BYTES,
   ImageToolProcessor,
@@ -9,19 +13,24 @@ import {
   resolveInitialInteraction,
   type ImageToolId,
   type InitialInteraction,
+  type UserIdentityRepository,
 } from '@bot-cloud/server-core';
 
 import type { InboundWhatsAppMessage } from './baileys.transport.js';
 
-export interface OnboardingMessenger {
-  sendText(to: string, text: string): Promise<void>;
-  sendButtons(
-    to: string,
-    text: string,
-    buttons: readonly { readonly id: string; readonly label: string }[],
-  ): Promise<void>;
-  sendImage(to: string, image: Buffer, mimeType: string, caption?: string): Promise<void>;
-  sendDocument(to: string, document: Buffer, fileName: string, mimeType: string, caption?: string): Promise<void>;
+export type OnboardingMessenger = BotOutboundSender;
+
+export interface OnboardingUserAccountRepository extends UserIdentityRepository {
+  createWithIdentity(input: {
+    readonly id: string;
+    readonly identityId: string;
+    readonly identity: ProviderIdentity;
+    readonly role?: BotCloudRole;
+    readonly locale?: SupportedLocale;
+    readonly now?: Date;
+  }): Promise<UserAccountRecord>;
+  updateLocale(userAccountId: string, locale: SupportedLocale, now?: Date): Promise<void>;
+  markEnrolled(userAccountId: string, now?: Date): Promise<void>;
 }
 
 function readText(message: proto.IMessage): string {
@@ -69,32 +78,35 @@ function isDone(input: string): boolean {
 }
 
 /**
- * Live onboarding orchestration. Locale and enrollment state are intentionally
- * in-memory until the account/locale repository is connected to PostgreSQL.
+ * Live onboarding orchestration backed by persistent PostgreSQL user_accounts / user_identities.
  */
 export class WhatsAppOnboardingService {
-  private readonly locales = new Map<string, SupportedLocale>();
-  private readonly enrolledUsers = new Set<string>();
   private readonly ownerIdentities: readonly ProviderIdentity[];
   private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
   private readonly imageToolSessions = new Map<string, ImageToolsSession>();
   private readonly imageToolProcessor = new ImageToolProcessor();
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
+  private readonly identityResolution: IdentityResolutionService;
 
   constructor(
     ownerPhoneNumber: string,
     private readonly messenger: OnboardingMessenger,
+    private readonly userAccountRepository: OnboardingUserAccountRepository,
   ) {
+    if (!userAccountRepository) {
+      throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
+    }
     const normalizedNumber = ownerPhoneNumber.replace(/\D/g, '');
     this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
+    this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
       getSenderState: async (sender) => {
-        const savedLocale = this.locales.get(sender.value);
+        const resolved = await this.identityResolution.resolve(sender, this.ownerIdentities);
         return {
-          ...(savedLocale ? { savedLocale } : {}),
-          isAlreadyEnrolled: this.enrolledUsers.has(sender.value),
+          ...(resolved.savedLocale ? { savedLocale: resolved.savedLocale } : {}),
+          isAlreadyEnrolled: resolved.isAlreadyEnrolled,
         };
       },
       dispatch: async (interaction, message) => {
@@ -104,6 +116,15 @@ export class WhatsAppOnboardingService {
   }
 
   async handle(message: InboundWhatsAppMessage): Promise<void> {
+    createBotExecutionContext({
+      botId: message.botId,
+      botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
+      chatJid: message.chatJid,
+      isGroup: message.isGroup,
+      sender: message.sender,
+      ...(message.participantIdentity ? { participantIdentity: message.participantIdentity } : {}),
+      outboundSender: this.messenger,
+    });
     if (message.downloadImage) this.mediaDownloaders.set(message.providerMessageId, message.downloadImage);
     try {
       await this.pipeline.handle({
@@ -141,12 +162,23 @@ export class WhatsAppOnboardingService {
         return;
       }
 
-      this.locales.set(sender.value, locale);
+      const existing = await this.userAccountRepository.findByIdentity(sender);
+      if (existing) {
+        await this.userAccountRepository.updateLocale(existing.id, locale);
+      } else {
+        await this.userAccountRepository.createWithIdentity({
+          id: randomUUID(),
+          identityId: randomUUID(),
+          identity: sender,
+          role: interaction.role,
+          locale,
+        });
+      }
       const next = resolveInitialInteraction(
         sender,
         this.ownerIdentities,
         locale,
-        this.enrolledUsers.has(sender.value),
+        Boolean(existing?.enrolledAt),
       );
       await this.dispatch(next, sender, content);
       return;
@@ -163,7 +195,8 @@ export class WhatsAppOnboardingService {
     }
 
     if (interaction.next === 'USER_FIRST_CONTACT') {
-      this.enrolledUsers.add(sender.value);
+      const existing = await this.userAccountRepository.findByIdentity(sender);
+      if (existing) await this.userAccountRepository.markEnrolled(existing.id);
       await this.sendUserChoices(sender.value, interaction.locale);
       return;
     }
