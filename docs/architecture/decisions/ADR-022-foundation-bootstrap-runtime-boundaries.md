@@ -24,17 +24,18 @@ The OWNER grants conditional authorization for foundation bootstrap. The authori
 
 This authorization does **not** authorize BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, or other deferred product features. The Foundation Readiness Gate and the Baileys policy/compliance gate remain mandatory.
 
-### 2. OWNER bootstrap mechanism
+### 2. OWNER and Master Bot identity configuration
 
-Use a **one-time secret** injected through server-side environment configuration.
+Configure both WhatsApp numbers through deployment environment variables:
 
-- The secret MUST NOT be committed to source control, exposed to clients, returned in API responses, or written to logs/traces/error reports.
-- Bootstrap MUST be restricted to the intended setup path and protected by rate limiting and strict input validation.
-- Successful OWNER enrollment MUST atomically consume and disable the secret. Concurrent and replayed attempts must fail.
-- Do not allow an arbitrary first WhatsApp sender to claim OWNER.
-- Break-glass recovery may be authorized **only by the OWNER**. No operator, developer, support person, or other actor may independently authorize recovery.
-- The recovery procedure must verify the OWNER's authority through an out-of-band proof, be limited to the specific recovery operation, and create an auditable record. The acceptable proof method and detailed operator execution steps remain to be specified.
-- The original consumed bootstrap secret must never be reactivated or reused.
+- `OWNER_WHATSAPP_NUMBER` — the single configured WhatsApp number recognized as OWNER.
+- `MASTER_BOT_WHATSAPP_NUMBER` — the dedicated WhatsApp Business number used by the Master Bot.
+
+These values are authoritative for the deployed environment. The OWNER number is not claimed by the first sender and cannot be changed through WhatsApp commands or a user-facing admin interface. A number change is made by the OWNER through deployment configuration and takes effect after redeployment. Validate both values at startup, normalize them to the agreed international number format, and fail fast if either is missing or invalid. Never log secret configuration or auth state.
+
+Only the configured OWNER number may access the OWNER interaction path or authorize an OWNER-level recovery action. Operators and developers cannot independently authorize recovery. No separate recovery portal, passkey, recovery code, or out-of-band identity system is required for this WhatsApp-only product.
+
+Do not add a separate one-time OWNER bootstrap-secret flow; the deployment configuration is the source of truth for OWNER identity.
 
 ### 3. WhatsApp message processing and queue boundary
 
@@ -94,7 +95,7 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 
 ## Consequences
 
-- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at OWNER-authority decision level: only the OWNER may authorize recovery; proof and implementation evidence remain to be specified.
+- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at policy level: the configured OWNER WhatsApp number is the sole OWNER identity and only that identity may authorize recovery. Deployment configuration and runtime validation remain implementation tasks.
 - G0-14 remains open for metadata inventory and separate retention approval.
 - G0-15 and G0-16 are resolved at policy level; technical reliability and job taxonomy remain validation tasks.
 - G1-13 is resolved at decision level; the test account must still be provisioned and isolation verified.
@@ -104,8 +105,9 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 
 ## Validation checklist
 
-- [ ] One-time OWNER bootstrap secret is never exposed and cannot be reused.
-- [ ] Concurrent bootstrap attempts cannot create multiple OWNER identities.
+- [ ] `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are validated at startup and are never logged.
+- [ ] Only the configured OWNER number reaches the OWNER interaction and recovery authorization path.
+- [ ] Changing either number requires deployment configuration update and redeployment.
 - [ ] Current message content remains transient in the synchronous path.
 - [ ] BullMQ persisted job payloads contain metadata only.
 - [ ] Duplicate/reconnected socket events do not repeat side effects.
