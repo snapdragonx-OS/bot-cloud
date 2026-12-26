@@ -104,7 +104,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Keep the dedicated Master Bot WhatsApp Business app active on an OWNER-controlled primary phone. Connect the Bot Cloud runtime as a linked/companion device through the exact pinned package baseline, @whiskeysockets/baileys@7.2.4.
 - Pin the exact Baileys version and commit the package-manager lockfile. Do not use floating dependency ranges, the latest tag, an unverified fork, or a development branch.
 - Implement the QR/pairing setup as a protected OWNER-only operation. QR codes and pairing codes must be short-lived and must never be shown to ordinary USERs or written to logs.
-- Design encrypted persistent Baileys authentication-state storage. Keep encryption keys in Hostless Secrets, restrict auth-state access to the WhatsApp runtime, and define backup, restore, logout, revocation, and re-pairing procedures.
+- Design encrypted persistent Baileys authentication-state storage. Keep encryption keys in Hostless Secrets, restrict auth-state access to the WhatsApp runtime, and define logout, session revocation, and controlled re-pairing procedures. Any auth-state backup/restore mechanism requires a separately approved secure design; it is not implied by the deferred database backup/recovery decision (G2-02).
 - Keep Baileys behind a platform-owned WhatsApp transport interface. Domain modules must not import Baileys-specific types or depend directly on its SDK.
 - Resolve inbound sender identities using Baileys JID/LID forms. Preserve exact identifiers and their type/scope; phone numbers are optional aliases and must not be the sole canonical identity key. Store controlled OWNER/USER identity mappings in the application database.
 - Define socket-event normalization, event filtering, history-sync handling, duplicate detection, reconnect behavior, event/action idempotency, and safe outbound retry handling.
@@ -161,7 +161,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Define logging that avoids unnecessary message content, credentials, and personal data.
 - Establish request correlation and job correlation identifiers.
 - Establish health/readiness endpoints, error reporting, basic metrics, and alert thresholds.
-- Define backup, restore, recovery, secret rotation, and incident procedures for the selected services.
+- Define secret rotation and incident procedures for the selected services. Database backup, restore, and disaster recovery remain deferred under G2-02; Baileys auth-state must remain encrypted and access-restricted, with session revocation and controlled re-pairing documented.
 - Define expected baseline availability, response latency, volume, and connection capacity before production sizing.
 
 **Evidence:** Security and recovery tests are documented and pass for the foundation scope; operational runbooks exist.
@@ -192,7 +192,7 @@ Product feature development may begin only after all mandatory criteria below ar
 - [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account and receives the dedicated OWNER route; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; unauthorized senders cannot obtain OWNER privileges; tenant isolation is tested.
 - [ ] The selected live Alibaba model/API supports the approved reasoning/tool-selection capability; its adapter uses external configuration, validates structured output, and passes provider contract tests. A mock provider can replace it without changing authorization or domain rules.
 - [ ] Hostless non-production deployment successfully serves the static public website and runs the separate API/socket runtime and worker with runtime secrets injected securely.
-- [ ] Security, logging, health checks, error handling, backup/restore, and operational runbooks meet the agreed foundation baseline.
+- [ ] Security, logging, health checks, error handling, protected auth-state handling, and operational runbooks meet the agreed foundation baseline. Database backup/restore is tracked separately under G2-02 and remains deferred.
 - [ ] CI passes from a clean checkout; the end-to-end foundation smoke test is repeatable.
 - [ ] Requirements, architecture records, test evidence, known limitations, and deferred items are traceable and documented.
 - [ ] OWNER explicitly approves the Foundation Readiness Gate.
