@@ -1,7 +1,7 @@
 # Open Questions and Planning
 
-**Status:** DRAFT — active discovery tracker  
-**Last updated:** 2026-12-25  
+**Status:** ACTIVE — foundation decisions recorded; engineering validation and deferred product discovery remain  
+**Last updated:** 2026-12-26  
 **Detailed question catalogue:** [Question Bank](question-bank.md)  
 **Discovery sequence:** [Discovery Roadmap](discovery-roadmap.md)
 
