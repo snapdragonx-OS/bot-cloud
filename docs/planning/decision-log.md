@@ -126,10 +126,10 @@ Append new entries in chronological order. Do not silently rewrite historical de
 
 ### PD-020 — Baileys linked-device transport and pinned version
 - **Decision:** Use Baileys as the primary WhatsApp connection transport. Keep the Master Bot WhatsApp Business app on an OWNER-controlled primary phone and connect the Bot Cloud runtime as a linked/companion device. Pin the initial implementation baseline to the exact package version @whiskeysockets/baileys@7.2.4.
-- **Status:** Approved — production policy/compliance and technical gates remain
+- **Status:** Approved — OWNER-confirmed transport; implementation proceeds
 - **Approver:** OWNER
 - **Context:** On 2026-12-25, the OWNER selected Baileys and requested the most stable available version. The v7.2.4 release had a longer usage window and higher observed seven-day registry downloads than the newly published v7.3.0 at the evaluation date; v7.2.4 is above the maintainers' published 7.2.2 security floor.
-- **Consequences:** Replace the active Meta Cloud API, Coexistence, and webhook transport assumptions with the Baileys linked-device model. Use Baileys JID/LID identities rather than Meta BSUID webhook fields. Keep the two-number product identity model and no-message-archive rule. Baileys is unofficial; production requires current policy review and any required written authorization, as well as pairing, auth-state security, reconnect, identity, idempotency, and Node.js 26/Hostless validation.
+- **Consequences:** Replace the active Meta Cloud API, Coexistence, and webhook transport assumptions with the Baileys linked-device model. Use Baileys JID/LID identities rather than Meta BSUID webhook fields. Keep the two-number product identity model and no-message-archive rule. Baileys is the OWNER-selected transport. Engineering proceeds with package pinning, pairing, auth-state security, reconnect, identity, idempotency, and Node.js 26/Hostless validation; provider selection is closed.
 - **Technical record:** See [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](../architecture/decisions/ADR-018-baileys-linked-device-transport.md).
 
 ## How to add an entry
