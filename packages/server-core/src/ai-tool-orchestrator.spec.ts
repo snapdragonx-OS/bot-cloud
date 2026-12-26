@@ -11,7 +11,10 @@ const context = {
   correlationId: '2c6f5e1a-0a9b-4e3d-9a42-0c1a5b8e2f11',
 };
 
-function setup(generate: AiProvider['generate'], options: ConstructorParameters<typeof AiToolOrchestrator>[2] = {}) {
+function setup(
+  generate: AiProvider['generate'],
+  options: ConstructorParameters<typeof AiToolOrchestrator>[2] = {},
+) {
   const gateway = new AiProviderGateway();
   gateway.register({ providerId: 'test-provider', generate });
   const registry = new ToolExecutionRegistry();
@@ -23,13 +26,10 @@ function setup(generate: AiProvider['generate'], options: ConstructorParameters<
 
 describe('AiToolOrchestrator', () => {
   it('executes authorized tool calls and returns the final provider response', async () => {
-    const generate = vi
-      .fn<AiProvider['generate']>()
-      .mockResolvedValueOnce({
+    const generate = vi.fn<AiProvider['generate']>().mockResolvedValueOnce({
         toolCalls: [{ id: 'call-1', name: 'user.lookup', input: { query: 'sanji' } }],
         finishReason: 'tool-calls',
-      })
-      .mockResolvedValueOnce({
+      }).mockResolvedValueOnce({
         outputText: 'User found.',
         toolCalls: [],
         finishReason: 'completed',
@@ -144,13 +144,10 @@ describe('AiToolOrchestrator', () => {
   });
 
   it('rejects repeated tool-call identifiers', async () => {
-    const generate = vi
-      .fn<AiProvider['generate']>()
-      .mockResolvedValueOnce({
+    const generate = vi.fn<AiProvider['generate']>().mockResolvedValueOnce({
         toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
         finishReason: 'tool-calls',
-      })
-      .mockResolvedValueOnce({
+      }).mockResolvedValueOnce({
         toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
         finishReason: 'tool-calls',
       });
