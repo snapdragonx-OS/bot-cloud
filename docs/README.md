@@ -14,6 +14,7 @@ This directory contains the maintained product, planning, requirements, architec
 8. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 9. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
 10. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+11. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
 11. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
 12. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
 13. [Decision Log](planning/decision-log.md) — chronological product decision history.
