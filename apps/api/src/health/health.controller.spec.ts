@@ -17,7 +17,7 @@ describe('HealthController HTTP integration', () => {
       controllers: [HealthController],
     }).compile();
 
-    app = moduleRef.createNestApplication(new NodeAdapter());
+    app = moduleRef.createNestApplication<NestNodeApplication>(new NodeAdapter());
     await app.init();
 
     const response = await app.inject({
