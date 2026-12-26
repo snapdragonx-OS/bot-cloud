@@ -47,7 +47,10 @@ export function startBaileysTransport(
   });
 
   socket.ev.on('creds.update', (credentials) => {
-    void callbacks.onCredentialsUpdated?.(credentials).catch(() => {
+    const persistCredentials = callbacks.onCredentialsUpdated;
+    if (!persistCredentials) return;
+
+    void persistCredentials(credentials).catch(() => {
       // Credential persistence failures must be handled by the injected secure store.
     });
   });
