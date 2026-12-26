@@ -22,7 +22,7 @@ The OWNER grants conditional authorization for foundation bootstrap. The authori
 - test harnesses and technical compatibility spikes;
 - CI verification and non-production foundation deployment work.
 
-This authorization does **not** authorize BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, or other deferred product features. The Foundation Readiness Gate and the Baileys policy/compliance gate remain mandatory.
+This authorization does **not** authorize BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, or other deferred product features. The Foundation Readiness Gate remains mandatory. Baileys transport selection is final and foundation implementation proceeds; production use must still respect applicable platform terms and legal obligations and pass security and technical readiness checks. Those production considerations are not a provider-selection gate and must not be used to reopen transport evaluation or block foundation engineering.
 
 ### 2. OWNER and Master Bot identity configuration
 
@@ -62,7 +62,7 @@ Use a dedicated test WhatsApp Business account/number for integration testing.
 - Test and production account identities, credentials, Baileys auth state, configuration, and storage must be isolated.
 - Production session credentials must never be loaded by local development or test workloads.
 - Do not use the production Master Bot number for routine integration testing.
-- The test account does not waive the policy/compliance gate or authorize production usage.
+- The test account does not authorize production usage. Production use remains subject to applicable platform terms, legal obligations, and the production readiness checks; this does not reopen Baileys transport selection.
 
 ### 6. Backup and recovery
 
@@ -115,5 +115,5 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 - [ ] Metadata inventory and proposed retention schedule are submitted for OWNER approval.
 - [ ] GitHub Actions required checks pass on pull requests.
 - [ ] Hostless is the only deployment/CD authority.
-- [ ] Backup/recovery decision and restore evidence are completed before G2 closure.
+- [ ] Database backup/disaster-recovery design and restore evidence are completed before G2 closure. Baileys auth-state protection is a separate mandatory security control: encrypt persisted auth state, restrict runtime access, and provide session revocation/re-pairing. Do not treat deferred database backup policy as permission to expose or leave auth-state unprotected.
 
