@@ -74,6 +74,15 @@ export { GroupAuthorizationError, GroupAuthorizationService, GroupFeatureRegistr
 export type { GroupAuthorizedContext, GroupFeatureDefinition } from './group-authorization.js';
 export { IdentityResolutionService } from './identity-resolution.js';
 export type { PersistentUserAccount, ResolvedIdentity, UserIdentityRepository } from './identity-resolution.js';
+export { OwnedBotSessionManager } from './owned-bot-session-manager.js';
+export type {
+  BotSessionAdapter,
+  BotSessionStatus,
+  ManagedBotSession,
+  PairingMethod,
+  PairingSessionRecord,
+  PairingSessionStatus,
+} from './owned-bot-session-manager.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
 export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';

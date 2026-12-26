@@ -1,0 +1,55 @@
+import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
+import { decryptAuthState, encryptAuthState, type EncryptedStateEnvelope } from '@bot-cloud/server-core';
+
+export interface SerializedBotAuthState {
+  readonly credsJson: string;
+  readonly keysJson: string;
+}
+
+/**
+ * Encrypts and persists per-botId Baileys credentials and keys using AES-256-GCM.
+ * Plaintext credentials or keys are never written to PostgreSQL or logged.
+ */
+export class EncryptedBotAuthStore {
+  constructor(
+    private readonly repository: DrizzleBotAuthStateRepository,
+    private readonly encryptionKey: Uint8Array,
+    private readonly keyId: string,
+    private readonly keyVersion = 1,
+  ) {}
+
+  async save(botId: string, state: SerializedBotAuthState, now: Date = new Date()): Promise<void> {
+    const encryptedCreds = JSON.stringify(
+      encryptAuthState(Buffer.from(state.credsJson, 'utf8'), this.encryptionKey, this.keyId),
+    );
+    const encryptedKeys = JSON.stringify(
+      encryptAuthState(Buffer.from(state.keysJson, 'utf8'), this.encryptionKey, this.keyId),
+    );
+
+    await this.repository.upsertEncrypted({
+      botId,
+      encryptedCreds,
+      encryptedKeys,
+      keyVersion: this.keyVersion,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  async load(botId: string): Promise<SerializedBotAuthState | undefined> {
+    const record = await this.repository.findByBotId(botId);
+    if (!record) return undefined;
+
+    const credsEnvelope = JSON.parse(record.encryptedCreds) as EncryptedStateEnvelope;
+    const keysEnvelope = JSON.parse(record.encryptedKeys) as EncryptedStateEnvelope;
+
+    return {
+      credsJson: decryptAuthState(credsEnvelope, this.encryptionKey).toString('utf8'),
+      keysJson: decryptAuthState(keysEnvelope, this.encryptionKey).toString('utf8'),
+    };
+  }
+
+  async revoke(botId: string): Promise<void> {
+    await this.repository.deleteByBotId(botId);
+  }
+}
