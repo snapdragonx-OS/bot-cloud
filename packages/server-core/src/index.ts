@@ -73,8 +73,20 @@ export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
 export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
 export { AiProviderGateway } from './ai-provider-gateway.js';
-export type { AiProvider, AiProviderRequest, AiProviderResponse, AiProviderRoute, AiProviderTool, AiProviderToolCall } from './ai-provider-gateway.js';
+export type {
+  AiProvider,
+  AiProviderContinuationMessage,
+  AiProviderRequest,
+  AiProviderResponse,
+  AiProviderRoute,
+  AiProviderTool,
+  AiProviderToolCall,
+} from './ai-provider-gateway.js';
 export { AiToolOrchestrator } from './ai-tool-orchestrator.js';
-export type { AiToolOrchestrationResult, AiToolExecutionRecord, AiToolOrchestratorOptions } from './ai-tool-orchestrator.js';
+export type {
+  AiToolExecutionRecord,
+  AiToolOrchestrationResult,
+  AiToolOrchestratorOptions,
+} from './ai-tool-orchestrator.js';
 export { ToolExecutionRegistry } from './tool-execution-registry.js';
 export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
