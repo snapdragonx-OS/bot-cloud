@@ -1,4 +1,4 @@
-import makeWASocket, { type AuthenticationCreds, type AuthenticationState, type proto } from '@whiskeysockets/baileys';
+import makeWASocket, { type AuthenticationState, type proto } from '@whiskeysockets/baileys';
 
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 
@@ -9,23 +9,27 @@ export interface InboundWhatsAppMessage {
   readonly receivedAt: Date;
 }
 
+export interface WhatsAppButton {
+  readonly id: string;
+  readonly label: string;
+}
+
 export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
   readonly onConnection?: (state: 'connecting' | 'open' | 'close') => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
-  readonly onCredentialsUpdated?: (credentials: Partial<AuthenticationCreds>) => Promise<void>;
+  readonly onCredentialsUpdated?: () => Promise<void>;
 }
 
 export interface BaileysTransport {
+  sendText(to: string, text: string): Promise<void>;
+  sendButtons(to: string, text: string, buttons: readonly WhatsAppButton[]): Promise<void>;
   close(): void;
 }
 
 /**
  * Starts a Baileys socket with an auth state supplied by the caller.
- *
- * This module deliberately does not load, save, or serialize auth state.
- * A production auth-state provider must implement the approved encryption and
- * access-control boundary before this transport is connected to a real account.
+ * Auth loading and persistence remain outside this transport adapter.
  */
 export function startBaileysTransport(
   auth: AuthenticationState,
@@ -42,12 +46,9 @@ export function startBaileysTransport(
     if (update.connection) callbacks.onConnection?.(update.connection);
   });
 
-  socket.ev.on('creds.update', (credentials) => {
-    const persistCredentials = callbacks.onCredentialsUpdated;
-    if (!persistCredentials) return;
-
-    void persistCredentials(credentials).catch(() => {
-      // Credential persistence failures must be handled by the injected secure store.
+  socket.ev.on('creds.update', () => {
+    void callbacks.onCredentialsUpdated?.().catch(() => {
+      // Credential persistence errors must not expose auth material.
     });
   });
 
@@ -61,29 +62,40 @@ export function startBaileysTransport(
       const providerMessageId = message.key.id;
       if (!jid || !providerMessageId) continue;
 
-      const identityKind = jid.endsWith('@lid') ? 'lid' : 'jid';
       const inbound: InboundWhatsAppMessage = {
         providerMessageId,
         sender: {
           provider: 'baileys',
-          kind: identityKind,
+          kind: jid.endsWith('@lid') ? 'lid' : 'jid',
           value: jid,
         },
         content: message.message,
         receivedAt: new Date(),
       };
 
-      // The provider payload is passed directly to the in-memory handler.
-      // Do not enqueue, persist, or log this object.
       void callbacks.onInboundMessage(inbound).catch(() => {
-        // Intentionally omit provider payload and message content from errors.
+        // Do not log or persist provider payloads or message content.
       });
     }
   });
 
   return {
-    close(): void {
-      socket.end(undefined);
+    sendText: async (to, text) => {
+      await socket.sendMessage(to, { text });
     },
+    sendButtons: async (to, text, buttons) => {
+      const payload = {
+        text,
+        footer: 'BOT CLOUD',
+        buttons: buttons.map((button) => ({
+          buttonId: button.id,
+          buttonText: { displayText: button.label },
+          type: 1,
+        })),
+        headerType: 1,
+      };
+      await socket.sendMessage(to, payload as never);
+    },
+    close: () => socket.end(undefined),
   };
 }
