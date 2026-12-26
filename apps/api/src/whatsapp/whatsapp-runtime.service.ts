@@ -15,17 +15,35 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly environment: RuntimeEnvironment) {}
 
   async onModuleInit(): Promise<void> {
-    const authDirectory = join(process.cwd(), 'auth-state', 'master-bot');
-    if (!existsSync(join(authDirectory, 'creds.json'))) {
-      this.logger.warn('Master Bot auth state not found; WhatsApp runtime was not started.');
+    // The pairing harness has historically been run from the repository root
+    // with its session stored under apps/api/auth-state. Also accept the
+    // root-level path for installations created by the newer CLI default.
+    const authCandidates = [
+      join(process.cwd(), 'apps', 'api', 'auth-state', 'master-bot'),
+      join(process.cwd(), 'auth-state', 'master-bot'),
+    ];
+    let authDirectory: string | undefined;
+    let state: Awaited<ReturnType<typeof useMultiFileAuthState>>['state'] | undefined;
+    let saveCreds: Awaited<ReturnType<typeof useMultiFileAuthState>>['saveCreds'] | undefined;
+
+    for (const candidate of authCandidates) {
+      if (!existsSync(join(candidate, 'creds.json'))) continue;
+      const loaded = await useMultiFileAuthState(candidate);
+      if (!loaded.state.creds.registered) continue;
+      authDirectory = candidate;
+      state = loaded.state;
+      saveCreds = loaded.saveCreds;
+      break;
+    }
+
+    if (!authDirectory || !state || !saveCreds) {
+      this.logger.error(
+        'No paired Master Bot session found. Checked apps/api/auth-state/master-bot and auth-state/master-bot.',
+      );
       return;
     }
 
-    const { state, saveCreds } = await useMultiFileAuthState(authDirectory);
-    if (!state.creds.registered) {
-      this.logger.warn('Master Bot session is not paired; WhatsApp runtime was not started.');
-      return;
-    }
+    this.logger.log(`Using Master Bot session from ${authDirectory}.`);
 
     const onboarding = new WhatsAppOnboardingService(this.environment.OWNER_WHATSAPP_NUMBER, {
       sendText: async (to, text) => {
