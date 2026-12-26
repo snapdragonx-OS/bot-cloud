@@ -23,3 +23,21 @@ export function resolveSenderRole(
     ? { role: 'OWNER', reason: 'registered-owner-identity-match' }
     : { role: 'USER', reason: 'non-owner-identity' };
 }
+
+export interface InMemoryInboundMessage<TContent> {
+  readonly providerMessageId: string;
+  readonly sender: ProviderIdentity;
+  readonly content: TContent;
+  readonly receivedAt: Date;
+}
+
+/**
+ * Keep provider message content scoped to the active request.
+ * Callers must not pass this object to a durable queue or logger.
+ */
+export async function processInboundMessage<TContent, TResult>(
+  message: InMemoryInboundMessage<TContent>,
+  handler: (content: TContent, sender: ProviderIdentity) => Promise<TResult>,
+): Promise<TResult> {
+  return handler(message.content, message.sender);
+}
