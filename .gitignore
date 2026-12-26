@@ -11,6 +11,7 @@ coverage/
 .DS_Store
 Thumbs.db
 # WhatsApp linked-device credentials and local auth state
+apps/api/auth-state/master-bot/
 auth/
 auth-state/
 auth_info_baileys/
