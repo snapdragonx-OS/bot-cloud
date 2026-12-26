@@ -104,7 +104,7 @@ Review and approve the technology foundation first, as requested by the OWNER. P
 
 ## 8. Resolved foundation decisions and remaining gates
 
-Resolved by OWNER on 2026-12-26 and recorded in ADR-022: one-time OWNER bootstrap secret; only the OWNER may authorize break-glass recovery; synchronous in-memory message processing; metadata-only BullMQ jobs; dedicated WhatsApp test account; GitHub Actions CI and Hostless CD. The metadata retention schedule still needs OWNER approval. Backup/recovery is explicitly deferred and remains a mandatory G2 decision before Foundation Readiness Gate acceptance.
+Resolved by OWNER on 2026-12-26 and recorded in ADR-022: deployment variables `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` define the OWNER and Master Bot identities; only the configured OWNER number may authorize recovery; synchronous in-memory message processing; metadata-only BullMQ jobs; dedicated WhatsApp test account; GitHub Actions CI and Hostless CD. The metadata retention schedule still needs OWNER approval. Database backup/disaster recovery is explicitly deferred and remains a mandatory G2 decision before Foundation Readiness Gate acceptance.
 
 The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect workspace members or package responsibilities.
 
