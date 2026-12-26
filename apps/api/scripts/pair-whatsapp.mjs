@@ -1,7 +1,4 @@
-import makeWASocket, {
-  DisconnectReason,
-  useMultiFileAuthState,
-} from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -16,10 +13,7 @@ function option(name) {
 
 const mode = option('--mode') ?? 'qr';
 const phone = option('--phone')?.replace(/\D/g, '');
-const authDirectory = path.resolve(
-  process.cwd(),
-  option('--auth-dir') ?? 'auth-state/master-bot',
-);
+const authDirectory = path.resolve(process.cwd(), option('--auth-dir') ?? 'auth-state/master-bot');
 
 if (!['qr', 'code'].includes(mode)) {
   process.stderr.write('Mode must be either qr or code.\n');
@@ -68,9 +62,7 @@ async function connect() {
 
   socket.ev.on('connection.update', async (update) => {
     if (update.qr && mode === 'qr') {
-      process.stdout.write(
-        '\nScan this QR using WhatsApp > Linked devices > Link a device:\n',
-      );
+      process.stdout.write('\nScan this QR using WhatsApp > Linked devices > Link a device:\n');
       qrcode.generate(update.qr, { small: true });
     }
 
