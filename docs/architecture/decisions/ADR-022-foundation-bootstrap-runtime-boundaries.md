@@ -1,4 +1,4 @@
-# ADR-022: Foundation Bootstrap and Runtime Boundaries
+# ADR-022: OWNER Identity and Runtime Boundaries
 
 - **Status:** APPROVED
 - **Date:** 2026-12-26
@@ -8,7 +8,7 @@
 
 ## Context
 
-The repository audit identified unresolved foundation choices that affected secure bootstrap, WhatsApp event processing, test isolation, CI/CD responsibility, and readiness sequencing. The OWNER supplied explicit decisions on 2026-12-26. This ADR records those decisions so the implementation and all dependent documentation use one consistent baseline.
+The repository audit identified unresolved foundation choices that affected OWNER identity configuration, WhatsApp event processing, test isolation, CI/CD responsibility, and readiness sequencing. The OWNER supplied explicit decisions on 2026-12-26. This ADR records those decisions so the implementation and all dependent documentation use one consistent baseline.
 
 ## Decisions
 
