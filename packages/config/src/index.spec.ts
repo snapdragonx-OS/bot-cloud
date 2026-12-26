@@ -20,7 +20,8 @@ describe('loadRuntimeEnvironment', () => {
   });
 
   it('rejects missing OWNER identity', () => {
-    const { OWNER_WHATSAPP_NUMBER: _ignored, ...incomplete } = validEnvironment;
+    const incomplete = { ...validEnvironment };
+    delete (incomplete as Partial<typeof validEnvironment>).OWNER_WHATSAPP_NUMBER;
     expect(() => loadRuntimeEnvironment(incomplete)).toThrow(
       'Runtime configuration is invalid',
     );
