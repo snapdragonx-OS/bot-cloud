@@ -30,20 +30,10 @@ function readText(message: proto.IMessage): string {
 
 function parseLocale(input: string): SupportedLocale | undefined {
   const value = input.trim().toLowerCase();
-  if (
-    value === 'locale:id' ||
-    value === 'id' ||
-    value === '1' ||
-    value === 'bahasa indonesia'
-  ) {
+  if (value === 'locale:id' || value === 'id' || value === '1' || value === 'bahasa indonesia') {
     return 'id';
   }
-  if (
-    value === 'locale:en' ||
-    value === 'en' ||
-    value === '2' ||
-    value === 'english'
-  ) {
+  if (value === 'locale:en' || value === 'en' || value === '2' || value === 'english') {
     return 'en';
   }
   return undefined;
@@ -84,8 +74,7 @@ export class WhatsAppOnboardingService {
           isAlreadyEnrolled: this.enrolledUsers.has(sender.value),
         };
       },
-      dispatch: async (interaction, message) =>
-        this.dispatch(interaction, message.sender, message.content),
+      dispatch: async (interaction, message) => this.dispatch(interaction, message.sender, message.content),
     });
   }
 
