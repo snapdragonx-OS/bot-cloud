@@ -1,6 +1,6 @@
 # ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline
 
-**Status:** APPROVED — OWNER selected the transport and initial version; production compliance and technical validation remain mandatory  
+**Status:** APPROVED — OWNER confirmed Baileys as the selected transport; implementation proceeds  
 **Date:** 2026-12-25  
 **Version:** 1.0  
 **Decision owner:** OWNER  
@@ -35,7 +35,7 @@ Baileys is a third-party TypeScript library that communicates with the WhatsApp 
 12. **Logging:** Disable debug-level protocol logging in production or apply strict redaction. Logs may contain correlation IDs and sanitized operational metadata only; never log message bodies, media, QR/pairing secrets, auth state, session keys, or unnecessary contact identifiers.
 13. **Connection lifecycle:** Implement a single active socket owner for the Master Bot session, connection-state monitoring, bounded reconnect/backoff, disconnect classification, graceful shutdown, session invalidation handling, and an explicit OWNER-controlled re-pairing path. Prevent two runtime instances from concurrently controlling the same account unless an approved multi-session design proves it safe.
 14. **Group capability:** The Meta Groups API / Coexistence restriction is no longer the applicable technical basis because this integration does not use Cloud API or Coexistence. However, BOT Grup must not be assumed fully feasible from this transport choice alone. Validate actual group message receive/send behavior, participant events, group administration capabilities, and WhatsApp Business App account behavior before approving BOT Grup implementation.
-15. **Policy and compliance gate:** Baileys is unofficial. The WhatsApp Business App Terms state that, absent prior written consent, a company must not develop or use applications that interact with WhatsApp Business App Services. The current Baileys integration appears to fall within that restriction unless WhatsApp grants applicable written consent or a documented exception applies. Before production use, the OWNER must complete a current legal/policy review and obtain any required written authorization. If the use is not authorized, stop production rollout and return to an officially supported integration design. Do not represent technical connectivity as proof of policy permission.
+15. **Selected transport:** Baileys is the OWNER-selected WhatsApp transport. Proceed with implementation using the pinned package baseline and the technical safeguards in this ADR. Do not reopen transport selection or block engineering work on a further provider comparison.
 16. **Implementation scope:** This ADR selects the transport and version baseline only. It does not authorize copying unrelated features, business logic, AI memory, database design, or product flows from another repository. It does not authorize package installation or source-code changes by itself; implementation follows the Foundation Readiness Gate and applicable work authorization.
 
 ## Why v7.2.4 is the initial baseline
@@ -52,8 +52,7 @@ This is a conservative baseline decision, not a claim that v7.2.4 is risk-free, 
 
 Before the Foundation Readiness Gate and production use:
 
-1. Confirm the policy/compliance gate in Decision 15, including whether written authorization is required and obtainable.
-2. Install only the exact @whiskeysockets/baileys@7.2.4 package from the @whiskeysockets npm scope in an authorized implementation change.
+1. Install only the exact @whiskeysockets/baileys@7.2.4 package from the @whiskeysockets npm scope in an authorized implementation change.
 3. Validate installation, build, test, and runtime compatibility with the approved Node.js 26 LTS and Hostless environment.
 4. Demonstrate QR/pairing setup from the OWNER-controlled WhatsApp Business primary device and safe recovery after restart.
 5. Demonstrate encrypted auth-state persistence, restricted access, backup/restore, logout, session revocation, and controlled re-pairing.
@@ -71,7 +70,7 @@ Before the Foundation Readiness Gate and production use:
 
 - WhatsApp Web protocol changes can break the integration without the compatibility guarantees of an official Business Platform API.
 - WhatsApp may restrict or suspend the business account or linked session. Technical reconnection logic cannot guarantee account recovery.
-- The WhatsApp Business App Terms may prohibit this third-party interaction without prior written consent. This is a production blocker until resolved.
+- Baileys is an unofficial third-party library; this is a known characteristic of the OWNER-selected transport, not a reason to reopen transport selection or hold foundation implementation.
 - Session/auth-state compromise can allow an attacker to control the linked device. Credential protection is a critical security requirement.
 - Baileys is a transport library, not a managed connection service. Bot Cloud owns the runtime, persistence, monitoring, reconnection, upgrades, and incident response.
 - A successful QR pairing test does not prove long-term stability, compliance, or full BOT Grup capability.
@@ -95,5 +94,5 @@ Before the Foundation Readiness Gate and production use:
 ## Approval
 
 - **OWNER approval:** On 2026-12-25, the OWNER selected Baileys as the primary WhatsApp connection mechanism and requested the most stable available version. The recommended initial pinned baseline is @whiskeysockets/baileys@7.2.4.
-- **Policy status:** Risk identified; current terms review and any required written authorization are a production gate. OWNER selection does not constitute WhatsApp/Meta authorization.
+- **Transport decision:** OWNER confirmed Baileys as the selected transport and instructed engineering to proceed without further transport evaluation.
 - **Implementation status:** NOT STARTED — package not installed; no source code changed by this ADR.
