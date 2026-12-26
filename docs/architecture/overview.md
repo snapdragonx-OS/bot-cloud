@@ -1,10 +1,10 @@
 # Architecture Overview
 
 **Status:** DRAFT — high-level architecture with approved product boundaries  
-**Version:** 0.2  
+**Version:** 0.3  
 **Implementation status:** NOT STARTED  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 ## 1. Architectural objective
 
@@ -29,7 +29,7 @@ The OWNER has approved:
 - **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, subject to policy/compliance and technical validation (ADR-018).
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md) for individual decisions and their status.
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-022](decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) for individual decisions and their status.
 
 Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp socket runtime/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -118,7 +118,7 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 ## 12. Remaining architecture validation
 
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
-- Exact repository/workspace layout, package boundaries, dependency direction, and build order remain open. npm Workspaces and npm-script orchestration without Turborepo are selected by ADR-019 and ADR-020.
+- The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
 - NestJS HTTP adapter, ESM setup, and test tooling.
 - OWNER bootstrap/recovery and USER account lifecycle beyond first-contact enrollment.
 - Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
@@ -126,3 +126,31 @@ This document records the approved high-level architecture, not a complete detai
 - Exact Alibaba product/model/region and tool-calling capability.
 - Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
 - CI/CD, backup/restore, observability, and recovery policy.
+
+
+## 13. Approved workspace and runtime boundaries
+
+ADR-021 fixes the only initial workspace members:
+
+- `apps/api`: NestJS API and Baileys socket runtime.
+- `apps/worker`: BullMQ worker process.
+- `apps/website`: Next.js static informational website.
+- `packages/server-core`: shared server-side domain/application capabilities.
+- `packages/contracts`: shared schemas and provider-neutral contracts.
+- `packages/database`: Drizzle schema, migrations, and database access.
+- `packages/config`: typed configuration and shared validation.
+
+Applications may depend on packages; packages must not depend on applications. Avoid circular dependencies and provider SDK types in domain contracts. Do not introduce extra workspace members or a second task orchestrator without OWNER approval.
+
+## 14. Approved foundation execution constraints
+
+ADR-022 records the OWNER's foundation decisions:
+
+- OWNER bootstrap uses a one-time secret injected through a server-side environment variable. It is consumed atomically once, disabled after successful enrollment, never logged, and never committed. Recovery must be an explicit secured operator procedure; it must not permit an arbitrary sender to claim OWNER.
+- Current WhatsApp message content is processed synchronously in process memory. BullMQ is limited to durable metadata-only background work. No full message body, transcript, prompt/response, media payload, or complete provider event object may enter durable queue data, database records, logs, traces, or error reports.
+- Integration testing uses a dedicated test WhatsApp Business account/number and isolated credentials/auth state. Production session credentials must never be reused in development or test.
+- GitHub Actions performs CI on pull requests. Hostless is the deployment/CD authority; PR preview environments are used only if supported. Avoid duplicate deployment pipelines.
+- Backup/recovery targets remain undecided and are explicitly excluded from the current OWNER approval. No RPO, RTO, PITR duration, or backup retention period is approved by this decision.
+- The metadata inventory and proposed retention schedule require a separate OWNER review before any retention period is treated as approved.
+
+The synchronous processing decision is a design constraint, not proof of reliability. Foundation tests must measure event latency, process-crash behavior, reconnect behavior, duplicate handling, and outbound ambiguity. If synchronous processing cannot meet documented acceptance criteria, stop and present evidence plus a separately reviewed alternative; do not silently introduce durable message-body queues or an ephemeral store.
