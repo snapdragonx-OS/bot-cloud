@@ -336,7 +336,7 @@ The following foundation and initial product-interface decisions are approved:
 16. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
 17. **Approved:** GitHub Actions for CI and Hostless for deployment/CD; PR previews only if supported (ADR-022).
 
-Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, OWNER recovery implementation, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, backup/recovery targets, observability, and remaining test/security details. OWNER bootstrap method, synchronous message processing, test-account isolation, CI/CD responsibility split, and workspace layout are already decided in ADR-021/ADR-022.
+Remaining engineering validation includes exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, backup/recovery targets, observability, and remaining test/security details. OWNER and Master Bot number configuration, synchronous message processing, test-account isolation, CI/CD responsibility split, and workspace layout are already decided in ADR-021/ADR-022.
 
 Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
@@ -400,7 +400,7 @@ All references below were checked on 2026-12-25.
 This evaluation must be read together with ADR-021 and ADR-022. The following are no longer proposals:
 
 - Workspace structure and package responsibilities: approved in ADR-021.
-- OWNER bootstrap: one-time server-side environment secret, atomically consumed once and disabled after successful OWNER enrollment.
+- OWNER identity: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are configured through deployment environment variables; number changes require redeployment.
 - WhatsApp message processing: synchronous in-memory processing; BullMQ is metadata-only.
 - WhatsApp integration testing: dedicated test account/number with isolated auth state and credentials.
 - CI/CD: GitHub Actions CI and Hostless CD; PR previews only if Hostless supports them.
@@ -414,7 +414,7 @@ Foundation bootstrap authorization is conditional and becomes executable only af
 
 Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model, OWNER recovery, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
 
-The NodeAdapter and Vitest toolchain are recommendations only and remain subject to explicit OWNER confirmation under G0-06 and G0-07. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
+The NodeAdapter and Vitest toolchain are OWNER-approved under ADR-023; G0-06 and G0-07 remain open only for compatibility evidence and exact version pinning. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
 
 
 ## 15. Approved HTTP adapter and quality toolchain
