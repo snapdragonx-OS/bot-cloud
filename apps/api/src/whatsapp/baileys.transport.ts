@@ -1,4 +1,5 @@
 import makeWASocket, {
+  type AuthenticationCreds,
   type AuthenticationState,
   type proto,
 } from '@whiskeysockets/baileys';
@@ -16,6 +17,7 @@ export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
   readonly onConnection?: (state: 'connecting' | 'open' | 'close') => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onCredentialsUpdated?: (credentials: Partial<AuthenticationCreds>) => Promise<void>;
 }
 
 export interface BaileysTransport {
@@ -42,6 +44,12 @@ export function startBaileysTransport(
   socket.ev.on('connection.update', (update) => {
     if (update.qr) callbacks.onQr?.(update.qr);
     if (update.connection) callbacks.onConnection?.(update.connection);
+  });
+
+  socket.ev.on('creds.update', (credentials) => {
+    void callbacks.onCredentialsUpdated?.(credentials).catch(() => {
+      // Credential persistence failures must be handled by the injected secure store.
+    });
   });
 
   socket.ev.on('messages.upsert', (event) => {
