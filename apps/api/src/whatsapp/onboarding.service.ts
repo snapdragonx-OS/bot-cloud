@@ -1,10 +1,6 @@
 import type { proto } from '@whiskeysockets/baileys';
 import type { ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
-import {
-  WhatsAppInboundPipeline,
-  resolveInitialInteraction,
-  type InitialInteraction,
-} from '@bot-cloud/server-core';
+import { WhatsAppInboundPipeline, resolveInitialInteraction, type InitialInteraction } from '@bot-cloud/server-core';
 
 import type { InboundWhatsAppMessage } from './baileys.transport.js';
 
@@ -61,9 +57,7 @@ export class WhatsAppOnboardingService {
     private readonly messenger: OnboardingMessenger,
   ) {
     const normalizedNumber = ownerPhoneNumber.replace(/\D/g, '');
-    this.ownerIdentities = [
-      { provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` },
-    ];
+    this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
