@@ -159,3 +159,8 @@ This entry records the authorization history; ADR-022 is the canonical technical
 ### 2026-12-26 — ADR-023: HTTP adapter and quality toolchain
 
 The OWNER approved NestJS NodeAdapter (`@nestjs/platform-node`) as the initial NestJS HTTP adapter and approved Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier with V8 coverage as the initial engineering quality toolchain. Exact compatible versions and runtime behavior remain subject to the documented Node.js 26 / NestJS 12 compatibility validation. See [ADR-023](../architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md). This is a technical foundation decision and does not create a new Product Decision ID.
+
+
+### 2026-12-26 — OWNER-only break-glass recovery authorization
+
+The OWNER decided that **only the OWNER may authorize break-glass recovery**. An operator or any other party may carry out approved procedural steps but cannot independently authorize recovery. The acceptable out-of-band proof of OWNER authority and the detailed execution procedure remain to be defined. The consumed bootstrap secret must never be reactivated. This technical security decision is recorded in ADR-022 and does not create a new Product Decision ID.
