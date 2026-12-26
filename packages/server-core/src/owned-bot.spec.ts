@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  OwnedBotService,
-  SharedCapabilityCatalog,
-  type OwnedBotRecord,
-  type OwnedBotRepository,
-} from './owned-bot.js';
+import { OwnedBotService, SharedCapabilityCatalog, type OwnedBotRecord, type OwnedBotRepository } from './owned-bot.js';
 
 class InMemoryOwnedBotRepository implements OwnedBotRepository {
   private readonly records = new Map<string, OwnedBotRecord>();
@@ -63,18 +58,18 @@ describe('OWN BOT lifecycle', () => {
     const { service } = createService();
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
 
-    await expect(
-      service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281111111111' }),
-    ).rejects.toThrow('only one OWN BOT number');
+    await expect(service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281111111111' })).rejects.toThrow(
+      'only one OWN BOT number',
+    );
   });
 
   it('rejects a number already assigned to another active user', async () => {
     const { service } = createService();
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
 
-    await expect(
-      service.requestPairing({ userAccountId: 'user-2', phoneNumber: '+6281234567890' }),
-    ).rejects.toThrow('already assigned');
+    await expect(service.requestPairing({ userAccountId: 'user-2', phoneNumber: '+6281234567890' })).rejects.toThrow(
+      'already assigned',
+    );
   });
 
   it('allows the user to disconnect their OWN BOT at any time', async () => {
@@ -120,9 +115,9 @@ describe('OWN BOT lifecycle', () => {
 
   it('validates E.164 phone numbers', async () => {
     const { service } = createService();
-    await expect(
-      service.requestPairing({ userAccountId: 'user-1', phoneNumber: '081234567890' }),
-    ).rejects.toThrow('E.164');
+    await expect(service.requestPairing({ userAccountId: 'user-1', phoneNumber: '081234567890' })).rejects.toThrow(
+      'E.164',
+    );
   });
 });
 
