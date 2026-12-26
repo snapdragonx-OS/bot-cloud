@@ -135,7 +135,7 @@ Start with the [Documentation Index](docs/README.md).
 - [ADR-015 — Public Informational Website; No Website Backend](docs/architecture/decisions/ADR-015-public-informational-website-static-only.md)
 - [ADR-016 — AI Reasoning and Tool Execution Only](docs/architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md)
 - [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency (Superseded)](docs/architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md)
-- [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved transport and exact initial version baseline; production gates remain.
+- [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — OWNER-confirmed transport and exact initial version baseline; implementation proceeds, with production security and technical readiness checks.
 - [ADR-019 — npm Workspaces Package Manager](docs/architecture/decisions/ADR-019-npm-workspaces.md) — approved package-manager/workspace baseline.
 - [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
 - ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities.
