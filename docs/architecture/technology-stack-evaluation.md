@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces; ADR-020 selects npm scripts without a dedicated task orchestrator; ADR-021 approves the exact workspace layout and package responsibilities. ADR-022 records the OWNER-approved foundation runtime constraints and CI/CD split. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces; ADR-020 selects npm scripts without a dedicated task orchestrator; ADR-021 approves the exact workspace layout and package responsibilities. ADR-022 records the OWNER-approved foundation runtime constraints and CI/CD split. ADR-023 approves NestJS NodeAdapter and the initial Vitest/ESLint/Prettier quality toolchain, subject to compatibility validation. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -44,8 +44,8 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Runtime | Node.js 26 LTS | Primary runtime line for development, CI, and production. | APPROVED — ADR-003 |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
-| HTTP adapter | NestJS NodeAdapter | Recommended initial adapter from NestJS 12.3; OWNER confirmation and compatibility spike required before selection. | PROPOSED — G0-06 |
-| Test / quality toolchain | Vitest + @nestjs/testing + ESLint/typescript-eslint + Prettier | One ESM-compatible runner, static analysis, and formatting; exact stable versions selected at bootstrap. | PROPOSED — G0-07 |
+| HTTP adapter | NestJS NodeAdapter (`@nestjs/platform-node`) | Initial adapter selected; compatibility spike remains required. | APPROVED — ADR-023 |
+| Test / quality toolchain | Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier | One test runner, Nest test harness, linting, formatting, and V8 coverage; exact stable versions selected after compatibility validation. | APPROVED — ADR-023 |
 | Web application | Next.js 16 App Router + React 19.x | Public informational/product website only; static export hosted as a Hostless Site. No website backend, dashboard, login, or user database. | APPROVED — ADR-004 / ADR-015 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
@@ -415,3 +415,8 @@ Foundation bootstrap authorization is conditional and becomes executable only af
 Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model, OWNER recovery, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
 
 The NodeAdapter and Vitest toolchain are recommendations only and remain subject to explicit OWNER confirmation under G0-06 and G0-07. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
+
+
+## 15. Approved HTTP adapter and quality toolchain
+
+The OWNER approved NestJS NodeAdapter and Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier on 2026-12-26. See [ADR-023](decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md). G0-06 and G0-07 are resolved at decision level only; adapter compatibility and repeatable CI evidence remain required.
