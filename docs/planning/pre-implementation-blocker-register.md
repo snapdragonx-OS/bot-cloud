@@ -138,7 +138,9 @@ These topics should not block the initial foundation bootstrap unless the OWNER 
 6. **Operational metadata versus privacy:** Event IDs, delivery metadata, sender identity, security logs, and diagnostics may be retained only for defined purposes and periods. "No message archive" does not mean unlimited metadata retention.
 7. **Queue approval versus workload evidence:** BullMQ PostgreSQL is an approved starting decision, but compatibility, throughput, listener capacity, and actual need still require testing.
 
-### Recommendation for H — CI/CD and database recovery (OWNER approval pending)
+### Historical recommendation for H — CI/CD and database recovery
+
+The CI/CD portion below has been superseded by the OWNER-approved decision in ADR-022. The backup/recovery portion was explicitly deferred on 2026-12-26 and remains open under G2-02. The numeric recovery targets below are historical proposals only; they are not approved and must not be implemented as service commitments.
 
 **CI/CD recommendation**
 
@@ -155,11 +157,11 @@ These topics should not block the initial foundation bootstrap unless the OWNER 
 - Proposed initial service objectives for OWNER review: **RPO <= 24 hours** and **RTO <= 4 hours**. These are recommendations, not approved service commitments; adjust after a restore test and cost review.
 - Exclude message bodies, complete provider event payloads, AI prompts/responses, and conversation history from all backups because they must never be stored in the platform database under ADR-012/ADR-016.
 
-No H recommendation is considered approved until the OWNER explicitly accepts or revises it.
+The CI/CD responsibility split is approved by ADR-022. Backup/recovery remains deferred and requires a separate OWNER decision before G2 closure.
 
 ## 9. Recommended execution order
 
-1. Resolve the remaining G0 blockers. G0-02 is closed by ADR-019. The orchestration-tool choice in G0-03 is closed by ADR-020; prioritize bootstrap authorization, workspace layout/build order, identity/bootstrap contracts, minimum data model, and transient message-processing design.
+1. Complete the remaining G0 engineering work. G0-01 authorization, G0-03/G0-04 workspace design, and the OWNER bootstrap/message-processing policies are resolved by the OWNER and ADR-021/ADR-022. Prioritize implementation evidence, remaining technical contracts, data model, and security requirements.
 2. Start only the approved foundation bootstrap scope after G0 is closed.
 3. Resolve G1 with the Baileys policy/compliance gate and a controlled linked-device test, including pairing, auth-state protection, JID/LID mapping, reconnect, idempotency, and group capability tests.
 4. Resolve G2 with non-production deployment, recovery, security, performance, and repeatable test evidence.
@@ -192,13 +194,13 @@ This sequence does not require BOT Private or BOT Grup feature decisions before 
 ## 11. Approval and status
 
 - **Audit finding:** The repository has approved high-level technology and product boundaries, but implementation-level contracts and testable foundation requirements are incomplete.
-- **Register status:** DRAFT — OWNER review pending.
+- **Register status:** IN REVIEW — OWNER decisions recorded; engineering evidence and remaining gates pending.
 - **Decision status:** This register does not approve any new product behavior or change ADRs.
-- **Code authorization:** NOT GRANTED BY THIS DOCUMENT.
-- **Implementation status:** NOT STARTED.
+- **Code authorization:** Foundation bootstrap authorized by OWNER on 2026-12-26 within the scope recorded in ADR-022.
+- **Implementation status:** Foundation bootstrap authorized; source implementation has not yet been committed.
 
 
-## 8. OWNER decisions recorded on 2026-12-26
+## 12. OWNER decisions recorded on 2026-12-26
 
 The following decisions are authoritative and must be applied across implementation and documentation:
 
