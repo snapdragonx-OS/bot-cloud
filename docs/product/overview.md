@@ -1,9 +1,9 @@
 # Product Overview
 
 **Status:** DRAFT — high-level product model  
-**Version:** 0.3  
+**Version:** 0.4  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 ## 1. Product summary
 
@@ -36,7 +36,7 @@ When an inbound sender is recognized as the OWNER, the platform routes the inter
 
 Use WhatsApp identities emitted by Baileys, including JID and LID forms where available. Preserve the exact provider identifier and its type/scope, and map validated identities and aliases to OWNER/USER records. Do not assume a phone number is always available or use it as the sole canonical identity key. Meta BSUID webhook fields are not the identity source for the selected Baileys transport.
 
-A user's virtual bot is represented by platform-side configuration, routing, and isolated runtime context. The system must not represent a virtual bot as an independently registered WhatsApp account or number.
+BOT PRIVATE and BOT GRUP are platform-side bot experiences that use the Master Bot WhatsApp number. OWN BOT is a separate option: each USER connects one WhatsApp number they own, and that number becomes the sender for their independent bot session. The USER must complete and authorize the pairing flow; a number typed into chat is not proof of ownership. See [OWN BOT Specification](owned-bot.md) and PD-021.
 
 ## 5. AI and tool execution boundary
 
@@ -54,12 +54,13 @@ The NestJS backend remains part of the Bot Cloud platform for the Baileys linked
 
 - WhatsApp is in scope.
 - Telegram is not part of the current product scope.
-- The shared outbound sender is the dedicated Master Bot WhatsApp Business Number, not the OWNER's personal WhatsApp number.
+- BOT PRIVATE and BOT GRUP use the dedicated Master Bot WhatsApp Business Number, not the OWNER's personal WhatsApp number. OWN BOT uses the USER's connected WhatsApp number.
 - The platform must preserve Baileys JID/LID identity forms and must not assume every identity includes a usable phone-number alias.
 - Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
 - Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
-- BOT Grup remains subject to validation of Baileys group receive/send behavior and required group capabilities. The former Meta Groups API / Coexistence restriction is no longer the selected integration basis.
+- BOT Grup remains subject to validation of Baileys group receive/send behavior and required group capabilities.
+- OWN BOT has one USER-owned WhatsApp number per USER in the initial release and may be disconnected by its USER at any time. Its shared capability architecture models SHARED PRIVATE and SHARED GRUP; only SHARED GRUP is initially enabled. The former Meta Groups API / Coexistence restriction is no longer the selected integration basis.
 
 ## 8. Current commercial scope
 
@@ -67,6 +68,14 @@ Paid plans, subscription management, payment gateways, automated billing, quota/
 
 This is not a decision that Bot Cloud is free, nor does it establish a free tier, price, or commercial terms. Those matters remain undecided and may be revisited through a separate OWNER-approved scope change.
 
-## 9. Status and unresolved areas
+## 9. OWN BOT capability model
+
+Bot Cloud has three product options: BOT PRIVATE and BOT GRUP continue to use the platform Master Bot number, while OWN BOT uses a USER-owned WhatsApp number with a separate linked-device session. The initial limit is one OWN BOT number per USER. The USER may disconnect it at any time.
+
+The shared capability architecture supports SHARED PRIVATE and SHARED GRUP. SHARED GRUP is the only capability enabled in the initial release; SHARED PRIVATE remains modeled but disabled until separately approved. Shared capability implementations remain platform-managed and are invoked through ownership-checked interfaces.
+
+See [OWN BOT Specification](owned-bot.md), [ADR-024](../architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md), and [OWN BOT Implementation Plan](../planning/owned-bot-implementation-plan.md).
+
+## 10. Status and unresolved areas
 
 The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
