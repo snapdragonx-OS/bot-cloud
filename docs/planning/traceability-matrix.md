@@ -94,3 +94,6 @@ Before approving a specification or implementation change, check:
 | Metadata inventory and synchronous message reliability | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Field-level inventory + OWNER retention approval; crash/reconnect/outbound tests and risk review |
 | Metadata-only queue and security baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Strict payload schema tests, threat model, negative security tests |
 | Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
+
+
+| ADR-023 | Initial HTTP adapter and engineering quality toolchain | Approved | G0-06, G0-07 | NodeAdapter compatibility spike; Vitest/ESLint/Prettier repeatable CI checks |
