@@ -42,7 +42,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
       throw new Error('Alibaba Model Studio base URL is invalid.');
     }
 
-    if (baseUrl.protocol !== 'https:' || baseUrl.search || baseUrl.hash) {
+    if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
       throw new Error('Alibaba Model Studio base URL must be HTTPS without query or fragment.');
     }
 
@@ -130,6 +130,10 @@ export class AlibabaModelStudioProvider implements AiProvider {
           return { id, name, input };
         })
       : [];
+
+    if (!outputText && toolCalls.length === 0) {
+      throw new Error('Alibaba Model Studio returned an empty assistant response.');
+    }
 
     const finishReason =
       choice.finish_reason === 'tool_calls'
