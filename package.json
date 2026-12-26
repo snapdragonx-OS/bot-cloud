@@ -1,0 +1,44 @@
+{
+  "name": "bot-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0 <27",
+    "npm": ">=11.0.0"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/worker",
+    "apps/website",
+    "packages/server-core",
+    "packages/contracts",
+    "packages/database",
+    "packages/config"
+  ],
+  "scripts": {
+    "build": "npm run build:packages && npm run build:apps",
+    "build:packages": "npm run build -w @bot-cloud/contracts && npm run build -w @bot-cloud/config && npm run build -w @bot-cloud/server-core && npm run build -w @bot-cloud/database",
+    "build:apps": "npm run build -w @bot-cloud/api && npm run build -w @bot-cloud/worker && npm run build -w @bot-cloud/website",
+    "typecheck": "npm run typecheck:packages && npm run typecheck:apps",
+    "typecheck:packages": "npm run typecheck -w @bot-cloud/contracts && npm run typecheck -w @bot-cloud/config && npm run typecheck -w @bot-cloud/server-core && npm run typecheck -w @bot-cloud/database",
+    "typecheck:apps": "npm run typecheck -w @bot-cloud/api && npm run typecheck -w @bot-cloud/worker && npm run typecheck -w @bot-cloud/website",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dev:api": "npm run dev -w @bot-cloud/api",
+    "dev:worker": "npm run dev -w @bot-cloud/worker",
+    "dev:website": "npm run dev -w @bot-cloud/website"
+  },
+  "devDependencies": {
+    "@types/node": "26.0.0",
+    "eslint": "9.39.1",
+    "prettier": "3.7.4",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "4.0.16"
+  }
+}
