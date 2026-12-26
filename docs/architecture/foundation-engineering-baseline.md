@@ -134,23 +134,18 @@ Database safeguards:
 - Add negative tests proving USER A cannot read or mutate USER B's configuration and a USER cannot invoke OWNER-only operations.
 - Keep provider identifiers and operational metadata classified as potentially personal data; include them in the data inventory and retention proposal.
 
-## 8. OWNER bootstrap and recovery (G0-10)
+## 8. OWNER identity and recovery (G0-10)
 
-Implementation outline consistent with ADR-022:
-1. Load the one-time bootstrap secret only from server-side runtime configuration.
-2. Validate the submitted secret without echoing it, logging it, or returning details that enable guessing.
-3. Compare in constant time after validating equal-length byte representation.
-4. In a database transaction, lock the singleton bootstrap state, verify it has not been consumed, create the sole OWNER account and canonical OWNER identity, then mark bootstrap consumed. Enforce one OWNER through a database constraint as a second line of defense.
-5. Concurrent attempts must serialize; only one can succeed. Replays fail even if the environment variable remains present after process restart.
-6. Disable the bootstrap route after consumption and remove/rotate the deployment secret through the controlled operations procedure.
+The deployment environment is the source of truth:
 
-Recovery proposal:
-- Never reactivate the consumed secret.
-- Require out-of-band verification that the requester controls the original OWNER identity and the deployment account.
-- Use a new short-lived recovery authorization, restricted to a single operation and recorded as an audit event.
-- Revoke compromised sessions/credentials and re-pair only through an approved operator procedure.
+- `OWNER_WHATSAPP_NUMBER` identifies the single OWNER.
+- `MASTER_BOT_WHATSAPP_NUMBER` identifies the Master Bot sender.
+- Validate both values at startup and normalize them to the agreed international number format.
+- Only the configured OWNER number receives the OWNER interaction path and may authorize OWNER-level recovery.
+- To change either number, update the deployment environment and redeploy.
+- Do not implement a one-time OWNER bootstrap secret, first-sender claim, recovery portal, passkey, recovery code, or separate out-of-band proof workflow.
 
-**OWNER decision (2026-12-26):** only the OWNER may authorize break-glass recovery. No operator or other party may independently approve it. The recovery workflow must verify OWNER authority through out-of-band proof and record an audit event. The exact acceptable proof method and detailed operator execution steps remain open. Do not implement a self-service first-sender recovery path.
+This is intentionally a simple WhatsApp-only operating model. Operators and developers cannot independently authorize OWNER actions or recovery. See ADR-022.
 
 ## 9. Synchronous message path and metadata-only queue (G0-15 / G0-16)
 
