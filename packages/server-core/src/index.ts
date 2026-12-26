@@ -67,3 +67,8 @@ export function resolveInitialInteraction(
     ? { next: 'USER_HOME', role, locale: savedLocale }
     : { next: 'USER_FIRST_CONTACT', role, locale: savedLocale };
 }
+
+export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
+export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
+export { ToolExecutionRegistry } from './tool-execution-registry.js';
+export type { ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
