@@ -7,24 +7,24 @@ async function main(): Promise<void> {
   const shutdown = (signal: NodeJS.Signals): void => {
     if (stopping) return;
     stopping = true;
-    process.stdout.write(`Worker received ${signal}; shutting down.\\n`);
+    process.stdout.write(`Worker received ${signal}; shutting down.\n`);
     process.exitCode = 0;
   };
 
   process.once('SIGINT', () => shutdown('SIGINT'));
   process.once('SIGTERM', () => shutdown('SIGTERM'));
-  process.stdout.write('Worker foundation process started; no queue consumers are registered yet.\\n');
+  process.stdout.write('Worker foundation process started; no queue consumers are registered yet.\n');
 
   await new Promise<void>((resolve) => {
     const waitForShutdown = (): void => {
       if (stopping) resolve();
-      else setTimeout(waitForShutdown, 250).unref();
+      else setTimeout(waitForShutdown, 250);
     };
     waitForShutdown();
   });
 }
 
 main().catch(() => {
-  process.stderr.write('Worker startup failed. Check runtime configuration.\\n');
+  process.stderr.write('Worker startup failed. Check runtime configuration.\n');
   process.exitCode = 1;
 });
