@@ -89,7 +89,12 @@ export class AiToolOrchestrator {
       }
 
       const currentCalls: AiProviderToolCall[] = response.toolCalls.map((call) => {
-        if (!call.id.trim() || !call.name.trim()) {
+        if (
+          typeof call.id !== 'string' ||
+          !call.id.trim() ||
+          typeof call.name !== 'string' ||
+          !call.name.trim()
+        ) {
           throw new Error('AI provider returned an invalid tool call.');
         }
         if (executedCallIds.has(call.id)) {
