@@ -73,14 +73,10 @@ async function connect() {
         const code = await socket.requestPairingCode(phone);
         process.stdout.write('\nWhatsApp pairing code: ');
         process.stdout.write(code.match(/.{1,4}/g)?.join('-') ?? code);
-        process.stdout.write(
-          '\nEnter it in WhatsApp > Linked devices > Link with phone number instead.\n',
-        );
+        process.stdout.write('\nEnter it in WhatsApp > Linked devices > Link with phone number instead.\n');
       } catch {
         pairingCodeRequested = false;
-        process.stderr.write(
-          'Could not request a pairing code. Check the phone number and retry.\n',
-        );
+        process.stderr.write('Could not request a pairing code. Check the phone number and retry.\n');
       }
     }
 
@@ -99,10 +95,10 @@ async function connect() {
     if (update.connection === 'close') {
       const statusCode = update.lastDisconnect?.error?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
-
       const disconnectMessage = loggedOut
         ? 'WhatsApp session logged out. Remove the local auth state only if you intend to pair again.\n'
         : 'WhatsApp connection closed. Reconnecting in 5 seconds...\n';
+
       process.stderr.write(disconnectMessage);
 
       if (!loggedOut && !shuttingDown) {
