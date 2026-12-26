@@ -85,6 +85,7 @@ describe('ToolExecutionRegistry', () => {
 
     registry.register({
       name: 'user.lookup',
+      description: 'Look up a user.',
       allowedRoles: ['USER'],
       inputSchema: z.object({}),
       execute: async () => 'user',
