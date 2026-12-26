@@ -29,7 +29,7 @@ The following are treated as established inputs to this register:
 - WhatsApp is the product operations channel. The public web presence is an informational static website with no backend, dashboard, login, or private data.
 - Foundation work must precede BOT Private, BOT Grup, and other product-feature implementation.
 - Automated paid plans, subscriptions, payment gateway, billing, usage charging, and in-platform monetization are outside current implementation scope under PD-018. The OWNER handles any commercial discussions, agreements, and payment manually/off-platform, including face-to-face. This does not establish that Bot Cloud is free.
-- The active approved architecture baseline is recorded in ADR-001 through ADR-013, ADR-015, ADR-016, ADR-018, and ADR-019. ADR-014 and ADR-017 are superseded historical records. The selected Baileys transport has not yet passed policy/compliance or technical validation.
+- The active approved architecture baseline is recorded in ADR-001 through ADR-013, ADR-015, ADR-016, ADR-018, and ADR-019. ADR-014 and ADR-017 are superseded historical records. Baileys is the OWNER-selected transport; technical implementation and validation remain.
 
 ## 3. Gate definitions
 
@@ -78,7 +78,7 @@ G3 items concern legal/commercial readiness or product behavior that is intentio
 
 | ID | Area | Unresolved item | Required output | Resolution type |
 |---|---|---|---|---|
-| G1-01 | Baileys / WhatsApp Business App policy and authorization gate | Baileys is an unofficial third-party WhatsApp Web protocol client. The WhatsApp Business App Terms restrict developing or using applications that interact with Business App Services without prior written consent. It is not yet established whether written authorization is required and can be obtained for this use. | Complete a current legal/policy review and obtain any required written WhatsApp authorization. If the selected use is not authorized, stop production rollout and propose an officially supported alternative. Document the OWNER's decision and the evidence. | OWNER action + legal/policy verification required |
+| G1-01 | Baileys transport selection | OWNER confirmed Baileys as the selected transport and instructed engineering to proceed without further provider evaluation. | No further transport-selection work. Continue with the technical implementation and safeguards in ADR-018. | CLOSED — OWNER decision |
 | G1-02 | Master Bot number and primary-device ownership | The actual dedicated number, current WhatsApp Business app registration, OWNER control of the primary phone, device availability, country, and any existing registration/migration requirements are unknown. | Confirm the number is active in the WhatsApp Business app on the OWNER-controlled primary phone, document device ownership and recovery access, and confirm the account can use the intended linked-device flow. | OWNER action + technical validation |
 | G1-03 | Primary phone and linked-device control | The OWNER-controlled primary phone, WhatsApp Business app access, screen-lock security, device recovery, and linked-device management procedures have not been confirmed. | Confirm OWNER control of the primary phone and define device loss, linked-device removal, session revocation, and recovery procedures. | OWNER action + security validation |
 | G1-04 | Baileys package and pairing configuration | The exact package install, package integrity, version pinning, lockfile, QR/pairing setup, and socket configuration have not been tested in Bot Cloud. | Install only @whiskeysockets/baileys@7.2.4 in an authorized implementation change; pin the exact version and lockfile; demonstrate a controlled QR/pairing flow and a working test connection. | Technical validation |
@@ -131,7 +131,7 @@ These topics should not block the initial foundation bootstrap unless the OWNER 
 ## 8. Additional inconsistencies and design risks to resolve
 
 1. **OWNER versus USER routing:** Resolved at product level. A recognized OWNER enters a dedicated OWNER path; an unknown valid non-OWNER sender is automatically enrolled as USER. Detailed OWNER commands remain open.
-2. **Baileys policy/compliance and BOT Grup:** OWNER selected Baileys 7.2.4 as the initial linked-device baseline. Baileys is unofficial and WhatsApp Business App Terms may require prior written consent for third-party applications that interact with the app. Resolve this gate before production. BOT Grup requires direct group-capability tests against the pinned Baileys release.
+2. **Baileys implementation and BOT Grup:** OWNER selected Baileys 7.2.4 as the initial linked-device baseline. Baileys is unofficial and WhatsApp Business App Terms may require prior written consent for third-party applications that interact with the app. Resolve this gate before production. BOT Grup requires direct group-capability tests against the pinned Baileys release.
 3. **No message storage versus asynchronous jobs:** BullMQ's PostgreSQL backend persists job data. A message-processing design cannot rely on a durable job containing the message body. This needs a tested architecture, not just a logging convention.
 4. **Website versus platform backend:** The public website has no backend. The NestJS backend remains necessary for the Baileys socket, identity, routing, reasoning, tools, and message delivery.
 5. **AI use boundary:** AI is limited to reasoning about current input and selecting/operating tools. Do not build chat-first behavior, persistent context, or product-specific tools before their feature specifications are approved.
@@ -163,7 +163,7 @@ The CI/CD responsibility split is approved by ADR-022. Backup/recovery remains d
 
 1. Complete the remaining G0 engineering work. G0-01 authorization, G0-03/G0-04 workspace design, and the OWNER identity/message-processing policies are resolved by the OWNER and ADR-021/ADR-022. Prioritize implementation evidence, remaining technical contracts, data model, and security requirements.
 2. Start only the approved foundation bootstrap scope after G0 is closed.
-3. Resolve G1 with the Baileys policy/compliance gate and a controlled linked-device test, including pairing, auth-state protection, JID/LID mapping, reconnect, idempotency, and group capability tests.
+3. Complete a controlled Baileys linked-device test, including pairing, auth-state protection, JID/LID mapping, reconnect, idempotency, and group capability tests.
 4. Resolve G2 with non-production deployment, recovery, security, performance, and repeatable test evidence.
 5. Obtain explicit OWNER acceptance of the Foundation Readiness Gate.
 6. Only then begin deferred product discovery and implementation under separate feature approvals.
@@ -213,4 +213,4 @@ The following decisions are authoritative and must be applied across implementat
 - GitHub Actions owns CI; Hostless owns CD; preview deployments are conditional on platform support.
 - Repository/workspace layout follows ADR-021. No unapproved workspace members, duplicate package responsibilities, or miscellaneous root-level documents.
 
-**Authorization boundary:** Do not implement BOT Private, BOT Grup, production WhatsApp operations, automated billing, or any deferred product feature under this authorization. Baileys production use remains blocked by G1-01 until policy/compliance requirements are resolved.
+**Authorization boundary:** Do not implement BOT Private, BOT Grup, production WhatsApp operations, automated billing, or any deferred product feature under this authorization. Baileys transport selection is closed by OWNER decision; continue implementation and technical validation.
