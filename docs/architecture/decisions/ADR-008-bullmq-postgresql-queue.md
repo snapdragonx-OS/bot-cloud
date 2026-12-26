@@ -25,7 +25,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 - **Connection capacity:** Each PostgreSQL pool and dedicated listener consumes database connections. Pool sizes and listener counts must be bounded against the selected Neon compute's connection limit.
 - **Data ownership:** BullMQ owns its internal bullmq schema and queue tables. They must not be managed as part of the application's Drizzle schema.
 - **Reliability:** Job processing is at least once; processors must be idempotent.
-- **Message-content boundary:** Persisted BullMQ job payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The transient processing/handoff design for jobs that need message content remains to be validated under ADR-012.
+- **Message-content boundary:** Persisted BullMQ job payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. Under ADR-022, current WhatsApp message content is processed synchronously in API-process memory only. No durable or ephemeral message-content handoff is authorized. BullMQ jobs must be independently executable from identifiers and approved operational metadata.
 - **Transaction boundary:** A BullMQ Queue.add() call does not participate in an application's Drizzle transaction. Critical business writes and follow-up scheduling need a transactional-outbox pattern.
 - **Operational status:** The queue decision does not select the hosting provider, Neon compute size, worker topology, or production capacity targets.
 
@@ -47,7 +47,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 6. **Connection management:** Bound every pg.Pool, account for dedicated PostgreSQL listener connections, and size total API/worker/queue connections against the actual Neon compute limit.
 7. **Schema ownership:** Let BullMQ manage its internal bullmq schema. Do not create Drizzle models or application migrations for BullMQ's internal tables.
 8. **Reliability:** Job processors must be idempotent. Use a transactional outbox and stable job/message identifiers wherever a business transaction must reliably schedule follow-up work.
-9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp provider event payloads in BullMQ's PostgreSQL backend. Validate a transient processing/handoff design for message-dependent work under ADR-012.
+9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp provider event payloads in BullMQ's PostgreSQL backend. Do not introduce a message-content handoff for asynchronous jobs. If a required operation cannot complete synchronously, redesign it to use identifiers/approved metadata or request a new OWNER decision.
 10. **Fallback:** Redis 6.2+ compatible service or Valkey may be evaluated if benchmarks demonstrate that queue throughput, latency, or resource isolation is insufficient. A backend change requires an explicit migration plan; queued jobs are not automatically moved between backends.
 
 ## Rationale
@@ -66,7 +66,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 - The PostgreSQL backend may deliver lower throughput than Redis for comparable workloads; the actual difference depends on job shape, concurrency, and network latency.
 - Drizzle transactions and BullMQ queue insertion are separate operations. The application must use a transactional outbox for critical atomic business-work scheduling.
 - Job handlers must safely handle retries and duplicate execution.
-- Persisted queue payloads cannot be used as a message-content archive. Retry and asynchronous processing behavior that requires message content needs a compliant transient handoff as defined for validation under ADR-012.
+- Persisted queue payloads cannot be used as a message-content archive. Retry and asynchronous processing must not depend on persisted or separately handed-off message content. Any operation that requires the current message body must complete in the synchronous in-memory path; if it cannot, stop and request a new OWNER decision.
 - If switching to Redis/Valkey later, plan to drain or explicitly transfer outstanding jobs; backend compatibility does not automatically migrate queued data.
 - This ADR approves the technology choice, not production sizing, deployment topology, package patch versions, or implementation readiness.
 
