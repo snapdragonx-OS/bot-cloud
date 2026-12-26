@@ -1,0 +1,80 @@
+import type { BotCloudRole, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+
+import { resolveInitialInteraction, type InitialInteraction } from './index.js';
+
+export interface InboundPipelineMessage<TContent> {
+  readonly providerMessageId: string;
+  readonly sender: ProviderIdentity;
+  readonly content: TContent;
+  readonly receivedAt: Date;
+}
+
+export interface InboundSenderState {
+  readonly savedLocale?: SupportedLocale;
+  readonly isAlreadyEnrolled: boolean;
+}
+
+export interface InboundPipelineDependencies<TContent> {
+  readonly getRegisteredOwnerIdentities: () => Promise<readonly ProviderIdentity[]>;
+  readonly getSenderState: (sender: ProviderIdentity, role: BotCloudRole) => Promise<InboundSenderState>;
+  readonly dispatch: (interaction: InitialInteraction, message: {
+    readonly providerMessageId: string;
+    readonly sender: ProviderIdentity;
+    readonly content: TContent;
+    readonly receivedAt: Date;
+  }) => Promise<void>;
+  readonly maxRememberedMessageIds?: number;
+}
+
+/**
+ * Resolves and dispatches one inbound message without storing its content.
+ * Only message identifiers are retained briefly in a bounded in-memory set
+ * to suppress duplicate delivery from the transport.
+ */
+export class WhatsAppInboundPipeline<TContent> {
+  private readonly seenMessageIds = new Set<string>();
+  private readonly maxRememberedMessageIds: number;
+
+  constructor(private readonly dependencies: InboundPipelineDependencies<TContent>) {
+    this.maxRememberedMessageIds = Math.max(1, dependencies.maxRememberedMessageIds ?? 10_000);
+  }
+
+  async handle(message: InboundPipelineMessage<TContent>): Promise<{
+    readonly status: 'dispatched' | 'duplicate';
+    readonly interaction?: InitialInteraction;
+  }> {
+    const deduplicationKey = [
+      message.sender.provider,
+      message.sender.kind,
+      message.sender.value,
+      message.providerMessageId,
+    ].join(':');
+
+    if (this.seenMessageIds.has(deduplicationKey)) return { status: 'duplicate' };
+
+    const ownerIdentities = await this.dependencies.getRegisteredOwnerIdentities();
+    const { role } = resolveInitialInteraction(message.sender, ownerIdentities, undefined, false);
+    const senderState = await this.dependencies.getSenderState(message.sender, role);
+    const interaction = resolveInitialInteraction(
+      message.sender,
+      ownerIdentities,
+      senderState.savedLocale,
+      senderState.isAlreadyEnrolled,
+    );
+
+    await this.dependencies.dispatch(interaction, {
+      providerMessageId: message.providerMessageId,
+      sender: message.sender,
+      content: message.content,
+      receivedAt: message.receivedAt,
+    });
+
+    this.seenMessageIds.add(deduplicationKey);
+    if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
+      const oldest = this.seenMessageIds.values().next().value;
+      if (oldest !== undefined) this.seenMessageIds.delete(oldest);
+    }
+
+    return { status: 'dispatched', interaction };
+  }
+}
