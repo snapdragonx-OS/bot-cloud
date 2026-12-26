@@ -154,3 +154,8 @@ The OWNER explicitly authorized foundation bootstrap after documentation reconci
 The technical decisions are recorded in [ADR-022](../architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md): one-time environment-secret OWNER bootstrap; synchronous in-memory message processing; metadata-only BullMQ jobs; separate WhatsApp test account; GitHub Actions CI and Hostless CD. The OWNER selected a minimization-first metadata-retention recommendation but did not approve retention periods. Backup/recovery was deferred and remains open under G2-02.
 
 This entry records the authorization history; ADR-022 is the canonical technical decision record. No new PD identifier is created because these are foundation architecture decisions, not changes to product behavior.
+
+
+### 2026-12-26 — ADR-023: HTTP adapter and quality toolchain
+
+The OWNER approved NestJS NodeAdapter (`@nestjs/platform-node`) as the initial NestJS HTTP adapter and approved Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier with V8 coverage as the initial engineering quality toolchain. Exact compatible versions and runtime behavior remain subject to the documented Node.js 26 / NestJS 12 compatibility validation. See [ADR-023](../architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md). This is a technical foundation decision and does not create a new Product Decision ID.
