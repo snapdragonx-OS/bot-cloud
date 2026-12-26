@@ -98,6 +98,6 @@ Use the Baileys linked-device transport defined in ADR-018. Validate QR/pairing,
 
 ## 9. Approval and implementation
 
-- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and two initial choices.
+- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and three initial choices.
 - **Remaining scope:** OWNER commands and detailed subsequent USER flows, language-change behavior, and final English copy.
 - **Implementation status:** IN PROGRESS — OWN BOT domain foundation started; interactive onboarding remains pending
