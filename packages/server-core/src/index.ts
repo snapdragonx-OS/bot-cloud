@@ -1,31 +1,25 @@
-import type { BotCloudRole } from '@bot-cloud/contracts';
-
-export interface SenderIdentity {
-  readonly phoneNumber?: string;
-}
+import type { BotCloudRole, ProviderIdentity } from '@bot-cloud/contracts';
 
 export interface RoleResolution {
   readonly role: BotCloudRole;
-  readonly reason: 'configured-owner-match' | 'non-owner-sender';
+  readonly reason: 'registered-owner-identity-match' | 'non-owner-identity';
 }
 
-function normalizeInternationalNumber(value: string): string {
-  return value.replace(/[\s()-]/g, '');
+function sameProviderIdentity(left: ProviderIdentity, right: ProviderIdentity): boolean {
+  return left.provider === right.provider && left.kind === right.kind && left.value === right.value;
 }
 
+/**
+ * Resolve roles only from a previously verified provider identity.
+ * A phone-number alias alone must never grant OWNER privileges.
+ */
 export function resolveSenderRole(
-  sender: SenderIdentity,
-  configuredOwnerNumber: string,
+  sender: ProviderIdentity,
+  registeredOwnerIdentities: readonly ProviderIdentity[],
 ): RoleResolution {
-  if (!sender.phoneNumber) {
-    return { role: 'USER', reason: 'non-owner-sender' };
-  }
+  const isOwner = registeredOwnerIdentities.some((owner) => sameProviderIdentity(sender, owner));
 
-  const matchesOwner =
-    normalizeInternationalNumber(sender.phoneNumber) ===
-    normalizeInternationalNumber(configuredOwnerNumber);
-
-  return matchesOwner
-    ? { role: 'OWNER', reason: 'configured-owner-match' }
-    : { role: 'USER', reason: 'non-owner-sender' };
+  return isOwner
+    ? { role: 'OWNER', reason: 'registered-owner-identity-match' }
+    : { role: 'USER', reason: 'non-owner-identity' };
 }
