@@ -54,6 +54,17 @@ describe('loadRuntimeEnvironment', () => {
     ).toThrow('Runtime configuration is invalid');
   });
 
+  it('rejects credential-bearing Alibaba endpoint URLs', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://user:password@example.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    ).toThrow('Runtime configuration is invalid');
+  });
+
   it('rejects missing OWNER identity', () => {
     const incomplete = { ...validEnvironment };
     delete (incomplete as Partial<typeof validEnvironment>).OWNER_WHATSAPP_NUMBER;
