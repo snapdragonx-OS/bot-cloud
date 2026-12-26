@@ -10,7 +10,7 @@
 
 Support multiple USER-owned virtual bot configurations through one dedicated Master Bot WhatsApp Business Number. The WhatsApp Business app remains active on an OWNER-controlled primary phone, while the Bot Cloud backend connects as a linked device through Baileys. The OWNER uses a separate personal WhatsApp identity to contact and operate the Master Bot, while USERs interact through their own WhatsApp accounts.
 
-The Master Bot number remains usable in the WhatsApp Business mobile app as the primary device; the Bot Cloud runtime connects as a companion device through Baileys. This is not Meta Cloud API Coexistence. Baileys is unofficial and production use is gated by ADR-018.
+The Master Bot number remains usable in the WhatsApp Business mobile app as the primary device; the Bot Cloud runtime connects as a companion device through Baileys. This is not Meta Cloud API Coexistence. Baileys is the OWNER-selected transport; implementation proceeds under ADR-018.
 
 ## 2. Approved application foundation
 
@@ -26,7 +26,7 @@ The OWNER has approved:
 - **Hostless** as the approved application hosting and deployment platform; Docker is deployment/runtime-only and is not used for local development.
 - **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter. AI is limited to reasoning about current input and selecting/operating tools (ADR-016).
 - **Baileys linked-device transport** behind an internal WhatsApp adapter, with the Master Bot app on the primary phone and a separate OWNER personal WhatsApp identity (ADR-018).
-- **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, subject to policy/compliance and technical validation (ADR-018).
+- **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, with implementation and technical safeguards defined in ADR-018.
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
 See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-022](decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) for individual decisions and their status.
@@ -60,10 +60,10 @@ The public website is informational only. It must not issue bot commands, modify
 
 Use Baileys provider identities, including JID and LID forms where available. Preserve each exact identifier and its type/scope, and map validated aliases to OWNER/USER records. A phone number is an optional alias, not the sole canonical identity. Meta BSUID webhook fields are not used by the selected transport.
 
-The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is not an official WhatsApp SDK or authorized Business Platform API. WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent; production use is blocked pending policy/compliance review and any required authorization.
+The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is an unofficial third-party library. The OWNER has confirmed Baileys as the transport and instructed engineering to proceed; do not reopen transport selection.
 
 Therefore:
-- Resolve the Baileys policy/compliance gate and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, and session recovery.
+- Implement and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, and session recovery.
 - Do not import historical app chat history into Bot Cloud.
 - Distinguish app-originated message echoes from inbound USER messages.
 - Do not assume BOT Grup is feasible until group receive/send behavior and required group events are validated with the pinned Baileys release and the Master Bot account.
@@ -121,7 +121,7 @@ This document records the approved high-level architecture, not a complete detai
 - The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
 - NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
 - OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
-- Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
+- Baileys QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
 - Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
 - Exact Alibaba product/model/region and tool-calling capability.
 - Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
