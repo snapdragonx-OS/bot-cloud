@@ -101,7 +101,7 @@ Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL
 
 BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete provider event payloads.
 
-Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). If a longer-running operation requires a transient handoff, it needs a separately reviewed design with explicit TTL and loss/retry behavior.
+Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). No durable or ephemeral message-body handoff is authorized under ADR-022. If a longer-running operation cannot complete synchronously, it must be redesigned to operate from identifiers and approved metadata only, or paused for a new OWNER decision. Do not introduce a TTL message-content store.
 
 ## 10. Data minimization
 
@@ -119,7 +119,7 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
 - The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
-- NestJS HTTP adapter, ESM setup, and test tooling.
+- NestJS NodeAdapter and Vitest are recommended in [Foundation Engineering Baseline](foundation-engineering-baseline.md), pending explicit OWNER confirmation and compatibility validation. ESM is the proposed server module baseline.
 - OWNER bootstrap method is selected in ADR-022; secure recovery implementation and USER account lifecycle beyond first-contact enrollment remain open.
 - Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
 - Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
@@ -154,3 +154,8 @@ ADR-022 records the OWNER's foundation decisions:
 - The metadata inventory and proposed retention schedule require a separate OWNER review before any retention period is treated as approved.
 
 The synchronous processing decision is a design constraint, not proof of reliability. Foundation tests must measure event latency, process-crash behavior, reconnect behavior, duplicate handling, and outbound ambiguity. If synchronous processing cannot meet documented acceptance criteria, stop and present evidence plus a separately reviewed alternative; do not silently introduce durable message-body queues or an ephemeral store.
+
+
+## 15. Foundation engineering design reference
+
+The detailed proposed TypeScript/module configuration, adapter and test-tool recommendations, process lifecycle, environment configuration, identity/data model, OWNER recovery, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Proposals do not supersede approved ADRs or close G0 blockers without evidence and required OWNER approval.
