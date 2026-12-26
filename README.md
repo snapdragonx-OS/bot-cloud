@@ -128,6 +128,7 @@ Start with the [Documentation Index](docs/README.md).
 - [Requirements Register](docs/requirements/requirements-register.md)
 - [Architecture Overview](docs/architecture/overview.md)
 - [Technology Stack Evaluation](docs/architecture/technology-stack-evaluation.md)
+- [Foundation Engineering Baseline](docs/architecture/foundation-engineering-baseline.md)
 - [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](docs/architecture/decisions/ADR-012-whatsapp-owned-message-content.md)
 - [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](docs/architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md)
 - [ADR-014 — WhatsApp Business App + Cloud API Coexistence (Superseded)](docs/architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md)
