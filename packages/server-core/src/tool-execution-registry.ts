@@ -71,11 +71,7 @@ export class ToolExecutionRegistry {
       }));
   }
 
-  async execute(
-    name: string,
-    input: unknown,
-    context: ToolExecutionContext,
-  ): Promise<unknown> {
+  async execute(name: string, input: unknown, context: ToolExecutionContext): Promise<unknown> {
     const tool = this.tools.get(name);
     if (!tool) throw new Error('Tool is not registered.');
 

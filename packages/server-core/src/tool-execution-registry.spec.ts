@@ -42,9 +42,7 @@ describe('ToolExecutionRegistry', () => {
       execute,
     });
 
-    await expect(registry.execute('owner.recovery', {}, context)).rejects.toThrow(
-      'not authorized',
-    );
+    await expect(registry.execute('owner.recovery', {}, context)).rejects.toThrow('not authorized');
     expect(execute).not.toHaveBeenCalled();
   });
 
@@ -60,9 +58,7 @@ describe('ToolExecutionRegistry', () => {
       execute,
     });
 
-    await expect(registry.execute('user.lookup', { id: 'not-a-uuid' }, context)).rejects.toThrow(
-      'does not match',
-    );
+    await expect(registry.execute('user.lookup', { id: 'not-a-uuid' }, context)).rejects.toThrow('does not match');
     expect(execute).not.toHaveBeenCalled();
   });
 

@@ -9,5 +9,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": { "@bot-cloud/config": "0.1.0" }
+  "dependencies": {
+    "@bot-cloud/config": "0.1.0"
+  }
 }

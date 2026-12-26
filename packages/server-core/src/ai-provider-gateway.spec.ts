@@ -45,10 +45,7 @@ describe('AiProviderGateway', () => {
     gateway.register({ providerId: 'provider-one', generate });
 
     await expect(
-      gateway.generate(
-        { providerId: 'provider-one', model: '  ' },
-        { input: 'hello', correlationId: 'request-1' },
-      ),
+      gateway.generate({ providerId: 'provider-one', model: '  ' }, { input: 'hello', correlationId: 'request-1' }),
     ).rejects.toThrow('model identifier is required');
     expect(generate).not.toHaveBeenCalled();
   });

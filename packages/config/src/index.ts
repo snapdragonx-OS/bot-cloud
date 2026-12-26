@@ -1,15 +1,19 @@
 import { z } from 'zod';
 
-const e164Number = z
-  .string()
-  .regex(/^\+[1-9]\d{7,14}$/, 'Must be an international E.164 phone number');
+const e164Number = z.string().regex(/^\+[1-9]\d{7,14}$/, 'Must be an international E.164 phone number');
 
-const httpsUrl = z.string().url().refine((value) => {
-  const url = new URL(value);
-  return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
-}, {
-  message: 'Must be an HTTPS URL without credentials, query, or fragment',
-});
+const httpsUrl = z
+  .string()
+  .url()
+  .refine(
+    (value) => {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+    },
+    {
+      message: 'Must be an HTTPS URL without credentials, query, or fragment',
+    },
+  );
 
 const runtimeEnvironmentSchema = z
   .object({
@@ -39,9 +43,7 @@ const runtimeEnvironmentSchema = z
 
 export type RuntimeEnvironment = z.infer<typeof runtimeEnvironmentSchema>;
 
-export function loadRuntimeEnvironment(
-  source: NodeJS.ProcessEnv = process.env,
-): RuntimeEnvironment {
+export function loadRuntimeEnvironment(source: NodeJS.ProcessEnv = process.env): RuntimeEnvironment {
   const parsed = runtimeEnvironmentSchema.safeParse(source);
 
   if (!parsed.success) {

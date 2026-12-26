@@ -17,12 +17,15 @@ export interface InboundSenderState {
 export interface InboundPipelineDependencies<TContent> {
   readonly getRegisteredOwnerIdentities: () => Promise<readonly ProviderIdentity[]>;
   readonly getSenderState: (sender: ProviderIdentity, role: BotCloudRole) => Promise<InboundSenderState>;
-  readonly dispatch: (interaction: InitialInteraction, message: {
-    readonly providerMessageId: string;
-    readonly sender: ProviderIdentity;
-    readonly content: TContent;
-    readonly receivedAt: Date;
-  }) => Promise<void>;
+  readonly dispatch: (
+    interaction: InitialInteraction,
+    message: {
+      readonly providerMessageId: string;
+      readonly sender: ProviderIdentity;
+      readonly content: TContent;
+      readonly receivedAt: Date;
+    },
+  ) => Promise<void>;
   readonly maxRememberedMessageIds?: number;
 }
 

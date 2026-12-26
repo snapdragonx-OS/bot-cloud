@@ -15,8 +15,6 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch(() => {
-  process.stderr.write(
-    'API startup failed. Check runtime configuration and application dependencies.\n',
-  );
+  process.stderr.write('API startup failed. Check runtime configuration and application dependencies.\n');
   process.exitCode = 1;
 });

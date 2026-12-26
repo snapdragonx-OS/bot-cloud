@@ -34,11 +34,7 @@ function decodeBase64(value: string, field: string): Buffer {
  * Key retrieval, rotation, and durable storage remain the responsibility of
  * the deployment secret manager and the encrypted auth-state repository.
  */
-export function encryptAuthState(
-  plaintext: Uint8Array,
-  key: Uint8Array,
-  keyId: string,
-): EncryptedStateEnvelope {
+export function encryptAuthState(plaintext: Uint8Array, key: Uint8Array, keyId: string): EncryptedStateEnvelope {
   assertKey(key);
   if (!keyId.trim()) throw new Error('Auth-state encryption key ID is required.');
 
@@ -58,10 +54,7 @@ export function encryptAuthState(
   };
 }
 
-export function decryptAuthState(
-  envelope: EncryptedStateEnvelope,
-  key: Uint8Array,
-): Buffer {
+export function decryptAuthState(envelope: EncryptedStateEnvelope, key: Uint8Array): Buffer {
   assertKey(key);
 
   if (envelope.schemaVersion !== 1 || envelope.algorithm !== ALGORITHM || !envelope.keyId.trim()) {

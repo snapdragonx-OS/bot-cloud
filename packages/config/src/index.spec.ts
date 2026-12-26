@@ -24,8 +24,7 @@ describe('loadRuntimeEnvironment', () => {
       loadRuntimeEnvironment({
         ...validEnvironment,
         DASHSCOPE_API_KEY: 'test-key',
-        ALIBABA_MODEL_STUDIO_BASE_URL:
-          'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
         ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
       }),
     ).toMatchObject({
@@ -68,9 +67,7 @@ describe('loadRuntimeEnvironment', () => {
   it('rejects missing OWNER identity', () => {
     const incomplete = { ...validEnvironment };
     delete (incomplete as Partial<typeof validEnvironment>).OWNER_WHATSAPP_NUMBER;
-    expect(() => loadRuntimeEnvironment(incomplete)).toThrow(
-      'Runtime configuration is invalid',
-    );
+    expect(() => loadRuntimeEnvironment(incomplete)).toThrow('Runtime configuration is invalid');
   });
 
   it('rejects malformed phone numbers', () => {
