@@ -118,7 +118,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
   it('keeps existing OWN BOT rows, permits QR NULL phone numbers, and rejects invalid numbers', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
-    const existing = await handle.pool.query<{ count: string }>('SELECT count(*)::text AS count FROM owned_bot_connections');
+    const existing = await handle.pool.query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM owned_bot_connections',
+    );
     expect(Number(existing.rows[0]?.count ?? 0)).toBeGreaterThan(0);
 
     const botId = `bot-qr-${randomUUID()}`;
@@ -138,7 +140,14 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       await expect(
         handle.pool.query(
           'INSERT INTO owned_bot_connections (id, user_account_id, phone_number, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)',
-          [`bot-null-${status.toLowerCase()}-${randomUUID()}`, `u-null-${status.toLowerCase()}-${randomUUID()}`, null, status, now, now],
+          [
+            `bot-null-${status.toLowerCase()}-${randomUUID()}`,
+            `u-null-${status.toLowerCase()}-${randomUUID()}`,
+            null,
+            status,
+            now,
+            now,
+          ],
         ),
       ).rejects.toThrow();
     }
@@ -176,7 +185,10 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
     const generationTwoVersion = await ownedRepo.claimLifecycleVersion(botId);
     releaseStaleWrite();
-    await expect(staleWrite).rejects.toMatchObject({ name: 'OwnedBotLifecycleConflictError', reason: 'VERSION_MISMATCH' });
+    await expect(staleWrite).rejects.toMatchObject({
+      name: 'OwnedBotLifecycleConflictError',
+      reason: 'VERSION_MISMATCH',
+    });
 
     const afterStaleWrite = await ownedRepo.findByUserAccountId(userId);
     expect(afterStaleWrite?.status).toBe('PAIRING');
@@ -197,7 +209,11 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     expect(concurrentVersionA).not.toBe(concurrentVersionB);
     const latestConcurrentVersion = Math.max(concurrentVersionA, concurrentVersionB);
     await expect(
-      ownedRepo.update({ ...activeRecord, status: 'DISCONNECTED', lifecycleVersion: generationTwoVersion }, generationTwoVersion, 'CONNECTED'),
+      ownedRepo.update(
+        { ...activeRecord, status: 'DISCONNECTED', lifecycleVersion: generationTwoVersion },
+        generationTwoVersion,
+        'CONNECTED',
+      ),
     ).rejects.toMatchObject({ name: 'OwnedBotLifecycleConflictError', reason: 'VERSION_MISMATCH' });
     expect((await ownedRepo.findByUserAccountId(userId))?.lifecycleVersion).toBe(latestConcurrentVersion);
 

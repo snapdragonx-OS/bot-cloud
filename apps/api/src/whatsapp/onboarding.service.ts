@@ -179,12 +179,7 @@ export class WhatsAppOnboardingService {
           locale,
         });
       }
-      const next = resolveInitialInteraction(
-        sender,
-        this.ownerIdentities,
-        locale,
-        Boolean(existing?.enrolledAt),
-      );
+      const next = resolveInitialInteraction(sender, this.ownerIdentities, locale, Boolean(existing?.enrolledAt));
       await this.dispatch(next, sender, content);
       return;
     }
@@ -224,10 +219,7 @@ export class WhatsAppOnboardingService {
           method: pendingMethod,
           ...(pendingMethod === 'PAIRING_CODE' ? { phoneNumber: input.trim() } : {}),
         });
-        await this.messenger.sendText(
-          sender.value,
-          `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`,
-        );
+        await this.messenger.sendText(sender.value, `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`);
       } catch (error) {
         await this.messenger.sendText(
           sender.value,
@@ -406,7 +398,10 @@ export class WhatsAppOnboardingService {
         const result = await this.ownedBotRuntime.requestDualPairing({ userAccountId: account.id, method: 'QR_CODE' });
         await this.messenger.sendText(sender.value, `OWN BOT QR pairing started for ${result.botId}.`);
       } catch (error) {
-        await this.messenger.sendText(sender.value, `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
       }
       return;
     }

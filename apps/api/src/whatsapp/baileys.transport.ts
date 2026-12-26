@@ -6,7 +6,12 @@ import makeWASocket, {
   type WAMessage,
 } from '@whiskeysockets/baileys';
 
-import type { BotOutboundSender, GroupMetadataProvider, GroupParticipant, ProviderIdentity } from '@bot-cloud/contracts';
+import type {
+  BotOutboundSender,
+  GroupMetadataProvider,
+  GroupParticipant,
+  ProviderIdentity,
+} from '@bot-cloud/contracts';
 
 export interface InboundWhatsAppMessage {
   readonly botId: string;
@@ -57,7 +62,10 @@ export function extractInboundIdentity(
 
 export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
-  readonly onConnection?: (state: 'connecting' | 'open' | 'close' | 'auth_failed', identity?: ProviderIdentity) => void | Promise<void>;
+  readonly onConnection?: (
+    state: 'connecting' | 'open' | 'close' | 'auth_failed',
+    identity?: ProviderIdentity,
+  ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
@@ -87,11 +95,14 @@ export function startBaileysTransport(
     if (update.qr) callbacks.onQr?.(update.qr);
     if (update.connection) {
       const identity = update.connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
-      const reason = update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
-        ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
-        : undefined;
+      const reason =
+        update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
+          ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
+          : undefined;
       void callbacks.onConnection?.(
-        reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession ? 'auth_failed' : update.connection,
+        reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
+          ? 'auth_failed'
+          : update.connection,
         identity,
       );
     }

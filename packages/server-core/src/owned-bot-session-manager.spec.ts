@@ -71,7 +71,13 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
 
     await manager.startPairing({ botId: 'own-1', userAccountId: 'u1', method: 'QR_CODE', expiresAt: future });
     await expect(
-      manager.startPairing({ botId: 'own-1', userAccountId: 'u1', method: 'PAIRING_CODE', phoneNumber: '+62811', expiresAt: future }),
+      manager.startPairing({
+        botId: 'own-1',
+        userAccountId: 'u1',
+        method: 'PAIRING_CODE',
+        phoneNumber: '+62811',
+        expiresAt: future,
+      }),
     ).rejects.toThrow(/Pairing already in progress/);
 
     expect(manager.completePairing('own-1').status).toBe('COMPLETED');
@@ -94,9 +100,10 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     let releaseStart: (() => void) | undefined;
     const adapter = makeAdapter();
     adapter.startPairing = vi.fn(
-      () => new Promise<void>((resolve) => {
-        releaseStart = resolve;
-      }),
+      () =>
+        new Promise<void>((resolve) => {
+          releaseStart = resolve;
+        }),
     );
     const manager = new OwnedBotSessionManager(adapter);
     vi.useFakeTimers();

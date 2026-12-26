@@ -93,10 +93,6 @@ describe('Phase 2 Persistence Enforcement', () => {
       receivedAt: new Date(),
     });
 
-    expect(messenger2.sendButtons).toHaveBeenCalledWith(
-      sender.value,
-      'Hi, mau di mulai dimana ?',
-      expect.any(Array),
-    );
+    expect(messenger2.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
   });
 });

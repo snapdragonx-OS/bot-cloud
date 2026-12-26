@@ -111,7 +111,11 @@ export class DrizzleOwnedBotRepository {
     });
   }
 
-  async update(record: OwnedBotRow, expectedLifecycleVersion = record.lifecycleVersion ?? 0, expectedStatus = record.status): Promise<void> {
+  async update(
+    record: OwnedBotRow,
+    expectedLifecycleVersion = record.lifecycleVersion ?? 0,
+    expectedStatus = record.status,
+  ): Promise<void> {
     const rows = await this.db
       .update(ownedBotConnection)
       .set({

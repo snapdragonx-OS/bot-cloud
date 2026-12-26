@@ -39,10 +39,27 @@ describe('Phase 4 BotTransportRegistry & EncryptedBotAuthStore', () => {
   });
 
   it('encrypts, loads, and revokes per-botId auth state without plaintext storage', async () => {
-    const rows = new Map<string, { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }>();
+    const rows = new Map<
+      string,
+      {
+        botId: string;
+        encryptedCreds: string;
+        encryptedKeys: string;
+        keyVersion: number;
+        createdAt: Date;
+        updatedAt: Date;
+      }
+    >();
     const repo = {
       findByBotId: async (botId: string) => rows.get(botId),
-      upsertEncrypted: async (record: { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }) => {
+      upsertEncrypted: async (record: {
+        botId: string;
+        encryptedCreds: string;
+        encryptedKeys: string;
+        keyVersion: number;
+        createdAt: Date;
+        updatedAt: Date;
+      }) => {
         rows.set(record.botId, record);
       },
       deleteByBotId: async (botId: string) => {

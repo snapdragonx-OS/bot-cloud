@@ -47,7 +47,13 @@ describe('Phase 1 Database Schemas & Migration', () => {
 
   it('registers the Phase 5 QR migration in the active Drizzle migration directory', () => {
     const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0002_phase5_qr_pairing.sql');
-    const statusGuardPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0003_phase5_phone_status_guard.sql');
+    const statusGuardPath = join(
+      process.cwd(),
+      'packages',
+      'database',
+      'drizzle',
+      '0003_phase5_phone_status_guard.sql',
+    );
     const journalPath = join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json');
     const migration = readFileSync(migrationPath, 'utf8');
     const statusGuard = readFileSync(statusGuardPath, 'utf8');

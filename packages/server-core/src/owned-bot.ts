@@ -25,7 +25,11 @@ export interface OwnedBotRepository {
   findByUserAccountId(userAccountId: string): Promise<OwnedBotRecord | undefined>;
   findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined>;
   insert(record: OwnedBotRecord): Promise<void>;
-  update(record: OwnedBotRecord, expectedLifecycleVersion?: number, expectedStatus?: OwnedBotConnectionStatus): Promise<void>;
+  update(
+    record: OwnedBotRecord,
+    expectedLifecycleVersion?: number,
+    expectedStatus?: OwnedBotConnectionStatus,
+  ): Promise<void>;
 }
 
 export interface OwnedBotIdGenerator {
@@ -160,11 +164,19 @@ export class OwnedBotService {
       createdAt: existing.createdAt,
       updatedAt: input.now ?? new Date(),
     };
-    await this.options.repository.update(record, input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0, existing.status);
+    await this.options.repository.update(
+      record,
+      input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0,
+      existing.status,
+    );
     return record;
   }
 
-  async disconnect(input: { readonly userAccountId: string; readonly expectedLifecycleVersion?: number; readonly now?: Date }): Promise<OwnedBotRecord> {
+  async disconnect(input: {
+    readonly userAccountId: string;
+    readonly expectedLifecycleVersion?: number;
+    readonly now?: Date;
+  }): Promise<OwnedBotRecord> {
     const existing = await this.requireOwnedBot(input.userAccountId);
     const now = input.now ?? new Date();
     if (existing.status === 'DISCONNECTED') return existing;
@@ -179,7 +191,11 @@ export class OwnedBotService {
       updatedAt: now,
       disconnectedAt: now,
     };
-    await this.options.repository.update(record, input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0, existing.status);
+    await this.options.repository.update(
+      record,
+      input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0,
+      existing.status,
+    );
     return record;
   }
 

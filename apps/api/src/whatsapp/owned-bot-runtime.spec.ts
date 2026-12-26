@@ -1,7 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { DrizzleBotAuthStateRepository, OwnedBotRow } from '@bot-cloud/database';
-import { OwnedBotService, OwnedBotSessionManager, type OwnedBotRecord, type OwnedBotRepository } from '@bot-cloud/server-core';
+import {
+  OwnedBotService,
+  OwnedBotSessionManager,
+  type OwnedBotRecord,
+  type OwnedBotRepository,
+} from '@bot-cloud/server-core';
 
 import { BaileysBotSessionAdapter, type TransportFactory } from './baileys-session.adapter.js';
 import type { BaileysTransport } from './baileys.transport.js';
@@ -72,10 +77,27 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       },
     };
 
-    const authRows = new Map<string, { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }>();
+    const authRows = new Map<
+      string,
+      {
+        botId: string;
+        encryptedCreds: string;
+        encryptedKeys: string;
+        keyVersion: number;
+        createdAt: Date;
+        updatedAt: Date;
+      }
+    >();
     const authRepo = {
       findByBotId: async (botId: string) => authRows.get(botId),
-      upsertEncrypted: async (r: { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }) => {
+      upsertEncrypted: async (r: {
+        botId: string;
+        encryptedCreds: string;
+        encryptedKeys: string;
+        keyVersion: number;
+        createdAt: Date;
+        updatedAt: Date;
+      }) => {
         authRows.set(r.botId, r);
       },
       deleteByBotId: async (botId: string) => {
@@ -101,7 +123,8 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
           return runtimeRef.current?.handleSessionCreated(botId, generation);
         },
         onPairingCode: (_botId, _generation, code) => pairingCodes.push(code),
-        onConnection: (botId, generation, state, identity) => runtimeRef.current!.handleConnection(botId, generation, state, identity),
+        onConnection: (botId, generation, state, identity) =>
+          runtimeRef.current!.handleConnection(botId, generation, state, identity),
         onInboundMessage: async () => undefined,
       },
       makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
@@ -115,13 +138,29 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const runtime = new OwnedBotRuntimeService(ownedBotService, repo, sessionManager, registry, authStore, inboundSpy);
     runtimeRef.current = runtime;
 
-    return { records, registry, sockets, pairingCodes, inboundSpy, sessionManager, runtime, socketCallbacks, failStatus, generations, listGate };
+    return {
+      records,
+      registry,
+      sockets,
+      pairingCodes,
+      inboundSpy,
+      sessionManager,
+      runtime,
+      socketCallbacks,
+      failStatus,
+      generations,
+      listGate,
+    };
   }
 
   it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
     const { runtime, pairingCodes, sockets, inboundSpy } = setup();
 
-    const p1 = await runtime.requestDualPairing({ userAccountId: 'u1', phoneNumber: '+628111111111', method: 'QR_CODE' });
+    const p1 = await runtime.requestDualPairing({
+      userAccountId: 'u1',
+      phoneNumber: '+628111111111',
+      method: 'QR_CODE',
+    });
     const p2 = await runtime.requestDualPairing({
       userAccountId: 'u2',
       phoneNumber: '+628222222222',
@@ -254,15 +293,24 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
 
     failStatus.value = 'CONNECTED';
-    await expect(runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity)).rejects.toThrow(/could not be persisted/);
+    await expect(
+      runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity),
+    ).rejects.toThrow(/could not be persisted/);
     expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
     expect(sessionManager.getSession(pairing.botId)?.status).toBe('STOPPED');
 
     const second = setup();
     const connectedPairing = await second.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
-    await second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'open', identity);
+    await second.runtime.handleConnection(
+      connectedPairing.botId,
+      second.generations.get(connectedPairing.botId)!,
+      'open',
+      identity,
+    );
     second.failStatus.value = 'DISCONNECTED';
-    await expect(second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close')).rejects.toThrow(/simulated/);
+    await expect(
+      second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close'),
+    ).rejects.toThrow(/simulated/);
     expect(second.sessionManager.getSession(connectedPairing.botId)?.status).toBe('DISCONNECTED');
   });
 
@@ -275,7 +323,10 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const results = await Promise.allSettled([
       runtime.handleConnection(first.botId, generations.get(first.botId)!, 'open', identity),
       runtime.handleConnection(first.botId, generations.get(first.botId)!, 'close'),
-      runtime.handleConnection(second.botId, generations.get(second.botId)!, 'open', { ...identity, value: '628222222222@s.whatsapp.net' }),
+      runtime.handleConnection(second.botId, generations.get(second.botId)!, 'open', {
+        ...identity,
+        value: '628222222222@s.whatsapp.net',
+      }),
       runtime.handleConnection(second.botId, generations.get(second.botId)!, 'close'),
     ]);
     expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
@@ -388,7 +439,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       await vi.advanceTimersByTimeAsync(120_001);
       await expect(
         expiredSetup.runtime.handleConnection(expired.botId, expiredSetup.generations.get(expired.botId)!, 'open', {
-          provider: 'baileys', kind: 'jid', value: '628111111111@s.whatsapp.net',
+          provider: 'baileys',
+          kind: 'jid',
+          value: '628111111111@s.whatsapp.net',
         }),
       ).rejects.toThrow();
       expect(expiredSetup.records.get(expired.botId)?.status).toBe('DISCONNECTED');
@@ -400,16 +453,27 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const cancelled = await cancelledSetup.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
     await cancelledSetup.runtime.cancelPairing('u2', cancelled.botId);
     await expect(
-      cancelledSetup.runtime.handleConnection(cancelled.botId, cancelledSetup.generations.get(cancelled.botId)!, 'open', {
-        provider: 'baileys', kind: 'jid', value: '628222222222@s.whatsapp.net',
-      }),
+      cancelledSetup.runtime.handleConnection(
+        cancelled.botId,
+        cancelledSetup.generations.get(cancelled.botId)!,
+        'open',
+        {
+          provider: 'baileys',
+          kind: 'jid',
+          value: '628222222222@s.whatsapp.net',
+        },
+      ),
     ).rejects.toThrow();
     expect(cancelledSetup.records.get(cancelled.botId)?.status).toBe('DISCONNECTED');
 
     const identitylessSetup = setup();
     const identityless = await identitylessSetup.runtime.requestDualPairing({ userAccountId: 'u3', method: 'QR_CODE' });
     await expect(
-      identitylessSetup.runtime.handleConnection(identityless.botId, identitylessSetup.generations.get(identityless.botId)!, 'open'),
+      identitylessSetup.runtime.handleConnection(
+        identityless.botId,
+        identitylessSetup.generations.get(identityless.botId)!,
+        'open',
+      ),
     ).rejects.toThrow(/without provider identity/);
     expect(identitylessSetup.records.get(identityless.botId)?.status).toBe('DISCONNECTED');
   });

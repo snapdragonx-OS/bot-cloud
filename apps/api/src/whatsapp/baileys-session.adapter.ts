@@ -1,4 +1,10 @@
-import { initAuthCreds, BufferJSON, type AuthenticationCreds, type AuthenticationState, type SignalDataTypeMap } from '@whiskeysockets/baileys';
+import {
+  initAuthCreds,
+  BufferJSON,
+  type AuthenticationCreds,
+  type AuthenticationState,
+  type SignalDataTypeMap,
+} from '@whiskeysockets/baileys';
 import type { BotOutboundSender } from '@bot-cloud/contracts';
 import type { BotSessionAdapter, PairingMethod } from '@bot-cloud/server-core';
 
@@ -10,7 +16,12 @@ export interface BaileysSessionAdapterCallbacks {
   readonly onSessionCreated?: (botId: string, generation: number) => void | Promise<void>;
   readonly onQr?: (botId: string, generation: number, qr: string) => void;
   readonly onPairingCode?: (botId: string, generation: number, code: string) => void;
-  readonly onConnection?: (botId: string, generation: number, state: 'connecting' | 'open' | 'close' | 'auth_failed', identity?: { provider: 'baileys'; kind: 'jid' | 'lid'; value: string }) => void | Promise<void>;
+  readonly onConnection?: (
+    botId: string,
+    generation: number,
+    state: 'connecting' | 'open' | 'close' | 'auth_failed',
+    identity?: { provider: 'baileys'; kind: 'jid' | 'lid'; value: string },
+  ) => void | Promise<void>;
   readonly onCredentialsPersistenceError?: (botId: string) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
 }

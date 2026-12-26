@@ -59,9 +59,9 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
       'admin-ok:ADMIN',
     );
     // 2. MEMBER + ADMIN_ONLY = DENY (feature never executed)
-    await expect(
-      registry.execute('group.config.update', {}, makeGroupContext(memberId), authService),
-    ).rejects.toThrow(GroupAuthorizationError);
+    await expect(registry.execute('group.config.update', {}, makeGroupContext(memberId), authService)).rejects.toThrow(
+      GroupAuthorizationError,
+    );
     expect(adminSpy).toHaveBeenCalledTimes(1);
 
     // 3. ADMIN + ALL_MEMBERS = ALLOW
@@ -82,9 +82,9 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
     registry.register({ name: 'group.config.update', accessPolicy: 'ADMIN_ONLY', execute: spy });
 
     // 5. Unknown role + ADMIN_ONLY = DENY
-    await expect(
-      registry.execute('group.config.update', {}, makeGroupContext(unknownId), authService),
-    ).rejects.toThrow(GroupAuthorizationError);
+    await expect(registry.execute('group.config.update', {}, makeGroupContext(unknownId), authService)).rejects.toThrow(
+      GroupAuthorizationError,
+    );
 
     // 6. Missing participantIdentity = DENY
     const missingParticipantCtx: BotExecutionContext = {

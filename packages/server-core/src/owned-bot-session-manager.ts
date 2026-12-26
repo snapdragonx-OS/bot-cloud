@@ -147,23 +147,25 @@ export class OwnedBotSessionManager {
     this.pairings.set(input.botId, record);
     const generation = (this.pairingGenerations.get(input.botId) ?? 0) + 1;
     this.pairingGenerations.set(input.botId, generation);
-    this.expiryTimers.set(input.botId, setTimeout(() => {
-      if (this.pairingGenerations.get(input.botId) !== generation) return;
-      const current = this.pairings.get(input.botId);
-      if (current?.status !== 'PENDING') return;
-      const expired = { ...current, status: 'EXPIRED' as const };
-      this.pairings.set(input.botId, expired);
-      void this.adapter.cancelPairing(input.botId).catch((error) => this.pairingHooks.onError?.(error, expired));
-      const expiryOperation = this.pairingHooks.onExpired?.(expired);
-      if (expiryOperation) void expiryOperation.catch((error) => this.pairingHooks.onError?.(error, expired));
-    }, Math.max(0, input.expiresAt.getTime() - Date.now())));
+    this.expiryTimers.set(
+      input.botId,
+      setTimeout(
+        () => {
+          if (this.pairingGenerations.get(input.botId) !== generation) return;
+          const current = this.pairings.get(input.botId);
+          if (current?.status !== 'PENDING') return;
+          const expired = { ...current, status: 'EXPIRED' as const };
+          this.pairings.set(input.botId, expired);
+          void this.adapter.cancelPairing(input.botId).catch((error) => this.pairingHooks.onError?.(error, expired));
+          const expiryOperation = this.pairingHooks.onExpired?.(expired);
+          if (expiryOperation) void expiryOperation.catch((error) => this.pairingHooks.onError?.(error, expired));
+        },
+        Math.max(0, input.expiresAt.getTime() - Date.now()),
+      ),
+    );
 
     try {
-      await this.adapter.startPairing(
-        input.botId,
-        input.method,
-        ...(input.phoneNumber ? [input.phoneNumber] : []),
-      );
+      await this.adapter.startPairing(input.botId, input.method, ...(input.phoneNumber ? [input.phoneNumber] : []));
       const current = this.pairings.get(input.botId);
       if (!current || current.status !== 'PENDING') {
         throw new Error(`Pairing session for bot "${input.botId}" is no longer active.`);
@@ -231,7 +233,11 @@ export class OwnedBotSessionManager {
 
   markDisconnected(botId: string): void {
     const existing = this.sessions.get(botId);
-    this.sessions.set(botId, { botId, status: 'DISCONNECTED', ...(existing?.sender ? { sender: existing.sender } : {}) });
+    this.sessions.set(botId, {
+      botId,
+      status: 'DISCONNECTED',
+      ...(existing?.sender ? { sender: existing.sender } : {}),
+    });
   }
 
   private clearExpiry(botId: string): void {
