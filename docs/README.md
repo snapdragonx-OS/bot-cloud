@@ -9,15 +9,16 @@ This directory contains the maintained product, planning, requirements, architec
 3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-020.
 4. [Product Glossary](product/glossary.md) — canonical terms and definitions.
 5. [Product Onboarding](product/onboarding.md) — approved OWNER routing and initial USER entry interaction.
-6. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
-7. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
-8. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
-9. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
-10. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-11. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
-11. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
-12. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
-13. [Decision Log](planning/decision-log.md) — chronological product decision history.
+6. [OWN BOT Specification](product/owned-bot.md) — USER-owned WhatsApp number, independent session, and shared capability rollout.
+7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
+8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
+9. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
+10. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
+11. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+12. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
+13. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
+14. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
+15. [Decision Log](planning/decision-log.md) — chronological product decision history.
 
 ## Product specifications
 
@@ -56,6 +57,11 @@ This directory contains the maintained product, planning, requirements, architec
 21. [ADR-021 — Repository Workspace Structure](architecture/decisions/ADR-021-repository-workspace-structure.md) — authoritative workspace members and package responsibilities.
 22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
+24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
+
+## OWN BOT implementation
+
+- [OWN BOT Implementation Plan](planning/owned-bot-implementation-plan.md) — staged delivery plan from domain foundation through pairing, routing, and production readiness.
 
 ## Templates
 
