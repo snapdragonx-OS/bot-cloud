@@ -10,92 +10,56 @@ The Master Bot number remains usable through the WhatsApp Business mobile app as
 
 ## Project status
 
-**Stage:** Product discovery and foundation documentation  
-**Implementation status:** Not started  
+**Stage:** Foundation bootstrap authorized; documentation reconciliation in progress  
+**Implementation status:** Source implementation has not started  
 **Current commercial scope:** No automated paid plans, payment, billing, or monetization features. The OWNER handles commercial arrangements manually/off-platform; this does not establish a free tier (PD-018).  
 **Documentation language:** English
 
 ## Repository structure
 
-The repository uses a monorepo layout. The structure below is the **planned target layout** for foundation and implementation work; directories will be added when their responsibilities are ready to be implemented. It is not a claim that every listed directory already exists.
+ADR-021 is the authoritative workspace layout. Do not introduce alternative top-level workspace members or move responsibilities without a new OWNER-approved ADR.
 
 ```text
 bot-cloud/
 ├── apps/
-│   ├── api/                              # Main NestJS modular-monolith backend
-│   │   ├── src/
-│   │   │   ├── bootstrap/                # Application startup
-│   │   │   ├── config/                   # Validated application configuration
-│   │   │   ├── common/                   # Shared backend utilities
-│   │   │   ├── modules/
-│   │   │   │   ├── identity/             # OWNER and USER identity records
-│   │   │   │   ├── owner/                # OWNER-specific operations and routing
-│   │   │   │   ├── users/                # USER enrollment and profile metadata
-│   │   │   │   ├── whatsapp/             # WhatsApp transport and connection adapters
-│   │   │   │   ├── processing/           # Incoming-request processing flow
-│   │   │   │   ├── ai/                  # AI reasoning and orchestration
-│   │   │   │   ├── tools/               # Tool registry, authorization, execution
-│   │   │   │   ├── jobs/                # Background jobs and queue integration
-│   │   │   │   ├── events/              # Event metadata, deduplication, idempotency
-│   │   │   │   ├── database/            # Drizzle schema and migrations
-│   │   │   │   ├── security/            # Security policies and access controls
-│   │   │   │   └── health/              # Health and readiness checks
-│   │   │   └── main.ts
-│   │     ├── test/
-│   │   │   ├── unit/
-│   │   │   ├── integration/
-│   │   │   └── e2e/
-│   │   └── README.md
-│   │
-│   └── website/                          # Public static informational website
-│       ├── src/
-│       │   └── app/
-│       ├── public/
-│       ├── tests/
-│       └── README.md
-│
-├── packages/                             # Shared packages only when genuinely needed
-│   ├── contracts/                        # Shared type and interface contracts
-│   └── config/                           # Shared tooling configuration
-│
+│   ├── api/                 # NestJS API and Baileys socket runtime
+│   ├── worker/              # BullMQ worker process
+│   └── website/             # Next.js static informational website
+├── packages/
+│   ├── server-core/         # Shared server-side domain/application capabilities
+│   ├── contracts/           # Shared runtime/type contracts and schemas
+│   ├── database/            # Drizzle schema, migrations, and database access
+│   └── config/              # Shared typed configuration and tooling config
 ├── docs/
-│   ├── product/                          # Product overview, decisions, glossary
-│   ├── requirements/                     # Product and system requirements
-│   ├── architecture/
-│   │   ├── decisions/                    # Architecture Decision Records (ADRs)
-│   │   ├── diagrams/                     # Architecture and flow diagrams
-│   │   └── specifications/                # Detailed architecture specifications
-│   ├── planning/                         # Roadmaps, gates, registers, planning
-│   ├── security/                         # Security policies and design notes
-│   ├── operations/                       # Deployment, recovery, operations
-│   └── templates/                        # Reusable documentation templates
-│
-├── scripts/                              # Development and maintenance scripts
+│   ├── product/             # Product scope, flows, decisions, glossary
+│   ├── requirements/        # Atomic testable requirements
+│   ├── architecture/        # Architecture overview, ADRs, technical specifications
+│   ├── planning/            # Roadmaps, gates, registers, traceability
+│   ├── security/            # Threat model and security requirements/design
+│   └── operations/          # Deployment and operational runbooks
+├── scripts/                 # Repository-level maintenance and verification scripts
 ├── .github/
-│   ├── workflows/                        # CI/CD workflows
-│   ├── ISSUE_TEMPLATE/
-│   └── PULL_REQUEST_TEMPLATE.md
-│
-├── .env.example
-├── .gitignore
-├── .editorconfig
-├── .npmrc
-├── package.json                        # Root npm Workspaces definition and scripts
-├── package-lock.json                    # Single authoritative workspace lockfile
-├── tsconfig.base.json
-├── CHANGELOG.md
+│   └── workflows/           # GitHub Actions CI workflows
+├── package.json             # Root npm Workspaces and orchestration scripts
+├── package-lock.json        # Single authoritative lockfile
 └── README.md
 ```
 
-### Structure guidelines
+### Workspace ownership and dependency rules
 
-- Use **npm Workspaces** with one root `package-lock.json` and npm scripts for initial task orchestration. Do not add pnpm, Turborepo, or another dedicated task orchestrator to the initial baseline; see ADR-019 and ADR-020.
-- Keep the backend as a **modular monolith**. Modules have clear responsibilities without being split into independently deployed microservices by default.
-- Keep the public website informational and static. It does not provide an operational dashboard, login, or application backend.
-- Keep WhatsApp and AI integrations behind provider adapters. The directory structure must not be treated as approval of an unconfirmed transport/provider choice.
-- Do not persist WhatsApp message bodies, complete provider event payloads, transcripts, or conversational memory. Queue and event records must use only the minimum justified operational metadata.
-- Do not add billing, subscriptions, payment gateways, automated quota charging, or monetization modules to the current implementation scope.
-- Avoid creating empty placeholder directories. Add each module when its implementation is authorized and ready to begin.
+| Workspace | Responsibility | Must not own |
+|---|---|---|
+| `apps/api` | HTTP/API bootstrap, Baileys socket lifecycle, inbound/outbound transport composition | Shared domain rules, database schema ownership, website code |
+| `apps/worker` | BullMQ worker bootstrap and metadata-only background job execution | WhatsApp message-body storage or API socket ownership |
+| `apps/website` | Public static product/information website | Backend, database, login, dashboard, private account data |
+| `packages/server-core` | Server-side domain/application services, authorization and orchestration contracts | Framework-specific app bootstrap or provider SDK coupling |
+| `packages/contracts` | Shared schemas, DTOs, event and provider-neutral contracts | Runtime side effects or database connections |
+| `packages/database` | Drizzle schema, migrations, repositories/database access | Product UI or WhatsApp transport SDK |
+| `packages/config` | Typed configuration definitions and shared validation helpers | Secret values or environment-specific credentials |
+
+Dependency direction is inward: applications may depend on packages; packages must not depend on applications. `contracts` is the lowest-level shared contract package. `server-core` may depend on `contracts` and `database`; `database` may depend on `contracts` only where required; provider adapters belong behind contracts and must not leak SDK types into domain contracts. Avoid circular dependencies. Root npm scripts define explicit build/test/type-check/lint order; no Turbor​​ep​​o or second task orchestrator.
+
+Do not create empty placeholder directories. Add files and modules only when their responsibility is being implemented. Keep documentation grouped by subject under the existing `docs/` categories; do not place unrelated specifications at repository root or create duplicate copies of canonical decisions.
 
 ## Product principles
 
@@ -173,6 +137,8 @@ Start with the [Documentation Index](docs/README.md).
 - [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved transport and exact initial version baseline; production gates remain.
 - [ADR-019 — npm Workspaces Package Manager](docs/architecture/decisions/ADR-019-npm-workspaces.md) — approved package-manager/workspace baseline.
 - [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
+- [ADR-021 — Approved Workspace Structure](docs/architecture/decisions/ADR-021-workspace-structure.md) — authoritative workspace members and package responsibilities.
+- [ADR-022 — Foundation Bootstrap and Runtime Boundaries](docs/architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — OWNER-approved bootstrap, synchronous message processing, test isolation, and CI/CD split.
 
 ## How decisions are managed
 
