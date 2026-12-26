@@ -26,7 +26,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
 - [x] OWNER identity source selected: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` deployment variables; changing a number requires redeployment (ADR-022). [ ] Implement and test OWNER/USER identity mapping, phone alias handling, USER lifecycle, ownership, tenant isolation, and routing contracts.
-- [ ] Resolve the Baileys policy/compliance gate, including whether prior written WhatsApp authorization is required and obtainable. Validate Master Bot WhatsApp Business app primary-device ownership, Baileys QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility.
+- [ ] Validate the OWNER-selected Baileys integration: Master Bot WhatsApp Business app primary-device ownership, Baileys QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
@@ -55,7 +55,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 
 ## WhatsApp integration and feasibility
 
-**Status:** The two-number identity model remains approved (ADR-013). The selected transport is Baileys linked-device connection with the Master Bot WhatsApp Business app on the OWNER-controlled primary phone (PD-020 / ADR-018). Baileys is unofficial; policy/compliance and technical validation are mandatory before production. BOT Grup remains deferred pending group capability tests.
+**Status:** The two-number identity model remains approved (ADR-013). The selected transport is Baileys linked-device connection with the Master Bot WhatsApp Business app on the OWNER-controlled primary phone (PD-020 / ADR-018). Baileys is the OWNER-selected transport; continue implementation and technical validation without reopening provider selection. BOT Grup remains deferred pending group capability tests.
 
 - [x] Use one dedicated Master Bot WhatsApp Business Number as the shared sender and a separate OWNER personal WhatsApp identity to contact and operate it. See PD-011 / ADR-013.
 - [x] Use the WhatsApp Business app as the Master Bot primary device and Baileys as the Bot Cloud linked-device transport. See PD-020 / ADR-018.
