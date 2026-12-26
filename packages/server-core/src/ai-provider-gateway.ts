@@ -1,8 +1,15 @@
+export interface AiProviderTool {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Readonly<Record<string, unknown>>;
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
   readonly instructions?: string;
   readonly correlationId: string;
+  readonly tools?: readonly AiProviderTool[];
 }
 
 export interface AiProviderToolCall {
