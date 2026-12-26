@@ -14,7 +14,7 @@ The repository audit identified unresolved foundation choices that affected secu
 
 ### 1. Foundation bootstrap authorization
 
-The OWNER authorizes foundation bootstrap after documentation reconciliation. This authorization is limited to:
+The OWNER grants conditional authorization for foundation bootstrap. The authorization becomes executable only after documentation reconciliation is complete and all G0 pre-bootstrap blockers are closed with evidence or explicitly accepted by the OWNER. Until then, no application source-code bootstrap may begin. When the condition is met, the authorization is limited to:
 
 - the approved repository/workspace bootstrap;
 - application and shared-package shells;
@@ -92,13 +92,13 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 
 ## Consequences
 
-- G0-01 is resolved at authorization level; G0-10 is resolved at decision level. Implementation evidence is still required.
+- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at decision level; implementation evidence is still required.
 - G0-14 remains open for metadata inventory and separate retention approval.
 - G0-15 and G0-16 are resolved at policy level; technical reliability and job taxonomy remain validation tasks.
 - G1-13 is resolved at decision level; the test account must still be provisioned and isolation verified.
 - G2-02 remains open because backup/recovery was deferred.
 - G2-04 is resolved at responsibility level; CI/CD workflows and protections must still be implemented and tested.
-- Foundation implementation may begin within the explicitly authorized scope. Product-feature implementation may not begin until the Foundation Readiness Gate is passed and the OWNER accepts it.
+- Foundation implementation may begin only after documentation reconciliation and G0 closure are verified. Product-feature implementation may not begin until the Foundation Readiness Gate is passed and the OWNER accepts it.
 
 ## Validation checklist
 
