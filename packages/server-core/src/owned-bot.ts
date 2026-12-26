@@ -14,6 +14,12 @@ export interface OwnedBotRecord {
   readonly disconnectedAt?: Date;
 }
 
+/**
+ * Production repositories must enforce active phone-number uniqueness and
+ * one-record-per-user constraints atomically (for example with PostgreSQL
+ * unique indexes/transactions). The service-level checks are not a substitute
+ * for database concurrency control.
+ */
 export interface OwnedBotRepository {
   findByUserAccountId(userAccountId: string): Promise<OwnedBotRecord | undefined>;
   findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined>;
