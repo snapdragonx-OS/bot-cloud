@@ -30,7 +30,7 @@ This plan does not authorize product feature implementation. It defines the work
 - Shared TypeScript contracts, configuration, and validation conventions.
 - Neon development/test environment separation and controlled schema migrations.
 - Core platform concepts required for safe operation: Baileys JID/LID sender identity, OWNER-specific routing, automatic USER enrollment on first valid interaction, ownership boundaries, tenant isolation, and bot-routing interfaces.
-- Baileys linked-device transport using the approved two-number model. The Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone, and the Bot Cloud runtime connects as a companion device. Baileys is unofficial; complete the policy/compliance gate and any required written authorization before production. Include QR/pairing, encrypted auth-state, socket-event, reconnect, JID/LID identity, and group-capability tests.
+- Baileys linked-device transport using the approved two-number model. The Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone, and the Bot Cloud runtime connects as a companion device. Baileys is the OWNER-selected transport. Implement the linked-device connection and validate QR/pairing, encrypted auth-state, socket events, reconnect, JID/LID identity, and group capabilities.
 - Alibaba AI provider adapter boundary and a provider contract test; provider-specific code stays isolated and configurable.
 - Hostless deployment layout, environment configuration, and Docker/container build at deployment runtime only.
 - Logging, health checks, test automation, security controls, and operational documentation.
@@ -100,7 +100,7 @@ A technical smoke test or mock used to validate an integration is not considered
 
 ### F5. WhatsApp integration foundation
 
-- Resolve the Baileys policy/compliance gate before production use. Complete a current review of the WhatsApp Business App Terms and obtain any prior written authorization if required. If authorization is unavailable, stop production rollout and propose an officially supported alternative.
+- Proceed with the OWNER-selected Baileys transport. Do not reopen provider selection; complete the technical integration and security safeguards.
 - Keep the dedicated Master Bot WhatsApp Business app active on an OWNER-controlled primary phone. Connect the Bot Cloud runtime as a linked/companion device through the exact pinned package baseline, @whiskeysockets/baileys@7.2.4.
 - Pin the exact Baileys version and commit the package-manager lockfile. Do not use floating dependency ranges, the latest tag, an unverified fork, or a development branch.
 - Implement the QR/pairing setup as a protected OWNER-only operation. QR codes and pairing codes must be short-lived and must never be shown to ordinary USERs or written to logs.
@@ -188,7 +188,7 @@ Product feature development may begin only after all mandatory criteria below ar
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
 - [ ] BullMQ PostgreSQL backend works with a direct Neon connection; pool/listener budgets, retries, shutdown, and idempotency are verified, and persisted job payloads exclude message content.
 - [ ] The synchronous in-process socket event path is demonstrated; crash/reconnect, sender redelivery, duplicate side effects, and ambiguous outbound outcomes meet documented acceptance criteria without a durable or ephemeral message-body handoff.
-- [ ] The Baileys policy/compliance gate is resolved, including any required prior written authorization. The dedicated Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone and the Bot Cloud runtime pairs as a linked device using the exact @whiskeysockets/baileys@7.2.4 baseline. Encrypted auth-state persistence, session recovery/revocation, JID/LID normalization, history-sync filtering, duplicate-event handling, controlled outbound delivery, and available delivery metadata pass tests without persisting message bodies or complete provider event payloads.
+- [ ] The dedicated Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone and the Bot Cloud runtime pairs as a linked device using the exact @whiskeysockets/baileys@7.2.4 baseline. Encrypted auth-state persistence, session recovery/revocation, JID/LID normalization, history-sync filtering, duplicate-event handling, controlled outbound delivery, and available delivery metadata pass tests without persisting message bodies or complete provider event payloads.
 - [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account and receives the dedicated OWNER route; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; unauthorized senders cannot obtain OWNER privileges; tenant isolation is tested.
 - [ ] The selected live Alibaba model/API supports the approved reasoning/tool-selection capability; its adapter uses external configuration, validates structured output, and passes provider contract tests. A mock provider can replace it without changing authorization or domain rules.
 - [ ] Hostless non-production deployment successfully serves the static public website and runs the separate API/socket runtime and worker with runtime secrets injected securely.
@@ -219,7 +219,7 @@ The following foundational items still need resolution or verification:
 - ESM is the proposed server module format. NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved under ADR-023; compatibility evidence and exact version pinning remain under G0-06/G0-07. See [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 - Neon development/test branch strategy and access separation.
 - Minimal OWNER/USER identity and routing contracts, including deployment-configured OWNER/Master Bot numbers, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
-- Baileys policy/compliance eligibility and any required written authorization; exact package pinning; QR/pairing; encrypted auth-state persistence; session recovery/revocation; single-socket ownership; JID/LID alias mapping; group capabilities; Node.js 26/Hostless compatibility; and test-account setup.
+- Exact Baileys package pinning; QR/pairing; encrypted auth-state persistence; session recovery/revocation; single-socket ownership; JID/LID alias mapping; group capabilities; Node.js 26/Hostless compatibility; and test-account setup.
 - Exact Alibaba API/product surface, model, region, endpoint, SDK, and capability set.
 - Hostless deployment resource mapping, runtime limits, region, and resource sizing.
 - Public website content, design, SEO, domain, supported languages, legal/contact information, and content approval. The website has no backend or private-data functions.
@@ -247,7 +247,7 @@ The following foundational items still need resolution or verification:
 6. **CI/CD:** GitHub Actions for CI; Hostless for CD. PR previews are conditional on Hostless support.
 7. **Repository structure:** exactly the ADR-021 workspaces and package responsibilities. Keep ownership boundaries explicit and do not create miscellaneous/duplicate locations.
 
-Conditional foundation bootstrap authorization does not waive G0 closure, the Baileys policy/compliance gate, or any Foundation Readiness Gate acceptance criteria.
+Conditional foundation bootstrap authorization does not waive G0 closure or any Foundation Readiness Gate acceptance criteria.
 
 
 ## 9. Foundation engineering design reference
