@@ -237,3 +237,17 @@ Each requirement must include stable ID, normative MUST/SHOULD statement, source
 5. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
 
 Until items 1 and 2 are approved, G0-06 and G0-07 remain open. Until items 3–5 have the required evidence/approval, their respective G0/G2 gates remain open.
+
+## 13. Primary technical references
+
+- Node.js release status and LTS policy: https://nodejs.org/en/about/previous-releases
+- Node.js package/module behavior: https://nodejs.org/api/packages.html
+- TypeScript Node-aware module resolution: https://www.typescriptlang.org/tsconfig/moduleResolution
+- NestJS HTTP adapter guidance and NodeAdapter recommendation (v12.3+): https://docs.nestjs.com/techniques/performance
+- NestJS testing guidance and Vitest integration: https://docs.nestjs.com/fundamentals/testing
+- NestJS configuration and schema validation: https://docs.nestjs.com/techniques/configuration
+- Vitest installation and runtime requirements: https://vitest.dev/guide/
+- typescript-eslint flat-config setup: https://typescript-eslint.io/docs/
+- ESLint setup: https://eslint.org/docs/latest/use/getting-started
+- Neon pooled/direct connection guidance: https://neon.com/docs/connect/connection-pooling
+- BullMQ PostgreSQL backend and LISTEN/NOTIFY behavior: https://docs.bullmq.io/guide/postgresql
