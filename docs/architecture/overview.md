@@ -158,4 +158,4 @@ The synchronous processing decision is a design constraint, not proof of reliabi
 
 ## 15. Foundation engineering design reference
 
-The detailed proposed TypeScript/module configuration, adapter and test-tool recommendations, process lifecycle, environment configuration, identity/data model, OWNER recovery, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Proposals do not supersede approved ADRs or close G0 blockers without evidence and required OWNER approval.
+The detailed proposed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Technical compatibility evidence is still required to close the relevant G0 blockers.
