@@ -4,8 +4,11 @@ const e164Number = z
   .string()
   .regex(/^\+[1-9]\d{7,14}$/, 'Must be an international E.164 phone number');
 
-const httpsUrl = z.string().url().refine((value) => new URL(value).protocol === 'https:', {
-  message: 'Must be an HTTPS URL',
+const httpsUrl = z.string().url().refine((value) => {
+  const url = new URL(value);
+  return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
+}, {
+  message: 'Must be an HTTPS URL without credentials, query, or fragment',
 });
 
 const runtimeEnvironmentSchema = z
