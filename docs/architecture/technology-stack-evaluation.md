@@ -12,7 +12,7 @@
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces as the repository package-manager baseline, and ADR-020 selects npm scripts without a dedicated task orchestrator for the initial foundation; exact workspace layout and dependency/build order remain open. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces; ADR-020 selects npm scripts without a dedicated task orchestrator; ADR-021 approves the exact workspace layout and package responsibilities. ADR-022 records the OWNER-approved foundation runtime constraints and CI/CD split. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -68,7 +68,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Package manager/workspaces | npm Workspaces | Native npm workspace support for the website, backend, worker, and shared packages. npm is already available in the OWNER's Windows environment. | APPROVED — ADR-019 |
 | Build/task orchestration | npm scripts; no dedicated orchestrator initially | Use root and workspace package scripts with explicit task order. Reassess only if the real task graph demonstrates a material need and the OWNER approves a new decision. | APPROVED — ADR-020 |
 | Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs; backend remains undecided. | Proposed |
-| CI/CD | GitHub Actions for CI; Hostless for CD | Recommended split: GitHub Actions runs PR checks (format, lint, type-check, tests, builds); required checks gate merge to main; Hostless deploys connected resources from main and provides PR review environments. Avoid a second custom deployment pipeline. | RECOMMENDED — OWNER approval pending |
+| CI/CD | GitHub Actions for CI; Hostless for CD | GitHub Actions runs pull-request verification; Hostless remains the deployment/CD authority. PR preview environments are conditional on Hostless support. Avoid a second deployment pipeline. | APPROVED — ADR-022 |
 
 
 Versions are major-line recommendations based on official documentation available on 2026-12-25. Before implementation, verify each package's latest stable patch, security advisories, and compatibility matrix; do not install alpha, beta, release-candidate, or canary versions for production without explicit justification.
@@ -263,7 +263,7 @@ This is a proposed layout, not a committed repository restructure.
 7. The WhatsApp adapter sends the required outbound message through the Baileys socket without persisting a durable copy of its body.
 8. Delivery status and operational outcomes may be recorded as minimal metadata.
 
-The transient processing/handoff and retry approach still requires a technical spike. It must preserve the approved no-message-persistence boundary while meeting socket-event reliability requirements.
+The OWNER approved synchronous in-memory processing for current WhatsApp message content. BullMQ is restricted to durable metadata-only jobs. A technical spike must validate this selected path; an alternative requires new evidence and explicit review, not silent introduction.
 
 ## 8. Alternatives considered
 
@@ -292,7 +292,7 @@ The following are not selected or fully specified yet:
 - Object storage vendor.
 - Observability backend and alerting provider.
 - Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
-- Exact workspace member layout, package boundaries, dependency direction, build order, and root/workspace script conventions; package-manager selection is settled by ADR-019 and initial task orchestration by ADR-020.
+- Workspace members and package responsibilities are approved by ADR-021. Implementation must verify dependency direction, build order, and root/workspace script conventions.
 - Exact CI implementation.
 
 A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
@@ -333,9 +333,9 @@ The following foundation and initial product-interface decisions are approved:
 14. **Approved:** OWNER has a dedicated interaction path and non-OWNER senders are automatically enrolled as USERs on first valid interaction (PD-012 / PD-013).
 15. **Superseded:** Meta BSUID webhook identity mapping was replaced by Baileys JID/LID identity mapping (PD-020 / ADR-018).
 16. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
-17. **Proposed:** GitHub Actions for CI and Hostless for deployment/CD; OWNER approval pending.
+17. **Approved:** GitHub Actions for CI and Hostless for deployment/CD; PR previews only if supported (ADR-022).
 
-Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, OWNER bootstrap/recovery, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, CI/CD approval, backup/recovery targets, observability, and exact package/repository tooling.
+Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, OWNER recovery implementation, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, backup/recovery targets, observability, and remaining test/security details. OWNER bootstrap method, synchronous message processing, test-account isolation, CI/CD responsibility split, and workspace layout are already decided in ADR-021/ADR-022.
 
 Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
@@ -392,3 +392,18 @@ All references below were checked on 2026-12-25.
 - Hostless deployments and rollbacks: https://docs.hostless.cloud/app/deployments
 - GitHub Actions workflow triggers: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
 - Neon restore history window: https://neon.com/docs/introduction/branching
+
+
+## 13. OWNER-approved foundation decisions (2026-12-26)
+
+This evaluation must be read together with ADR-021 and ADR-022. The following are no longer proposals:
+
+- Workspace structure and package responsibilities: approved in ADR-021.
+- OWNER bootstrap: one-time server-side environment secret, atomically consumed once and disabled after successful OWNER enrollment.
+- WhatsApp message processing: synchronous in-memory processing; BullMQ is metadata-only.
+- WhatsApp integration testing: dedicated test account/number with isolated auth state and credentials.
+- CI/CD: GitHub Actions CI and Hostless CD; PR previews only if Hostless supports them.
+
+Metadata retention periods have not been approved. Engineering must prepare a minimization-first field inventory and proposed retention schedule for OWNER review. Backup/recovery is deferred; no RPO, RTO, PITR duration, or backup-retention period is approved. These are not to be inferred from prior recommendations.
+
+Foundation bootstrap is authorized only for the scope in the Foundation Readiness Plan. This does not authorize BOT Private, BOT Grup, or production WhatsApp use. The Baileys policy/compliance gate remains mandatory.
