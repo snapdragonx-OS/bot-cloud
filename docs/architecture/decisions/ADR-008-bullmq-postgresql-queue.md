@@ -9,7 +9,7 @@
 
 ## Context
 
-Bot Cloud needs background processing for work that should not block WhatsApp event processing or ordinary API requests. Expected job categories include delayed reminders, scheduled tasks, WhatsApp message delivery and retries, asynchronous AI operations, file processing, and maintenance work.
+Bot Cloud needs background processing for durable work that does not require the current WhatsApp message body. Expected job categories include scheduled platform maintenance, metadata-only reconciliation, and delayed tasks that can be executed from stable identifiers and approved persisted configuration. BullMQ is not the transport for live WhatsApp message content, message-dependent AI work, or message-body delivery/retry payloads; those remain in the synchronous in-memory request path defined by ADR-022.
 
 The approved foundation already includes NestJS 12.x, Node.js 26 LTS, Neon PostgreSQL 18.x, and node-postgres (pg) through the Drizzle database stack. The queue decision should fit this foundation without adding an independent datastore unless measured workload requirements justify it. The OWNER has separately approved that Bot Cloud must not persist WhatsApp message bodies or conversation transcripts. Because the selected PostgreSQL backend persists queue job data, full message content must not be placed in BullMQ job payloads; see [ADR-012](ADR-012-whatsapp-owned-message-content.md).
 
@@ -47,7 +47,7 @@ Neon's pooled connection endpoint uses PgBouncer transaction mode. Session-depen
 6. **Connection management:** Bound every pg.Pool, account for dedicated PostgreSQL listener connections, and size total API/worker/queue connections against the actual Neon compute limit.
 7. **Schema ownership:** Let BullMQ manage its internal bullmq schema. Do not create Drizzle models or application migrations for BullMQ's internal tables.
 8. **Reliability:** Job processors must be idempotent. Use a transactional outbox and stable job/message identifiers wherever a business transaction must reliably schedule follow-up work.
-9. **Message-content boundary:** Persist only identifiers and operational metadata in queue jobs. Do not persist message bodies or complete WhatsApp provider event payloads in BullMQ's PostgreSQL backend. Do not introduce a message-content handoff for asynchronous jobs. If a required operation cannot complete synchronously, redesign it to use identifiers/approved metadata or request a new OWNER decision.
+9. **Message-content boundary:** Persist only identifiers and approved operational metadata in queue jobs. Do not persist message bodies, media, prompts/responses, transcripts, or complete WhatsApp provider event payloads in BullMQ's PostgreSQL backend. Do not use BullMQ to defer or retry work that depends on transient inbound message content. A metadata-only job may initiate an outbound operation only when the required content can be reconstructed from independently authorized, approved platform configuration without storing or handing off the original message body. If an operation depends on transient message content and cannot complete in the synchronous path, stop and request a new OWNER decision.
 10. **Fallback:** Redis 6.2+ compatible service or Valkey may be evaluated if benchmarks demonstrate that queue throughput, latency, or resource isolation is insufficient. A backend change requires an explicit migration plan; queued jobs are not automatically moved between backends.
 
 ## Rationale
@@ -78,10 +78,10 @@ Before production:
 3. Verify BullMQ connects successfully through Neon's direct URL and that worker wake-ups use LISTEN / NOTIFY.
 4. Verify the pooled Neon endpoint is not used by the BullMQ PostgreSQL backend.
 5. Calculate and test total pg.Pool connections and dedicated listeners across expected API, worker, queue, and event-listener processes; confirm adequate Neon connection headroom.
-6. Test graceful worker startup/shutdown, retries, delayed jobs, scheduling, duplicate delivery, and idempotent processing.
+6. Test graceful worker startup/shutdown, retries, delayed metadata-only jobs, scheduling, duplicate delivery, and idempotent processing. Confirm no job depends on transient WhatsApp message content.
 7. Verify persisted queue payloads contain no full WhatsApp message body or complete provider event object; document how message-dependent processing and retries work without durable content storage.
 8. Implement and test the transactional-outbox relay for operations that require reliable follow-up jobs after a database commit.
-9. Benchmark representative reminders, WhatsApp delivery, AI tasks, file processing, and maintenance jobs under realistic concurrency. Compare with Redis/Valkey only if PostgreSQL-backed performance or resource contention is inadequate.
+9. Benchmark representative metadata-only scheduled tasks, reconciliation, and maintenance jobs under realistic concurrency. Do not include live message-body processing or message-dependent AI work in queue benchmarks. Compare with Redis/Valkey only if PostgreSQL-backed performance or resource contention is inadequate.
 10. Test operational recovery, monitoring, queue backlog visibility, and failure handling before production deployment.
 
 ## Official references
