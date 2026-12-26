@@ -4,12 +4,24 @@ export interface AiProviderTool {
   readonly parameters: Readonly<Record<string, unknown>>;
 }
 
+export type AiProviderContinuationMessage =
+  | {
+      readonly role: 'assistant-tool-calls';
+      readonly toolCalls: readonly AiProviderToolCall[];
+    }
+  | {
+      readonly role: 'tool-result';
+      readonly toolCallId: string;
+      readonly content: string;
+    };
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
   readonly instructions?: string;
   readonly correlationId: string;
   readonly tools?: readonly AiProviderTool[];
+  readonly continuation?: readonly AiProviderContinuationMessage[];
 }
 
 export interface AiProviderToolCall {
