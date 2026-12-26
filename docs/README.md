@@ -49,10 +49,10 @@ This directory contains the maintained product, planning, requirements, architec
 15. [ADR-015 — Public Informational Website; No Website Backend](architecture/decisions/ADR-015-public-informational-website-static-only.md) — static public product website without application backend.
 16. [ADR-016 — AI Reasoning and Tool Execution Only](architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md) — bounded input reasoning and authorized tool execution, not chatbot behavior.
 17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — historical Meta webhook proposal; superseded by ADR-018.
-18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
+18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — OWNER-confirmed Baileys transport and exact v7.2.4 baseline; implementation proceeds, with production obligations and technical readiness handled separately.
 19. [ADR-019 — npm Workspaces Package Manager](architecture/decisions/ADR-019-npm-workspaces.md) — approved npm package manager and workspace baseline.
 20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
-21. ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities. The exact canonical file path remains to be reconciled; do not create a duplicate ADR.
+21. [ADR-021 — Repository Workspace Structure](architecture/decisions/ADR-021-repository-workspace-structure.md) — authoritative workspace members and package responsibilities.
 22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 
