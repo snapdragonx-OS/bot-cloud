@@ -161,7 +161,7 @@ The CI/CD responsibility split is approved by ADR-022. Backup/recovery remains d
 
 ## 9. Recommended execution order
 
-1. Complete the remaining G0 engineering work. G0-01 authorization, G0-03/G0-04 workspace design, and the OWNER bootstrap/message-processing policies are resolved by the OWNER and ADR-021/ADR-022. Prioritize implementation evidence, remaining technical contracts, data model, and security requirements.
+1. Complete the remaining G0 engineering work. G0-01 authorization, G0-03/G0-04 workspace design, and the OWNER identity/message-processing policies are resolved by the OWNER and ADR-021/ADR-022. Prioritize implementation evidence, remaining technical contracts, data model, and security requirements.
 2. Start only the approved foundation bootstrap scope after G0 is closed.
 3. Resolve G1 with the Baileys policy/compliance gate and a controlled linked-device test, including pairing, auth-state protection, JID/LID mapping, reconnect, idempotency, and group capability tests.
 4. Resolve G2 with non-production deployment, recovery, security, performance, and repeatable test evidence.
@@ -205,7 +205,7 @@ This sequence does not require BOT Private or BOT Grup feature decisions before 
 The following decisions are authoritative and must be applied across implementation and documentation:
 
 - Conditional foundation bootstrap authorization is recorded. It becomes executable only after all G0 blockers are closed. Scope, once executable, covers foundation bootstrap only.
-- OWNER bootstrap uses a one-time environment secret, atomically consumed and disabled after successful enrollment.
+- OWNER and Master Bot identities are configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`; changing either number requires deployment configuration update and redeployment.
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is metadata-only.
 - Metadata retention must follow a minimization-first recommendation, but proposed periods require separate OWNER approval.
 - WhatsApp integration testing uses a separate test number/account and isolated auth state.
