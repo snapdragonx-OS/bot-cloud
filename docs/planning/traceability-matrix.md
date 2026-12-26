@@ -1,7 +1,7 @@
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
 
