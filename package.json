@@ -23,7 +23,7 @@
     "typecheck": "npm run build:packages && npm run typecheck:packages && npm run typecheck:apps",
     "typecheck:packages": "npm run typecheck -w @bot-cloud/contracts && npm run typecheck -w @bot-cloud/config && npm run typecheck -w @bot-cloud/server-core",
     "typecheck:apps": "npm run typecheck -w @bot-cloud/api && npm run typecheck -w @bot-cloud/worker && npm run typecheck -w @bot-cloud/website",
-    "test": "vitest run",
+    "test": "npm run build:packages && vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{json,ts,tsx,mjs,css}\"",
