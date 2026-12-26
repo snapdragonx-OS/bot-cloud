@@ -6,7 +6,7 @@ The platform has a two-number model:
 - The **Master Bot WhatsApp Business Number** is the single shared sender and WhatsApp entry point for Bot Cloud. Its WhatsApp Business app is the primary device on an OWNER-controlled phone; Bot Cloud connects as a linked device through Baileys.
 - The **OWNER WhatsApp Identity** is the OWNER's separate personal WhatsApp number/account used to contact and operate the Master Bot. It is not the platform's outbound sender and is stored as an application identity record rather than hardcoded in source code.
 
-The Master Bot number remains usable through the WhatsApp Business mobile app as the primary device. Bot Cloud pairs as a linked device using Baileys. This is not Meta Cloud API or Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol; policy/compliance review and technical validation are mandatory before production. See ADR-018.
+The Master Bot number remains usable through the WhatsApp Business mobile app as the primary device. Bot Cloud pairs as a linked device using the OWNER-selected Baileys transport. This is not Meta Cloud API or Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol. Baileys selection is final and implementation proceeds; applicable platform terms, legal obligations, security controls, and technical readiness must still be respected before production. These production considerations do not reopen transport selection or block foundation engineering. See ADR-018.
 
 ## Project status
 
@@ -112,7 +112,7 @@ The public website is static and informational. It explains the product and link
 
 AI receives only the current input and the minimum context needed to reason and select tools. The backend validates tool schemas, permissions, ownership, tenant isolation, idempotency, and side effects. Bot Cloud does not create a second archive of WhatsApp message content.
 
-**Baileys limitation:** Baileys is not an official WhatsApp integration and WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent. Production rollout is blocked until the policy/compliance gate in ADR-018 is resolved. BOT Grup also requires direct capability testing against the selected Baileys version.
+**Baileys operational note:** Baileys is an unofficial third-party integration, not an official WhatsApp/Meta SDK. The OWNER has finalized Baileys as the transport; do not reopen provider evaluation or hold foundation implementation for another transport review. Before any production rollout, verify applicable platform terms and legal obligations and complete the required security and technical readiness checks. BOT Grup capability must be tested separately before that feature is approved.
 
 ## Documentation map
 
