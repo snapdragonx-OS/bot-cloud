@@ -28,7 +28,7 @@ This directory contains the maintained product, planning, requirements, architec
 1. [Architecture Overview](architecture/overview.md) — current platform architecture, including the public static website / WhatsApp backend boundary.
 2. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation and implementation validations.
 3. [Foundation Engineering Baseline](architecture/foundation-engineering-baseline.md) — detailed G0 engineering proposals for module format, HTTP adapter, tests, runtime lifecycle, configuration, data model, queue, and security.
-3. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+4. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Architecture Decision Records
 
