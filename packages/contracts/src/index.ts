@@ -3,6 +3,8 @@ import { z } from 'zod';
 export type BotCloudRole = 'OWNER' | 'USER';
 export type SupportedLocale = 'id' | 'en';
 export type ProviderIdentityKind = 'jid' | 'lid';
+export const botOptionSchema = z.enum(['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT']);
+export type BotOption = z.infer<typeof botOptionSchema>;
 
 export interface ProviderIdentity {
   readonly provider: 'baileys';
