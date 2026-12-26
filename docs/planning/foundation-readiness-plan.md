@@ -1,11 +1,11 @@
 # Foundation Engineering and Readiness Plan
 
 **Document ID:** PLAN-FOUNDATION-001  
-**Status:** PROPOSED — foundation-first sequence approved; detailed exit criteria require OWNER review  
-**Version:** 0.1  
+**Status:** IN PROGRESS — conditional foundation bootstrap authorization recorded; G0 closure required before source bootstrap  
+**Version:** 0.2  
 **Decision owner:** OWNER  
-**Last updated:** 2026-12-25  
-**Related decisions:** ADR-001 through ADR-019; ADR-014 and ADR-017 are superseded historical records  
+**Last updated:** 2026-12-26  
+**Related decisions:** ADR-001 through ADR-022; ADR-014 and ADR-017 are superseded historical records  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
 ## 1. Purpose and sequencing rule
@@ -16,7 +16,7 @@ The platform foundation must be built, integrated, tested, documented, and accep
 
 Choosing the first BOT Private feature or finalizing the entire future feature catalogue is **not a prerequisite for foundation engineering**.
 
-This plan does not authorize product feature implementation. It defines the work and evidence required to establish a stable platform base. The detailed checklist below is a proposed readiness standard and remains subject to OWNER review.
+This plan does not authorize product feature implementation. It defines the work and evidence required to establish a stable platform base. The detailed checklist is the engineering execution baseline. Each technical acceptance test must produce evidence; the OWNER retains acceptance authority for the Foundation Readiness Gate.
 
 ## 2. Scope boundary
 
@@ -30,7 +30,7 @@ This plan does not authorize product feature implementation. It defines the work
 - Shared TypeScript contracts, configuration, and validation conventions.
 - Neon development/test environment separation and controlled schema migrations.
 - Core platform concepts required for safe operation: Baileys JID/LID sender identity, OWNER-specific routing, automatic USER enrollment on first valid interaction, ownership boundaries, tenant isolation, and bot-routing interfaces.
-- Baileys linked-device transport using the approved two-number model. The Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone, and the Bot Cloud runtime connects as a companion device. Baileys is unofficial; complete the policy/compliance gate and any required written authorization before production. Include QR/pairing, encrypted auth-state, socket-event, reconnect, JID/LID identity, and group-capability tests.
+- Baileys linked-device transport using the approved two-number model. The Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone, and the Bot Cloud runtime connects as a companion device. Baileys is the OWNER-selected transport. Implement the linked-device connection and validate QR/pairing, encrypted auth-state, socket events, reconnect, JID/LID identity, and group capabilities.
 - Alibaba AI provider adapter boundary and a provider contract test; provider-specific code stays isolated and configurable.
 - Hostless deployment layout, environment configuration, and Docker/container build at deployment runtime only.
 - Logging, health checks, test automation, security controls, and operational documentation.
@@ -53,10 +53,10 @@ A technical smoke test or mock used to validate an integration is not considered
 ### F1. Repository and developer workflow
 
 - Use npm Workspaces as the approved package-manager/workspace baseline under ADR-019 and maintain one root package-lock.json.
-- Define the exact workspace members and repository structure for the static website, API/socket runtime, worker, and shared packages.
-- Use npm scripts for root-level and workspace-level build/test orchestration without Turborepo, as approved by ADR-020. Define explicit task order and root entry points once workspace members and dependencies are designed.
-- Establish TypeScript compiler/module settings compatible with Node.js 26 and NestJS 12.
-- Establish linting, formatting, type checking, test conventions, build scripts, and dependency/version pinning.
+- Implement the exact workspace members and package responsibilities approved in ADR-021: apps/api, apps/worker, apps/website, packages/server-core, packages/contracts, packages/database, and packages/config.
+- Use root and workspace npm scripts without Turborepo. Implement explicit dependency-aware build/test order against the approved ADR-021 graph and verify failure propagation.
+- Establish the proposed ESM + NodeNext server TypeScript settings, with a separate Next.js bundler configuration, then prove clean build/runtime compatibility on Node.js 26 and NestJS 12. See [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
+- Use the proposed Vitest + ESLint/typescript-eslint + Prettier baseline only after OWNER confirmation; establish type checking, test conventions, build scripts, and dependency/version pinning.
 - Establish Git ignore rules, example environment files with placeholders, and secret-handling conventions.
 - Verify the project can be installed, checked, tested, and built natively on Windows without Docker.
 
@@ -100,11 +100,11 @@ A technical smoke test or mock used to validate an integration is not considered
 
 ### F5. WhatsApp integration foundation
 
-- Resolve the Baileys policy/compliance gate before production use. Complete a current review of the WhatsApp Business App Terms and obtain any prior written authorization if required. If authorization is unavailable, stop production rollout and propose an officially supported alternative.
+- Proceed with the OWNER-selected Baileys transport. Do not reopen provider selection; complete the technical integration and security safeguards.
 - Keep the dedicated Master Bot WhatsApp Business app active on an OWNER-controlled primary phone. Connect the Bot Cloud runtime as a linked/companion device through the exact pinned package baseline, @whiskeysockets/baileys@7.2.4.
 - Pin the exact Baileys version and commit the package-manager lockfile. Do not use floating dependency ranges, the latest tag, an unverified fork, or a development branch.
 - Implement the QR/pairing setup as a protected OWNER-only operation. QR codes and pairing codes must be short-lived and must never be shown to ordinary USERs or written to logs.
-- Design encrypted persistent Baileys authentication-state storage. Keep encryption keys in Hostless Secrets, restrict auth-state access to the WhatsApp runtime, and define backup, restore, logout, revocation, and re-pairing procedures.
+- Design encrypted persistent Baileys authentication-state storage. Keep encryption keys in Hostless Secrets, restrict auth-state access to the WhatsApp runtime, and define logout, session revocation, and controlled re-pairing procedures. Any auth-state backup/restore mechanism requires a separately approved secure design; it is not implied by the deferred database backup/recovery decision (G2-02).
 - Keep Baileys behind a platform-owned WhatsApp transport interface. Domain modules must not import Baileys-specific types or depend directly on its SDK.
 - Resolve inbound sender identities using Baileys JID/LID forms. Preserve exact identifiers and their type/scope; phone numbers are optional aliases and must not be the sole canonical identity key. Store controlled OWNER/USER identity mappings in the application database.
 - Define socket-event normalization, event filtering, history-sync handling, duplicate detection, reconnect behavior, event/action idempotency, and safe outbound retry handling.
@@ -125,10 +125,10 @@ A technical smoke test or mock used to validate an integration is not considered
 - Verify worker startup, graceful shutdown, retries, delayed jobs, backoff, deduplication, and job failure visibility.
 - Use idempotent processors.
 - Establish a transactional-outbox pattern for business transactions that must reliably schedule follow-up work.
-- Design and test a reliable transient handoff for socket event message content when asynchronous processing is required; do not put full content into PostgreSQL-backed BullMQ jobs. Determine whether the compliant path should be synchronous or use a separate ephemeral mechanism, without selecting an unapproved datastore.
+- Process current WhatsApp message content synchronously in process memory. BullMQ is limited to durable metadata-only background jobs; no durable or ephemeral message-body handoff is authorized. Measure latency, crash/reconnect behavior, duplicate handling, and outbound ambiguity. If acceptance criteria fail, stop and request a separately reviewed decision.
 - Benchmark representative technical jobs; retain Redis/Valkey only as a future fallback if the measured requirement justifies it.
 
-**Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented. Persisted job payloads contain no full message content, and the transient handoff/retry strategy is documented and tested.
+**Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented. Persisted job payloads contain only allowlisted identifiers and metadata. No message-body handoff/store is introduced. Crash loss, provider redelivery, duplicate side effects, and ambiguous outbound outcomes are tested and documented.
 
 ### F7. AI provider foundation
 
@@ -161,7 +161,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Define logging that avoids unnecessary message content, credentials, and personal data.
 - Establish request correlation and job correlation identifiers.
 - Establish health/readiness endpoints, error reporting, basic metrics, and alert thresholds.
-- Define backup, restore, recovery, secret rotation, and incident procedures for the selected services.
+- Define secret rotation and incident procedures for the selected services. Database backup, restore, and disaster recovery remain deferred under G2-02; Baileys auth-state must remain encrypted and access-restricted, with session revocation and controlled re-pairing documented.
 - Define expected baseline availability, response latency, volume, and connection capacity before production sizing.
 
 **Evidence:** Security and recovery tests are documented and pass for the foundation scope; operational runbooks exist.
@@ -171,7 +171,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Establish unit, integration, end-to-end, and contract-test layers.
 - Run formatting, lint, type checks, tests, and builds in CI.
 - Test the complete foundation path with fixtures and test credentials:
-  Baileys live socket event -> event normalization and filtering -> JID/LID identity resolution -> OWNER route or automatic USER enrollment -> transient current-input reasoning -> authorized tool registry -> outbound WhatsApp adapter. The initial processing design must use metadata-only idempotency records (ADR-018); any ephemeral handoff requires a separate validated design. Persist no message body, media, complete provider event object, prompt, or model response as conversation history.
+  Baileys live socket event -> event normalization and filtering -> JID/LID identity resolution -> OWNER route or automatic USER enrollment -> transient current-input reasoning -> authorized tool registry -> outbound WhatsApp adapter. The initial processing design must use metadata-only idempotency records (ADR-018); synchronous processing is the approved initial path; any change requires a separately approved ADR. Persist no message body, media, complete provider event object, prompt, or model response as conversation history.
 - Maintain a traceability link from architectural decisions to foundational requirements and tests.
 - Document local setup, deployment, environment variables, migrations, recovery, and troubleshooting.
 
@@ -182,17 +182,17 @@ A technical smoke test or mock used to validate an integration is not considered
 Product feature development may begin only after all mandatory criteria below are satisfied and the OWNER explicitly accepts the gate.
 
 - [ ] All foundational ADRs and implementation choices are internally consistent; remaining proposals are either approved or explicitly excluded from the foundation.
-- [ ] Repository bootstrap uses npm Workspaces and a committed root package-lock.json; clean installation with npm ci, explicit root/workspace npm scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable. Required task order is explicit and does not depend on a dedicated task orchestrator.
+- [ ] Repository bootstrap uses the ADR-021 workspace members and npm Workspaces with a committed root package-lock.json; clean installation with npm ci, explicit root/workspace npm scripts, TypeScript module configuration, lint, type-check, test, and build workflows are stable. Required task order is explicit and does not depend on a dedicated task orchestrator.
 - [ ] Static informational website exports and deploys without a website backend; API/socket runtime and worker process shells build and start independently.
 - [ ] Local development works on the native Windows/Node.js environment without Docker.
 - [ ] Non-production Neon environment, schema migration workflow, and tenant-isolation tests are verified.
 - [ ] BullMQ PostgreSQL backend works with a direct Neon connection; pool/listener budgets, retries, shutdown, and idempotency are verified, and persisted job payloads exclude message content.
-- [ ] A reliable transient socket event-to-runtime handoff and retry path is demonstrated without persisting message bodies in PostgreSQL/BullMQ or observability systems.
-- [ ] The Baileys policy/compliance gate is resolved, including any required prior written authorization. The dedicated Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone and the Bot Cloud runtime pairs as a linked device using the exact @whiskeysockets/baileys@7.2.4 baseline. Encrypted auth-state persistence, session recovery/revocation, JID/LID normalization, history-sync filtering, duplicate-event handling, controlled outbound delivery, and available delivery metadata pass tests without persisting message bodies or complete provider event payloads.
+- [ ] The synchronous in-process socket event path is demonstrated; crash/reconnect, sender redelivery, duplicate side effects, and ambiguous outbound outcomes meet documented acceptance criteria without a durable or ephemeral message-body handoff.
+- [ ] The dedicated Master Bot WhatsApp Business app remains on the OWNER-controlled primary phone and the Bot Cloud runtime pairs as a linked device using the exact @whiskeysockets/baileys@7.2.4 baseline. Encrypted auth-state persistence, session recovery/revocation, JID/LID normalization, history-sync filtering, duplicate-event handling, controlled outbound delivery, and available delivery metadata pass tests without persisting message bodies or complete provider event payloads.
 - [ ] The OWNER's separate personal WhatsApp identity maps to the OWNER account and receives the dedicated OWNER route; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; unauthorized senders cannot obtain OWNER privileges; tenant isolation is tested.
 - [ ] The selected live Alibaba model/API supports the approved reasoning/tool-selection capability; its adapter uses external configuration, validates structured output, and passes provider contract tests. A mock provider can replace it without changing authorization or domain rules.
 - [ ] Hostless non-production deployment successfully serves the static public website and runs the separate API/socket runtime and worker with runtime secrets injected securely.
-- [ ] Security, logging, health checks, error handling, backup/restore, and operational runbooks meet the agreed foundation baseline.
+- [ ] Security, logging, health checks, error handling, protected auth-state handling, and operational runbooks meet the agreed foundation baseline. Database backup/restore is tracked separately under G2-02 and remains deferred.
 - [ ] CI passes from a clean checkout; the end-to-end foundation smoke test is repeatable.
 - [ ] Requirements, architecture records, test evidence, known limitations, and deferred items are traceable and documented.
 - [ ] OWNER explicitly approves the Foundation Readiness Gate.
@@ -216,10 +216,10 @@ After the gate, each product capability still requires:
 The following foundational items still need resolution or verification:
 
 - Exact workspace member layout, package boundaries, dependency direction, build order, and root/workspace script conventions. npm Workspaces and npm-script orchestration are settled by ADR-019 and ADR-020.
-- Exact NestJS module system / ESM setup, test runner, and HTTP adapter.
+- ESM is the proposed server module format. NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved under ADR-023; compatibility evidence and exact version pinning remain under G0-06/G0-07. See [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 - Neon development/test branch strategy and access separation.
-- Minimal OWNER/USER identity and routing contracts, including secure OWNER bootstrap/recovery, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
-- Baileys policy/compliance eligibility and any required written authorization; exact package pinning; QR/pairing; encrypted auth-state persistence; session recovery/revocation; single-socket ownership; JID/LID alias mapping; group capabilities; Node.js 26/Hostless compatibility; and test-account setup.
+- Minimal OWNER/USER identity and routing contracts, including deployment-configured OWNER/Master Bot numbers, Baileys JID/LID mapping, automatic USER enrollment, and sender-to-account mapping.
+- Exact Baileys package pinning; QR/pairing; encrypted auth-state persistence; session recovery/revocation; single-socket ownership; JID/LID alias mapping; group capabilities; Node.js 26/Hostless compatibility; and test-account setup.
 - Exact Alibaba API/product surface, model, region, endpoint, SDK, and capability set.
 - Hostless deployment resource mapping, runtime limits, region, and resource sizing.
 - Public website content, design, SEO, domain, supported languages, legal/contact information, and content approval. The website has no backend or private-data functions.
@@ -229,5 +229,27 @@ The following foundational items still need resolution or verification:
 ## 7. Approval and implementation status
 
 - **Sequencing principle:** Foundation-first; defer BOT Private, BOT Grup, and other product feature implementation until the Foundation Readiness Gate passes.
-- **Foundation checklist:** Proposed; OWNER review pending.
-- **Implementation status:** NOT STARTED.
+- **Foundation checklist:** Engineering execution baseline; technical evidence pending and OWNER acceptance required at the gate.
+- **Implementation status:** CONDITIONALLY AUTHORIZED; source implementation must not start until documentation reconciliation and all G0 blockers are closed.
+- **Authorization date:** 2026-12-26.
+- **Authorized scope:** repository/workspace bootstrap, application shells, shared packages, foundational security, integration test harnesses, and technical verification only.
+- **Excluded scope:** BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, and all other deferred product features.
+- **Approved workspace:** ADR-021. **Approved runtime constraints:** ADR-022.
+
+
+## 8. OWNER-approved execution decisions
+
+1. **OWNER identity:** `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are deployment environment variables. The configured OWNER number is the sole OWNER identity and may authorize OWNER-level recovery; changing a number requires redeployment.
+2. **Message processing:** synchronous in-memory processing for current WhatsApp message content. BullMQ is limited to durable metadata-only background jobs.
+3. **Metadata retention:** engineering drafts a minimization-first field inventory and proposed retention periods. The schedule is not approved until the OWNER reviews it.
+4. **WhatsApp test isolation:** dedicated test WhatsApp Business account/number and isolated credentials/auth state.
+5. **Backup/recovery:** deferred. G2-02 remains unresolved and blocks Foundation Readiness Gate acceptance.
+6. **CI/CD:** GitHub Actions for CI; Hostless for CD. PR previews are conditional on Hostless support.
+7. **Repository structure:** exactly the ADR-021 workspaces and package responsibilities. Keep ownership boundaries explicit and do not create miscellaneous/duplicate locations.
+
+Conditional foundation bootstrap authorization does not waive G0 closure or any Foundation Readiness Gate acceptance criteria.
+
+
+## 9. Foundation engineering design reference
+
+The detailed technical proposal for G0-05 through G0-18 is maintained in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md). Recommendations do not close blockers until the required OWNER approvals and implementation evidence are recorded.

@@ -6,96 +6,60 @@ The platform has a two-number model:
 - The **Master Bot WhatsApp Business Number** is the single shared sender and WhatsApp entry point for Bot Cloud. Its WhatsApp Business app is the primary device on an OWNER-controlled phone; Bot Cloud connects as a linked device through Baileys.
 - The **OWNER WhatsApp Identity** is the OWNER's separate personal WhatsApp number/account used to contact and operate the Master Bot. It is not the platform's outbound sender and is stored as an application identity record rather than hardcoded in source code.
 
-The Master Bot number remains usable through the WhatsApp Business mobile app as the primary device. Bot Cloud pairs as a linked device using Baileys. This is not Meta Cloud API or Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol; policy/compliance review and technical validation are mandatory before production. See ADR-018.
+The Master Bot number remains usable through the WhatsApp Business mobile app as the primary device. Bot Cloud pairs as a linked device using the OWNER-selected Baileys transport. This is not Meta Cloud API or Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol. Baileys selection is final and implementation proceeds; applicable platform terms, legal obligations, security controls, and technical readiness must still be respected before production. These production considerations do not reopen transport selection or block foundation engineering. See ADR-018.
 
 ## Project status
 
-**Stage:** Product discovery and foundation documentation  
-**Implementation status:** Not started  
+**Stage:** Conditional foundation bootstrap authorization recorded; G0 evidence/acceptance required before source bootstrap  
+**Implementation status:** Foundation source bootstrap has not started; it may begin after documentation reconciliation and G0 blockers are closed with evidence or explicitly accepted by the OWNER  
 **Current commercial scope:** No automated paid plans, payment, billing, or monetization features. The OWNER handles commercial arrangements manually/off-platform; this does not establish a free tier (PD-018).  
 **Documentation language:** English
 
 ## Repository structure
 
-The repository uses a monorepo layout. The structure below is the **planned target layout** for foundation and implementation work; directories will be added when their responsibilities are ready to be implemented. It is not a claim that every listed directory already exists.
+ADR-021 is the authoritative workspace layout. Do not introduce alternative top-level workspace members or move responsibilities without a new OWNER-approved ADR.
 
 ```text
 bot-cloud/
 ├── apps/
-│   ├── api/                              # Main NestJS modular-monolith backend
-│   │   ├── src/
-│   │   │   ├── bootstrap/                # Application startup
-│   │   │   ├── config/                   # Validated application configuration
-│   │   │   ├── common/                   # Shared backend utilities
-│   │   │   ├── modules/
-│   │   │   │   ├── identity/             # OWNER and USER identity records
-│   │   │   │   ├── owner/                # OWNER-specific operations and routing
-│   │   │   │   ├── users/                # USER enrollment and profile metadata
-│   │   │   │   ├── whatsapp/             # WhatsApp transport and connection adapters
-│   │   │   │   ├── processing/           # Incoming-request processing flow
-│   │   │   │   ├── ai/                  # AI reasoning and orchestration
-│   │   │   │   ├── tools/               # Tool registry, authorization, execution
-│   │   │   │   ├── jobs/                # Background jobs and queue integration
-│   │   │   │   ├── events/              # Event metadata, deduplication, idempotency
-│   │   │   │   ├── database/            # Drizzle schema and migrations
-│   │   │   │   ├── security/            # Security policies and access controls
-│   │   │   │   └── health/              # Health and readiness checks
-│   │   │   └── main.ts
-│   │     ├── test/
-│   │   │   ├── unit/
-│   │   │   ├── integration/
-│   │   │   └── e2e/
-│   │   └── README.md
-│   │
-│   └── website/                          # Public static informational website
-│       ├── src/
-│       │   └── app/
-│       ├── public/
-│       ├── tests/
-│       └── README.md
-│
-├── packages/                             # Shared packages only when genuinely needed
-│   ├── contracts/                        # Shared type and interface contracts
-│   └── config/                           # Shared tooling configuration
-│
+│   ├── api/                 # NestJS API and Baileys socket runtime
+│   ├── worker/              # BullMQ worker process
+│   └── website/             # Next.js static informational website
+├── packages/
+│   ├── server-core/         # Shared server-side domain/application capabilities
+│   ├── contracts/           # Shared runtime/type contracts and schemas
+│   ├── database/            # Drizzle schema, migrations, and database access
+│   └── config/              # Shared typed configuration and tooling config
 ├── docs/
-│   ├── product/                          # Product overview, decisions, glossary
-│   ├── requirements/                     # Product and system requirements
-│   ├── architecture/
-│   │   ├── decisions/                    # Architecture Decision Records (ADRs)
-│   │   ├── diagrams/                     # Architecture and flow diagrams
-│   │   └── specifications/                # Detailed architecture specifications
-│   ├── planning/                         # Roadmaps, gates, registers, planning
-│   ├── security/                         # Security policies and design notes
-│   ├── operations/                       # Deployment, recovery, operations
-│   └── templates/                        # Reusable documentation templates
-│
-├── scripts/                              # Development and maintenance scripts
+│   ├── product/             # Product scope, flows, decisions, glossary
+│   ├── requirements/        # Atomic testable requirements
+│   ├── architecture/        # Architecture overview, ADRs, technical specifications
+│   ├── planning/            # Roadmaps, gates, registers, traceability
+│   ├── security/            # Threat model and security requirements/design
+│   └── operations/          # Deployment and operational runbooks
+├── scripts/                 # Repository-level maintenance and verification scripts
 ├── .github/
-│   ├── workflows/                        # CI/CD workflows
-│   ├── ISSUE_TEMPLATE/
-│   └── PULL_REQUEST_TEMPLATE.md
-│
-├── .env.example
-├── .gitignore
-├── .editorconfig
-├── .npmrc
-├── package.json                        # Root npm Workspaces definition and scripts
-├── package-lock.json                    # Single authoritative workspace lockfile
-├── tsconfig.base.json
-├── CHANGELOG.md
+│   └── workflows/           # GitHub Actions CI workflows
+├── package.json             # Root npm Workspaces and orchestration scripts
+├── package-lock.json        # Single authoritative lockfile
 └── README.md
 ```
 
-### Structure guidelines
+### Workspace ownership and dependency rules
 
-- Use **npm Workspaces** with one root `package-lock.json` and npm scripts for initial task orchestration. Do not add pnpm, Turborepo, or another dedicated task orchestrator to the initial baseline; see ADR-019 and ADR-020.
-- Keep the backend as a **modular monolith**. Modules have clear responsibilities without being split into independently deployed microservices by default.
-- Keep the public website informational and static. It does not provide an operational dashboard, login, or application backend.
-- Keep WhatsApp and AI integrations behind provider adapters. The directory structure must not be treated as approval of an unconfirmed transport/provider choice.
-- Do not persist WhatsApp message bodies, complete provider event payloads, transcripts, or conversational memory. Queue and event records must use only the minimum justified operational metadata.
-- Do not add billing, subscriptions, payment gateways, automated quota charging, or monetization modules to the current implementation scope.
-- Avoid creating empty placeholder directories. Add each module when its implementation is authorized and ready to begin.
+| Workspace | Responsibility | Must not own |
+|---|---|---|
+| `apps/api` | HTTP/API bootstrap, Baileys socket lifecycle, inbound/outbound transport composition | Shared domain rules, database schema ownership, website code |
+| `apps/worker` | BullMQ worker bootstrap and metadata-only background job execution | WhatsApp message-body storage or API socket ownership |
+| `apps/website` | Public static product/information website | Backend, database, login, dashboard, private account data |
+| `packages/server-core` | Server-side domain/application services, authorization and orchestration contracts | Framework-specific app bootstrap or provider SDK coupling |
+| `packages/contracts` | Shared schemas, DTOs, event and provider-neutral contracts | Runtime side effects or database connections |
+| `packages/database` | Drizzle schema, migrations, repositories/database access | Product UI or WhatsApp transport SDK |
+| `packages/config` | Typed configuration definitions and shared validation helpers | Secret values or environment-specific credentials |
+
+Dependency direction is inward: applications may depend on packages; packages must not depend on applications. `contracts` is the lowest-level shared contract package. `server-core` may depend on `contracts` and `database`; `database` may depend on `contracts` only where required; provider adapters belong behind contracts and must not leak SDK types into domain contracts. Avoid circular dependencies. Root npm scripts define explicit build/test/type-check/lint order; no Turbor​​ep​​o or second task orchestrator.
+
+Do not create empty placeholder directories. Add files and modules only when their responsibility is being implemented. Keep documentation grouped by subject under the existing `docs/` categories; do not place unrelated specifications at repository root or create duplicate copies of canonical decisions.
 
 ## Product principles
 
@@ -148,7 +112,7 @@ The public website is static and informational. It explains the product and link
 
 AI receives only the current input and the minimum context needed to reason and select tools. The backend validates tool schemas, permissions, ownership, tenant isolation, idempotency, and side effects. Bot Cloud does not create a second archive of WhatsApp message content.
 
-**Baileys limitation:** Baileys is not an official WhatsApp integration and WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent. Production rollout is blocked until the policy/compliance gate in ADR-018 is resolved. BOT Grup also requires direct capability testing against the selected Baileys version.
+**Baileys operational note:** Baileys is an unofficial third-party integration, not an official WhatsApp/Meta SDK. The OWNER has finalized Baileys as the transport; do not reopen provider evaluation or hold foundation implementation for another transport review. Before any production rollout, verify applicable platform terms and legal obligations and complete the required security and technical readiness checks. BOT Grup capability must be tested separately before that feature is approved.
 
 ## Documentation map
 
@@ -164,15 +128,19 @@ Start with the [Documentation Index](docs/README.md).
 - [Requirements Register](docs/requirements/requirements-register.md)
 - [Architecture Overview](docs/architecture/overview.md)
 - [Technology Stack Evaluation](docs/architecture/technology-stack-evaluation.md)
+- [Foundation Engineering Baseline](docs/architecture/foundation-engineering-baseline.md)
 - [ADR-012 — WhatsApp-Owned Message Content; No Internal Conversation Archive](docs/architecture/decisions/ADR-012-whatsapp-owned-message-content.md)
 - [ADR-013 — Separate Master WhatsApp Sender and OWNER Identity](docs/architecture/decisions/ADR-013-separate-master-whatsapp-sender-and-owner-identity.md)
 - [ADR-014 — WhatsApp Business App + Cloud API Coexistence (Superseded)](docs/architecture/decisions/ADR-014-whatsapp-business-app-cloud-api-coexistence.md)
 - [ADR-015 — Public Informational Website; No Website Backend](docs/architecture/decisions/ADR-015-public-informational-website-static-only.md)
 - [ADR-016 — AI Reasoning and Tool Execution Only](docs/architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md)
 - [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency (Superseded)](docs/architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md)
-- [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved transport and exact initial version baseline; production gates remain.
+- [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — OWNER-confirmed transport and exact initial version baseline; implementation proceeds, with production security and technical readiness checks.
 - [ADR-019 — npm Workspaces Package Manager](docs/architecture/decisions/ADR-019-npm-workspaces.md) — approved package-manager/workspace baseline.
 - [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
+- ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities.
+- [ADR-022 — OWNER Identity and Runtime Boundaries](docs/architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
+- [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](docs/architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter and Vitest / ESLint / Prettier baseline.
 
 ## How decisions are managed
 

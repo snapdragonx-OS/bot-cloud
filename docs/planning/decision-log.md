@@ -57,7 +57,7 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Status:** Approved
 - **Approver:** OWNER
 - **Context:** The OWNER clarified that message input/output already belongs to the WhatsApp messaging mechanism and does not need to be copied into Bot Cloud's database.
-- **Technical consequence:** The socket-event-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
+- **Technical consequence:** The socket-event-to-runtime path must keep message content transient and exclude it from PostgreSQL/BullMQ payloads, logs, traces, and error reports. The later OWNER decision in ADR-022 selects synchronous in-process processing and explicitly prohibits a separate durable or ephemeral message-content handoff. See ADR-012 and ADR-022.
 
 ### PD-011 — Separate Master Bot sender and OWNER WhatsApp identity
 - **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot. The current transport connection is defined by PD-020 / ADR-018.
@@ -126,10 +126,10 @@ Append new entries in chronological order. Do not silently rewrite historical de
 
 ### PD-020 — Baileys linked-device transport and pinned version
 - **Decision:** Use Baileys as the primary WhatsApp connection transport. Keep the Master Bot WhatsApp Business app on an OWNER-controlled primary phone and connect the Bot Cloud runtime as a linked/companion device. Pin the initial implementation baseline to the exact package version @whiskeysockets/baileys@7.2.4.
-- **Status:** Approved — production policy/compliance and technical gates remain
+- **Status:** Approved — OWNER-confirmed transport; implementation proceeds
 - **Approver:** OWNER
 - **Context:** On 2026-12-25, the OWNER selected Baileys and requested the most stable available version. The v7.2.4 release had a longer usage window and higher observed seven-day registry downloads than the newly published v7.3.0 at the evaluation date; v7.2.4 is above the maintainers' published 7.2.2 security floor.
-- **Consequences:** Replace the active Meta Cloud API, Coexistence, and webhook transport assumptions with the Baileys linked-device model. Use Baileys JID/LID identities rather than Meta BSUID webhook fields. Keep the two-number product identity model and no-message-archive rule. Baileys is unofficial; production requires current policy review and any required written authorization, as well as pairing, auth-state security, reconnect, identity, idempotency, and Node.js 26/Hostless validation.
+- **Consequences:** Replace the active Meta Cloud API, Coexistence, and webhook transport assumptions with the Baileys linked-device model. Use Baileys JID/LID identities rather than Meta BSUID webhook fields. Keep the two-number product identity model and no-message-archive rule. Baileys is the OWNER-selected transport. Engineering proceeds with package pinning, pairing, auth-state security, reconnect, identity, idempotency, and Node.js 26/Hostless validation; provider selection is closed.
 - **Technical record:** See [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](../architecture/decisions/ADR-018-baileys-linked-device-transport.md).
 
 ## How to add an entry
@@ -145,3 +145,22 @@ For each new decision, record:
 - Approval status and approving owner.
 
 For a changed decision, reference the prior PD ID and explain what it supersedes. Product Decisions remains the current decision register.
+
+
+## 2026-12-26 — Foundation authorization and technical baseline
+
+The OWNER explicitly authorized foundation bootstrap after documentation reconciliation. The authorization is limited to repository/workspace bootstrap, application shells, shared packages, foundational security, and technical verification. It does not authorize BOT Private, BOT Grup, production WhatsApp rollout, or deferred product features.
+
+The technical decisions are recorded in [ADR-022](../architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md): deployment-configured OWNER and Master Bot WhatsApp numbers; synchronous in-memory message processing; metadata-only BullMQ jobs; separate WhatsApp test account; GitHub Actions CI and Hostless CD. The OWNER selected a minimization-first metadata-retention recommendation but did not approve retention periods. Backup/recovery was deferred and remains open under G2-02.
+
+This entry records the authorization history; ADR-022 is the canonical technical decision record. No new PD identifier is created because these are foundation architecture decisions, not changes to product behavior.
+
+
+### 2026-12-26 — ADR-023: HTTP adapter and quality toolchain
+
+The OWNER approved NestJS NodeAdapter (`@nestjs/platform-node`) as the initial NestJS HTTP adapter and approved Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier with V8 coverage as the initial engineering quality toolchain. Exact compatible versions and runtime behavior remain subject to the documented Node.js 26 / NestJS 12 compatibility validation. See [ADR-023](../architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md). This is a technical foundation decision and does not create a new Product Decision ID.
+
+
+### 2026-12-26 — OWNER identity and recovery configuration simplification
+
+The OWNER confirmed that the OWNER WhatsApp number and Master Bot WhatsApp number are configured directly through deployment environment variables: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. The configured OWNER number is the sole OWNER identity and the only identity authorized to perform OWNER-level recovery actions. Changing either number requires a deployment configuration update and redeployment. No separate recovery portal, passkey, recovery code, out-of-band proof system, or one-time OWNER bootstrap-secret flow is required. This technical configuration decision is recorded in ADR-022 and does not create a new Product Decision ID.

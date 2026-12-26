@@ -27,7 +27,8 @@ This directory contains the maintained product, planning, requirements, architec
 
 1. [Architecture Overview](architecture/overview.md) — current platform architecture, including the public static website / WhatsApp backend boundary.
 2. [Technology Stack Evaluation](architecture/technology-stack-evaluation.md) — researched stack recommendation and implementation validations.
-3. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
+3. [Foundation Engineering Baseline](architecture/foundation-engineering-baseline.md) — detailed G0 engineering proposals for module format, HTTP adapter, tests, runtime lifecycle, configuration, data model, queue, and security.
+4. [Local Development Environment](architecture/local-development-environment.md) — observed Node.js, npm, and NestJS CLI versions on the OWNER's Windows machine.
 
 ## Architecture Decision Records
 
@@ -48,9 +49,12 @@ This directory contains the maintained product, planning, requirements, architec
 15. [ADR-015 — Public Informational Website; No Website Backend](architecture/decisions/ADR-015-public-informational-website-static-only.md) — static public product website without application backend.
 16. [ADR-016 — AI Reasoning and Tool Execution Only](architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md) — bounded input reasoning and authorized tool execution, not chatbot behavior.
 17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — historical Meta webhook proposal; superseded by ADR-018.
-18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
+18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — OWNER-confirmed Baileys transport and exact v7.2.4 baseline; implementation proceeds, with production obligations and technical readiness handled separately.
 19. [ADR-019 — npm Workspaces Package Manager](architecture/decisions/ADR-019-npm-workspaces.md) — approved npm package manager and workspace baseline.
-20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo; workspace layout and build order remain open.
+20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
+21. [ADR-021 — Repository Workspace Structure](architecture/decisions/ADR-021-repository-workspace-structure.md) — authoritative workspace members and package responsibilities.
+22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
+23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 
 ## Templates
 
@@ -66,5 +70,5 @@ This directory contains the maintained product, planning, requirements, architec
 - The Decision Log records historical rationale and does not independently redefine approved product decisions.
 - Open Questions records unresolved matters. An item there is not an approved requirement.
 - Architecture documents must trace back to approved product requirements and validated external constraints.
-- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. It does not authorize source-code implementation.
+- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. Foundation bootstrap is authorized only within ADR-022; product-feature implementation remains gated.
 - Chat discussions are working inputs. Approved decisions must be reflected in this repository.

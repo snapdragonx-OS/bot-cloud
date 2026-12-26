@@ -1,16 +1,16 @@
 # Architecture Overview
 
 **Status:** DRAFT — high-level architecture with approved product boundaries  
-**Version:** 0.2  
+**Version:** 0.3  
 **Implementation status:** NOT STARTED  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 
 ## 1. Architectural objective
 
 Support multiple USER-owned virtual bot configurations through one dedicated Master Bot WhatsApp Business Number. The WhatsApp Business app remains active on an OWNER-controlled primary phone, while the Bot Cloud backend connects as a linked device through Baileys. The OWNER uses a separate personal WhatsApp identity to contact and operate the Master Bot, while USERs interact through their own WhatsApp accounts.
 
-The Master Bot number remains usable in the WhatsApp Business mobile app as the primary device; the Bot Cloud runtime connects as a companion device through Baileys. This is not Meta Cloud API Coexistence. Baileys is unofficial and production use is gated by ADR-018.
+The Master Bot number remains usable in the WhatsApp Business mobile app as the primary device; the Bot Cloud runtime connects as a companion device through Baileys. This is not Meta Cloud API Coexistence. Baileys is the OWNER-selected transport; implementation proceeds under ADR-018.
 
 ## 2. Approved application foundation
 
@@ -26,10 +26,10 @@ The OWNER has approved:
 - **Hostless** as the approved application hosting and deployment platform; Docker is deployment/runtime-only and is not used for local development.
 - **Alibaba Cloud** as the initial AI model provider, behind a mandatory provider-neutral adapter. AI is limited to reasoning about current input and selecting/operating tools (ADR-016).
 - **Baileys linked-device transport** behind an internal WhatsApp adapter, with the Master Bot app on the primary phone and a separate OWNER personal WhatsApp identity (ADR-018).
-- **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, subject to policy/compliance and technical validation (ADR-018).
+- **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, with implementation and technical safeguards defined in ADR-018.
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md) for individual decisions and their status.
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-022](decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) for individual decisions and their status.
 
 Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp socket runtime/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -60,10 +60,10 @@ The public website is informational only. It must not issue bot commands, modify
 
 Use Baileys provider identities, including JID and LID forms where available. Preserve each exact identifier and its type/scope, and map validated aliases to OWNER/USER records. A phone number is an optional alias, not the sole canonical identity. Meta BSUID webhook fields are not used by the selected transport.
 
-The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is not an official WhatsApp SDK or authorized Business Platform API. WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent; production use is blocked pending policy/compliance review and any required authorization.
+The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is an unofficial third-party library. The OWNER has confirmed Baileys as the transport and instructed engineering to proceed; do not reopen transport selection.
 
 Therefore:
-- Resolve the Baileys policy/compliance gate and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, and session recovery.
+- Implement and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, session revocation, and controlled re-pairing. Database backup/recovery remains separately deferred under G2-02.
 - Do not import historical app chat history into Bot Cloud.
 - Distinguish app-originated message echoes from inbound USER messages.
 - Do not assume BOT Grup is feasible until group receive/send behavior and required group events are validated with the pinned Baileys release and the Master Bot account.
@@ -101,7 +101,7 @@ Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL
 
 BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete provider event payloads.
 
-Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). If a longer-running operation requires a transient handoff, it needs a separately reviewed design with explicit TTL and loss/retry behavior.
+Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). No durable or ephemeral message-body handoff is authorized under ADR-022. If a longer-running operation cannot complete synchronously, it must be redesigned to operate from identifiers and approved metadata only, or paused for a new OWNER decision. Do not introduce a TTL message-content store.
 
 ## 10. Data minimization
 
@@ -118,11 +118,44 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 ## 12. Remaining architecture validation
 
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
-- Exact repository/workspace layout, package boundaries, dependency direction, and build order remain open. npm Workspaces and npm-script orchestration without Turborepo are selected by ADR-019 and ADR-020.
-- NestJS HTTP adapter, ESM setup, and test tooling.
-- OWNER bootstrap/recovery and USER account lifecycle beyond first-contact enrollment.
-- Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
-- Baileys socket-event deduplication and idempotency technical tests.
+- The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
+- NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
+- OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
+- Baileys QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
+- Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
 - Exact Alibaba product/model/region and tool-calling capability.
 - Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
-- CI/CD, backup/restore, observability, and recovery policy.
+- CI/CD responsibility is selected by ADR-022; workflow implementation, backup/recovery policy (deferred by OWNER), observability, and operational evidence remain open.
+
+
+## 13. Approved workspace and runtime boundaries
+
+ADR-021 fixes the only initial workspace members:
+
+- `apps/api`: NestJS API and Baileys socket runtime.
+- `apps/worker`: BullMQ worker process.
+- `apps/website`: Next.js static informational website.
+- `packages/server-core`: shared server-side domain/application capabilities.
+- `packages/contracts`: shared schemas and provider-neutral contracts.
+- `packages/database`: Drizzle schema, migrations, and database access.
+- `packages/config`: typed configuration and shared validation.
+
+Applications may depend on packages; packages must not depend on applications. Avoid circular dependencies and provider SDK types in domain contracts. Do not introduce extra workspace members or a second task orchestrator without OWNER approval.
+
+## 14. Approved foundation execution constraints
+
+ADR-022 records the OWNER's foundation decisions:
+
+- `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are supplied through deployment environment variables. The configured OWNER number is the sole OWNER identity and only it may authorize OWNER-level recovery. A number change requires updating deployment configuration and redeploying. No separate bootstrap-secret or external recovery-authentication flow is required.
+- Current WhatsApp message content is processed synchronously in process memory. BullMQ is limited to durable metadata-only background work. No full message body, transcript, prompt/response, media payload, or complete provider event object may enter durable queue data, database records, logs, traces, or error reports.
+- Integration testing uses a dedicated test WhatsApp Business account/number and isolated credentials/auth state. Production session credentials must never be reused in development or test.
+- GitHub Actions performs CI on pull requests. Hostless is the deployment/CD authority; PR preview environments are used only if supported. Avoid duplicate deployment pipelines.
+- Backup/recovery targets remain undecided and are explicitly excluded from the current OWNER approval. No RPO, RTO, PITR duration, or backup retention period is approved by this decision.
+- The metadata inventory and proposed retention schedule require a separate OWNER review before any retention period is treated as approved.
+
+The synchronous processing decision is a design constraint, not proof of reliability. Foundation tests must measure event latency, process-crash behavior, reconnect behavior, duplicate handling, and outbound ambiguity. If synchronous processing cannot meet documented acceptance criteria, stop and present evidence plus a separately reviewed alternative; do not silently introduce durable message-body queues or an ephemeral store.
+
+
+## 15. Foundation engineering design reference
+
+The detailed proposed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Technical compatibility evidence is still required to close the relevant G0 blockers.

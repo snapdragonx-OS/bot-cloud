@@ -1,6 +1,6 @@
 # ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline
 
-**Status:** APPROVED — OWNER selected the transport and initial version; production compliance and technical validation remain mandatory  
+**Status:** APPROVED — OWNER confirmed Baileys as the selected transport; implementation proceeds  
 **Date:** 2026-12-25  
 **Version:** 1.0  
 **Decision owner:** OWNER  
@@ -31,11 +31,11 @@ Baileys is a third-party TypeScript library that communicates with the WhatsApp 
 8. **Identity mapping:** Use the provider identities emitted by Baileys, including WhatsApp JID and LID forms where available. Preserve the exact provider identifier and its type/scope. Map identity aliases to OWNER/USER records using controlled linking rules. A phone number may be stored as an available alias where justified, but must not be the only canonical identity key. Do not use Meta BSUID webhook fields as the identity source for this transport.
 9. **Event processing:** Process live Baileys socket events through the backend's WhatsApp adapter and normal processing pipeline. Define deduplication and idempotency from stable provider message/event identifiers and action identifiers. Reconnect, duplicate delivery, delayed updates, and ambiguous outbound outcomes must be handled without repeating side effects.
 10. **No conversation archive:** This decision does not change ADR-012. Message bodies and media may be handled transiently for the active operation only. Do not persist full messages, history-sync content, complete event objects, transcripts, or AI prompts/responses as conversation history in PostgreSQL, BullMQ job data, logs, traces, metrics labels, or error reports.
-11. **Authentication-state security:** Baileys authentication state and Signal/session keys are long-lived credentials capable of taking over the linked session. Store them only in a protected persistent store, encrypted at rest with a key managed outside the database. Restrict access to the WhatsApp runtime, never commit auth files, never bake them into container images, and never expose them through logs, diagnostics, screenshots, support tickets, or AI prompts. Define backup, restore, revocation, and re-pairing procedures before production.
+11. **Authentication-state security:** Baileys authentication state and Signal/session keys are long-lived credentials capable of taking over the linked session. Store them only in a protected persistent store, encrypted at rest with a key managed outside the database. Restrict access to the WhatsApp runtime, never commit auth files, never bake them into container images, and never expose them through logs, diagnostics, screenshots, support tickets, or AI prompts. Before production, define and test session revocation and controlled re-pairing. Database backup/disaster-recovery policy is separately deferred under ADR-022/G2-02; do not assume auth-state may be stored unencrypted or exposed while that database decision is deferred.
 12. **Logging:** Disable debug-level protocol logging in production or apply strict redaction. Logs may contain correlation IDs and sanitized operational metadata only; never log message bodies, media, QR/pairing secrets, auth state, session keys, or unnecessary contact identifiers.
 13. **Connection lifecycle:** Implement a single active socket owner for the Master Bot session, connection-state monitoring, bounded reconnect/backoff, disconnect classification, graceful shutdown, session invalidation handling, and an explicit OWNER-controlled re-pairing path. Prevent two runtime instances from concurrently controlling the same account unless an approved multi-session design proves it safe.
 14. **Group capability:** The Meta Groups API / Coexistence restriction is no longer the applicable technical basis because this integration does not use Cloud API or Coexistence. However, BOT Grup must not be assumed fully feasible from this transport choice alone. Validate actual group message receive/send behavior, participant events, group administration capabilities, and WhatsApp Business App account behavior before approving BOT Grup implementation.
-15. **Policy and compliance gate:** Baileys is unofficial. The WhatsApp Business App Terms state that, absent prior written consent, a company must not develop or use applications that interact with WhatsApp Business App Services. The current Baileys integration appears to fall within that restriction unless WhatsApp grants applicable written consent or a documented exception applies. Before production use, the OWNER must complete a current legal/policy review and obtain any required written authorization. If the use is not authorized, stop production rollout and return to an officially supported integration design. Do not represent technical connectivity as proof of policy permission.
+15. **Selected transport:** Baileys is the OWNER-selected WhatsApp transport. Proceed with implementation using the pinned package baseline and the technical safeguards in this ADR. Do not reopen transport selection or block engineering work on a further provider comparison.
 16. **Implementation scope:** This ADR selects the transport and version baseline only. It does not authorize copying unrelated features, business logic, AI memory, database design, or product flows from another repository. It does not authorize package installation or source-code changes by itself; implementation follows the Foundation Readiness Gate and applicable work authorization.
 
 ## Why v7.2.4 is the initial baseline
@@ -52,18 +52,17 @@ This is a conservative baseline decision, not a claim that v7.2.4 is risk-free, 
 
 Before the Foundation Readiness Gate and production use:
 
-1. Confirm the policy/compliance gate in Decision 15, including whether written authorization is required and obtainable.
-2. Install only the exact @whiskeysockets/baileys@7.2.4 package from the @whiskeysockets npm scope in an authorized implementation change.
+1. Install only the exact @whiskeysockets/baileys@7.2.4 package from the @whiskeysockets npm scope in an authorized implementation change.
 3. Validate installation, build, test, and runtime compatibility with the approved Node.js 26 LTS and Hostless environment.
 4. Demonstrate QR/pairing setup from the OWNER-controlled WhatsApp Business primary device and safe recovery after restart.
-5. Demonstrate encrypted auth-state persistence, restricted access, backup/restore, logout, session revocation, and controlled re-pairing.
+5. Demonstrate encrypted auth-state persistence, restricted access, logout, session revocation, and controlled re-pairing. Any auth-state backup/restore mechanism requires a separate approved secure design; it is not implied by the deferred database backup decision.
 6. Verify one active socket owner, reconnect behavior, disconnect classification, backoff, graceful shutdown, and recovery from transient network loss.
 7. Validate JID/LID identity mapping for OWNER and USER, including cases where a phone-number alias is unavailable or changes.
 8. Verify live one-to-one inbound/outbound messages, interactive menus/buttons/lists required by the click-first UX, and delivery/error handling.
 9. Verify group receive/send and required group events separately before BOT Grup is approved.
 10. Confirm that history-sync and other non-live historical content are not imported into Bot Cloud's operational data.
 11. Demonstrate that duplicate events or retried operations cannot repeat high-impact tool side effects or create uncontrolled duplicate outbound messages.
-12. Prove that auth state, session keys, QR/pairing secrets, message bodies, and complete event payloads do not leak into databases, queue payloads, logs, traces, backups in plaintext, or error reports.
+12. Prove that auth state, session keys, QR/pairing secrets, message bodies, and complete event payloads do not leak into unauthorized databases, queue payloads, logs, traces, plaintext backup artifacts, or error reports.
 13. Run a representative stability/soak test on the pinned release. Compare v7.3.x only in a separate test branch/environment before proposing an upgrade.
 14. Review upstream releases and security advisories on a defined maintenance cadence and apply security fixes through controlled upgrades.
 
@@ -71,7 +70,7 @@ Before the Foundation Readiness Gate and production use:
 
 - WhatsApp Web protocol changes can break the integration without the compatibility guarantees of an official Business Platform API.
 - WhatsApp may restrict or suspend the business account or linked session. Technical reconnection logic cannot guarantee account recovery.
-- The WhatsApp Business App Terms may prohibit this third-party interaction without prior written consent. This is a production blocker until resolved.
+- Baileys is an unofficial third-party library; this is a known characteristic of the OWNER-selected transport, not a reason to reopen transport selection or hold foundation implementation.
 - Session/auth-state compromise can allow an attacker to control the linked device. Credential protection is a critical security requirement.
 - Baileys is a transport library, not a managed connection service. Bot Cloud owns the runtime, persistence, monitoring, reconnection, upgrades, and incident response.
 - A successful QR pairing test does not prove long-term stability, compliance, or full BOT Grup capability.
@@ -95,5 +94,5 @@ Before the Foundation Readiness Gate and production use:
 ## Approval
 
 - **OWNER approval:** On 2026-12-25, the OWNER selected Baileys as the primary WhatsApp connection mechanism and requested the most stable available version. The recommended initial pinned baseline is @whiskeysockets/baileys@7.2.4.
-- **Policy status:** Risk identified; current terms review and any required written authorization are a production gate. OWNER selection does not constitute WhatsApp/Meta authorization.
+- **Transport decision:** OWNER confirmed Baileys as the selected transport and instructed engineering to proceed without further transport evaluation.
 - **Implementation status:** NOT STARTED — package not installed; no source code changed by this ADR.

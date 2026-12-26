@@ -5,14 +5,14 @@
 **Version:** 1.3  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
-**Last updated:** 2026-12-25  
-**Implementation status:** NOT STARTED
+**Last updated:** 2026-12-26  
+**Implementation status:** CONDITIONAL AUTHORIZATION ONLY; source implementation remains blocked until documentation reconciliation and all G0 blockers are closed.
 
 ## 1. Purpose
 
 This document evaluates the proposed technical foundation for Bot Cloud before detailed BOT Private and BOT Grup feature design proceeds.
 
-It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, subject to policy/compliance and technical validation. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces as the repository package-manager baseline, and ADR-020 selects npm scripts without a dedicated task orchestrator for the initial foundation; exact workspace layout and dependency/build order remain open. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
+It is an evaluation document, not a blanket approval of the entire stack. Individual accepted choices are recorded in Architecture Decision Records (ADRs). ADR-001 through ADR-013 record the approved technology baseline, no-message-archive boundary, and two-number sender/OWNER identity model. ADR-014 and ADR-017 are historical Meta Coexistence and webhook decisions superseded by ADR-018. ADR-018 selects Baileys linked-device transport and pins @whiskeysockets/baileys@7.2.4 as the conservative initial stable baseline, OWNER-confirmed; implementation proceeds. Production obligations and technical readiness remain separate operational requirements. ADR-015 records a public static informational website with no website backend. ADR-016 limits AI to reasoning about current input and selecting/operating tools. ADR-019 selects npm Workspaces; ADR-020 selects npm scripts without a dedicated task orchestrator; ADR-021 approves the exact workspace layout and package responsibilities. ADR-022 records the OWNER-approved foundation runtime constraints and CI/CD split. ADR-023 approves NestJS NodeAdapter and the initial Vitest/ESLint/Prettier quality toolchain, subject to compatibility validation. PostgreSQL 18.7 is the observed minor version in the existing Neon production branch; Neon manages minor-version rollouts within the approved 18.x line.
 
 ## 2. Product and engineering context
 
@@ -44,7 +44,8 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Runtime | Node.js 26 LTS | Primary runtime line for development, CI, and production. | APPROVED — ADR-003 |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
-| HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; confirm middleware and integration compatibility during the technical spike. | Proposed |
+| HTTP adapter | NestJS NodeAdapter (`@nestjs/platform-node`) | Initial adapter selected; compatibility spike remains required. | APPROVED — ADR-023 |
+| Test / quality toolchain | Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier | One test runner, Nest test harness, linting, formatting, and V8 coverage; exact stable versions selected after compatibility validation. | APPROVED — ADR-023 |
 | Web application | Next.js 16 App Router + React 19.x | Public informational/product website only; static export hosted as a Hostless Site. No website backend, dashboard, login, or user database. | APPROVED — ADR-004 / ADR-015 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
@@ -57,7 +58,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | AI provider interface | Internal provider-neutral contract and vendor adapters | Prevents business logic from depending on Alibaba or any other provider's SDK, model identifiers, endpoints, and response formats. | REQUIRED — ADR-010 |
 | AI integration library | Vercel AI SDK Core or another compatible library | Candidate library only; selection must preserve the internal provider abstraction and capability checks. | Proposed |
 | Agent orchestration | Application-owned deterministic workflows initially; evaluate LangGraph for complex stateful workflows | Avoids unnecessary orchestration complexity before actual workflows require it. | Proposed |
-| WhatsApp | Baileys linked-device transport | The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; Bot Cloud connects as a companion device. Pin @whiskeysockets/baileys@7.2.4 exactly. This is an unofficial integration, not Meta Cloud API or Coexistence. | APPROVED — ADR-018; policy/compliance and technical validation required |
+| WhatsApp | Baileys linked-device transport | The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; Bot Cloud connects as a companion device. Pin @whiskeysockets/baileys@7.2.4 exactly. This is an unofficial integration, not Meta Cloud API or Coexistence. | APPROVED — OWNER-confirmed; implementation proceeds; production obligations and technical readiness remain |
 | Web interaction model | WhatsApp for all OWNER/USER operations; public informational website | All operations remain in WhatsApp. The public website explains the product and links to the Master Bot; it does not operate the platform. | APPROVED — ADR-011 / ADR-015 |
 | Web authentication | None for the public informational website | The site has no private user data, user account, or dashboard and therefore no website login/authentication backend. | NOT REQUIRED — ADR-015 |
 | Hosting / deployment platform | Hostless | Host the static public website as a Site and the NestJS API/WhatsApp socket runtime and worker as separate platform resources; exact resource mapping and sizing remain to be validated. | APPROVED — ADR-009 / ADR-015 |
@@ -68,7 +69,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Package manager/workspaces | npm Workspaces | Native npm workspace support for the website, backend, worker, and shared packages. npm is already available in the OWNER's Windows environment. | APPROVED — ADR-019 |
 | Build/task orchestration | npm scripts; no dedicated orchestrator initially | Use root and workspace package scripts with explicit task order. Reassess only if the real task graph demonstrates a material need and the OWNER approves a new decision. | APPROVED — ADR-020 |
 | Observability | OpenTelemetry-compatible instrumentation | Standardized traces, metrics, and logs; backend remains undecided. | Proposed |
-| CI/CD | GitHub Actions for CI; Hostless for CD | Recommended split: GitHub Actions runs PR checks (format, lint, type-check, tests, builds); required checks gate merge to main; Hostless deploys connected resources from main and provides PR review environments. Avoid a second custom deployment pipeline. | RECOMMENDED — OWNER approval pending |
+| CI/CD | GitHub Actions for CI; Hostless for CD | GitHub Actions runs pull-request verification; Hostless remains the deployment/CD authority. PR preview environments are conditional on Hostless support. Avoid a second deployment pipeline. | APPROVED — ADR-022 |
 
 
 Versions are major-line recommendations based on official documentation available on 2026-12-25. Before implementation, verify each package's latest stable patch, security advisories, and compatibility matrix; do not install alpha, beta, release-candidate, or canary versions for production without explicit justification.
@@ -173,7 +174,7 @@ If benchmarks later show that queue throughput or resource isolation is insuffic
 - file and media processing;
 - maintenance and cleanup jobs.
 
-PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The reliable transient handoff for work that needs message content remains an explicit technical spike; do not solve it by persisting message bodies.
+PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The approved path is synchronous in-process memory only. No durable or ephemeral message-body handoff is authorized. The technical spike must measure crash loss, reconnect/redelivery, duplicate side effects, and outbound ambiguity; if acceptance criteria fail, stop and request a new OWNER decision.
 
 ### 5.6 AI provider abstraction and orchestration
 
@@ -191,9 +192,9 @@ AI is limited to reasoning over the current input and selecting/operating author
 
 ### 5.7 WhatsApp integration
 
-Use Baileys behind an internal WhatsApp transport adapter. The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; the Bot Cloud backend connects as a linked/companion device. The OWNER's separate personal WhatsApp identity remains separate and is used to contact and operate the Master Bot. Pin the exact package version @whiskeysockets/baileys@7.2.4 as the initial baseline. This is an unofficial implementation of the WhatsApp Web protocol, not an official Meta API. Complete the policy/compliance gate and validate pairing, encrypted auth-state persistence, reconnect, JID/LID identity mapping, group behavior, and Node.js 26/Hostless compatibility before production.
+Use Baileys behind an internal WhatsApp transport adapter. The Master Bot WhatsApp Business app remains on an OWNER-controlled primary phone; the Bot Cloud backend connects as a linked/companion device. The OWNER's separate personal WhatsApp identity remains separate and is used to contact and operate the Master Bot. Pin the exact package version @whiskeysockets/baileys@7.2.4 as the initial baseline. This is an unofficial implementation of the WhatsApp Web protocol, not an official Meta API. Validate pairing, encrypted auth-state persistence, reconnect, JID/LID identity mapping, group behavior, and Node.js 26/Hostless compatibility. Production use must respect applicable platform terms and legal obligations and pass security/technical readiness checks; this does not reopen transport selection.
 
-The OWNER has selected Baileys despite its unofficial status. Do not misrepresent it as an official WhatsApp integration. The WhatsApp Business App Terms restrict third-party applications that interact with the Business App without prior written consent; resolve the policy/compliance gate before production. If authorization is unavailable, stop rollout and propose an officially supported alternative.
+The OWNER has selected Baileys despite its unofficial status. Do not misrepresent it as an official WhatsApp integration. Baileys is unofficial. Applicable platform terms and legal obligations must be respected before production. This is an operational production-readiness requirement, not a transport-selection gate; do not reopen provider evaluation or block foundation engineering.
 
 The integration layer should separate:
 - Baileys socket initialization, lifecycle, and event normalization;
@@ -211,7 +212,7 @@ Do not create an internal message archive. Full inbound/outbound message content
 
 #### Linked-device policy and group capability dependency
 
-The selected Baileys design does not use Meta Cloud API or Coexistence, so the previous Groups API exclusion is not the active technical constraint. However, Baileys group support and the behavior of the Master Bot WhatsApp Business account must be verified against the pinned release. Separately, WhatsApp Business App Terms may restrict third-party applications that interact with the app without prior written consent; this remains a production gate.
+The selected Baileys design does not use Meta Cloud API or Coexistence, so the previous Groups API exclusion is not the active technical constraint. However, Baileys group support and the behavior of the Master Bot WhatsApp Business account must be verified against the pinned release. Baileys is unofficial; applicable platform terms and legal obligations must be respected before production. This does not reopen transport selection or block foundation engineering.
 
 BOT Grup remains deferred until the pinned Baileys release is tested for the required group receive/send behavior and events. Do not assume capability from the transport selection alone.
 
@@ -263,7 +264,7 @@ This is a proposed layout, not a committed repository restructure.
 7. The WhatsApp adapter sends the required outbound message through the Baileys socket without persisting a durable copy of its body.
 8. Delivery status and operational outcomes may be recorded as minimal metadata.
 
-The transient processing/handoff and retry approach still requires a technical spike. It must preserve the approved no-message-persistence boundary while meeting socket-event reliability requirements.
+The OWNER approved synchronous in-memory processing for current WhatsApp message content. BullMQ is restricted to durable metadata-only jobs. A technical spike must validate this selected path; an alternative requires new evidence and explicit review, not silent introduction.
 
 ## 8. Alternatives considered
 
@@ -286,14 +287,14 @@ The following are not selected or fully specified yet:
 - Whether a dedicated Redis/Valkey service will be needed later for high-throughput queueing or resource isolation.
 - Exact Alibaba API/product surface, specific model, region, endpoint, generation parameters, model routing, failover behavior, and commercial limits. Alibaba is approved as the initial provider; these implementation details remain open.
 - AI SDK / integration library and whether LangGraph is justified by actual workflow requirements.
-- Baileys policy/compliance eligibility and any required written consent; QR/pairing UX; encrypted auth-state persistence; recovery/revocation; reconnect and single-socket ownership; JID/LID alias mapping; Node.js 26/Hostless compatibility; and group capability testing.
+- QR/pairing UX and production platform/legal/security readiness checks (without reopening transport selection); encrypted auth-state persistence; recovery/revocation; reconnect and single-socket ownership; JID/LID alias mapping; Node.js 26/Hostless compatibility; and group capability testing.
 - Public website pages, design, copy, SEO, domain, supported languages, legal footer, and content governance. The static/no-backend scope is approved under ADR-015.
 - OWNER commands/path details; USER lifecycle beyond first-interaction enrollment; Baileys JID/LID alias update and account recovery rules; tool authorization and confirmation policy.
 - Object storage vendor.
 - Observability backend and alerting provider.
 - Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
-- Exact workspace member layout, package boundaries, dependency direction, build order, and root/workspace script conventions; package-manager selection is settled by ADR-019 and initial task orchestration by ADR-020.
-- Exact CI implementation.
+- Workspace members and package responsibilities are approved by ADR-021. Implementation must verify dependency direction, build order, and root/workspace script conventions.
+- CI workflow implementation, branch protection, and required-check configuration.
 
 A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
 
@@ -333,9 +334,9 @@ The following foundation and initial product-interface decisions are approved:
 14. **Approved:** OWNER has a dedicated interaction path and non-OWNER senders are automatically enrolled as USERs on first valid interaction (PD-012 / PD-013).
 15. **Superseded:** Meta BSUID webhook identity mapping was replaced by Baileys JID/LID identity mapping (PD-020 / ADR-018).
 16. **Approved:** No separate third-party secrets manager for the initial release; use Hostless environment variables and built-in Secrets for deployed workloads (ADR-009 / ADR-011).
-17. **Proposed:** GitHub Actions for CI and Hostless for deployment/CD; OWNER approval pending.
+17. **Approved:** GitHub Actions for CI and Hostless for deployment/CD; PR previews only if supported (ADR-022).
 
-Remaining decisions include exact Alibaba model/API and tool-calling capabilities, Baileys policy/compliance eligibility, linked-device session handling, OWNER bootstrap/recovery, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, CI/CD approval, backup/recovery targets, observability, and exact package/repository tooling.
+Remaining engineering validation includes exact Alibaba model/API and tool-calling capabilities, Baileys linked-device session handling, socket-event idempotency, BOT Grup capability, website content, Hostless deployment topology, backup/recovery targets, observability, and remaining test/security details. OWNER and Master Bot number configuration, synchronous message processing, test-account isolation, CI/CD responsibility split, and workspace layout are already decided in ADR-021/ADR-022.
 
 Record each accepted technical choice as an Architecture Decision Record (ADR). Do not treat this evaluation as approval by itself.
 
@@ -392,3 +393,30 @@ All references below were checked on 2026-12-25.
 - Hostless deployments and rollbacks: https://docs.hostless.cloud/app/deployments
 - GitHub Actions workflow triggers: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow
 - Neon restore history window: https://neon.com/docs/introduction/branching
+
+
+## 13. OWNER-approved foundation decisions (2026-12-26)
+
+This evaluation must be read together with ADR-021 and ADR-022. The following are no longer proposals:
+
+- Workspace structure and package responsibilities: approved in ADR-021.
+- OWNER identity: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are configured through deployment environment variables; number changes require redeployment.
+- WhatsApp message processing: synchronous in-memory processing; BullMQ is metadata-only.
+- WhatsApp integration testing: dedicated test account/number with isolated auth state and credentials.
+- CI/CD: GitHub Actions CI and Hostless CD; PR previews only if Hostless supports them.
+
+Metadata retention periods have not been approved. Engineering must prepare a minimization-first field inventory and proposed retention schedule for OWNER review. Backup/recovery is deferred; no RPO, RTO, PITR duration, or backup-retention period is approved. These are not to be inferred from prior recommendations.
+
+Foundation bootstrap authorization is conditional and becomes executable only after documentation reconciliation and closure or explicit OWNER acceptance of all G0 blockers; once executable, it is limited to the scope in the Foundation Readiness Plan. This does not authorize BOT Private, BOT Grup, or production WhatsApp use. Applicable platform terms, legal obligations, and production security/technical readiness remain mandatory; they do not reopen transport selection.
+
+
+## 14. Foundation engineering recommendations
+
+Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model and deployment-configured OWNER identity, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
+
+The NodeAdapter and Vitest toolchain are OWNER-approved under ADR-023; G0-06 and G0-07 remain open only for compatibility evidence and exact version pinning. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
+
+
+## 15. Approved HTTP adapter and quality toolchain
+
+The OWNER approved NestJS NodeAdapter and Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier on 2026-12-26. See [ADR-023](decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md). G0-06 and G0-07 are resolved at decision level only; adapter compatibility and repeatable CI evidence remain required.

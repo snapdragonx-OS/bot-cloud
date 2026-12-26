@@ -1,7 +1,7 @@
 # Requirements Register
 
-**Status:** DRAFT — initial register  
-**Last updated:** 2026-12-25
+**Status:** IN REVIEW — approved foundation constraints registered; detailed technical requirements remain in progress  
+**Last updated:** 2026-12-26
 
 This file is the central index of requirements. Detailed requirements may later be grouped into separate files by domain, but each ID must appear here with a link to its canonical specification.
 
@@ -11,23 +11,49 @@ No BR items have been approved yet.
 
 ## Functional requirements
 
-No FR items have been approved as atomic, testable requirements yet. Approved product decisions PD-006, PD-007, and PD-012 through PD-020 (including automatic USER enrollment, OWNER routing, Baileys JID/LID identity, linked-device transport, locale-first onboarding, tool-oriented AI, and the static website) must be converted into testable foundation/product requirements during requirements consolidation.
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| FR-001 | Deployment-configured OWNER identity | The system MUST identify the single OWNER using `OWNER_WHATSAPP_NUMBER` and the Master Bot sender using `MASTER_BOT_WHATSAPP_NUMBER`, both supplied through deployment environment variables. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Startup validation rejects missing/invalid values; only the configured OWNER number enters the OWNER path; changing a number requires deployment configuration update and redeployment. |
+| FR-002 | Synchronous message processing | The API MUST process current WhatsApp message content synchronously in process memory; the durable queue MUST NOT be used to transport message bodies. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Tests show message content remains in memory for the active request and is absent from persisted jobs/database/telemetry. |
+| FR-003 | Isolated WhatsApp testing | WhatsApp integration tests MUST use a dedicated test account/number and isolated auth state; production session credentials MUST NOT be loaded in development or test. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Environment validation rejects production credentials in non-production; test and production auth stores are distinct. |
+| FR-004 | CI/CD responsibility split | Pull-request verification MUST run through GitHub Actions; Hostless MUST remain the deployment/CD authority. | OWNER decision 2026-12-26; ADR-022 | APPROVED | PR checks run in GitHub Actions and deployment is triggered only through the approved Hostless path. |
+| FR-005 | Runtime process lifecycle | The API and worker MUST start, report readiness, and shut down independently; shutdown MUST stop new work and drain/abandon in-flight work within a bounded grace period. | Foundation Engineering Baseline; G0-08 | IN REVIEW | Lifecycle tests prove independent startup, readiness, graceful shutdown, and bounded forced termination. |
+| FR-006 | OWNER-only recovery authorization | OWNER-level recovery actions MUST be authorized only by the WhatsApp identity matching `OWNER_WHATSAPP_NUMBER`. No other sender may authorize OWNER recovery. | ADR-022; G0-10 | APPROVED | Tests prove that the configured OWNER identity is accepted and all other senders are denied access to OWNER recovery actions. |
+| FR-007 | Metadata-only queue contract | BullMQ jobs MUST use strict allowlisted schemas containing only identifiers and approved operational metadata; arbitrary payloads and message content MUST be rejected. | ADR-022; Foundation Engineering Baseline; G0-16 | IN REVIEW | Enqueue validation rejects bodies/media/full provider objects; persisted jobs are inspected by canary tests. |
 
 ## Non-functional requirements
 
-No NFR items have been approved yet.
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| NFR-001 | No durable message content | No inbound/outbound message body, media payload, transcript, prompt/response history, or complete provider event object may be persisted in PostgreSQL, BullMQ job data, logs, traces, or error reports. | PD-008, PD-010, ADR-012, ADR-022 | APPROVED | Automated tests and seeded canary strings confirm absence from durable stores and observability output. |
+| NFR-002 | Workspace dependency direction | Applications may depend on packages; packages MUST NOT depend on applications; circular workspace dependencies are prohibited. | ADR-021 | APPROVED | Dependency graph check/build validation finds no forbidden or circular imports. |
+| NFR-003 | Server ESM module contract | Server workspaces SHOULD use ESM with NodeNext resolution and explicit package exports; the website MUST retain its framework-managed bundler configuration. | Foundation Engineering Baseline; G0-05 | IN REVIEW | API and worker build and execute from emitted output on Node.js 26; workspace imports resolve without TS path-alias bypasses. |
+| NFR-004 | Content-free observability | Logs, traces, metrics labels, and error reports MUST NOT contain message content, complete provider event objects, secrets, or auth-state material. | PD-008, PD-010, ADR-012, ADR-022 | APPROVED | Canary payload tests confirm prohibited content is absent from observability sinks. |
 
 ## Data requirements
 
-No DATA items have been approved yet. The no-message-body/transcript-persistence boundary is approved in PD-008, PD-010, and ADR-012; the field-level metadata inventory, access boundaries, and retention/deletion rules remain open.
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| DATA-001 | Message content exclusion | The platform MUST NOT persist inbound/outbound message bodies, media content, complete provider event payloads, transcripts, or persistent conversational memory. | PD-008, PD-010, ADR-012 | APPROVED | Schema, queue, logging, tracing, and error-reporting tests demonstrate content exclusion. |
+| DATA-002 | Metadata purpose and retention inventory | Every durable metadata field MUST have a documented purpose, access boundary, sensitivity classification, and proposed retention/deletion rule before production use. | OWNER decision 2026-12-26; ADR-022 | IN REVIEW | Data inventory reviewed by engineering/security and separately approved by OWNER; no unapproved retention period is applied. |
 
 ## Security requirements
 
-No SEC items have been approved yet.
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| SEC-001 | OWNER identity configuration protection | `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` MUST be supplied through deployment environment configuration, validated at startup, and excluded from logs and client bundles. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Configuration validation rejects missing or malformed numbers; source, logs, and website bundles contain no deployed values. |
+| SEC-002 | Test/production credential isolation | Production WhatsApp credentials and auth state MUST NOT be accessible to development or test workloads. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Configuration and access tests prove environment isolation. |
+| SEC-003 | OWNER/USER authorization boundary | Every operation MUST enforce server-side role and ownership authorization; access MUST be denied by default and USER-owned data MUST be scoped to the requesting account. | PD-012, PD-020; Foundation Engineering Baseline; G0-17 | IN REVIEW | Negative tests prove USER A cannot read/change USER B data and USER cannot invoke OWNER-only operations. |
+| SEC-004 | Baileys auth-state protection | Baileys auth state and session keys MUST be encrypted at rest, access-restricted to the WhatsApp runtime, and excluded from logs/traces/errors. | ADR-018; Foundation Engineering Baseline; G0-17 | IN REVIEW | Encryption/access tests and observability canary tests prove isolation; recovery/revocation procedure is documented. |
 
 ## Integration requirements
 
-No INT items have been approved yet. Baileys linked-device transport is selected (ADR-018) with exact baseline @whiskeysockets/baileys@7.2.4. Its WhatsApp Business App policy/compliance gate, written-authorization requirement if applicable, pairing, encrypted auth-state, JID/LID mapping, reconnect behavior, idempotency, group capabilities, and runtime compatibility remain to be validated.
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| INT-001 | Baileys test isolation | The Baileys integration test MUST use a dedicated test WhatsApp Business account/number, separate from production Master Bot credentials and auth state. | ADR-018; OWNER decision 2026-12-26; ADR-022 | APPROVED | A test pairing is completed without reading or writing production credentials. |
+| INT-002 | Synchronous inbound event path | The initial live-message path MUST keep message content in process memory and MUST NOT enqueue it in durable BullMQ jobs. | ADR-018; OWNER decision 2026-12-26; ADR-022 | APPROVED | Integration test inspects persisted queue data and confirms content-free metadata only. |
+
+Baileys transport selection is approved. Pairing, encrypted auth-state, JID/LID mapping, reconnect behavior, idempotency, group capabilities, and runtime compatibility remain implementation and technical test work.
 
 ## Requirement record format
 
