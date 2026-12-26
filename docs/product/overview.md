@@ -20,15 +20,15 @@ AI is a bounded reasoning component used to understand the current user input an
 
 A sender who does not yet have a saved Bot Cloud locale must first choose **Bahasa Indonesia (ID)** or **English (EN)**. This language selection comes before the role-specific interaction flow and applies to both OWNER and USER. Save the selected locale as an account preference and use it for subsequent Bot Cloud menus, prompts, button labels, validation messages, and guided instructions.
 
-After language selection, a recognized OWNER enters the dedicated OWNER path. A USER enters the USER onboarding flow. The approved ID greeting remains "Hi, mau di mulai dimana ?" and the initial clickable choices remain **BOT Private** and **BOT Grup**. The English greeting is a draft translation pending final wording approval. See [Onboarding Specification](onboarding.md) and PD-019.
+After language selection, a recognized OWNER enters the dedicated OWNER path. A USER enters the USER onboarding flow. The approved ID greeting remains "Hi, mau di mulai dimana ?" and the initial clickable choices are **BOT PRIVATE**, **BOT GRUP**, and **OWN BOT**. The English greeting is a draft translation pending final wording approval. See [Onboarding Specification](onboarding.md) and PD-019.
 
 ## 3. Master sender and OWNER identity model
 
-The platform uses one dedicated Master Bot WhatsApp Business Number. Its WhatsApp Business app stays signed in on an OWNER-controlled primary phone. Bot Cloud connects to that account as a linked device through Baileys, which supplies the server-side send/receive transport. This number is the shared sender for all Bot Cloud outbound messages and the WhatsApp entry point used by OWNER and USER.
+The platform uses one dedicated Master Bot WhatsApp Business Number. Its WhatsApp Business app stays signed in on an OWNER-controlled primary phone. Bot Cloud connects to that account as a linked device through Baileys, which supplies the server-side send/receive transport. This number is the shared sender for BOT PRIVATE and BOT GRUP and the WhatsApp entry point used by OWNER and USER. OWN BOT uses a separate USER-owned linked-device session.
 
 The Master Bot number remains usable in the WhatsApp Business mobile app because that app is the primary device; Bot Cloud pairs as a companion device. This is not Meta Cloud API Coexistence. Baileys is an unofficial third-party implementation of the WhatsApp Web protocol, and production use is gated by the policy/compliance review and technical validation in ADR-018.
 
-The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal account is not the shared platform sender and is not the number recipients see on Bot Cloud outbound messages.
+The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal account is not the shared platform sender and is not the number recipients see on BOT PRIVATE or BOT GRUP outbound messages.
 
 When an inbound sender is recognized as the OWNER, the platform routes the interaction to a dedicated OWNER path. Other unrecognized senders are automatically provisioned as USERs after their first valid interaction and enter the approved first-contact onboarding.
 
@@ -78,4 +78,4 @@ See [OWN BOT Specification](owned-bot.md), [ADR-024](../architecture/decisions/A
 
 ## 10. Status and unresolved areas
 
-The two-number sender model, OWNER-specific routing, automatic first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
+The Master Bot / OWNER identity separation, three product options, OWN BOT USER-owned sender model, SHARED GRUP initial rollout, OWNER-specific routing, automatic first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
