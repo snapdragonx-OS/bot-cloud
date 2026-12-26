@@ -57,7 +57,7 @@ Append new entries in chronological order. Do not silently rewrite historical de
 - **Status:** Approved
 - **Approver:** OWNER
 - **Context:** The OWNER clarified that message input/output already belongs to the WhatsApp messaging mechanism and does not need to be copied into Bot Cloud's database.
-- **Technical consequence:** The socket-event-to-runtime and retry path must be designed so persisted PostgreSQL/BullMQ payloads, logs, traces, and error reports do not contain full message content. See ADR-012.
+- **Technical consequence:** The socket-event-to-runtime path must keep message content transient and exclude it from PostgreSQL/BullMQ payloads, logs, traces, and error reports. The later OWNER decision in ADR-022 selects synchronous in-process processing and explicitly prohibits a separate durable or ephemeral message-content handoff. See ADR-012 and ADR-022.
 
 ### PD-011 — Separate Master Bot sender and OWNER WhatsApp identity
 - **Decision:** Use two separate WhatsApp numbers: a dedicated Master Bot WhatsApp Business number as the shared platform sender, and the OWNER's separate personal WhatsApp number/account as the OWNER identity used to contact and operate the Master Bot. The current transport connection is defined by PD-020 / ADR-018.
