@@ -113,8 +113,10 @@ The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect work
 
 The following are technical choices, not product-scope changes. Recommendations and trade-offs are documented in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 
-1. **G0-10 — OWNER recovery proof and procedure:** resolved 2026-12-26 — only the OWNER may authorize break-glass recovery. Still define acceptable out-of-band proof of OWNER authority and the operator execution procedure. The consumed bootstrap secret must never be reactivated.
-4. **G0-14 — Metadata retention:** review the field-level inventory and proposed retention periods when engineering completes them; no period is approved yet.
-5. **G0-15 — Synchronous processing risk:** no acceptance is requested until crash/reconnect/outbound-ambiguity tests produce evidence. The OWNER must then review any residual risk, including possible loss of an in-flight message after process crash and ambiguous outbound delivery.
+**Resolved — G0-10 OWNER identity and recovery:** `OWNER_WHATSAPP_NUMBER` is the authoritative OWNER identity. `MASTER_BOT_WHATSAPP_NUMBER` configures the Master Bot sender. Only the configured OWNER number may authorize recovery; changing the number requires updating deployment variables and redeploying. No separate recovery portal, passkey, recovery code, or out-of-band proof process is required.
+
+**Still open:**
+1. **G0-14 — Metadata retention:** review the field-level inventory and proposed retention periods when engineering completes them; no period is approved yet.
+2. **G0-15 — Synchronous processing risk:** no acceptance is requested until crash/reconnect/outbound-ambiguity tests produce evidence. The OWNER must then review any residual risk, including possible loss of an in-flight message after process crash and ambiguous outbound delivery.
 
 NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are approved in ADR-023; their compatibility evidence remains outstanding. ESM + NodeNext remains the server-workspace engineering recommendation until compatibility evidence is recorded. No workspace-layout decision is being reopened.
