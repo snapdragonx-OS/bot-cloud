@@ -150,7 +150,7 @@ Recovery proposal:
 - Use a new short-lived recovery authorization, restricted to a single operation and recorded as an audit event.
 - Revoke compromised sessions/credentials and re-pair only through an approved operator procedure.
 
-**OWNER decision required before recovery implementation:** define who is authorized to execute break-glass recovery (single OWNER/operator versus dual approval) and what out-of-band proof is acceptable. Do not implement a self-service first-sender recovery path.
+**OWNER decision (2026-12-26):** only the OWNER may authorize break-glass recovery. No operator or other party may independently approve it. The recovery workflow must verify OWNER authority through out-of-band proof and record an audit event. The exact acceptable proof method and detailed operator execution steps remain open. Do not implement a self-service first-sender recovery path.
 
 ## 9. Synchronous message path and metadata-only queue (G0-15 / G0-16)
 
