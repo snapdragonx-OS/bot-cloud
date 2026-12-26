@@ -196,15 +196,15 @@ This sequence does not require BOT Private or BOT Grup feature decisions before 
 - **Audit finding:** The repository has approved high-level technology and product boundaries, but implementation-level contracts and testable foundation requirements are incomplete.
 - **Register status:** IN REVIEW — OWNER decisions recorded; engineering evidence and remaining gates pending.
 - **Decision status:** This register does not approve any new product behavior or change ADRs.
-- **Code authorization:** Foundation bootstrap authorized by OWNER on 2026-12-26 within the scope recorded in ADR-022.
-- **Implementation status:** Foundation bootstrap authorized; source implementation has not yet been committed.
+- **Code authorization:** Conditional foundation bootstrap authorization recorded by OWNER on 2026-12-26; execution is blocked until all G0 blockers are closed.
+- **Implementation status:** Conditional foundation bootstrap authorization; source implementation must not start until G0 is closed.
 
 
 ## 12. OWNER decisions recorded on 2026-12-26
 
 The following decisions are authoritative and must be applied across implementation and documentation:
 
-- Foundation bootstrap is authorized after this documentation reconciliation. Authorization covers foundation bootstrap only.
+- Conditional foundation bootstrap authorization is recorded. It becomes executable only after all G0 blockers are closed. Scope, once executable, covers foundation bootstrap only.
 - OWNER bootstrap uses a one-time environment secret, atomically consumed and disabled after successful enrollment.
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is metadata-only.
 - Metadata retention must follow a minimization-first recommendation, but proposed periods require separate OWNER approval.
