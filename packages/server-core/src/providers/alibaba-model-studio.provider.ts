@@ -43,7 +43,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
     }
 
     if (baseUrl.protocol !== 'https:' || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
-      throw new Error('Alibaba Model Studio base URL must be HTTPS without query or fragment.');
+      throw new Error('Alibaba Model Studio base URL must be HTTPS without credentials, query, or fragment.');
     }
 
     this.endpoint = new URL('chat/completions', `${baseUrl.toString().replace(/\/+$/, '')}/`).toString();
