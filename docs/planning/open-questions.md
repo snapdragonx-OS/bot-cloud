@@ -107,3 +107,15 @@ Review and approve the technology foundation first, as requested by the OWNER. P
 Resolved by OWNER on 2026-12-26 and recorded in ADR-022: one-time OWNER bootstrap secret; synchronous in-memory message processing; metadata-only BullMQ jobs; dedicated WhatsApp test account; GitHub Actions CI and Hostless CD. The metadata retention schedule still needs OWNER approval. Backup/recovery is explicitly deferred and remains a mandatory G2 decision before Foundation Readiness Gate acceptance.
 
 The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect workspace members or package responsibilities.
+
+
+## 9. OWNER confirmations required for foundation engineering
+
+The following are technical choices, not product-scope changes. Recommendations and trade-offs are documented in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
+
+1. **G0-06 — NestJS HTTP adapter:** approve the recommended `NodeAdapter` (`@nestjs/platform-node`) for the initial NestJS 12.x application, subject to a compatibility spike; or request Express/Fastify evaluation.
+2. **G0-07 — Test and quality toolchain:** approve the recommended Vitest + ESLint/typescript-eslint + Prettier baseline; or request Jest/another alternative.
+3. **G0-10 — OWNER recovery authority:** decide whether break-glass recovery may be executed by one verified OWNER/operator or requires a second approver, and define acceptable out-of-band proof. The consumed bootstrap secret must never be reactivated.
+4. **G0-15 — Synchronous processing risk:** no acceptance is requested until crash/reconnect/outbound-ambiguity tests produce evidence. The OWNER must then review any residual risk, including possible loss of an in-flight message after process crash and ambiguous outbound delivery.
+
+ESM + NodeNext is the engineering recommendation for server workspaces; it remains a technical proposal until compatibility evidence is recorded. No workspace-layout decision is being reopened.
