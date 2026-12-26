@@ -1,7 +1,7 @@
 # Foundation Engineering Baseline
 
 **Document ID:** ENG-BASELINE-001  
-**Status:** DRAFT — engineering recommendations; OWNER approval pending for marked choices  
+**Status:** DRAFT — engineering baseline; selected toolchain decisions approved, validation pending  
 **Version:** 0.1  
 **Last updated:** 2026-12-26  
 **Decision authority:** OWNER  
@@ -50,7 +50,7 @@ Rationale:
 
 Fallback rule: choose ExpressAdapter only if a required dependency or middleware cannot run correctly on NodeAdapter and no safe adapter-neutral alternative exists. Choose Fastify only if a measured requirement or required plugin justifies it. Do not add multiple HTTP adapters.
 
-**PROPOSED — OWNER CONFIRMATION REQUIRED:** approve NodeAdapter as the initial adapter after a minimal compatibility spike covering body parsing/size limits, validation, error handling, health endpoints, request IDs, shutdown, and the actual middleware/dependency set.
+**OWNER APPROVED — ADR-023:** use NodeAdapter as the initial adapter. The compatibility spike remains mandatory and must cover body parsing/size limits, validation, error handling, health endpoints, request IDs, shutdown, and the actual middleware/dependency set.
 
 ## 4. Test, lint, and formatting toolchain (G0-07)
 
@@ -70,7 +70,7 @@ Vitest is recommended because current NestJS documentation supports it and new N
 
 Initial CI checks: lockfile integrity, format check, lint, TypeScript type-check, unit tests, integration tests that do not require production credentials, build, dependency/security audit. Live WhatsApp tests are isolated and must not run as ordinary pull-request CI.
 
-**PROPOSED — OWNER CONFIRMATION REQUIRED:** approve Vitest + ESLint/typescript-eslint + Prettier as the initial quality toolchain. Exact stable patch versions are selected at bootstrap, not hardcoded in this design note.
+**OWNER APPROVED — ADR-023:** use Vitest + `@nestjs/testing` + ESLint/typescript-eslint + Prettier with V8 coverage. Exact stable compatible patch versions are selected and pinned during bootstrap.
 
 ## 5. Runtime process responsibilities and lifecycle (G0-08)
 
@@ -230,13 +230,11 @@ Each requirement must include stable ID, normative MUST/SHOULD statement, source
 
 ## 12. Open OWNER decisions
 
-1. Confirm NestJS NodeAdapter as the initial HTTP adapter, subject to compatibility spike.
-2. Confirm Vitest + ESLint/typescript-eslint + Prettier as the initial test/quality toolchain.
-3. Define the authorized actor(s) and out-of-band proof for break-glass OWNER recovery.
-4. Review the metadata inventory and proposed retention schedule separately; no retention period is approved by this document.
-5. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
+1. Define the authorized actor(s) and out-of-band proof for break-glass OWNER recovery.
+2. Review the metadata inventory and proposed retention schedule separately; no retention period is approved by this document.
+3. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
 
-Until items 1 and 2 are approved, G0-06 and G0-07 remain open. Until items 3–5 have the required evidence/approval, their respective G0/G2 gates remain open.
+G0-06 and G0-07 are approved at decision level under ADR-023; compatibility evidence remains required. Until the remaining items have the required evidence/approval, their respective G0/G2 gates remain open.
 
 ## 13. Primary technical references
 
@@ -251,3 +249,6 @@ Until items 1 and 2 are approved, G0-06 and G0-07 remain open. Until items 3–5
 - ESLint setup: https://eslint.org/docs/latest/use/getting-started
 - Neon pooled/direct connection guidance: https://neon.com/docs/connect/connection-pooling
 - BullMQ PostgreSQL backend and LISTEN/NOTIFY behavior: https://docs.bullmq.io/guide/postgresql
+
+
+The HTTP adapter and quality toolchain recommendations in this document were approved by the OWNER in ADR-023 on 2026-12-26. This supersedes the prior pending-approval wording; implementation validation remains outstanding.
