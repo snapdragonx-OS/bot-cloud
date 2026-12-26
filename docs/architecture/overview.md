@@ -63,7 +63,7 @@ Use Baileys provider identities, including JID and LID forms where available. Pr
 The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is an unofficial third-party library. The OWNER has confirmed Baileys as the transport and instructed engineering to proceed; do not reopen transport selection.
 
 Therefore:
-- Implement and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, and session recovery.
+- Implement and validate QR/pairing, encrypted auth-state persistence, Node.js 26/Hostless compatibility, reconnect, session revocation, and controlled re-pairing. Database backup/recovery remains separately deferred under G2-02.
 - Do not import historical app chat history into Bot Cloud.
 - Distinguish app-originated message echoes from inbound USER messages.
 - Do not assume BOT Grup is feasible until group receive/send behavior and required group events are validated with the pinned Baileys release and the Master Bot account.
