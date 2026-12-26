@@ -145,3 +145,12 @@ For each new decision, record:
 - Approval status and approving owner.
 
 For a changed decision, reference the prior PD ID and explain what it supersedes. Product Decisions remains the current decision register.
+
+
+## 2026-12-26 — Foundation authorization and technical baseline
+
+The OWNER explicitly authorized foundation bootstrap after documentation reconciliation. The authorization is limited to repository/workspace bootstrap, application shells, shared packages, foundational security, and technical verification. It does not authorize BOT Private, BOT Grup, production WhatsApp rollout, or deferred product features.
+
+The technical decisions are recorded in [ADR-022](../architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md): one-time environment-secret OWNER bootstrap; synchronous in-memory message processing; metadata-only BullMQ jobs; separate WhatsApp test account; GitHub Actions CI and Hostless CD. The OWNER selected a minimization-first metadata-retention recommendation but did not approve retention periods. Backup/recovery was deferred and remains open under G2-02.
+
+This entry records the authorization history; ADR-022 is the canonical technical decision record. No new PD identifier is created because these are foundation architecture decisions, not changes to product behavior.
