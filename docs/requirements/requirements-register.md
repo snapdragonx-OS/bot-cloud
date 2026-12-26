@@ -53,7 +53,7 @@ No BR items have been approved yet.
 | INT-001 | Baileys test isolation | The Baileys integration test MUST use a dedicated test WhatsApp Business account/number, separate from production Master Bot credentials and auth state. | ADR-018; OWNER decision 2026-12-26; ADR-022 | APPROVED | A test pairing is completed without reading or writing production credentials. |
 | INT-002 | Synchronous inbound event path | The initial live-message path MUST keep message content in process memory and MUST NOT enqueue it in durable BullMQ jobs. | ADR-018; OWNER decision 2026-12-26; ADR-022 | APPROVED | Integration test inspects persisted queue data and confirms content-free metadata only. |
 
-Baileys policy/compliance, pairing, encrypted auth-state, JID/LID mapping, reconnect behavior, idempotency, group capabilities, and runtime compatibility remain technical/production validation gates.
+Baileys transport selection is approved. Pairing, encrypted auth-state, JID/LID mapping, reconnect behavior, idempotency, group capabilities, and runtime compatibility remain implementation and technical test work.
 
 ## Requirement record format
 
