@@ -137,7 +137,7 @@ Start with the [Documentation Index](docs/README.md).
 - [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](docs/architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved transport and exact initial version baseline; production gates remain.
 - [ADR-019 — npm Workspaces Package Manager](docs/architecture/decisions/ADR-019-npm-workspaces.md) — approved package-manager/workspace baseline.
 - [ADR-020 — npm Scripts for Initial Build and Task Orchestration](docs/architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration approach without Turborepo.
-- [ADR-021 — Approved Workspace Structure](docs/architecture/decisions/ADR-021-workspace-structure.md) — authoritative workspace members and package responsibilities.
+- ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities.
 - [ADR-022 — Foundation Bootstrap and Runtime Boundaries](docs/architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — OWNER-approved bootstrap, synchronous message processing, test isolation, and CI/CD split.
 
 ## How decisions are managed
