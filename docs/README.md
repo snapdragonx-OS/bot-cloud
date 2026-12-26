@@ -51,7 +51,7 @@ This directory contains the maintained product, planning, requirements, architec
 18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
 19. [ADR-019 — npm Workspaces Package Manager](architecture/decisions/ADR-019-npm-workspaces.md) — approved npm package manager and workspace baseline.
 20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
-21. [ADR-021 — Approved Workspace Structure](architecture/decisions/ADR-021-workspace-structure.md) — authoritative workspace members and package responsibilities.
+21. ADR-021 — Approved Workspace Structure — authoritative workspace members and package responsibilities (canonical decision; filename/path to be verified).
 22. [ADR-022 — Foundation Bootstrap and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — one-time OWNER bootstrap, synchronous message processing, test isolation, and CI/CD split.
 
 ## Templates
@@ -68,5 +68,5 @@ This directory contains the maintained product, planning, requirements, architec
 - The Decision Log records historical rationale and does not independently redefine approved product decisions.
 - Open Questions records unresolved matters. An item there is not an approved requirement.
 - Architecture documents must trace back to approved product requirements and validated external constraints.
-- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. It does not authorize source-code implementation.
+- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. Foundation bootstrap is authorized only within ADR-022; product-feature implementation remains gated.
 - Chat discussions are working inputs. Approved decisions must be reflected in this repository.
