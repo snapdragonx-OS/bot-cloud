@@ -10,7 +10,8 @@
     }
   },
   "dependencies": {
-    "@bot-cloud/contracts": "0.1.0"
+    "@bot-cloud/contracts": "0.1.0",
+    "zod": "4.2.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
