@@ -1,6 +1,6 @@
 import type { BotCloudRole, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
 
-import { resolveInitialInteraction, type InitialInteraction } from './index.js';
+import { resolveInitialInteraction, resolveSenderRole, type InitialInteraction } from './index.js';
 
 export interface InboundPipelineMessage<TContent> {
   readonly providerMessageId: string;
@@ -33,6 +33,7 @@ export interface InboundPipelineDependencies<TContent> {
  */
 export class WhatsAppInboundPipeline<TContent> {
   private readonly seenMessageIds = new Set<string>();
+  private readonly pendingMessageIds = new Set<string>();
   private readonly maxRememberedMessageIds: number;
 
   constructor(private readonly dependencies: InboundPipelineDependencies<TContent>) {
@@ -50,31 +51,38 @@ export class WhatsAppInboundPipeline<TContent> {
       message.providerMessageId,
     ].join(':');
 
-    if (this.seenMessageIds.has(deduplicationKey)) return { status: 'duplicate' };
-
-    const ownerIdentities = await this.dependencies.getRegisteredOwnerIdentities();
-    const { role } = resolveInitialInteraction(message.sender, ownerIdentities, undefined, false);
-    const senderState = await this.dependencies.getSenderState(message.sender, role);
-    const interaction = resolveInitialInteraction(
-      message.sender,
-      ownerIdentities,
-      senderState.savedLocale,
-      senderState.isAlreadyEnrolled,
-    );
-
-    await this.dependencies.dispatch(interaction, {
-      providerMessageId: message.providerMessageId,
-      sender: message.sender,
-      content: message.content,
-      receivedAt: message.receivedAt,
-    });
-
-    this.seenMessageIds.add(deduplicationKey);
-    if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
-      const oldest = this.seenMessageIds.values().next().value;
-      if (oldest !== undefined) this.seenMessageIds.delete(oldest);
+    if (this.seenMessageIds.has(deduplicationKey) || this.pendingMessageIds.has(deduplicationKey)) {
+      return { status: 'duplicate' };
     }
 
-    return { status: 'dispatched', interaction };
+    this.pendingMessageIds.add(deduplicationKey);
+    try {
+      const ownerIdentities = await this.dependencies.getRegisteredOwnerIdentities();
+      const { role } = resolveSenderRole(message.sender, ownerIdentities);
+      const senderState = await this.dependencies.getSenderState(message.sender, role);
+      const interaction = resolveInitialInteraction(
+        message.sender,
+        ownerIdentities,
+        senderState.savedLocale,
+        senderState.isAlreadyEnrolled,
+      );
+
+      await this.dependencies.dispatch(interaction, {
+        providerMessageId: message.providerMessageId,
+        sender: message.sender,
+        content: message.content,
+        receivedAt: message.receivedAt,
+      });
+
+      this.seenMessageIds.add(deduplicationKey);
+      if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
+        const oldest = this.seenMessageIds.values().next().value;
+        if (oldest !== undefined) this.seenMessageIds.delete(oldest);
+      }
+
+      return { status: 'dispatched', interaction };
+    } finally {
+      this.pendingMessageIds.delete(deduplicationKey);
+    }
   }
 }
