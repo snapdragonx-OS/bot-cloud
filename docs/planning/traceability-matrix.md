@@ -43,7 +43,8 @@ This matrix ensures approved decisions are represented in the canonical specific
 | ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Workspace layout is approved by ADR-021; dependency/build order must be implemented and verified. |
 | ADR-020 | npm scripts for initial build/task orchestration; no Turborepo initially | Approved | Verify root/workspace scripts expose required workflows, enforce explicit task order, and propagate failures. |
 | ADR-021 | Workspace structure and package responsibilities | Approved | Verify the seven approved workspace members, dependency direction, package ownership, and no circular dependencies. |
-| ADR-022 | Foundation bootstrap and runtime boundaries | Approved | Verify one-time OWNER bootstrap secret, synchronous message processing, metadata-only BullMQ, test-account isolation, and CI/CD responsibility split. |
+| ADR-022 | Foundation bootstrap and runtime boundaries | Approved | Verify one-time OWNER bootstrap secret, OWNER-only recovery authorization, synchronous message processing, metadata-only BullMQ, test-account isolation, and CI/CD responsibility split. |
+| ADR-023 | Initial HTTP adapter and engineering quality toolchain | Approved — compatibility validation pending | NodeAdapter compatibility spike; pinned Vitest/ESLint/Prettier versions and repeatable CI checks. |
 
 ## Requirement-to-test traceability
 
@@ -94,6 +95,3 @@ Before approving a specification or implementation change, check:
 | Metadata inventory and synchronous message reliability | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Field-level inventory + OWNER retention approval; crash/reconnect/outbound tests and risk review |
 | Metadata-only queue and security baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Strict payload schema tests, threat model, negative security tests |
 | Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
-
-
-| ADR-023 | Initial HTTP adapter and engineering quality toolchain | Approved | G0-06, G0-07 | NodeAdapter compatibility spike; Vitest/ESLint/Prettier repeatable CI checks |
