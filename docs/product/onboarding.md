@@ -2,10 +2,10 @@
 
 **Document ID:** FLOW-001  
 **Status:** IN REVIEW — language selection and initial routing recorded; later paths remain open  
-**Version:** 0.3  
+**Version:** 0.4  
 **Owner / approval authority:** OWNER  
-**Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-014, PD-019  
-**Last updated:** 2026-12-25
+**Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-019, PD-021  
+**Last updated:** 2026-12-26
 
 ## 1. Entry condition
 
@@ -55,10 +55,11 @@ After the locale has been selected or retrieved, a first-time non-OWNER USER rec
 
 The initial choices are presented as clickable options:
 
-1. **BOT Private**
-2. **BOT Grup**
+1. **BOT PRIVATE** — uses the platform Master Bot WhatsApp number.
+2. **BOT GRUP** — uses the platform Master Bot WhatsApp number.
+3. **OWN BOT** — connects one WhatsApp number owned by the USER and uses that number as the bot sender.
 
-These are the current product option labels. The subsequent flow after either choice has not yet been designed. BOT Grup remains subject to group receive/send and required event validation against the selected Baileys release, as recorded in ADR-018.
+BOT PRIVATE and BOT GRUP retain the existing Master Bot sender. OWN BOT starts a separate, owner-authorized WhatsApp pairing flow and uses a separate linked-device session. The USER may disconnect OWN BOT at any time. See [OWN BOT Specification](owned-bot.md) and [ADR-024](../architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md).
 
 ## 5. Guided interaction behavior
 
@@ -78,17 +79,17 @@ Approved:
 - A non-OWNER becomes a USER through ordinary first interaction with the Master Bot.
 - A sender without a saved locale must select ID or EN before entering the role-specific interaction path.
 - The selected locale is saved and used for subsequent Bot Cloud interactions.
-- First-time USERs receive the onboarding prompt and the two initial choices after language selection.
+- First-time USERs receive the onboarding prompt and the three initial choices after language selection.
 - The ID onboarding prompt retains the exact approved wording shown above.
-- The initial USER choices are BOT Private and BOT Grup.
+- The initial USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT.
 
 Still unspecified:
 - Exact OWNER menu, commands, permissions, and localized copy.
 - Whether and how a sender can change their saved locale later.
-- Final approval of the English onboarding prompt and any localized descriptions for the two choices.
+- Final approval of the English onboarding prompt and localized descriptions for the three choices.
 - USER returning-user behavior beyond using the saved locale.
 - Selection handling, invalid input, cancel/back/restart, timeout, and account lifecycle.
-- Detailed BOT Private and BOT Grup flows.
+- Detailed BOT PRIVATE, BOT GRUP, and OWN BOT user flows.
 - Account recovery, identity change, block/suspend, and deletion.
 
 ## 8. Technical validation note
@@ -99,4 +100,4 @@ Use the Baileys linked-device transport defined in ADR-018. Validate QR/pairing,
 
 - **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and two initial choices.
 - **Remaining scope:** OWNER commands and detailed subsequent USER flows, language-change behavior, and final English copy.
-- **Implementation status:** NOT STARTED
+- **Implementation status:** IN PROGRESS — OWN BOT domain foundation started; interactive onboarding remains pending
