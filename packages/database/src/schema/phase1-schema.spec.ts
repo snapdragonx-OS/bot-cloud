@@ -1,0 +1,87 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { getTableConfig } from 'drizzle-orm/pg-core';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  botAuthStates,
+  DrizzleBotAuthStateRepository,
+  DrizzleGroupConfigRepository,
+  DrizzleOwnedBotRepository,
+  DrizzleUserAccountRepository,
+  groupConfigs,
+  ownedBotConnection,
+  userAccounts,
+  userIdentities,
+  type DatabaseClient,
+} from '../index.js';
+
+describe('Phase 1 Database Schemas & Migration', () => {
+  it('defines unique constraints for JID/LID identities, (botId, groupJid), and owned bots', () => {
+    const identityIndexes = getTableConfig(userIdentities).indexes.map((i) => i.config.name);
+    expect(identityIndexes).toContain('user_identities_provider_kind_value_uq');
+
+    const groupIndexes = getTableConfig(groupConfigs).indexes.map((i) => i.config.name);
+    expect(groupIndexes).toContain('group_configs_bot_id_group_jid_uq');
+
+    const ownedBotIndexes = getTableConfig(ownedBotConnection).indexes.map((i) => i.config.name);
+    expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
+    expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
+
+    expect(getTableConfig(userAccounts).name).toBe('user_accounts');
+    expect(getTableConfig(botAuthStates).name).toBe('bot_auth_states');
+  });
+
+  it('includes an idempotent versioned SQL migration for Phase 1 tables', () => {
+    const sqlPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0001_phase1_foundation.sql');
+    const sql = readFileSync(sqlPath, 'utf8');
+
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "owned_bot_connections"');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "user_accounts"');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "user_identities"');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "group_configs"');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS "bot_auth_states"');
+    expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "user_identities_provider_kind_value_uq"');
+    expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "group_configs_bot_id_group_jid_uq"');
+  });
+
+  it('constructs Drizzle repositories and delegates queries cleanly', async () => {
+    const limit = vi.fn().mockResolvedValue([]);
+    const where = vi.fn().mockReturnValue({ limit });
+    const innerJoin = vi.fn().mockReturnValue({ where });
+    const from = vi.fn().mockReturnValue({ where, innerJoin });
+    const select = vi.fn().mockReturnValue({ from });
+    const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
+    const values = vi.fn().mockReturnValue({ onConflictDoUpdate });
+    const insert = vi.fn().mockReturnValue({ values });
+    const updateWhere = vi.fn().mockResolvedValue(undefined);
+    const set = vi.fn().mockReturnValue({ where: updateWhere });
+    const update = vi.fn().mockReturnValue({ set });
+    const delWhere = vi.fn().mockResolvedValue(undefined);
+    const del = vi.fn().mockReturnValue({ where: delWhere });
+    const transaction = vi.fn(async (cb: (tx: unknown) => Promise<void>) => cb({ insert }));
+
+    const mockDb = { select, insert, update, delete: del, transaction } as unknown as DatabaseClient;
+
+    const ownedBotRepo = new DrizzleOwnedBotRepository(mockDb);
+    expect(await ownedBotRepo.findByUserAccountId('u1')).toBeUndefined();
+
+    const userRepo = new DrizzleUserAccountRepository(mockDb);
+    expect(await userRepo.findByIdentity({ provider: 'baileys', kind: 'lid', value: '123@lid' })).toBeUndefined();
+
+    const groupRepo = new DrizzleGroupConfigRepository(mockDb);
+    expect(await groupRepo.findByBotAndGroup('master-bot', '123@g.us')).toBeUndefined();
+
+    const authRepo = new DrizzleBotAuthStateRepository(mockDb);
+    await authRepo.upsertEncrypted({
+      botId: 'own-1',
+      encryptedCreds: '{"ciphertext":"a"}',
+      encryptedKeys: '{"ciphertext":"b"}',
+      keyVersion: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    expect(insert).toHaveBeenCalled();
+    expect(onConflictDoUpdate).toHaveBeenCalled();
+  });
+});

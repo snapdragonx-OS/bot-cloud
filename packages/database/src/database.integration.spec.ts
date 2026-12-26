@@ -1,0 +1,138 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  createDatabaseClient,
+  DrizzleBotAuthStateRepository,
+  DrizzleGroupConfigRepository,
+  DrizzleOwnedBotRepository,
+  DrizzleUserAccountRepository,
+  runMigrations,
+  userAccounts,
+  type DatabaseHandle,
+} from './index.js';
+
+const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () => {
+  let handle: DatabaseHandle;
+
+  beforeAll(async () => {
+    await runMigrations(TEST_DATABASE_URL!);
+    handle = createDatabaseClient(TEST_DATABASE_URL!, { max: 4 });
+  });
+
+  afterAll(async () => {
+    await handle?.close();
+  });
+
+  it('persists user accounts, JID/LID identities, and enforces identity uniqueness across accounts', async () => {
+    const repo = new DrizzleUserAccountRepository(handle.db);
+    const u1 = `u-${randomUUID()}`;
+    const u2 = `u-${randomUUID()}`;
+    const jidValue = `${randomUUID()}@s.whatsapp.net`;
+
+    await repo.createWithIdentity({
+      id: u1,
+      identityId: `id-${randomUUID()}`,
+      identity: { provider: 'baileys', kind: 'jid', value: jidValue },
+      locale: 'id',
+    });
+
+    const found = await repo.findByIdentity({ provider: 'baileys', kind: 'jid', value: jidValue });
+    expect(found?.id).toBe(u1);
+    expect(found?.locale).toBe('id');
+
+    await expect(
+      repo.createWithIdentity({
+        id: u2,
+        identityId: `id-${randomUUID()}`,
+        identity: { provider: 'baileys', kind: 'jid', value: jidValue },
+      }),
+    ).rejects.toThrow();
+
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, u1));
+  });
+
+  it('isolates group_configs by (botId, groupJid)', async () => {
+    const repo = new DrizzleGroupConfigRepository(handle.db);
+    const groupJid = `${randomUUID()}@g.us`;
+    const now = new Date();
+
+    await repo.upsert({
+      id: `gc-${randomUUID()}`,
+      botId: 'master-bot',
+      groupJid,
+      enabled: true,
+      settings: { mode: 'master' },
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await repo.upsert({
+      id: `gc-${randomUUID()}`,
+      botId: 'own-bot-1',
+      groupJid,
+      enabled: false,
+      settings: { mode: 'own' },
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const masterCfg = await repo.findByBotAndGroup('master-bot', groupJid);
+    const ownCfg = await repo.findByBotAndGroup('own-bot-1', groupJid);
+    expect(masterCfg?.enabled).toBe(true);
+    expect(ownCfg?.enabled).toBe(false);
+  });
+
+  it('persists owned_bot_connections and bot_auth_states atomically', async () => {
+    const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
+    const authRepo = new DrizzleBotAuthStateRepository(handle.db);
+    const botId = `bot-${randomUUID()}`;
+    const userId = `u-${randomUUID()}`;
+    const now = new Date();
+
+    await ownedRepo.insert({
+      id: botId,
+      userAccountId: userId,
+      phoneNumber: `+6281${Math.floor(10000000 + Math.random() * 89999999)}`,
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect((await ownedRepo.findByUserAccountId(userId))?.id).toBe(botId);
+
+    const fakeCipher = randomBytes(16).toString('base64');
+    await authRepo.upsertEncrypted({
+      botId,
+      encryptedCreds: fakeCipher,
+      encryptedKeys: fakeCipher,
+      keyVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect((await authRepo.findByBotId(botId))?.encryptedCreds).toBe(fakeCipher);
+    await authRepo.deleteByBotId(botId);
+  });
+
+  it('rolls back transactions on error', async () => {
+    const userId = `u-rollback-${randomUUID()}`;
+    await expect(
+      handle.db.transaction(async (tx) => {
+        await tx.insert(userAccounts).values({
+          id: userId,
+          role: 'USER',
+          locale: 'en',
+          enrolledAt: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+        throw new Error('force-rollback');
+      }),
+    ).rejects.toThrow('force-rollback');
+
+    const rows = await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userId));
+    expect(rows).toHaveLength(0);
+  });
+});
