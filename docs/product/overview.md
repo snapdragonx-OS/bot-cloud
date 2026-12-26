@@ -7,7 +7,7 @@
 
 ## 1. Product summary
 
-Bot Cloud is a WhatsApp-integrated platform for creating and operating separately configured virtual bot setups for platform users through one dedicated platform-wide Master Bot WhatsApp Business Number. The WhatsApp Business app remains on an OWNER-controlled primary phone, while the Bot Cloud backend connects as a linked device using Baileys (ADR-018). The OWNER uses a separate personal WhatsApp number/account to identify themselves and operate the Master Bot. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
+Bot Cloud is a WhatsApp-integrated platform with three bot options: BOT PRIVATE and BOT GRUP use the dedicated platform-wide Master Bot WhatsApp Business Number, while OWN BOT uses a separate WhatsApp number owned and connected by each USER. The WhatsApp Business app remains on an OWNER-controlled primary phone, while the Bot Cloud backend connects as a linked device using Baileys (ADR-018). The OWNER uses a separate personal WhatsApp number/account to identify themselves and operate the Master Bot. Bot Cloud is **not an AI chatbot product** and is not designed around accumulating chat history or persistent conversational memory.
 
 AI is a bounded reasoning component used to understand the current user input and select/operate authorized platform tools. It is not an open-ended chatbot personality.
 
