@@ -113,7 +113,7 @@ The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect work
 
 The following are technical choices, not product-scope changes. Recommendations and trade-offs are documented in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 
-1. **G0-10 — OWNER recovery authority:** decide whether break-glass recovery may be executed by one verified OWNER/operator or requires a second approver, and define acceptable out-of-band proof. The consumed bootstrap secret must never be reactivated.
+1. **G0-10 — OWNER recovery proof and procedure:** resolved 2026-12-26 — only the OWNER may authorize break-glass recovery. Still define acceptable out-of-band proof of OWNER authority and the operator execution procedure. The consumed bootstrap secret must never be reactivated.
 4. **G0-14 — Metadata retention:** review the field-level inventory and proposed retention periods when engineering completes them; no period is approved yet.
 5. **G0-15 — Synchronous processing risk:** no acceptance is requested until crash/reconnect/outbound-ambiguity tests produce evidence. The OWNER must then review any residual risk, including possible loss of an in-flight message after process crash and ambiguous outbound delivery.
 
