@@ -38,11 +38,7 @@ function createService() {
   return { service, repository };
 }
 
-const identity = {
-  provider: 'baileys' as const,
-  kind: 'jid' as const,
-  value: '6281234567890@s.whatsapp.net',
-};
+const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '6281234567890@s.whatsapp.net' };
 
 describe('OWN BOT lifecycle', () => {
   it('creates one pairing request for a user and connects after provider confirmation', async () => {
