@@ -50,7 +50,9 @@ This directory contains the maintained product, planning, requirements, architec
 17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — historical Meta webhook proposal; superseded by ADR-018.
 18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
 19. [ADR-019 — npm Workspaces Package Manager](architecture/decisions/ADR-019-npm-workspaces.md) — approved npm package manager and workspace baseline.
-20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo; workspace layout and build order remain open.
+20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
+21. [ADR-021 — Approved Workspace Structure](architecture/decisions/ADR-021-workspace-structure.md) — authoritative workspace members and package responsibilities.
+22. [ADR-022 — Foundation Bootstrap and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — one-time OWNER bootstrap, synchronous message processing, test isolation, and CI/CD split.
 
 ## Templates
 
