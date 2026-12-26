@@ -5,8 +5,8 @@
 **Version:** 1.3  
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
-**Last updated:** 2026-12-25  
-**Implementation status:** NOT STARTED
+**Last updated:** 2026-12-26  
+**Implementation status:** Foundation bootstrap authorized; source implementation has not yet been committed.
 
 ## 1. Purpose
 
@@ -293,7 +293,7 @@ The following are not selected or fully specified yet:
 - Observability backend and alerting provider.
 - Automated payment provider and commercial automation are outside current implementation scope under PD-018. The OWNER handles any current commercial arrangements manually/off-platform. Reconsider payment integration only after explicit scope approval.
 - Workspace members and package responsibilities are approved by ADR-021. Implementation must verify dependency direction, build order, and root/workspace script conventions.
-- Exact CI implementation.
+- CI workflow implementation, branch protection, and required-check configuration.
 
 A separate user-facing web authentication provider and a separate third-party secrets manager are not required for the initial release. WhatsApp is the operational channel, while Hostless environment variables and built-in Secrets handle deployed runtime secret injection. Secret rotation, least-privilege access, and local secret-file hygiene remain required.
 
