@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Last updated:** 2026-12-26  
 **Decision authority:** OWNER  
-**Related:** ADR-001 through ADR-022; G0-05 through G0-18
+**Related:** ADR-001 through ADR-023; G0-05 through G0-18
 
 ## 1. Purpose and status
 
