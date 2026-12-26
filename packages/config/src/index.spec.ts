@@ -10,13 +10,48 @@ const validEnvironment = {
 };
 
 describe('loadRuntimeEnvironment', () => {
-  it('parses valid deployment configuration', () => {
+  it('parses valid deployment configuration without requiring an AI provider', () => {
     expect(loadRuntimeEnvironment(validEnvironment)).toMatchObject({
       NODE_ENV: 'test',
       PORT: 3100,
       OWNER_WHATSAPP_NUMBER: '+6281234567890',
       MASTER_BOT_WHATSAPP_NUMBER: '+6281234567891',
     });
+  });
+
+  it('accepts complete Alibaba Model Studio configuration', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL:
+          'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    ).toMatchObject({
+      DASHSCOPE_API_KEY: 'test-key',
+      ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+    });
+  });
+
+  it('rejects partial Alibaba Model Studio configuration', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+      }),
+    ).toThrow('Runtime configuration is invalid');
+  });
+
+  it('rejects a non-HTTPS Alibaba endpoint', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'http://example.com/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    ).toThrow('Runtime configuration is invalid');
   });
 
   it('rejects missing OWNER identity', () => {
