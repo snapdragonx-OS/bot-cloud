@@ -50,6 +50,7 @@ describe('OWN BOT lifecycle', () => {
     const connected = await service.markConnected({
       userAccountId: 'user-1',
       providerIdentity: identity,
+      verifiedPhoneNumber: '+6281234567890',
     });
 
     expect(connected.status).toBe('CONNECTED');
@@ -77,7 +78,7 @@ describe('OWN BOT lifecycle', () => {
   it('allows the user to disconnect their OWN BOT at any time', async () => {
     const { service } = createService();
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
-    await service.markConnected({ userAccountId: 'user-1', providerIdentity: identity });
+    await service.markConnected({ userAccountId: 'user-1', providerIdentity: identity, verifiedPhoneNumber: '+6281234567890' });
 
     const disconnected = await service.disconnect({ userAccountId: 'user-1' });
     expect(disconnected.status).toBe('DISCONNECTED');
@@ -93,8 +94,22 @@ describe('OWN BOT lifecycle', () => {
       service.markConnected({
         userAccountId: 'user-1',
         providerIdentity: { provider: 'baileys', kind: 'jid', value: '' },
+        verifiedPhoneNumber: '+6281234567890',
       }),
     ).rejects.toThrow('valid Baileys provider identity');
+  });
+
+  it('rejects a paired number that differs from the requested number', async () => {
+    const { service } = createService();
+    await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
+
+    await expect(
+      service.markConnected({
+        userAccountId: 'user-1',
+        providerIdentity: identity,
+        verifiedPhoneNumber: '+6281111111111',
+      }),
+    ).rejects.toThrow('does not match');
   });
 
   it('validates E.164 phone numbers', async () => {
