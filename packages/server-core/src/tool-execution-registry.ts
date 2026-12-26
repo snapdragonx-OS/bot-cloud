@@ -67,7 +67,7 @@ export class ToolExecutionRegistry {
       .map(([name, tool]) => ({
         name,
         description: tool.description,
-        parameters: tool.inputSchema.toJSONSchema() as Record<string, unknown>,
+        parameters: z.toJSONSchema(tool.inputSchema) as Record<string, unknown>,
       }));
   }
 
