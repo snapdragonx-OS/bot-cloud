@@ -101,14 +101,15 @@ describe('AlibabaModelStudioProvider', () => {
   });
 
   it('does not expose provider error response bodies', async () => {
-    const fetchImpl: typeof fetch = vi.fn(async () => new Response('sensitive provider detail', { status: 401 }));
+    const fetchImpl: typeof fetch = vi.fn(
+      async () => new Response('sensitive provider detail', { status: 401 }),
+    );
     const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
 
     await expect(
       provider.generate('qwen-plus', { input: 'hello', correlationId: 'request-1' }),
     ).rejects.toThrow('HTTP 401');
   });
-
 
   it('serializes assistant tool calls and tool results for the next model turn', async () => {
     const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
