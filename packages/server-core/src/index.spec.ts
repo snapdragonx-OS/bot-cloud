@@ -1,28 +1,50 @@
 import { describe, expect, it } from 'vitest';
+import type { ProviderIdentity } from '@bot-cloud/contracts';
 
 import { resolveSenderRole } from './index.js';
 
-describe('resolveSenderRole', () => {
-  it('recognizes only the configured OWNER number', () => {
-    expect(
-      resolveSenderRole(
-        { phoneNumber: '+62 812-3456-7890' },
-        '+6281234567890',
-      ),
-    ).toEqual({ role: 'OWNER', reason: 'configured-owner-match' });
-  });
+const ownerJid: ProviderIdentity = {
+  provider: 'baileys',
+  kind: 'jid',
+  value: '6281234567890@s.whatsapp.net',
+};
 
-  it('routes all other senders to USER', () => {
-    expect(resolveSenderRole({ phoneNumber: '+6281234567899' }, '+6281234567890')).toEqual({
-      role: 'USER',
-      reason: 'non-owner-sender',
+describe('resolveSenderRole', () => {
+  it('recognizes an exact registered OWNER provider identity', () => {
+    expect(resolveSenderRole(ownerJid, [ownerJid])).toEqual({
+      role: 'OWNER',
+      reason: 'registered-owner-identity-match',
     });
   });
 
-  it('does not grant OWNER when phone alias is absent', () => {
-    expect(resolveSenderRole({}, '+6281234567890')).toEqual({
+  it('does not treat a phone-number alias as sufficient OWNER proof', () => {
+    const differentIdentity: ProviderIdentity = {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '6281234567899@s.whatsapp.net',
+    };
+    expect(resolveSenderRole(differentIdentity, [ownerJid])).toEqual({
       role: 'USER',
-      reason: 'non-owner-sender',
+      reason: 'non-owner-identity',
+    });
+  });
+
+  it('does not conflate JID and LID identity forms', () => {
+    const lid: ProviderIdentity = {
+      provider: 'baileys',
+      kind: 'lid',
+      value: '123456789012345@lid',
+    };
+    expect(resolveSenderRole(lid, [ownerJid])).toEqual({
+      role: 'USER',
+      reason: 'non-owner-identity',
+    });
+  });
+
+  it('defaults to USER when no verified OWNER identity is registered', () => {
+    expect(resolveSenderRole(ownerJid, [])).toEqual({
+      role: 'USER',
+      reason: 'non-owner-identity',
     });
   });
 });
