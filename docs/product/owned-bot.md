@@ -1,0 +1,106 @@
+# OWN BOT Product Specification
+
+**Status:** OWNER-approved initial product direction; detailed operational flow in progress  
+**Version:** 0.1  
+**Last updated:** 2026-12-26  
+**Approval authority:** OWNER
+
+## 1. Purpose
+
+OWN BOT allows a USER to connect a WhatsApp number they own and operate an independent Bot Cloud bot from that number. The Master Bot remains the central entry point and provides the connection/pairing instructions. OWN BOT uses the USER's WhatsApp number as its sender identity; it does not use the platform-wide Master Bot number as the OWN BOT sender.
+
+## 2. Three product options
+
+Bot Cloud has three distinct options:
+
+| Option | WhatsApp sender | Purpose |
+|---|---|---|
+| BOT PRIVATE | The platform's Master Bot number | Private interaction with the platform bot |
+| BOT GRUP | The platform's Master Bot number | Group interaction with the platform bot |
+| OWN BOT | The USER's own connected WhatsApp number | A separately connected bot operated through shared Bot Cloud capabilities |
+
+BOT PRIVATE and BOT GRUP continue to use the platform-owned Master Bot number. Adding OWN BOT does not migrate or replace their sender identity.
+
+## 3. OWN BOT initial limits
+
+- Initial capacity is one OWN BOT number per USER.
+- One USER account may have one OWN BOT connection record.
+- The connected WhatsApp number belongs to and is controlled by the USER.
+- The USER may disconnect OWN BOT at any time.
+- A phone number entered in a chat is not proof of ownership. The number becomes connected only after the number owner completes and authorizes the WhatsApp pairing flow.
+- Each OWN BOT has an independent WhatsApp linked-device session and provider identity.
+- OWN BOT session state and lifecycle must be isolated from the Master Bot session and from other USERs.
+- Disconnecting an OWN BOT must not disconnect the Master Bot or another USER's OWN BOT.
+
+## 4. Shared capability model
+
+The architecture must support two separately addressable shared capability families:
+
+- **SHARED GRUP** — shared group-bot capabilities provided by the Master Bot platform.
+- **SHARED PRIVATE** — shared private-bot capabilities provided by the Master Bot platform.
+
+Both capability families must exist in the capability model and permission boundary from the initial architecture. Initial availability is deliberately limited to **SHARED GRUP**. SHARED PRIVATE is not exposed or executable in the initial release and may be enabled only after a separate OWNER-approved rollout decision and its required specification/tests.
+
+Shared capabilities are platform-managed. OWN BOT receives permission to invoke enabled capabilities; the capability implementation is not copied into each bot instance. Each invocation must be authorized against the OWN BOT owner, connected bot, capability availability, and applicable group context.
+
+## 5. High-level user flow
+
+1. USER interacts with the Master Bot and selects OWN BOT.
+2. Master Bot explains the connection requirements and starts the pairing workflow.
+3. USER supplies the number to be connected in E.164 format, or confirms the number identified by the pairing flow.
+4. Bot Cloud creates a pending pairing record for the USER.
+5. The USER, as the number owner, completes the WhatsApp linked-device pairing/authorization step.
+6. Bot Cloud validates the provider-confirmed identity and marks the OWN BOT connected.
+7. The USER can use the available SHARED GRUP capability through their OWN BOT.
+8. The USER may disconnect OWN BOT at any time through an authorized control path.
+
+The exact message copy, pairing presentation (QR or other supported method), reconnect behavior, and user-facing management commands remain to be specified.
+
+## 6. Ownership and isolation
+
+- Every OWN BOT record is owned by exactly one Bot Cloud USER account.
+- A USER must not inspect, connect, disconnect, or operate another USER's OWN BOT.
+- A WhatsApp number must not be assigned to two active OWN BOT records.
+- A USER cannot register a second number while their initial OWN BOT record exists; changing/replacing a number requires a separately defined lifecycle policy.
+- Provider identity must be based on validated Baileys identity data (JID/LID where available), not an unverified phone-number string alone.
+- Each OWN BOT must have a distinct session namespace and single active socket owner.
+- The Master Bot sender and OWNER identity remain separate from OWN BOT records.
+
+## 7. Data and security boundaries
+
+- Do not persist WhatsApp message bodies, media, full provider event payloads, transcripts, or AI conversation history.
+- Persist only the minimum operational metadata needed for ownership, pairing status, provider identity mapping, capability authorization, and connection health, subject to an approved retention policy.
+- Auth state must be encrypted at rest and isolated per OWN BOT; it must never be logged or returned to users.
+- Pairing must be initiated only for an authenticated Bot Cloud USER and completed by the actual WhatsApp number owner.
+- Disconnect must revoke/close the corresponding linked-device session and prevent subsequent message processing for that OWN BOT.
+- Pairing, session recovery, and disconnect operations must be idempotent and protected against concurrent duplicate requests.
+
+## 8. Initial release boundary
+
+Included in the initial OWN BOT foundation:
+- One OWN BOT record per USER.
+- Provider-neutral lifecycle contract for pairing, connection confirmation, and disconnect.
+- Shared capability catalog supporting SHARED PRIVATE and SHARED GRUP.
+- SHARED GRUP enabled; SHARED PRIVATE disabled.
+- Ownership and session-isolation boundaries.
+
+Not yet implemented by this foundation:
+- Durable database repository and migrations.
+- Live QR/pairing orchestration and multi-session Baileys runtime.
+- Encrypted per-OWN-BOT auth-state persistence, key management, rotation, and recovery.
+- Reconnect scheduler, session health monitoring, and socket ownership coordination.
+- Full message routing and outbound delivery through OWN BOT.
+- Group behavior and group permission/tool execution integration.
+- User-facing Master Bot conversation flow and management commands.
+- Production deployment and compliance/security readiness.
+
+## 9. Acceptance criteria
+
+- A USER can have no more than one OWN BOT number in the initial release.
+- A different USER cannot claim an already-active OWN BOT number.
+- A number is not marked CONNECTED before provider-confirmed pairing.
+- A USER can disconnect their OWN BOT without affecting other sessions.
+- SHARED GRUP is enabled in the initial capability catalog.
+- SHARED PRIVATE is represented but unavailable in the initial capability catalog.
+- All OWN BOT operations enforce USER ownership on the server side.
+- No message content or auth-state material enters durable jobs or observability output.
