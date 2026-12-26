@@ -59,6 +59,8 @@ This directory contains the maintained product, planning, requirements, architec
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
 
+25. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
+
 ## OWN BOT implementation
 
 - [OWN BOT Implementation Plan](planning/owned-bot-implementation-plan.md) — staged delivery plan from domain foundation through pairing, routing, and production readiness.
