@@ -4,9 +4,21 @@ import type { RuntimeEnvironment } from '@bot-cloud/config';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { createDatabaseClient, DrizzleUserAccountRepository, type DatabaseHandle } from '@bot-cloud/database';
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  createDatabaseClient,
+  DrizzleBotAuthStateRepository,
+  DrizzleOwnedBotRepository,
+  DrizzleUserAccountRepository,
+  type DatabaseHandle,
+} from '@bot-cloud/database';
+import { OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
+import { BaileysBotSessionAdapter } from './baileys-session.adapter.js';
 import { startBaileysTransport, type BaileysTransport } from './baileys.transport.js';
+import { EncryptedBotAuthStore } from './bot-auth-store.js';
+import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
+import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
@@ -15,6 +27,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WhatsAppRuntimeService.name);
   private transport?: BaileysTransport;
   private database?: DatabaseHandle;
+  private ownedBotRuntime?: OwnedBotRuntimeService;
 
   constructor(private readonly environment: RuntimeEnvironment) {}
 
@@ -33,6 +46,49 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     }
 
     const userAccountRepository = new DrizzleUserAccountRepository(this.database.db);
+    const ownedBotRepository = new DrizzleOwnedBotRepository(this.database.db);
+    const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
+    const authKey = process.env.BOT_AUTH_ENCRYPTION_KEY
+      ? Buffer.from(process.env.BOT_AUTH_ENCRYPTION_KEY, 'hex')
+      : randomBytes(32);
+    const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
+    const ownBotRegistry = new BotTransportRegistry();
+    const onboardingRef: { current?: WhatsAppOnboardingService } = {};
+    const runtimeRef: { current?: OwnedBotRuntimeService } = {};
+    const ownBotAdapter = new BaileysBotSessionAdapter(ownBotRegistry, authStore, {
+      onSessionCreated: (botId, generation) => this.ownedBotRuntime?.handleSessionCreated(botId, generation),
+      onQr: (botId, generation, qr) => void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr),
+      onPairingCode: (botId, generation, code) => void this.ownedBotRuntime?.handlePairingCode(botId, generation, code),
+      onConnection: (botId, generation, state, identity) => this.ownedBotRuntime?.handleConnection(botId, generation, state, identity),
+      onCredentialsPersistenceError: (botId) => this.logger.error(`OWN BOT credential persistence failed for ${botId}.`),
+      onInboundMessage: async (msg) => {
+        await this.ownedBotRuntime?.handleInboundMessage(msg);
+      },
+    });
+    const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
+      onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
+      onError: (error, pairing) => this.logger.error(`OWN BOT pairing lifecycle failed for ${pairing.botId}.`, error),
+    });
+    const ownedBotService = new OwnedBotService({
+      repository: ownedBotRepository,
+      idGenerator: { generate: () => randomUUID() },
+    });
+    this.ownedBotRuntime = new OwnedBotRuntimeService(
+      ownedBotService,
+      ownedBotRepository,
+      ownBotSessionManager,
+      ownBotRegistry,
+      authStore,
+      async () => undefined,
+      {
+        onQr: (userAccountId, botId, qr) => onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
+        onPairingCode: (userAccountId, botId, code) =>
+          onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+      },
+      (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}).`, error.message),
+    );
+    runtimeRef.current = this.ownedBotRuntime;
+    await this.ownedBotRuntime.restoreConnectedSessions();
 
     // The pairing harness has historically been run from the repository root
     // with its session stored under apps/api/auth-state. Also accept the
@@ -86,7 +142,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         },
       },
       userAccountRepository,
+      this.ownedBotRuntime,
     );
+    onboardingRef.current = onboarding;
+
 
     this.transport = startBaileysTransport(
       state,
@@ -105,6 +164,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.transport?.close();
+    await this.ownedBotRuntime?.shutdown();
     await this.database?.close();
   }
 }

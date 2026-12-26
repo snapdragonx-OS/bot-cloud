@@ -6,8 +6,9 @@ export type SharedBotCapability = 'SHARED_PRIVATE' | 'SHARED_GRUP';
 export interface OwnedBotRecord {
   readonly id: string;
   readonly userAccountId: string;
-  readonly phoneNumber: string;
+  readonly phoneNumber?: string;
   readonly status: OwnedBotConnectionStatus;
+  readonly lifecycleVersion?: number;
   readonly providerIdentity?: ProviderIdentity;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -24,7 +25,7 @@ export interface OwnedBotRepository {
   findByUserAccountId(userAccountId: string): Promise<OwnedBotRecord | undefined>;
   findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined>;
   insert(record: OwnedBotRecord): Promise<void>;
-  update(record: OwnedBotRecord): Promise<void>;
+  update(record: OwnedBotRecord, expectedLifecycleVersion?: number, expectedStatus?: OwnedBotConnectionStatus): Promise<void>;
 }
 
 export interface OwnedBotIdGenerator {
@@ -75,20 +76,20 @@ export class OwnedBotService {
 
   async requestPairing(input: {
     readonly userAccountId: string;
-    readonly phoneNumber: string;
+    readonly phoneNumber?: string;
     readonly now?: Date;
   }): Promise<OwnedBotRecord> {
     const userAccountId = input.userAccountId.trim();
     if (!userAccountId) throw new Error('User account ID is required.');
 
-    const phoneNumber = input.phoneNumber.trim();
-    if (!/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
+    const phoneNumber = input.phoneNumber?.trim();
+    if (phoneNumber !== undefined && !/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
       throw new Error('Phone number must use E.164 format.');
     }
 
     const existing = await this.options.repository.findByUserAccountId(userAccountId);
     if (existing) {
-      if (existing.phoneNumber !== phoneNumber) {
+      if (phoneNumber !== undefined && existing.phoneNumber !== phoneNumber) {
         throw new Error('A user may have only one OWN BOT number in the initial release.');
       }
       if (existing.status !== 'DISCONNECTED') {
@@ -96,7 +97,7 @@ export class OwnedBotService {
       }
     }
 
-    const numberOwner = await this.options.repository.findActiveByPhoneNumber(phoneNumber);
+    const numberOwner = phoneNumber ? await this.options.repository.findActiveByPhoneNumber(phoneNumber) : undefined;
     if (numberOwner && numberOwner.userAccountId !== userAccountId) {
       throw new Error('This WhatsApp number is already assigned to another user.');
     }
@@ -105,50 +106,65 @@ export class OwnedBotService {
     const record: OwnedBotRecord = {
       id: existing?.id ?? this.options.idGenerator.generate(),
       userAccountId,
-      phoneNumber,
+      ...(phoneNumber !== undefined
+        ? { phoneNumber }
+        : existing?.phoneNumber !== undefined
+          ? { phoneNumber: existing.phoneNumber }
+          : {}),
       status: 'PAIRING',
+      lifecycleVersion: existing ? (existing.lifecycleVersion ?? 0) + 1 : 0,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
 
-    if (existing) await this.options.repository.update(record);
+    if (existing) await this.options.repository.update(record, existing.lifecycleVersion ?? 0, existing.status);
     else await this.options.repository.insert(record);
 
     return record;
   }
 
   async markConnected(input: {
+    readonly botId?: string;
     readonly userAccountId: string;
     readonly providerIdentity: ProviderIdentity;
     /** Phone number resolved and verified by the completed WhatsApp pairing flow. */
     readonly verifiedPhoneNumber: string;
+    readonly expectedLifecycleVersion?: number;
     readonly now?: Date;
   }): Promise<OwnedBotRecord> {
     const existing = await this.requireOwnedBot(input.userAccountId);
-    if (existing.status !== 'PAIRING') {
+    if (input.botId && existing.id !== input.botId) {
+      throw new Error('OWN BOT session does not match the requested user account.');
+    }
+    if (existing.status === 'CONNECTED') {
+      if (existing.providerIdentity?.value === input.providerIdentity.value) return existing;
+      throw new Error('OWN BOT is already connected to a different provider identity.');
+    }
+    if (existing.status !== 'PAIRING' && existing.status !== 'DISCONNECTED') {
       throw new Error('OWN BOT must be in PAIRING state before it can connect.');
     }
     if (input.providerIdentity.provider !== 'baileys' || !input.providerIdentity.value.trim()) {
       throw new Error('A valid Baileys provider identity is required.');
     }
-    if (input.verifiedPhoneNumber !== existing.phoneNumber) {
+    if (existing.phoneNumber && input.verifiedPhoneNumber !== existing.phoneNumber) {
       throw new Error('The paired WhatsApp number does not match the requested OWN BOT number.');
     }
 
     const record: OwnedBotRecord = {
       id: existing.id,
       userAccountId: existing.userAccountId,
-      phoneNumber: existing.phoneNumber,
+      phoneNumber: input.verifiedPhoneNumber,
       status: 'CONNECTED',
+      ...(existing.lifecycleVersion !== undefined ? { lifecycleVersion: existing.lifecycleVersion } : {}),
       providerIdentity: input.providerIdentity,
       createdAt: existing.createdAt,
       updatedAt: input.now ?? new Date(),
     };
-    await this.options.repository.update(record);
+    await this.options.repository.update(record, input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0, existing.status);
     return record;
   }
 
-  async disconnect(input: { readonly userAccountId: string; readonly now?: Date }): Promise<OwnedBotRecord> {
+  async disconnect(input: { readonly userAccountId: string; readonly expectedLifecycleVersion?: number; readonly now?: Date }): Promise<OwnedBotRecord> {
     const existing = await this.requireOwnedBot(input.userAccountId);
     const now = input.now ?? new Date();
     if (existing.status === 'DISCONNECTED') return existing;
@@ -156,13 +172,14 @@ export class OwnedBotService {
     const record: OwnedBotRecord = {
       id: existing.id,
       userAccountId: existing.userAccountId,
-      phoneNumber: existing.phoneNumber,
+      ...(existing.phoneNumber ? { phoneNumber: existing.phoneNumber } : {}),
       status: 'DISCONNECTED',
+      ...(existing.lifecycleVersion !== undefined ? { lifecycleVersion: existing.lifecycleVersion } : {}),
       createdAt: existing.createdAt,
       updatedAt: now,
       disconnectedAt: now,
     };
-    await this.options.repository.update(record);
+    await this.options.repository.update(record, input.expectedLifecycleVersion ?? existing.lifecycleVersion ?? 0, existing.status);
     return record;
   }
 

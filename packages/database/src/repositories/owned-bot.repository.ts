@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { ProviderIdentityKind } from '@bot-cloud/contracts';
 
 import { ownedBotConnection } from '../schema/owned-bot.js';
@@ -7,8 +7,9 @@ import type { DatabaseClient } from './types.js';
 export interface OwnedBotRow {
   readonly id: string;
   readonly userAccountId: string;
-  readonly phoneNumber: string;
+  readonly phoneNumber?: string;
   readonly status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED';
+  readonly lifecycleVersion?: number;
   readonly providerIdentity?: {
     readonly provider: 'baileys';
     readonly kind: ProviderIdentityKind;
@@ -19,12 +20,29 @@ export interface OwnedBotRow {
   readonly disconnectedAt?: Date;
 }
 
+export type OwnedBotLifecycleConflictReason = 'VERSION_MISMATCH' | 'STATUS_MISMATCH' | 'NOT_FOUND';
+
+export class OwnedBotLifecycleConflictError extends Error {
+  readonly reason: OwnedBotLifecycleConflictReason;
+
+  constructor(reason: OwnedBotLifecycleConflictReason, botId: string) {
+    super(`OWN BOT lifecycle conflict (${reason}) for "${botId}".`);
+    this.name = 'OwnedBotLifecycleConflictError';
+    this.reason = reason;
+  }
+}
+
+export function isOwnedBotLifecycleConflict(error: unknown): error is OwnedBotLifecycleConflictError {
+  return error instanceof OwnedBotLifecycleConflictError;
+}
+
 function toRecord(row: typeof ownedBotConnection.$inferSelect): OwnedBotRow {
   return {
     id: row.id,
     userAccountId: row.userAccountId,
-    phoneNumber: row.phoneNumber,
+    ...(row.phoneNumber ? { phoneNumber: row.phoneNumber } : {}),
     status: row.status,
+    lifecycleVersion: row.lifecycleVersion,
     ...(row.providerIdentityProvider && row.providerIdentityKind && row.providerIdentityValue
       ? {
           providerIdentity: {
@@ -61,12 +79,29 @@ export class DrizzleOwnedBotRepository {
     return rows[0] ? toRecord(rows[0]) : undefined;
   }
 
+  async listByStatus(status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED'): Promise<readonly OwnedBotRow[]> {
+    const rows = await this.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.status, status));
+    return rows.map(toRecord);
+  }
+
+  async claimLifecycleVersion(botId: string): Promise<number> {
+    const rows = await this.db
+      .update(ownedBotConnection)
+      .set({ lifecycleVersion: sql`${ownedBotConnection.lifecycleVersion} + 1` })
+      .where(eq(ownedBotConnection.id, botId))
+      .returning({ lifecycleVersion: ownedBotConnection.lifecycleVersion });
+    const lifecycleVersion = rows[0]?.lifecycleVersion;
+    if (lifecycleVersion === undefined) throw new OwnedBotLifecycleConflictError('NOT_FOUND', botId);
+    return lifecycleVersion;
+  }
+
   async insert(record: OwnedBotRow): Promise<void> {
     await this.db.insert(ownedBotConnection).values({
       id: record.id,
       userAccountId: record.userAccountId,
-      phoneNumber: record.phoneNumber,
+      phoneNumber: record.phoneNumber ?? null,
       status: record.status,
+      lifecycleVersion: record.lifecycleVersion ?? 0,
       providerIdentityProvider: record.providerIdentity?.provider ?? null,
       providerIdentityKind: record.providerIdentity?.kind ?? null,
       providerIdentityValue: record.providerIdentity?.value ?? null,
@@ -76,18 +111,38 @@ export class DrizzleOwnedBotRepository {
     });
   }
 
-  async update(record: OwnedBotRow): Promise<void> {
-    await this.db
+  async update(record: OwnedBotRow, expectedLifecycleVersion = record.lifecycleVersion ?? 0, expectedStatus = record.status): Promise<void> {
+    const rows = await this.db
       .update(ownedBotConnection)
       .set({
-        phoneNumber: record.phoneNumber,
+        phoneNumber: record.phoneNumber ?? null,
         status: record.status,
+        lifecycleVersion: record.lifecycleVersion ?? expectedLifecycleVersion,
         providerIdentityProvider: record.providerIdentity?.provider ?? null,
         providerIdentityKind: record.providerIdentity?.kind ?? null,
         providerIdentityValue: record.providerIdentity?.value ?? null,
         updatedAt: record.updatedAt,
         disconnectedAt: record.disconnectedAt ?? null,
       })
-      .where(eq(ownedBotConnection.id, record.id));
+      .where(
+        and(
+          eq(ownedBotConnection.id, record.id),
+          eq(ownedBotConnection.lifecycleVersion, expectedLifecycleVersion),
+          eq(ownedBotConnection.status, expectedStatus),
+        ),
+      )
+      .returning({ id: ownedBotConnection.id });
+    if (rows.length === 0) {
+      const current = await this.db
+        .select({ lifecycleVersion: ownedBotConnection.lifecycleVersion, status: ownedBotConnection.status })
+        .from(ownedBotConnection)
+        .where(eq(ownedBotConnection.id, record.id))
+        .limit(1);
+      if (!current[0]) throw new OwnedBotLifecycleConflictError('NOT_FOUND', record.id);
+      if (current[0].lifecycleVersion !== expectedLifecycleVersion) {
+        throw new OwnedBotLifecycleConflictError('VERSION_MISMATCH', record.id);
+      }
+      throw new OwnedBotLifecycleConflictError('STATUS_MISMATCH', record.id);
+    }
   }
 }

@@ -31,8 +31,10 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     const s2 = await manager.startSession('own-2');
     expect(s1.botId).toBe('own-1');
     expect(s2.botId).toBe('own-2');
-    expect(manager.getSession('own-1')?.status).toBe('CONNECTED');
-    expect(manager.getSession('own-2')?.status).toBe('CONNECTED');
+    expect(manager.getSession('own-1')?.status).toBe('STARTING');
+    expect(manager.getSession('own-2')?.status).toBe('STARTING');
+    manager.markConnected('own-1', s1);
+    manager.markConnected('own-2', s2);
 
     // Stopping own-1 does not affect own-2
     await manager.stopSession('own-1');
@@ -40,7 +42,8 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     expect(manager.getSession('own-2')?.status).toBe('CONNECTED');
 
     // Reconnecting own-1 restores own-1 independently
-    await manager.reconnectSession('own-1');
+    const reconnected = await manager.reconnectSession('own-1');
+    manager.markConnected('own-1', reconnected);
     expect(manager.getSession('own-1')?.status).toBe('CONNECTED');
     expect(manager.getSession('own-2')?.status).toBe('CONNECTED');
   });
@@ -49,7 +52,8 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     const adapter = makeAdapter();
     const manager = new OwnedBotSessionManager(adapter);
 
-    await manager.startSession('own-1');
+    const sender = await manager.startSession('own-1');
+    manager.markConnected('own-1', sender);
     await expect(manager.startSession('own-1')).rejects.toThrow(/already has an active session/);
 
     const badAdapter: BotSessionAdapter = {
@@ -84,5 +88,31 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     await manager.startSession('own-2');
     await manager.handleAuthFailure('own-2');
     expect(manager.getSession('own-2')?.status).toBe('AUTH_FAILED');
+  });
+
+  it('rejects a slow pairing start when expiry or cancellation wins the race', async () => {
+    let releaseStart: (() => void) | undefined;
+    const adapter = makeAdapter();
+    adapter.startPairing = vi.fn(
+      () => new Promise<void>((resolve) => {
+        releaseStart = resolve;
+      }),
+    );
+    const manager = new OwnedBotSessionManager(adapter);
+    vi.useFakeTimers();
+    try {
+      const start = manager.startPairing({
+        botId: 'own-slow',
+        userAccountId: 'u1',
+        method: 'QR_CODE',
+        expiresAt: new Date(Date.now() + 10),
+      });
+      await vi.advanceTimersByTimeAsync(20);
+      releaseStart?.();
+      await expect(start).rejects.toThrow(/no longer active/);
+      expect(manager.getPairing('own-slow')?.status).toBe('EXPIRED');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

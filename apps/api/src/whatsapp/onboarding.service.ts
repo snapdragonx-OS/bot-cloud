@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import QRCode from 'qrcode';
 import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole, BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
@@ -16,6 +17,7 @@ import {
   type UserIdentityRepository,
 } from '@bot-cloud/server-core';
 
+import type { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import type { InboundWhatsAppMessage } from './baileys.transport.js';
 
 export type OnboardingMessenger = BotOutboundSender;
@@ -86,12 +88,15 @@ export class WhatsAppOnboardingService {
   private readonly imageToolSessions = new Map<string, ImageToolsSession>();
   private readonly imageToolProcessor = new ImageToolProcessor();
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
+  private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
+  private readonly pairingRecipients = new Map<string, string>();
   private readonly identityResolution: IdentityResolutionService;
 
   constructor(
     ownerPhoneNumber: string,
     private readonly messenger: OnboardingMessenger,
     private readonly userAccountRepository: OnboardingUserAccountRepository,
+    private readonly ownedBotRuntime?: OwnedBotRuntimeService,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -201,10 +206,55 @@ export class WhatsAppOnboardingService {
       return;
     }
 
+    const pendingMethod = this.pendingOwnBotMethod.get(sender.value);
+    if (pendingMethod && this.ownedBotRuntime) {
+      this.pendingOwnBotMethod.delete(sender.value);
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      try {
+        this.pairingRecipients.set(account.id, sender.value);
+        if (pendingMethod === 'PAIRING_CODE' && !/^\+[1-9]\d{7,14}$/.test(input.trim())) {
+          throw new Error('Phone number must use E.164 format.');
+        }
+        const result = await this.ownedBotRuntime.requestDualPairing({
+          userAccountId: account.id,
+          method: pendingMethod,
+          ...(pendingMethod === 'PAIRING_CODE' ? { phoneNumber: input.trim() } : {}),
+        });
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`,
+        );
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
+      return;
+    }
+
+    if (input.startsWith('own-bot:') && this.ownedBotRuntime) {
+      await this.handleOwnBotAction(sender, input);
+      return;
+    }
+
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
         await this.sendImageToolsMenu(sender.value, interaction.locale);
+        return;
+      }
+      if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
+        await this.messenger.sendButtons(sender.value, 'OWN BOT — Choose an action:', [
+          { id: 'own-bot:qr', label: 'QR Code' },
+          { id: 'own-bot:pairing-code', label: 'Pairing Code' },
+          { id: 'own-bot:cancel', label: 'Cancel Pairing' },
+          { id: 'own-bot:disconnect', label: 'Disconnect' },
+        ]);
         return;
       }
       await this.messenger.sendText(
@@ -341,5 +391,64 @@ export class WhatsAppOnboardingService {
       return;
     }
     await this.messenger.sendImage(to, result.buffer, result.mimeType, 'Image Tools result');
+  }
+
+  private async handleOwnBotAction(sender: ProviderIdentity, action: string): Promise<void> {
+    if (!this.ownedBotRuntime) return;
+    if (action === 'own-bot:qr') {
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      try {
+        this.pairingRecipients.set(account.id, sender.value);
+        const result = await this.ownedBotRuntime.requestDualPairing({ userAccountId: account.id, method: 'QR_CODE' });
+        await this.messenger.sendText(sender.value, `OWN BOT QR pairing started for ${result.botId}.`);
+      } catch (error) {
+        await this.messenger.sendText(sender.value, `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
+      return;
+    }
+    if (action === 'own-bot:pairing-code') {
+      this.pendingOwnBotMethod.set(sender.value, 'PAIRING_CODE');
+      await this.messenger.sendText(sender.value, 'Send your WhatsApp number in E.164 format (e.g. +628123456789).');
+      return;
+    }
+    const account = await this.userAccountRepository.findByIdentity(sender);
+    if (!account) {
+      await this.messenger.sendText(sender.value, 'User account not found.');
+      return;
+    }
+    const ownBot = await this.ownedBotRuntime.findByUserAccountId(account.id);
+    if (!ownBot) {
+      await this.messenger.sendText(sender.value, 'No OWN BOT found for your account.');
+      return;
+    }
+    if (action === 'own-bot:cancel') {
+      await this.ownedBotRuntime.cancelPairing(account.id, ownBot.id);
+      this.pendingOwnBotMethod.delete(sender.value);
+      this.pairingRecipients.delete(account.id);
+      await this.messenger.sendText(sender.value, 'OWN BOT pairing cancelled.');
+      return;
+    }
+    if (action === 'own-bot:disconnect') {
+      await this.ownedBotRuntime.disconnectBot(account.id, ownBot.id);
+      await this.messenger.sendText(sender.value, 'OWN BOT disconnected.');
+    }
+  }
+
+  /** Delivers ephemeral pairing material only to the chat that initiated the pairing. */
+  async deliverPairingQr(userAccountId: string, botId: string, qr: string): Promise<void> {
+    const recipient = this.pairingRecipients.get(userAccountId);
+    if (!recipient) return;
+    const image = await QRCode.toBuffer(qr, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 640 });
+    await this.messenger.sendImage(recipient, image, 'image/png', `Scan QR untuk OWN BOT (${botId})`);
+  }
+
+  async deliverPairingCode(userAccountId: string, botId: string, code: string): Promise<void> {
+    const recipient = this.pairingRecipients.get(userAccountId);
+    if (!recipient) return;
+    await this.messenger.sendText(recipient, `Pairing code OWN BOT (${botId}): ${code}`);
   }
 }

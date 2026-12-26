@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const ownedBotConnectionStatus = pgEnum('owned_bot_connection_status', ['PAIRING', 'CONNECTED', 'DISCONNECTED']);
 
@@ -8,8 +8,9 @@ export const ownedBotConnection = pgTable(
   {
     id: text('id').primaryKey(),
     userAccountId: text('user_account_id').notNull(),
-    phoneNumber: text('phone_number').notNull(),
+    phoneNumber: text('phone_number'),
     status: ownedBotConnectionStatus('status').notNull(),
+    lifecycleVersion: integer('lifecycle_version').notNull().default(0),
     providerIdentityProvider: text('provider_identity_provider'),
     providerIdentityKind: text('provider_identity_kind'),
     providerIdentityValue: text('provider_identity_value'),

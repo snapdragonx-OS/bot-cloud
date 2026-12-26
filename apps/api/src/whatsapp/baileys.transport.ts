@@ -1,11 +1,12 @@
 import makeWASocket, {
+  DisconnectReason,
   downloadMediaMessage,
   type AuthenticationState,
   type proto,
   type WAMessage,
 } from '@whiskeysockets/baileys';
 
-import type { BotOutboundSender, GroupMetadataProvider, GroupParticipant, ProviderIdentity, WhatsAppButton } from '@bot-cloud/contracts';
+import type { BotOutboundSender, GroupMetadataProvider, GroupParticipant, ProviderIdentity } from '@bot-cloud/contracts';
 
 export interface InboundWhatsAppMessage {
   readonly botId: string;
@@ -56,12 +57,14 @@ export function extractInboundIdentity(
 
 export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
-  readonly onConnection?: (state: 'connecting' | 'open' | 'close') => void;
+  readonly onConnection?: (state: 'connecting' | 'open' | 'close' | 'auth_failed', identity?: ProviderIdentity) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onCredentialsUpdated?: () => Promise<void>;
+  readonly onCredentialsPersistenceError?: () => void;
 }
 
 export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider {
+  requestPairingCode(phoneNumber: string): Promise<string>;
   close(): void;
 }
 
@@ -82,12 +85,22 @@ export function startBaileysTransport(
 
   socket.ev.on('connection.update', (update) => {
     if (update.qr) callbacks.onQr?.(update.qr);
-    if (update.connection) callbacks.onConnection?.(update.connection);
+    if (update.connection) {
+      const identity = update.connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
+      const reason = update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
+        ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
+        : undefined;
+      void callbacks.onConnection?.(
+        reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession ? 'auth_failed' : update.connection,
+        identity,
+      );
+    }
   });
 
   socket.ev.on('creds.update', () => {
     void callbacks.onCredentialsUpdated?.().catch(() => {
-      // Credential persistence errors must not expose auth material.
+      // Jangan teruskan material credential; laporkan hanya sinyal operasional.
+      callbacks.onCredentialsPersistenceError?.();
     });
   });
 
@@ -120,6 +133,10 @@ export function startBaileysTransport(
 
   return {
     botId,
+    requestPairingCode: async (phoneNumber: string) => {
+      const normalized = phoneNumber.replace(/\D/g, '');
+      return socket.requestPairingCode(normalized);
+    },
     sendText: async (to, text) => {
       await socket.sendMessage(to, { text });
     },

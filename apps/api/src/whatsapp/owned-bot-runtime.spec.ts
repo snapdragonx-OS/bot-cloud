@@ -1,0 +1,416 @@
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import type { DrizzleBotAuthStateRepository, OwnedBotRow } from '@bot-cloud/database';
+import { OwnedBotService, OwnedBotSessionManager, type OwnedBotRecord, type OwnedBotRepository } from '@bot-cloud/server-core';
+
+import { BaileysBotSessionAdapter, type TransportFactory } from './baileys-session.adapter.js';
+import type { BaileysTransport } from './baileys.transport.js';
+import { EncryptedBotAuthStore } from './bot-auth-store.js';
+import { BotTransportRegistry } from './bot-transport-registry.js';
+import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+
+function makeFakeTransportFactory(
+  sockets: Map<string, BaileysTransport>,
+  onCreate?: (botId: string, callbacks: Parameters<TransportFactory>[1]) => void,
+): TransportFactory {
+  return (_auth, callbacks, botId) => {
+    const transport: BaileysTransport = {
+      botId,
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendText: vi.fn().mockResolvedValue(undefined),
+      sendButtons: vi.fn().mockResolvedValue(undefined),
+      sendImage: vi.fn().mockResolvedValue(undefined),
+      sendDocument: vi.fn().mockResolvedValue(undefined),
+      getGroupParticipants: vi.fn().mockResolvedValue([]),
+      close: vi.fn(),
+    };
+    sockets.set(botId, transport);
+    onCreate?.(botId, callbacks);
+    return transport;
+  };
+}
+
+describe('Phase 5 OWN BOT Runtime Integration', () => {
+  function setup() {
+    const records = new Map<string, OwnedBotRecord>();
+    const failStatus: { value?: OwnedBotRecord['status'] } = {};
+    const listGate: {
+      wait?: Promise<void>;
+      started?: () => void;
+    } = {};
+    const repo: OwnedBotRepository & { listByStatus: (s: OwnedBotRow['status']) => Promise<readonly OwnedBotRow[]> } = {
+      findByUserAccountId: async (uid) => [...records.values()].find((r) => r.userAccountId === uid),
+      findActiveByPhoneNumber: async (phone) =>
+        [...records.values()].find((r) => r.phoneNumber === phone && r.status !== 'DISCONNECTED'),
+      insert: async (r) => {
+        records.set(r.id, r);
+      },
+      update: async (r, expectedLifecycleVersion, expectedStatus) => {
+        if (r.status === failStatus.value) throw new Error(`simulated ${r.status} persistence failure`);
+        const current = records.get(r.id);
+        if (current && (current.lifecycleVersion ?? 0) !== (expectedLifecycleVersion ?? 0)) {
+          throw new Error('OWN BOT lifecycle conflict');
+        }
+        if (current && expectedStatus && current.status !== expectedStatus) {
+          throw new Error('OWN BOT lifecycle status conflict');
+        }
+        records.set(r.id, r);
+      },
+      claimLifecycleVersion: async (botId) => {
+        const current = records.get(botId);
+        if (!current) throw new Error(`OWN BOT ${botId} not found`);
+        const lifecycleVersion = (current.lifecycleVersion ?? 0) + 1;
+        records.set(botId, { ...current, lifecycleVersion });
+        return lifecycleVersion;
+      },
+      listByStatus: async (s) => {
+        if (listGate.wait) {
+          listGate.started?.();
+          await listGate.wait;
+        }
+        return [...records.values()].filter((r) => r.status === s) as OwnedBotRow[];
+      },
+    };
+
+    const authRows = new Map<string, { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }>();
+    const authRepo = {
+      findByBotId: async (botId: string) => authRows.get(botId),
+      upsertEncrypted: async (r: { botId: string; encryptedCreds: string; encryptedKeys: string; keyVersion: number; createdAt: Date; updatedAt: Date }) => {
+        authRows.set(r.botId, r);
+      },
+      deleteByBotId: async (botId: string) => {
+        authRows.delete(botId);
+      },
+    } as unknown as DrizzleBotAuthStateRepository;
+
+    const authStore = new EncryptedBotAuthStore(authRepo, randomBytes(32), 'k1');
+    const registry = new BotTransportRegistry();
+    const sockets = new Map<string, BaileysTransport>();
+    const pairingCodes: string[] = [];
+    const inboundSpy = vi.fn().mockResolvedValue(undefined);
+    const socketCallbacks = new Map<string, Parameters<TransportFactory>[1]>();
+    const generations = new Map<string, number>();
+    const runtimeRef: { current?: OwnedBotRuntimeService } = {};
+
+    const adapter = new BaileysBotSessionAdapter(
+      registry,
+      authStore,
+      {
+        onSessionCreated: (botId, generation) => {
+          generations.set(botId, generation);
+          return runtimeRef.current?.handleSessionCreated(botId, generation);
+        },
+        onPairingCode: (_botId, _generation, code) => pairingCodes.push(code),
+        onConnection: (botId, generation, state, identity) => runtimeRef.current!.handleConnection(botId, generation, state, identity),
+        onInboundMessage: async () => undefined,
+      },
+      makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
+    );
+
+    const sessionManager = new OwnedBotSessionManager(adapter, {
+      onExpired: (pairing) => runtimeRef.current!.handlePairingExpired(pairing),
+    });
+    let seq = 0;
+    const ownedBotService = new OwnedBotService({ repository: repo, idGenerator: { generate: () => `own-${++seq}` } });
+    const runtime = new OwnedBotRuntimeService(ownedBotService, repo, sessionManager, registry, authStore, inboundSpy);
+    runtimeRef.current = runtime;
+
+    return { records, registry, sockets, pairingCodes, inboundSpy, sessionManager, runtime, socketCallbacks, failStatus, generations, listGate };
+  }
+
+  it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
+    const { runtime, pairingCodes, sockets, inboundSpy } = setup();
+
+    const p1 = await runtime.requestDualPairing({ userAccountId: 'u1', phoneNumber: '+628111111111', method: 'QR_CODE' });
+    const p2 = await runtime.requestDualPairing({
+      userAccountId: 'u2',
+      phoneNumber: '+628222222222',
+      method: 'PAIRING_CODE',
+    });
+
+    expect(p1.botId).toBe('own-1');
+    expect(p2.botId).toBe('own-2');
+    expect(pairingCodes).toEqual(['ABCD-1234']);
+
+    // Cross-user cancel rejected
+    await expect(runtime.cancelPairing('u2', 'own-1')).rejects.toThrow(/Unauthorized/);
+
+    // Inbound message on own-1 uses own-1 sender, never master-bot
+    await runtime.handleInboundMessage({
+      botId: 'own-1',
+      providerMessageId: 'msg-1',
+      chatJid: '120363@g.us',
+      isGroup: true,
+      sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+      participantIdentity: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+      content: { conversation: 'hi' },
+      receivedAt: new Date(),
+    });
+
+    expect(inboundSpy).toHaveBeenCalledTimes(1);
+    expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
+    expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
+
+    // Rejects master-bot routing through OWN BOT runtime
+    await expect(
+      runtime.handleInboundMessage({
+        botId: 'master-bot',
+        providerMessageId: 'msg-2',
+        chatJid: '62899@s.whatsapp.net',
+        isGroup: false,
+        sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+        content: { conversation: 'hi' },
+        receivedAt: new Date(),
+      }),
+    ).rejects.toThrow(/cannot process master-bot/);
+
+    await runtime.shutdown();
+    expect(sockets.get('own-1')!.close).toHaveBeenCalledTimes(1);
+    expect(sockets.get('own-2')!.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores CONNECTED sessions on startup and bounds reconnect attempts', async () => {
+    const { records, runtime } = setup();
+    const now = new Date();
+    records.set('own-a', {
+      id: 'own-a',
+      userAccountId: 'ua',
+      phoneNumber: '+628111111112',
+      status: 'CONNECTED',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const restored = await runtime.restoreConnectedSessions();
+    expect(restored.restored).toEqual(['own-a']);
+
+    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+    expect(await runtime.handleDisconnect('own-a')).toBe('MAX_RETRIES_EXCEEDED');
+    expect(await runtime.handleDisconnect('own-a')).toBe('SKIPPED');
+  });
+
+  it('persists socket open, disconnect, auth failure, and ignores repeated open for the same bot', async () => {
+    const { runtime, records, socketCallbacks, sessionManager, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const callbacks = socketCallbacks.get(pairing.botId)!;
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity);
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('CONNECTED');
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity);
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+
+    await callbacks.onConnection?.('close');
+    expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('DISCONNECTED');
+
+    const second = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    await runtime.handleConnection(second.botId, generations.get(second.botId)!, 'auth_failed');
+    expect(records.get(second.botId)?.status).toBe('DISCONNECTED');
+    expect(sessionManager.getSession(second.botId)?.status).toBe('AUTH_FAILED');
+  });
+
+  it('persists cancellation and reconnects a disconnected bot with existing credentials', async () => {
+    const { runtime, records, socketCallbacks, sessionManager, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+
+    await runtime.cancelPairing('u1', pairing.botId);
+    expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
+    const retry = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    await runtime.handleConnection(retry.botId, generations.get(retry.botId)!, 'open', identity);
+    await runtime.handleConnection(retry.botId, generations.get(retry.botId)!, 'close');
+    expect(records.get(retry.botId)?.status).toBe('DISCONNECTED');
+
+    await expect(runtime.handleDisconnect(retry.botId)).resolves.toBe('RECONNECTED');
+    const newCallbacks = socketCallbacks.get(retry.botId)!;
+    await newCallbacks.onConnection?.('open', identity);
+    expect(records.get(retry.botId)?.status).toBe('CONNECTED');
+    expect(sessionManager.getSession(retry.botId)?.status).toBe('CONNECTED');
+  });
+
+  it('persists pairing expiry and does not let an old timer expire a new pairing', async () => {
+    vi.useFakeTimers();
+    try {
+      const { runtime, records } = setup();
+      const first = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+      await vi.advanceTimersByTimeAsync(120_001);
+      expect(records.get(first.botId)?.status).toBe('DISCONNECTED');
+
+      const second = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+      await vi.advanceTimersByTimeAsync(119_999);
+      expect(records.get(second.botId)?.status).toBe('PAIRING');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fails safely when persistence fails during open or close', async () => {
+    const { runtime, records, sessionManager, failStatus, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+
+    failStatus.value = 'CONNECTED';
+    await expect(runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity)).rejects.toThrow(/could not be persisted/);
+    expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STOPPED');
+
+    const second = setup();
+    const connectedPairing = await second.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
+    await second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'open', identity);
+    second.failStatus.value = 'DISCONNECTED';
+    await expect(second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close')).rejects.toThrow(/simulated/);
+    expect(second.sessionManager.getSession(connectedPairing.botId)?.status).toBe('DISCONNECTED');
+  });
+
+  it('serializes open and close per bot while allowing independent bot lifecycles', async () => {
+    const { runtime, records, generations } = setup();
+    const first = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const second = await runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+
+    const results = await Promise.allSettled([
+      runtime.handleConnection(first.botId, generations.get(first.botId)!, 'open', identity),
+      runtime.handleConnection(first.botId, generations.get(first.botId)!, 'close'),
+      runtime.handleConnection(second.botId, generations.get(second.botId)!, 'open', { ...identity, value: '628222222222@s.whatsapp.net' }),
+      runtime.handleConnection(second.botId, generations.get(second.botId)!, 'close'),
+    ]);
+    expect(results.every((result) => result.status === 'fulfilled')).toBe(true);
+    expect(records.get(first.botId)?.status).toBe('DISCONNECTED');
+    expect(records.get(second.botId)?.status).toBe('DISCONNECTED');
+  });
+
+  it('ignores lifecycle events from an older socket generation', async () => {
+    const { runtime, records, sessionManager, socketCallbacks, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    const oldCallbacks = socketCallbacks.get(pairing.botId)!;
+    const oldGeneration = generations.get(pairing.botId)!;
+
+    await runtime.handleConnection(pairing.botId, oldGeneration, 'open', identity);
+    await runtime.handleConnection(pairing.botId, oldGeneration, 'close');
+    await runtime.handleDisconnect(pairing.botId);
+    const newGeneration = generations.get(pairing.botId)!;
+    expect(newGeneration).toBeGreaterThan(oldGeneration);
+
+    await oldCallbacks.onConnection?.('auth_failed');
+    await oldCallbacks.onConnection?.('close');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STARTING');
+    expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
+
+    const newCallbacks = socketCallbacks.get(pairing.botId)!;
+    await newCallbacks.onConnection?.('open', identity);
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('CONNECTED');
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+  });
+
+  it('ignores stale events already queued and events that become stale during an async handler', async () => {
+    const { runtime, records, registry, sockets, sessionManager, generations, listGate } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    const oldGeneration = generations.get(pairing.botId)!;
+    const oldSocket = sockets.get(pairing.botId)!;
+
+    let releaseList!: () => void;
+    const listBlocked = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    let releaseListStarted!: () => void;
+    const listStarted = new Promise<void>((resolve) => {
+      releaseListStarted = resolve;
+    });
+    listGate.wait = listBlocked;
+    listGate.started = releaseListStarted;
+
+    // A valid generation-1 handler is held at an async boundary before it can mutate state.
+    const staleConnecting = runtime.handleConnection(pairing.botId, oldGeneration, 'connecting');
+    await listStarted;
+
+    // All three stale lifecycle events are queued behind the held generation-1 handler.
+    const staleOpen = runtime.handleConnection(pairing.botId, oldGeneration, 'open', identity);
+    const staleClose = runtime.handleConnection(pairing.botId, oldGeneration, 'close');
+    const staleAuthFailure = runtime.handleConnection(pairing.botId, oldGeneration, 'auth_failed');
+
+    // Reconnect creates generation 2 and replaces the registry transport.
+    await sessionManager.reconnectSession(pairing.botId);
+    const newGeneration = generations.get(pairing.botId)!;
+    const newSocket = sockets.get(pairing.botId)!;
+    expect(newGeneration).toBeGreaterThan(oldGeneration);
+    expect(registry.get(pairing.botId)).toBe(newSocket);
+
+    releaseList();
+    await Promise.all([staleConnecting, staleOpen, staleClose, staleAuthFailure]);
+
+    expect(records.get(pairing.botId)?.status).toBe('PAIRING');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STARTING');
+    expect(registry.get(pairing.botId)).toBe(newSocket);
+    expect(oldSocket.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks generation after an async boundary before open side effects', async () => {
+    const { runtime, records, registry, sockets, sessionManager, generations, listGate } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    const oldGeneration = generations.get(pairing.botId)!;
+
+    let releaseList!: () => void;
+    const listBlocked = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    let releaseListStarted!: () => void;
+    const listStarted = new Promise<void>((resolve) => {
+      releaseListStarted = resolve;
+    });
+    listGate.wait = listBlocked;
+    listGate.started = releaseListStarted;
+
+    const staleOpen = runtime.handleConnection(pairing.botId, oldGeneration, 'open', identity);
+    await listStarted;
+    await sessionManager.reconnectSession(pairing.botId);
+    const newSocket = sockets.get(pairing.botId)!;
+
+    releaseList();
+    await staleOpen;
+
+    expect(records.get(pairing.botId)?.status).toBe('PAIRING');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STARTING');
+    expect(registry.get(pairing.botId)).toBe(newSocket);
+  });
+
+  it('rejects expired, cancelled, and identity-less open events fail-closed', async () => {
+    const expiredSetup = setup();
+    vi.useFakeTimers();
+    try {
+      const expired = await expiredSetup.runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+      await vi.advanceTimersByTimeAsync(120_001);
+      await expect(
+        expiredSetup.runtime.handleConnection(expired.botId, expiredSetup.generations.get(expired.botId)!, 'open', {
+          provider: 'baileys', kind: 'jid', value: '628111111111@s.whatsapp.net',
+        }),
+      ).rejects.toThrow();
+      expect(expiredSetup.records.get(expired.botId)?.status).toBe('DISCONNECTED');
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const cancelledSetup = setup();
+    const cancelled = await cancelledSetup.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
+    await cancelledSetup.runtime.cancelPairing('u2', cancelled.botId);
+    await expect(
+      cancelledSetup.runtime.handleConnection(cancelled.botId, cancelledSetup.generations.get(cancelled.botId)!, 'open', {
+        provider: 'baileys', kind: 'jid', value: '628222222222@s.whatsapp.net',
+      }),
+    ).rejects.toThrow();
+    expect(cancelledSetup.records.get(cancelled.botId)?.status).toBe('DISCONNECTED');
+
+    const identitylessSetup = setup();
+    const identityless = await identitylessSetup.runtime.requestDualPairing({ userAccountId: 'u3', method: 'QR_CODE' });
+    await expect(
+      identitylessSetup.runtime.handleConnection(identityless.botId, identitylessSetup.generations.get(identityless.botId)!, 'open'),
+    ).rejects.toThrow(/without provider identity/);
+    expect(identitylessSetup.records.get(identityless.botId)?.status).toBe('DISCONNECTED');
+  });
+});

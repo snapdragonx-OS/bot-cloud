@@ -116,6 +116,94 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await authRepo.deleteByBotId(botId);
   });
 
+  it('keeps existing OWN BOT rows, permits QR NULL phone numbers, and rejects invalid numbers', async () => {
+    const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
+    const existing = await handle.pool.query<{ count: string }>('SELECT count(*)::text AS count FROM owned_bot_connections');
+    expect(Number(existing.rows[0]?.count ?? 0)).toBeGreaterThan(0);
+
+    const botId = `bot-qr-${randomUUID()}`;
+    const userId = `u-qr-${randomUUID()}`;
+    const now = new Date();
+    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
+    expect((await ownedRepo.findByUserAccountId(userId))?.phoneNumber).toBeUndefined();
+
+    await expect(
+      handle.pool.query(
+        'INSERT INTO owned_bot_connections (id, user_account_id, phone_number, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)',
+        [`bot-invalid-${randomUUID()}`, `u-invalid-${randomUUID()}`, '08123456789', 'PAIRING', now, now],
+      ),
+    ).rejects.toThrow();
+
+    for (const status of ['CONNECTED', 'DISCONNECTED', 'STOPPED', 'AUTH_FAILED']) {
+      await expect(
+        handle.pool.query(
+          'INSERT INTO owned_bot_connections (id, user_account_id, phone_number, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)',
+          [`bot-null-${status.toLowerCase()}-${randomUUID()}`, `u-null-${status.toLowerCase()}-${randomUUID()}`, null, status, now, now],
+        ),
+      ).rejects.toThrow();
+    }
+
+    await handle.pool.query('DELETE FROM owned_bot_connections WHERE id = $1', [botId]);
+  });
+
+  it('rejects stale lifecycle writes with PostgreSQL compare-and-swap semantics', async () => {
+    const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
+    const botId = `bot-cas-${randomUUID()}`;
+    const userId = `u-cas-${randomUUID()}`;
+    const now = new Date();
+    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
+
+    const generationOneVersion = await ownedRepo.claimLifecycleVersion(botId);
+    const staleRecord = {
+      id: botId,
+      userAccountId: userId,
+      status: 'CONNECTED' as const,
+      lifecycleVersion: generationOneVersion,
+      providerIdentity: { provider: 'baileys' as const, kind: 'jid' as const, value: `${randomUUID()}@s.whatsapp.net` },
+      phoneNumber: `+6281${Math.floor(10000000 + Math.random() * 89999999)}`,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    let releaseStaleWrite!: () => void;
+    const staleWriteBarrier = new Promise<void>((resolve) => {
+      releaseStaleWrite = resolve;
+    });
+    const staleWrite = (async () => {
+      await staleWriteBarrier;
+      return ownedRepo.update(staleRecord, generationOneVersion, 'PAIRING');
+    })();
+
+    const generationTwoVersion = await ownedRepo.claimLifecycleVersion(botId);
+    releaseStaleWrite();
+    await expect(staleWrite).rejects.toMatchObject({ name: 'OwnedBotLifecycleConflictError', reason: 'VERSION_MISMATCH' });
+
+    const afterStaleWrite = await ownedRepo.findByUserAccountId(userId);
+    expect(afterStaleWrite?.status).toBe('PAIRING');
+    expect(afterStaleWrite?.lifecycleVersion).toBe(generationTwoVersion);
+
+    const activeRecord = {
+      ...staleRecord,
+      lifecycleVersion: generationTwoVersion,
+      updatedAt: new Date(),
+    };
+    await ownedRepo.update(activeRecord, generationTwoVersion, 'PAIRING');
+    expect((await ownedRepo.findByUserAccountId(userId))?.status).toBe('CONNECTED');
+
+    const [concurrentVersionA, concurrentVersionB] = await Promise.all([
+      ownedRepo.claimLifecycleVersion(botId),
+      ownedRepo.claimLifecycleVersion(botId),
+    ]);
+    expect(concurrentVersionA).not.toBe(concurrentVersionB);
+    const latestConcurrentVersion = Math.max(concurrentVersionA, concurrentVersionB);
+    await expect(
+      ownedRepo.update({ ...activeRecord, status: 'DISCONNECTED', lifecycleVersion: generationTwoVersion }, generationTwoVersion, 'CONNECTED'),
+    ).rejects.toMatchObject({ name: 'OwnedBotLifecycleConflictError', reason: 'VERSION_MISMATCH' });
+    expect((await ownedRepo.findByUserAccountId(userId))?.lifecycleVersion).toBe(latestConcurrentVersion);
+
+    await handle.pool.query('DELETE FROM owned_bot_connections WHERE id = $1', [botId]);
+  });
+
   it('rolls back transactions on error', async () => {
     const userId = `u-rollback-${randomUUID()}`;
     await expect(

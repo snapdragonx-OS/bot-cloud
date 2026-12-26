@@ -9,6 +9,7 @@ import { BotTransportRegistry } from './bot-transport-registry.js';
 function makeTransport(botId: string): BaileysTransport {
   return {
     botId,
+    requestPairingCode: vi.fn().mockResolvedValue('1234-5678'),
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),

@@ -45,6 +45,21 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS "group_configs_bot_id_group_jid_uq"');
   });
 
+  it('registers the Phase 5 QR migration in the active Drizzle migration directory', () => {
+    const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0002_phase5_qr_pairing.sql');
+    const statusGuardPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0003_phase5_phone_status_guard.sql');
+    const journalPath = join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json');
+    const migration = readFileSync(migrationPath, 'utf8');
+    const statusGuard = readFileSync(statusGuardPath, 'utf8');
+    const journal = readFileSync(journalPath, 'utf8');
+
+    expect(migration).toContain('ALTER COLUMN "phone_number" DROP NOT NULL');
+    expect(migration).toContain('"phone_number" IS NULL');
+    expect(journal).toContain('0002_phase5_qr_pairing');
+    expect(journal).toContain('0003_phase5_phone_status_guard');
+    expect(statusGuard).toContain('"phone_number" IS NULL AND "status" = \'PAIRING\'');
+  });
+
   it('constructs Drizzle repositories and delegates queries cleanly', async () => {
     const limit = vi.fn().mockResolvedValue([]);
     const where = vi.fn().mockReturnValue({ limit });

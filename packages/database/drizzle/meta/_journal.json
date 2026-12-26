@@ -8,6 +8,27 @@
       "when": 1766758000000,
       "tag": "0001_phase1_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1766760000000,
+      "tag": "0002_phase5_qr_pairing",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1766761000000,
+      "tag": "0003_phase5_phone_status_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1766762000000,
+      "tag": "0004_phase5_lifecycle_version",
+      "breakpoints": true
     }
   ]
 }

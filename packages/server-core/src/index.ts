@@ -79,6 +79,7 @@ export type {
   BotSessionAdapter,
   BotSessionStatus,
   ManagedBotSession,
+  PairingLifecycleHooks,
   PairingMethod,
   PairingSessionRecord,
   PairingSessionStatus,
