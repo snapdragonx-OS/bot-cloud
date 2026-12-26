@@ -40,12 +40,14 @@ This matrix ensures approved decisions are represented in the canonical specific
 | ADR-016 | AI reasoning and tool execution only | Approved | Structured reasoning/tool-selection contract, backend authorization, and provider substitution tests. |
 | ADR-017 | Meta webhook processing and idempotency | Superseded by ADR-018 | Historical record only; retain applicable metadata-only/idempotency principles in Baileys event processing. |
 | ADR-018 | Baileys linked-device transport and version baseline | Approved — policy/compliance and technical validation required | Resolve WhatsApp Business App policy gate; verify exact v7.2.4 installation, QR/pairing, encrypted auth state, reconnect, JID/LID mapping, idempotency, group behavior, and runtime compatibility. |
-| ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Exact workspace layout and dependency/build order remain open. |
-| ADR-020 | npm scripts for initial build/task orchestration; no Turborepo initially | Approved | Verify root/workspace scripts expose the required build, test, lint, and type-check workflows; enforce explicit task order and propagate failures; confirm no dedicated orchestrator is required for the initial workspace graph. |
+| ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Workspace layout is approved by ADR-021; dependency/build order must be implemented and verified. |
+| ADR-020 | npm scripts for initial build/task orchestration; no Turborepo initially | Approved | Verify root/workspace scripts expose required workflows, enforce explicit task order, and propagate failures. |
+| ADR-021 | Workspace structure and package responsibilities | Approved | Verify the seven approved workspace members, dependency direction, package ownership, and no circular dependencies. |
+| ADR-022 | Foundation bootstrap and runtime boundaries | Approved | Verify one-time OWNER bootstrap secret, synchronous message processing, metadata-only BullMQ, test-account isolation, and CI/CD responsibility split. |
 
 ## Requirement-to-test traceability
 
-No approved FR, NFR, DATA, SEC, or INT requirement records have been registered yet. Product decisions are approved, but they still need conversion into atomic, testable foundation and feature requirements.
+Initial foundation requirement records FR-001–FR-004, NFR-001–NFR-002, DATA-001–DATA-002, SEC-001–SEC-002, and INT-001–INT-002 are registered in the Requirements Register. Detailed implementation requirements and test IDs remain to be added as foundation work proceeds.
 
 When requirements are approved, add one row per requirement:
 
@@ -65,3 +67,16 @@ Before approving a specification or implementation change, check:
 - Are external API claims verified against current primary documentation?
 - Are acceptance criteria linked to requirements?
 - Are all affected documents updated together?
+
+
+## OWNER foundation decision traceability (2026-12-26)
+
+| Decision | Canonical record | Requirement IDs | Verification |
+|---|---|---|---|
+| One-time OWNER bootstrap secret | ADR-022 | FR-001, SEC-001 | One-time use, atomic consumption, replay rejection, secret redaction |
+| Synchronous message processing; metadata-only queue | ADR-022, ADR-012, ADR-018 | FR-002, NFR-001, DATA-001, INT-002 | Queue/database/log/trace inspection and crash/reconnect/idempotency tests |
+| Metadata-minimization recommendation; retention approval pending | ADR-022, blocker G0-14 | DATA-002 | Field inventory and OWNER approval record |
+| Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and test pairing evidence |
+| GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
+| Backup/recovery deferred | Blocker G2-02 | — | OWNER decision and successful restore test required before G2 closure |
+| Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
