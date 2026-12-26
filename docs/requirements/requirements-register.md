@@ -20,6 +20,10 @@ No BR items have been approved yet.
 | FR-005 | Runtime process lifecycle | The API and worker MUST start, report readiness, and shut down independently; shutdown MUST stop new work and drain/abandon in-flight work within a bounded grace period. | Foundation Engineering Baseline; G0-08 | IN REVIEW | Lifecycle tests prove independent startup, readiness, graceful shutdown, and bounded forced termination. |
 | FR-006 | OWNER-only recovery authorization | OWNER-level recovery actions MUST be authorized only by the WhatsApp identity matching `OWNER_WHATSAPP_NUMBER`. No other sender may authorize OWNER recovery. | ADR-022; G0-10 | APPROVED | Tests prove that the configured OWNER identity is accepted and all other senders are denied access to OWNER recovery actions. |
 | FR-007 | Metadata-only queue contract | BullMQ jobs MUST use strict allowlisted schemas containing only identifiers and approved operational metadata; arbitrary payloads and message content MUST be rejected. | ADR-022; Foundation Engineering Baseline; G0-16 | IN REVIEW | Enqueue validation rejects bodies/media/full provider objects; persisted jobs are inspected by canary tests. |
+| FR-008 | One OWN BOT per USER | The initial release MUST allow each USER account to own at most one OWN BOT number. | PD-021; OWN BOT Specification; ADR-024 | APPROVED | A second number for the same USER is rejected; a connected number cannot be assigned to another active USER. |
+| FR-009 | Provider-confirmed OWN BOT pairing | An OWN BOT MUST NOT become CONNECTED until the WhatsApp transport confirms pairing and the verified number matches the requested number. | PD-021; OWN BOT Specification; ADR-024 | APPROVED | Tests reject unverified identities and number mismatches; only a transport-confirmed pairing can transition PAIRING to CONNECTED. |
+| FR-010 | USER-controlled OWN BOT disconnect | A USER MUST be able to disconnect their OWN BOT at any time without affecting the Master Bot or another USER's session. | PD-021; OWN BOT Specification; ADR-024 | APPROVED | Ownership checks prevent cross-user disconnect; session shutdown/revocation tests confirm isolation. |
+| FR-011 | Shared capability rollout | The capability model MUST represent SHARED PRIVATE and SHARED GRUP; only SHARED GRUP is enabled in the initial release. | PD-021; OWN BOT Specification; ADR-024 | APPROVED | Capability catalog exposes SHARED GRUP and denies SHARED PRIVATE by default. |
 
 ## Non-functional requirements
 
@@ -29,6 +33,7 @@ No BR items have been approved yet.
 | NFR-002 | Workspace dependency direction | Applications may depend on packages; packages MUST NOT depend on applications; circular workspace dependencies are prohibited. | ADR-021 | APPROVED | Dependency graph check/build validation finds no forbidden or circular imports. |
 | NFR-003 | Server ESM module contract | Server workspaces SHOULD use ESM with NodeNext resolution and explicit package exports; the website MUST retain its framework-managed bundler configuration. | Foundation Engineering Baseline; G0-05 | IN REVIEW | API and worker build and execute from emitted output on Node.js 26; workspace imports resolve without TS path-alias bypasses. |
 | NFR-004 | Content-free observability | Logs, traces, metrics labels, and error reports MUST NOT contain message content, complete provider event objects, secrets, or auth-state material. | PD-008, PD-010, ADR-012, ADR-022 | APPROVED | Canary payload tests confirm prohibited content is absent from observability sinks. |
+| NFR-005 | OWN BOT session isolation | Each OWN BOT MUST use a distinct session namespace and single active socket owner, isolated from the Master Bot and other USER sessions. | PD-021; ADR-024 | APPROVED | Runtime integration tests prove no session/auth-state crossover and reject concurrent socket ownership. |
 
 ## Data requirements
 
@@ -45,6 +50,7 @@ No BR items have been approved yet.
 | SEC-002 | Test/production credential isolation | Production WhatsApp credentials and auth state MUST NOT be accessible to development or test workloads. | OWNER decision 2026-12-26; ADR-022 | APPROVED | Configuration and access tests prove environment isolation. |
 | SEC-003 | OWNER/USER authorization boundary | Every operation MUST enforce server-side role and ownership authorization; access MUST be denied by default and USER-owned data MUST be scoped to the requesting account. | PD-012, PD-020; Foundation Engineering Baseline; G0-17 | IN REVIEW | Negative tests prove USER A cannot read/change USER B data and USER cannot invoke OWNER-only operations. |
 | SEC-004 | Baileys auth-state protection | Baileys auth state and session keys MUST be encrypted at rest, access-restricted to the WhatsApp runtime, and excluded from logs/traces/errors. | ADR-018; Foundation Engineering Baseline; G0-17 | IN REVIEW | Encryption/access tests and observability canary tests prove isolation; recovery/revocation procedure is documented. |
+| SEC-005 | OWN BOT pairing authorization | Only the USER who owns the Bot Cloud account and the WhatsApp number owner completing the pairing flow may authorize an OWN BOT connection. | PD-021; ADR-024 | APPROVED | A typed phone number alone cannot create a connected session; transport confirmation and verified-number match are required. |
 
 ## Integration requirements
 

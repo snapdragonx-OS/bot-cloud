@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMetadataJob } from './index.js';
+import { botOptionSchema, parseMetadataJob } from './index.js';
 
 const validJob = {
   kind: 'identity-sync',
@@ -29,5 +29,17 @@ describe('metadata queue contract', () => {
         accountId: 'not-a-uuid',
       }),
     ).toThrow();
+  });
+});
+
+describe('Bot Cloud product option contract', () => {
+  it('accepts the three approved bot options', () => {
+    expect(botOptionSchema.parse('BOT_PRIVATE')).toBe('BOT_PRIVATE');
+    expect(botOptionSchema.parse('BOT_GRUP')).toBe('BOT_GRUP');
+    expect(botOptionSchema.parse('OWN_BOT')).toBe('OWN_BOT');
+  });
+
+  it('rejects unknown bot options', () => {
+    expect(() => botOptionSchema.parse('BOT_PUBLIC')).toThrow();
   });
 });

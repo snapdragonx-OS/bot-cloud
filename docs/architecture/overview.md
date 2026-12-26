@@ -2,7 +2,7 @@
 
 **Status:** DRAFT — high-level architecture with approved product boundaries  
 **Version:** 0.3  
-**Implementation status:** NOT STARTED  
+**Implementation status:** IN PROGRESS — foundation slice only  
 **Approval authority:** OWNER  
 **Last updated:** 2026-12-26
 
@@ -50,15 +50,15 @@ The following are responsibility areas for investigation, not a finalized servic
 
 ## 4. Product interaction boundary
 
-The Master Bot number is the shared outbound sender. The OWNER's personal WhatsApp identity is separate and is used to contact and operate the Master Bot.
+The Master Bot number is the outbound sender for BOT PRIVATE and BOT GRUP. OWN BOT uses the USER's connected WhatsApp number as its sender. The OWNER's personal WhatsApp identity is separate and is used to contact and operate the Master Bot.
 
-On each inbound Baileys event, the backend resolves the provider's JID/LID sender identity. When the sender matches the registered OWNER identity, the event routes to the dedicated OWNER path. Otherwise, a known USER is resolved or an unknown valid sender is automatically enrolled as a USER. The first-contact USER prompt and BOT Private / BOT Grup choices remain the approved entry experience; the exact OWNER menu and subsequent user flows remain open.
+On each inbound Baileys event, the backend resolves the provider's JID/LID sender identity. When the sender matches the registered OWNER identity, the event routes to the dedicated OWNER path. Otherwise, a known USER is resolved or an unknown valid sender is automatically enrolled as a USER. The first-contact USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE and BOT GRUP remain on the Master Bot sender; OWN BOT starts a separate USER-owned number pairing flow.
 
 The public website is informational only. It must not issue bot commands, modify configuration, display private account data, or rely on an application backend.
 
 ## 5. WhatsApp identity and linked-device boundary
 
-Use Baileys provider identities, including JID and LID forms where available. Preserve each exact identifier and its type/scope, and map validated aliases to OWNER/USER records. A phone number is an optional alias, not the sole canonical identity. Meta BSUID webhook fields are not used by the selected transport.
+Use Baileys provider identities, including JID and LID forms where available. Preserve each exact identifier and its type/scope, and map validated aliases to OWNER/USER records. A phone number is an optional alias, not the sole canonical identity. For OWN BOT, the transport must additionally confirm that the provider identity produced by pairing belongs to the requested E.164 number. Meta BSUID webhook fields are not used by the selected transport.
 
 The selected model keeps the Master Bot WhatsApp Business app on the OWNER-controlled primary phone and pairs the Bot Cloud runtime as a companion device through Baileys. Baileys is an unofficial third-party library. The OWNER has confirmed Baileys as the transport and instructed engineering to proceed; do not reopen transport selection.
 
@@ -159,3 +159,14 @@ The synchronous processing decision is a design constraint, not proof of reliabi
 ## 15. Foundation engineering design reference
 
 The detailed proposed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Technical compatibility evidence is still required to close the relevant G0 blockers.
+
+
+## 16. OWN BOT multi-session and shared capability architecture
+
+OWN BOT is a separate sender/session model. Each USER may have one OWN BOT number in the initial release; the USER may disconnect it at any time. The requested number is not trusted as proof of ownership. A pairing adapter must complete the WhatsApp linked-device authorization flow and provide a verified number match before the domain lifecycle may transition from PAIRING to CONNECTED.
+
+The runtime must distinguish the Master Bot session from each OWN BOT session. Each session requires an isolated auth-state namespace, one active socket owner, independent connection health/reconnect handling, and ownership-scoped routing. Disconnecting one OWN BOT must close/revoke only that session and must not affect the Master Bot or other OWN BOT sessions.
+
+The shared capability catalog contains two capability families: SHARED PRIVATE and SHARED GRUP. Both are modeled in the architecture; only SHARED GRUP is enabled in the initial release. Capability implementations remain platform-managed and are invoked through backend permission checks. SHARED PRIVATE must be denied while disabled. See [OWN BOT Specification](../product/owned-bot.md), [ADR-024](decisions/ADR-024-owned-bot-and-shared-capabilities.md), and [OWN BOT Implementation Plan](../planning/owned-bot-implementation-plan.md).
+
+The current server-core lifecycle slice is provider-neutral and repository-backed by an interface. It does not yet implement durable database storage, live multi-session Baileys pairing, socket revocation, message routing, or SHARED GRUP execution. These are subsequent implementation stages, not completed capabilities.
