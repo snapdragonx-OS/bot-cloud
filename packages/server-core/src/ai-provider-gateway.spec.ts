@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AiProviderGateway, type AiProvider } from './ai-provider-gateway.js';
 
 describe('AiProviderGateway', () => {
-  it('routes a current request to the explicitly selected provider', async () => {
+  it('routes a current request and configured model to the selected provider', async () => {
     const gateway = new AiProviderGateway();
     const generate = vi.fn(async () => ({
       outputText: 'ready',
@@ -25,7 +25,7 @@ describe('AiProviderGateway', () => {
       toolCalls: [],
       finishReason: 'completed',
     });
-    expect(generate).toHaveBeenCalledWith(request);
+    expect(generate).toHaveBeenCalledWith('configured-model', request);
   });
 
   it('rejects unknown providers instead of silently falling back', async () => {
