@@ -164,3 +164,13 @@ The OWNER approved NestJS NodeAdapter (`@nestjs/platform-node`) as the initial N
 ### 2026-12-26 — OWNER identity and recovery configuration simplification
 
 The OWNER confirmed that the OWNER WhatsApp number and Master Bot WhatsApp number are configured directly through deployment environment variables: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. The configured OWNER number is the sole OWNER identity and the only identity authorized to perform OWNER-level recovery actions. Changing either number requires a deployment configuration update and redeployment. No separate recovery portal, passkey, recovery code, out-of-band proof system, or one-time OWNER bootstrap-secret flow is required. This technical configuration decision is recorded in ADR-022 and does not create a new Product Decision ID.
+
+
+### 2026-12-26 — PD-021: OWN BOT and shared capability rollout
+- **Decision:** Bot Cloud has three options: BOT PRIVATE and BOT GRUP continue to use the platform Master Bot number; OWN BOT uses one WhatsApp number owned by each USER through a separate authorized linked-device session. A USER may disconnect OWN BOT at any time. The shared capability architecture supports SHARED PRIVATE and SHARED GRUP, with SHARED GRUP enabled initially and SHARED PRIVATE modeled but disabled.
+- **Status:** Approved — initial product direction
+- **Approver:** OWNER
+- **Context:** The OWNER specified that users choosing OWN BOT should connect their own WhatsApp number. The Master Bot provides the connection flow and shares bot capabilities, initially SHARED GRUP only.
+- **Consequences:** Keep BOT PRIVATE/BOT GRUP sender behavior unchanged. Isolate each OWN BOT session and ownership boundary. Do not mark a number connected until the number owner completes pairing and the provider-confirmed number matches the requested number. A user can have one OWN BOT number initially and disconnect it at any time.
+- **Related specification:** [OWN BOT Specification](../product/owned-bot.md).
+- **Technical record:** [ADR-024 — OWN BOT and Shared Capability Architecture](../architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md).
