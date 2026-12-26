@@ -6,7 +6,7 @@
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-26  
-**Implementation status:** Foundation bootstrap authorized; source implementation has not yet been committed.
+**Implementation status:** CONDITIONAL AUTHORIZATION ONLY; source implementation remains blocked until documentation reconciliation and all G0 blockers are closed.
 
 ## 1. Purpose
 
@@ -44,7 +44,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Runtime | Node.js 26 LTS | Primary runtime line for development, CI, and production. | APPROVED — ADR-003 |
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
-| HTTP adapter | NestJS NodeAdapter | Native Node HTTP adapter; confirm middleware and integration compatibility during the technical spike. | Proposed |
+| HTTP adapter | NestJS NodeAdapter | Recommended initial adapter from NestJS 12.3; OWNER confirmation and compatibility spike required before selection. | PROPOSED — G0-06 |
 | Web application | Next.js 16 App Router + React 19.x | Public informational/product website only; static export hosted as a Hostless Site. No website backend, dashboard, login, or user database. | APPROVED — ADR-004 / ADR-015 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
@@ -173,7 +173,7 @@ If benchmarks later show that queue throughput or resource isolation is insuffic
 - file and media processing;
 - maintenance and cleanup jobs.
 
-PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The reliable transient handoff for work that needs message content remains an explicit technical spike; do not solve it by persisting message bodies.
+PostgreSQL remains the durable system of record for platform configuration and justified operational metadata, not message content. Because the approved BullMQ backend persists job data in PostgreSQL, queue payloads must not contain full inbound/outbound WhatsApp message bodies or complete provider event payloads. The approved path is synchronous in-process memory only. No durable or ephemeral message-body handoff is authorized. The technical spike must measure crash loss, reconnect/redelivery, duplicate side effects, and outbound ambiguity; if acceptance criteria fail, stop and request a new OWNER decision.
 
 ### 5.6 AI provider abstraction and orchestration
 
@@ -407,3 +407,10 @@ This evaluation must be read together with ADR-021 and ADR-022. The following ar
 Metadata retention periods have not been approved. Engineering must prepare a minimization-first field inventory and proposed retention schedule for OWNER review. Backup/recovery is deferred; no RPO, RTO, PITR duration, or backup-retention period is approved. These are not to be inferred from prior recommendations.
 
 Foundation bootstrap is authorized only for the scope in the Foundation Readiness Plan. This does not authorize BOT Private, BOT Grup, or production WhatsApp use. The Baileys policy/compliance gate remains mandatory.
+
+
+## 14. Foundation engineering recommendations
+
+Detailed recommendations for TypeScript ESM configuration, NestJS NodeAdapter, the Vitest quality toolchain, API/worker lifecycle, typed environment configuration, minimum identity/data model, OWNER recovery, metadata-only BullMQ job taxonomy, synchronous processing risks, security baseline, and requirement traceability are maintained in [Foundation Engineering Baseline](foundation-engineering-baseline.md).
+
+The NodeAdapter and Vitest toolchain are recommendations only and remain subject to explicit OWNER confirmation under G0-06 and G0-07. The synchronous in-memory processing decision does not authorize an ephemeral message-body store or handoff; see ADR-022 and the Foundation Engineering Baseline.
