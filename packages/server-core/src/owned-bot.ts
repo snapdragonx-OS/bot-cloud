@@ -114,6 +114,8 @@ export class OwnedBotService {
   async markConnected(input: {
     readonly userAccountId: string;
     readonly providerIdentity: ProviderIdentity;
+    /** Phone number resolved and verified by the completed WhatsApp pairing flow. */
+    readonly verifiedPhoneNumber: string;
     readonly now?: Date;
   }): Promise<OwnedBotRecord> {
     const existing = await this.requireOwnedBot(input.userAccountId);
@@ -122,6 +124,9 @@ export class OwnedBotService {
     }
     if (input.providerIdentity.provider !== 'baileys' || !input.providerIdentity.value.trim()) {
       throw new Error('A valid Baileys provider identity is required.');
+    }
+    if (input.verifiedPhoneNumber !== existing.phoneNumber) {
+      throw new Error('The paired WhatsApp number does not match the requested OWN BOT number.');
     }
 
     const record: OwnedBotRecord = {
