@@ -101,7 +101,7 @@ Use one validated configuration schema per runtime application, with shared prim
 
 Configuration classes:
 - Common: `NODE_ENV`, explicit deployment environment, `LOG_LEVEL`, `PORT` where applicable.
-- API: pooled database URL, OWNER bootstrap secret while bootstrap is enabled, AI provider selector and provider settings, Master Bot runtime settings, auth-state encryption key reference/secret.
+- API: pooled database URL, `OWNER_WHATSAPP_NUMBER`, `MASTER_BOT_WHATSAPP_NUMBER`, AI provider selector and provider settings, Master Bot runtime settings, auth-state encryption key reference/secret.
 - Worker: direct BullMQ PostgreSQL URL, bounded pool settings, worker concurrency, shutdown grace period.
 - Migration command: direct database URL and explicit target environment; migration credentials must not be available to ordinary runtime processes unless required.
 - Website: public build-time variables only; never inject server secrets into the static bundle.
@@ -228,13 +228,14 @@ Expand the Requirements Register into atomic requirements grouped by:
 
 Each requirement must include stable ID, normative MUST/SHOULD statement, source decision, owner, status, and observable acceptance criteria. Map every requirement to one or more automated tests or an explicitly documented manual verification. No requirement may be marked complete based only on a design statement.
 
-## 12. Open OWNER decisions
+## 12. Remaining OWNER decisions
 
-1. Define acceptable out-of-band proof of OWNER authority and the operator execution procedure for break-glass recovery; only the OWNER may authorize it.
-2. Review the metadata inventory and proposed retention schedule separately; no retention period is approved by this document.
-3. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
+1. Review the metadata inventory and proposed retention schedule separately; no retention period is approved by this document.
+2. Accept or reject the measured reliability trade-off of synchronous in-memory message processing after the crash/reconnect/outbound ambiguity spike.
 
-G0-06 and G0-07 are approved at decision level under ADR-023; compatibility evidence remains required. Until the remaining items have the required evidence/approval, their respective G0/G2 gates remain open.
+OWNER identity and recovery authorization are settled: `OWNER_WHATSAPP_NUMBER` is authoritative, only that configured number may authorize recovery, and a number change requires deployment configuration update and redeployment. No separate recovery authentication system or operator authorization process is required.
+
+G0-06 and G0-07 are approved at decision level under ADR-023; compatibility evidence remains required. Until the remaining items have the required evidence/approval, their respective gates remain open.
 
 ## 13. Primary technical references
 
