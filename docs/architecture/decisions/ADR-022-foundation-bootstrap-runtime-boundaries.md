@@ -32,7 +32,9 @@ Use a **one-time secret** injected through server-side environment configuration
 - Bootstrap MUST be restricted to the intended setup path and protected by rate limiting and strict input validation.
 - Successful OWNER enrollment MUST atomically consume and disable the secret. Concurrent and replayed attempts must fail.
 - Do not allow an arbitrary first WhatsApp sender to claim OWNER.
-- Design a separate controlled operator recovery procedure. Recovery must preserve proof of control and an audit trail; it must not silently reactivate the original bootstrap secret.
+- Break-glass recovery may be authorized **only by the OWNER**. No operator, developer, support person, or other actor may independently authorize recovery.
+- The recovery procedure must verify the OWNER's authority through an out-of-band proof, be limited to the specific recovery operation, and create an auditable record. The acceptable proof method and detailed operator execution steps remain to be specified.
+- The original consumed bootstrap secret must never be reactivated or reused.
 
 ### 3. WhatsApp message processing and queue boundary
 
@@ -92,7 +94,7 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 
 ## Consequences
 
-- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at decision level; implementation evidence is still required.
+- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at OWNER-authority decision level: only the OWNER may authorize recovery; proof and implementation evidence remain to be specified.
 - G0-14 remains open for metadata inventory and separate retention approval.
 - G0-15 and G0-16 are resolved at policy level; technical reliability and job taxonomy remain validation tasks.
 - G1-13 is resolved at decision level; the test account must still be provisioned and isolation verified.
