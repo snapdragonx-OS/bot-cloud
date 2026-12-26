@@ -229,7 +229,7 @@ The following foundational items still need resolution or verification:
 ## 7. Approval and implementation status
 
 - **Sequencing principle:** Foundation-first; defer BOT Private, BOT Grup, and other product feature implementation until the Foundation Readiness Gate passes.
-- **Foundation checklist:** Proposed; OWNER review pending.
+- **Foundation checklist:** Engineering execution baseline; technical evidence pending and OWNER acceptance required at the gate.
 - **Implementation status:** FOUNDATION BOOTSTRAP AUTHORIZED; source implementation has not yet been committed.
 - **Authorization date:** 2026-12-26.
 - **Authorized scope:** repository/workspace bootstrap, application shells, shared packages, foundational security, integration test harnesses, and technical verification only.
