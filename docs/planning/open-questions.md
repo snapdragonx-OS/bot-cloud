@@ -13,7 +13,7 @@ The project follows a **foundation-first** sequence. BOT Private, BOT Grup, and 
 
 See the [Pre-Implementation Blocker Register](pre-implementation-blocker-register.md) for the full audit and gate-by-gate unresolved items, the [Foundation Engineering and Readiness Plan](foundation-readiness-plan.md), and the [Discovery Roadmap](discovery-roadmap.md).
 
-- [x] Architecture decisions ADR-001 through ADR-022 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, AI reasoning/tool-only boundary, npm Workspaces package-manager decision, and initial npm-script orchestration decision. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
+- [x] Architecture decisions ADR-001 through ADR-023 are recorded, including the two-number sender model, Baileys linked-device transport, public static website, AI reasoning/tool-only boundary, npm Workspaces package-manager decision, and initial npm-script orchestration decision. ADR-014 and ADR-017 are historical Meta integration records superseded by ADR-018.
 - [x] Hosting is Hostless; Docker is deployment/runtime-only and is not part of local development. See ADR-009.
 - [x] Initial AI provider is Alibaba Cloud behind a mandatory provider-neutral adapter. See ADR-010.
 - [x] Public website is informational/static only, without backend, dashboard, login, or private data. OWNER and USER operations take place through WhatsApp. See ADR-015.
@@ -21,7 +21,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Select npm Workspaces as the official package manager/workspace baseline. See ADR-019.
 - [x] Use npm scripts without Turborepo as the initial build/task orchestration approach. See ADR-020.
 - [x] Define exact workspace members and package responsibilities in ADR-021. Implement and verify dependency direction, build order, and root/workspace scripts.
-- [ ] Finalize and test NestJS 12 ESM/module configuration, test runner, and HTTP adapter.
+- [x] Select NestJS NodeAdapter and Vitest + ESLint/typescript-eslint + Prettier as the initial adapter and quality toolchain (ADR-023). [ ] Validate compatibility, pin versions, and establish repeatable CI commands.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
@@ -113,10 +113,8 @@ The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect work
 
 The following are technical choices, not product-scope changes. Recommendations and trade-offs are documented in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md).
 
-1. **G0-06 — NestJS HTTP adapter:** approve the recommended `NodeAdapter` (`@nestjs/platform-node`) for the initial NestJS 12.x application, subject to a compatibility spike; or request Express/Fastify evaluation.
-2. **G0-07 — Test and quality toolchain:** approve the recommended Vitest + ESLint/typescript-eslint + Prettier baseline; or request Jest/another alternative.
-3. **G0-10 — OWNER recovery authority:** decide whether break-glass recovery may be executed by one verified OWNER/operator or requires a second approver, and define acceptable out-of-band proof. The consumed bootstrap secret must never be reactivated.
+1. **G0-10 — OWNER recovery authority:** decide whether break-glass recovery may be executed by one verified OWNER/operator or requires a second approver, and define acceptable out-of-band proof. The consumed bootstrap secret must never be reactivated.
 4. **G0-14 — Metadata retention:** review the field-level inventory and proposed retention periods when engineering completes them; no period is approved yet.
 5. **G0-15 — Synchronous processing risk:** no acceptance is requested until crash/reconnect/outbound-ambiguity tests produce evidence. The OWNER must then review any residual risk, including possible loss of an in-flight message after process crash and ambiguous outbound delivery.
 
-ESM + NodeNext is the engineering recommendation for server workspaces; it remains a technical proposal until compatibility evidence is recorded. No workspace-layout decision is being reopened.
+NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are approved in ADR-023; their compatibility evidence remains outstanding. ESM + NodeNext remains the server-workspace engineering recommendation until compatibility evidence is recorded. No workspace-layout decision is being reopened.
