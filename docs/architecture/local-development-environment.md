@@ -16,6 +16,12 @@ v26.13.1
 PS C:\Users\Admin> npm -v
 11.20.0
 
+PS F:\> corepack --version
+0.32.0
+
+PS F:\> pnpm -v
+# Command not recognized in PowerShell
+
 PS F:\> npx @nestjs/cli@latest --version
 12.1.0
 ```
@@ -23,7 +29,9 @@ PS F:\> npx @nestjs/cli@latest --version
 | Component | Observed version | Status |
 |---|---:|---|
 | Node.js | 26.13.1 | Installed; matches the approved Node.js 26 LTS runtime line |
-| npm | 11.20.0 | Installed with the Node.js environment |
+| npm | 11.20.0 | Installed with the Node.js environment; selected package manager under ADR-019 |
+| Corepack | 0.32.0 | Available; not required for the npm baseline |
+| pnpm | Not available in PowerShell | Not selected; npm Workspaces is the approved baseline |
 | NestJS CLI | 12.1.0 | Successfully executed via npx; global installation not confirmed |
 
 ## 2. Runtime decision
@@ -50,7 +58,7 @@ Official reference: https://docs.nestjs.com/cli/overview
 
 - Whether an older Node.js installation remains on the machine or appears earlier in PATH.
 - Whether a Node version manager is installed.
-- Whether Git, pnpm, and other native development tools are configured. Docker is not part of the local development environment under ADR-009.
+- Whether Git and other native development tools are configured. npm Workspaces is selected under ADR-019; npm scripts are selected for initial task orchestration under ADR-020. Docker is not part of the local development environment under ADR-009.
 - Whether the project can build against this environment; no application code exists yet.
 
 ## 5. Local development and secret handling

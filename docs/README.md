@@ -6,7 +6,7 @@ This directory contains the maintained product, planning, requirements, architec
 
 1. [Documentation Guide](DOCUMENTATION_GUIDE.md) — rules for writing, reviewing, approving, and maintaining project documentation.
 2. [Product Overview](product/overview.md) — current high-level product direction.
-3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-018.
+3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-020.
 4. [Product Glossary](product/glossary.md) — canonical terms and definitions.
 5. [Product Onboarding](product/onboarding.md) — approved OWNER routing and initial USER entry interaction.
 6. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
@@ -49,6 +49,8 @@ This directory contains the maintained product, planning, requirements, architec
 16. [ADR-016 — AI Reasoning and Tool Execution Only](architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md) — bounded input reasoning and authorized tool execution, not chatbot behavior.
 17. [ADR-017 — WhatsApp Webhook Processing, Retry, and Idempotency](architecture/decisions/ADR-017-whatsapp-webhook-processing-and-idempotency.md) — historical Meta webhook proposal; superseded by ADR-018.
 18. [ADR-018 — Baileys Linked-Device WhatsApp Transport and Version Baseline](architecture/decisions/ADR-018-baileys-linked-device-transport.md) — approved Baileys transport and exact v7.2.4 baseline; policy/compliance and technical validation required.
+19. [ADR-019 — npm Workspaces Package Manager](architecture/decisions/ADR-019-npm-workspaces.md) — approved npm package manager and workspace baseline.
+20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo; workspace layout and build order remain open.
 
 ## Templates
 

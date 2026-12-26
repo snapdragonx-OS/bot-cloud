@@ -35,15 +35,19 @@ If two records conflict, do not choose one silently. Mark the conflict, identify
 
 ## 4. Document status
 
-Use only these document/decision statuses:
+Use the following document-level statuses consistently:
 
 | Status | Meaning |
 |---|---|
 | DRAFT | Being written; not approved. |
 | IN REVIEW | Ready for OWNER review. |
+| PROPOSED | A recommendation, plan, or readiness standard is documented but is still awaiting approval. It does not authorize implementation or change product scope. |
+| RECORDED | An observed fact, environment baseline, or evidence snapshot has been captured. It is not a product decision or an approval. |
 | APPROVED | Explicitly approved by OWNER. |
 | BLOCKED | Cannot be completed until a dependency or question is resolved. |
-| SUPERSEDED | Replaced by a newer approved version or decision. |
+| SUPERSEDED | Replaced by a newer approved version or decision; retain the prior record for history where appropriate. |
+
+`PROPOSED` and `RECORDED` are document-state labels only. Do not use either to imply that a product decision, requirement, or implementation has been approved. Requirement records use the narrower lifecycle in their register: DRAFT, IN REVIEW, APPROVED, BLOCKED, or SUPERSEDED.
 
 A document's approval status is separate from implementation maturity. A feature can be APPROVED in its specification but not implemented.
 

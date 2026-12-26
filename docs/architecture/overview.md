@@ -118,7 +118,7 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 ## 12. Remaining architecture validation
 
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
-- Repository/package manager and workspace.
+- Exact repository/workspace layout, package boundaries, dependency direction, and build order remain open. npm Workspaces and npm-script orchestration without Turborepo are selected by ADR-019 and ADR-020.
 - NestJS HTTP adapter, ESM setup, and test tooling.
 - OWNER bootstrap/recovery and USER account lifecycle beyond first-contact enrollment.
 - Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
