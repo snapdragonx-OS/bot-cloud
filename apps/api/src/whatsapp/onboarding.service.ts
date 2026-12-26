@@ -60,10 +60,13 @@ export class WhatsAppOnboardingService {
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
-      getSenderState: async (sender) => ({
-        savedLocale: this.locales.get(sender.value),
-        isAlreadyEnrolled: this.enrolledUsers.has(sender.value),
-      }),
+      getSenderState: async (sender) => {
+        const savedLocale = this.locales.get(sender.value);
+        return {
+          ...(savedLocale ? { savedLocale } : {}),
+          isAlreadyEnrolled: this.enrolledUsers.has(sender.value),
+        };
+      },
       dispatch: async (interaction, message) => this.dispatch(interaction, message.sender, message.content),
     });
   }
