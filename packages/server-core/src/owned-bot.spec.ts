@@ -38,7 +38,11 @@ function createService() {
   return { service, repository };
 }
 
-const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '6281234567890@s.whatsapp.net' };
+const identity = {
+  provider: 'baileys' as const,
+  kind: 'jid' as const,
+  value: '6281234567890@s.whatsapp.net',
+};
 
 describe('OWN BOT lifecycle', () => {
   it('creates one pairing request for a user and connects after provider confirmation', async () => {
@@ -80,7 +84,11 @@ describe('OWN BOT lifecycle', () => {
   it('allows the user to disconnect their OWN BOT at any time', async () => {
     const { service } = createService();
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
-    await service.markConnected({ userAccountId: 'user-1', providerIdentity: identity, verifiedPhoneNumber: '+6281234567890' });
+    await service.markConnected({
+      userAccountId: 'user-1',
+      providerIdentity: identity,
+      verifiedPhoneNumber: '+6281234567890',
+    });
 
     const disconnected = await service.disconnect({ userAccountId: 'user-1' });
     expect(disconnected.status).toBe('DISCONNECTED');
