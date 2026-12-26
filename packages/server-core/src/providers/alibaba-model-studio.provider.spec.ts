@@ -109,6 +109,54 @@ describe('AlibabaModelStudioProvider', () => {
     ).rejects.toThrow('HTTP 401');
   });
 
+
+  it('serializes assistant tool calls and tool results for the next model turn', async () => {
+    const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        messages: Array<Record<string, unknown>>;
+      };
+      expect(body.messages).toEqual([
+        { role: 'user', content: 'Check status.' },
+        {
+          role: 'assistant',
+          content: null,
+          tool_calls: [
+            {
+              id: 'call-1',
+              type: 'function',
+              function: { name: 'account.status', arguments: '{"verbose":true}' },
+            },
+          ],
+        },
+        { role: 'tool', tool_call_id: 'call-1', content: '{"status":"ok"}' },
+      ]);
+      return new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: 'stop', message: { content: 'Status is OK.' } }],
+        }),
+        { status: 200 },
+      );
+    });
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen-plus', {
+        input: 'Check status.',
+        correlationId: 'request-1',
+        continuation: [
+          {
+            role: 'assistant-tool-calls',
+            toolCalls: [{ id: 'call-1', name: 'account.status', input: { verbose: true } }],
+          },
+          { role: 'tool-result', toolCallId: 'call-1', content: '{"status":"ok"}' },
+        ],
+      }),
+    ).resolves.toMatchObject({
+      outputText: 'Status is OK.',
+      finishReason: 'completed',
+    });
+  });
+
   it('rejects an empty assistant response', async () => {
     const fetchImpl: typeof fetch = vi.fn(async () =>
       new Response(
