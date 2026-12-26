@@ -32,7 +32,6 @@ describe('metadata queue contract', () => {
   });
 });
 
-
 describe('Bot Cloud product option contract', () => {
   it('accepts the three approved bot options', () => {
     expect(botOptionSchema.parse('BOT_PRIVATE')).toBe('BOT_PRIVATE');
