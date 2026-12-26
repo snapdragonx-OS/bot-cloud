@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 
-import { resolveSenderRole } from './index.js';
+import { processInboundMessage, resolveSenderRole } from './index.js';
 
 const ownerJid: ProviderIdentity = {
   provider: 'baileys',
@@ -46,5 +46,23 @@ describe('resolveSenderRole', () => {
       role: 'USER',
       reason: 'non-owner-identity',
     });
+  });
+});
+
+describe('processInboundMessage', () => {
+  it('passes content directly to the current in-memory handler', async () => {
+    const handler = vi.fn(async (content: string) => content.toUpperCase());
+    const result = await processInboundMessage(
+      {
+        providerMessageId: 'provider-message-1',
+        sender: ownerJid,
+        content: 'hello',
+        receivedAt: new Date('2026-12-26T07:00:00.000Z'),
+      },
+      handler,
+    );
+
+    expect(result).toBe('HELLO');
+    expect(handler).toHaveBeenCalledWith('hello', ownerJid);
   });
 });
