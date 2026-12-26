@@ -45,6 +45,7 @@ See [ADR-002 — NestJS 12.x and Modular Monolith Backend](decisions/ADR-002-nes
 | Backend framework | NestJS 12.x | Structured modules, dependency injection, guards, validation, testing, and maintainable domain boundaries. | APPROVED — ADR-002 |
 | Backend architecture style | Modular Monolith | One backend codebase with explicit domain modules; API and worker processes may run separately. | APPROVED — ADR-002 |
 | HTTP adapter | NestJS NodeAdapter | Recommended initial adapter from NestJS 12.3; OWNER confirmation and compatibility spike required before selection. | PROPOSED — G0-06 |
+| Test / quality toolchain | Vitest + @nestjs/testing + ESLint/typescript-eslint + Prettier | One ESM-compatible runner, static analysis, and formatting; exact stable versions selected at bootstrap. | PROPOSED — G0-07 |
 | Web application | Next.js 16 App Router + React 19.x | Public informational/product website only; static export hosted as a Hostless Site. No website backend, dashboard, login, or user database. | APPROVED — ADR-004 / ADR-015 |
 | Database provider | Neon | Managed PostgreSQL provider selected by the OWNER. | APPROVED — ADR-005 |
 | Database engine/version | PostgreSQL 18.x | Authoritative relational store for accounts, ownership, bot configuration, and operational records. Existing Neon production branch reports 18.7; Neon manages supported minor updates. | APPROVED — ADR-007 |
@@ -406,7 +407,7 @@ This evaluation must be read together with ADR-021 and ADR-022. The following ar
 
 Metadata retention periods have not been approved. Engineering must prepare a minimization-first field inventory and proposed retention schedule for OWNER review. Backup/recovery is deferred; no RPO, RTO, PITR duration, or backup-retention period is approved. These are not to be inferred from prior recommendations.
 
-Foundation bootstrap is authorized only for the scope in the Foundation Readiness Plan. This does not authorize BOT Private, BOT Grup, or production WhatsApp use. The Baileys policy/compliance gate remains mandatory.
+Foundation bootstrap authorization is conditional and becomes executable only after documentation reconciliation and closure or explicit OWNER acceptance of all G0 blockers; once executable, it is limited to the scope in the Foundation Readiness Plan. This does not authorize BOT Private, BOT Grup, or production WhatsApp use. The Baileys policy/compliance gate remains mandatory.
 
 
 ## 14. Foundation engineering recommendations
