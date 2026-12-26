@@ -97,3 +97,13 @@ export type {
   InboundPipelineMessage,
   InboundSenderState,
 } from './whatsapp-inbound-pipeline.js';
+
+export { OwnedBotService, SharedCapabilityCatalog } from './owned-bot.js';
+export type {
+  OwnedBotConnectionStatus,
+  OwnedBotIdGenerator,
+  OwnedBotRecord,
+  OwnedBotRepository,
+  OwnedBotServiceOptions,
+  SharedBotCapability,
+} from './owned-bot.js';
