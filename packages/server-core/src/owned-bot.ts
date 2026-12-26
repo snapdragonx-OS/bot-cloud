@@ -16,7 +16,7 @@ export interface OwnedBotRecord {
 
 export interface OwnedBotRepository {
   findByUserAccountId(userAccountId: string): Promise<OwnedBotRecord | undefined>;
-  findByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined>;
+  findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined>;
   insert(record: OwnedBotRecord): Promise<void>;
   update(record: OwnedBotRecord): Promise<void>;
 }
@@ -90,8 +90,8 @@ export class OwnedBotService {
       }
     }
 
-    const numberOwner = await this.options.repository.findByPhoneNumber(phoneNumber);
-    if (numberOwner && numberOwner.userAccountId !== userAccountId && numberOwner.status !== 'DISCONNECTED') {
+    const numberOwner = await this.options.repository.findActiveByPhoneNumber(phoneNumber);
+    if (numberOwner && numberOwner.userAccountId !== userAccountId) {
       throw new Error('This WhatsApp number is already assigned to another user.');
     }
 
