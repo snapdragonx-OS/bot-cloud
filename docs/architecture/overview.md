@@ -119,8 +119,8 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 
 This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
 - The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
-- NestJS NodeAdapter and Vitest are recommended in [Foundation Engineering Baseline](foundation-engineering-baseline.md), pending explicit OWNER confirmation and compatibility validation. ESM is the proposed server module baseline.
-- OWNER bootstrap method is selected in ADR-022; secure recovery implementation and USER account lifecycle beyond first-contact enrollment remain open.
+- NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
+- OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
 - Baileys policy/compliance gate, QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
 - Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
 - Exact Alibaba product/model/region and tool-calling capability.
@@ -146,7 +146,7 @@ Applications may depend on packages; packages must not depend on applications. A
 
 ADR-022 records the OWNER's foundation decisions:
 
-- OWNER bootstrap uses a one-time secret injected through a server-side environment variable. It is consumed atomically once, disabled after successful enrollment, never logged, and never committed. Recovery must be an explicit secured operator procedure; it must not permit an arbitrary sender to claim OWNER.
+- `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are supplied through deployment environment variables. The configured OWNER number is the sole OWNER identity and only it may authorize OWNER-level recovery. A number change requires updating deployment configuration and redeploying. No separate bootstrap-secret or external recovery-authentication flow is required.
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is limited to durable metadata-only background work. No full message body, transcript, prompt/response, media payload, or complete provider event object may enter durable queue data, database records, logs, traces, or error reports.
 - Integration testing uses a dedicated test WhatsApp Business account/number and isolated credentials/auth state. Production session credentials must never be reused in development or test.
 - GitHub Actions performs CI on pull requests. Hostless is the deployment/CD authority; PR preview environments are used only if supported. Avoid duplicate deployment pipelines.
