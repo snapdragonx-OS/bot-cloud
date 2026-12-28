@@ -125,7 +125,7 @@ A technical smoke test or mock used to validate an integration is not considered
 - Verify worker startup, graceful shutdown, retries, delayed jobs, backoff, deduplication, and job failure visibility.
 - Use idempotent processors.
 - Establish a transactional-outbox pattern for business transactions that must reliably schedule follow-up work.
-- Process current WhatsApp message content synchronously in process memory. BullMQ is limited to durable metadata-only background jobs; no durable or ephemeral message-body handoff is authorized. Measure latency, crash/reconnect behavior, duplicate handling, and outbound ambiguity. If acceptance criteria fail, stop and request a separately reviewed decision.
+- Process current WhatsApp message content synchronously in process memory. BullMQ is limited to durable metadata-only background jobs unrelated to deferred inbound messages; no durable or ephemeral message-body handoff is authorized. Under final OWNER decision ADR-025, accept inbound events only after the server and bot runtime are fully ready. Messages received during downtime, disconnection, initialization, or shutdown are invalid permanently: do not enqueue, persist inbound receipts, replay, catch up, or send delayed replies after recovery. Reject history-sync/offline backlog and prior socket-generation events; fail closed when freshness cannot be verified. Optional duplicate suppression while ready is bounded in-memory only. Measure crash/reconnect behavior, stale-event rejection, and outbound ambiguity. If acceptance criteria fail, stop and request a separately reviewed decision.
 - Benchmark representative technical jobs; retain Redis/Valkey only as a future fallback if the measured requirement justifies it.
 
 **Evidence:** Queue integration tests pass against a non-production Neon branch; connection budgets and failure/retry behavior are documented. Persisted job payloads contain only allowlisted identifiers and metadata. No message-body handoff/store is introduced. Crash loss, provider redelivery, duplicate side effects, and ambiguous outbound outcomes are tested and documented.
@@ -253,3 +253,8 @@ Conditional foundation bootstrap authorization does not waive G0 closure or any 
 ## 9. Foundation engineering design reference
 
 The detailed technical proposal for G0-05 through G0-18 is maintained in [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md). Recommendations do not close blockers until the required OWNER approvals and implementation evidence are recorded.
+
+
+## Final OWNER inbound availability decision (ADR-025)
+
+The server and bot share one availability boundary: server down means bot down. Only new inbound events received after full runtime readiness may be processed. No message received during downtime or reconnection may be processed after recovery. This applies to Master Bot and all OWN BOTs; implementation evidence is still required before the readiness gate can close.
