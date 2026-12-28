@@ -107,7 +107,7 @@ Configuration classes:
 - Website: public build-time variables only; never inject server secrets into the static bundle.
 
 Rules:
-- Separate local, automated-test, staging/test, and production configuration and credentials.
+- Keep local, automated-test, staging/test, and production configuration boundaries explicit. Per OD-007, the Owner selected one shared auth-state encryption key across environments; do not silently substitute per-environment keys. Restrict access to the shared key and document its larger compromise blast radius. Other credentials remain environment-scoped.
 - Commit only placeholder examples. Actual local environment files are ignored by Git.
 - Hostless Secrets/environment variables are the deployment secret source under ADR-009; do not add a separate secret manager without a new decision.
 - Never log environment dumps, secret values, connection strings, auth state, raw event payloads, or message content.
@@ -158,12 +158,16 @@ The message body and complete provider event object remain transient in the API 
 ### BullMQ job taxonomy proposal
 
 Only use job types that can execute from IDs and approved metadata, for example:
-- `delivery-reconciliation`: internal delivery operation ID and bounded reconciliation mode; no message content.
+- `delivery-status-recording`: internal delivery operation ID and bounded status metadata only. Per OD-005, outbound sends must not be automatically retried. Reconciliation may clarify status but must not resend; manual recovery remains undefined and cannot be invented.
 - `scheduled-operation`: scheduled operation ID and due-time metadata; the worker loads only approved configuration/state needed for the operation.
 - `provider-session-maintenance`: connection ID and maintenance action enum; never auth-state bytes.
 - `metadata-cleanup`: bounded record category and cutoff metadata, subject to the separately approved retention schedule.
 
 Each job type must have a strict runtime schema and allowlisted fields. Reject unknown keys and nested arbitrary objects. Persist only job IDs, type, state, retry metadata, and allowlisted payload fields. Processors must be idempotent. Use a transactional outbox for business transactions that must reliably schedule metadata-only follow-up work; do not write BullMQ internal tables directly.
+
+### Outbound delivery policy (OD-005)
+
+The Owner selected no automatic retry for outbound WhatsApp delivery. Record a content-free delivery outcome and surface every failure. Use `UNKNOWN` when the transport result cannot be established; never report success without provider confirmation. Do not automatically resend after timeout or ambiguous outcomes. Manual resend/recovery is not defined and requires a separate Owner decision before implementation.
 
 ### Reliability constraint requiring explicit acceptance evidence
 
