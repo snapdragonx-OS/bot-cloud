@@ -133,7 +133,21 @@ Expected:
 - `/api/health/ready`: HTTP 200 only after the Master Bot connection is open and the connected phone identity matches the configured test number.
 - Before pairing or while disconnected, readiness must not report healthy.
 
-## 8. OWNER-led real WhatsApp checks
+## 8. Availability and stale-message rejection checks
+
+Run these checks on the dedicated non-production test account. They are mandatory before claiming G1-07 complete.
+
+1. Start with the API/server stopped. Send a message to the bot. Confirm there is no processing, user enrollment, queue job, database receipt, or outbound response.
+2. Start the server and wait until `/api/health/ready` reports HTTP 200 and the bot runtime is fully ready. Confirm the earlier message is not processed or answered after startup.
+3. While the bot is disconnected or reconnecting, send another message. Confirm it is ignored and is not processed after reconnection.
+4. After readiness returns, send a new message. Confirm only this new message is processed.
+5. Restart the API and verify Baileys history-sync/offline backlog and stale events from the prior socket generation are ignored. Events with missing or ambiguous freshness evidence must fail closed.
+6. Repeat for Master Bot and each OWN BOT runtime path that is enabled in the test environment.
+7. Inspect non-production database rows, BullMQ jobs, and sanitized logs to confirm no inbound message receipt or deferred inbound job was created.
+
+Expected result: **no delayed response for any message sent while the server or bot was unavailable.** Silence during an outage is expected; a new message after readiness is required.
+
+## 9. OWNER-led real WhatsApp checks
 
 Use only private one-to-one chats for this first test.
 
@@ -149,7 +163,7 @@ Use only private one-to-one chats for this first test.
 
 Do not select BOT Private, BOT Grup, or OWN BOT feature actions during this foundation test. Those are outside this runbook's authorized scope.
 
-## 9. Evidence to report
+## 10. Evidence to report
 
 Report only:
 - test step number;
@@ -162,7 +176,7 @@ Report only:
 
 Do not send screenshots containing QR codes, pairing codes, phone numbers, auth directories, database URLs, or message contents.
 
-## 10. Stop conditions
+## 11. Stop conditions
 
 Stop the test immediately if:
 - the connected number does not match the configured dedicated test number;
@@ -174,3 +188,7 @@ Stop the test immediately if:
 - any test causes an outbound message to an unintended recipient.
 
 Baileys is an unofficial WhatsApp Web integration. A successful test confirms only the tested integration behavior; it does not guarantee long-term compatibility, account availability, or production readiness.
+
+## OWNER decision reference
+
+Inbound acceptance and recovery behavior are governed by [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](../architecture/decisions/ADR-025-inbound-ready-runtime-only.md). This runbook must not be interpreted as authorizing replay, backlog processing, or durable inbound message receipts.
