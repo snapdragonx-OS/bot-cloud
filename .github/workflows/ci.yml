@@ -1,7 +1,6 @@
 name: CI
 
-# A push and its pull-request event can target the same branch concurrently.
-# Share a concurrency group so GitHub keeps only the newest verification run.
+# Keep only the newest verification run when multiple commits land close together.
 concurrency:
   group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -20,6 +19,22 @@ jobs:
   verify:
     name: Verify workspaces
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bot_cloud_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bot_cloud_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bot_cloud_test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
