@@ -1,7 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { useMultiFileAuthState } from '@whiskeysockets/baileys';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -14,6 +12,7 @@ import {
 } from '@bot-cloud/database';
 import { GroupAdministrationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from './baileys-session.adapter.js';
+import { loadMasterBotAuthState } from './baileys-auth-state.js';
 import { startBaileysTransport, type BaileysTransport } from './baileys.transport.js';
 import { EncryptedBotAuthStore } from './bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
@@ -140,19 +139,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       join(process.cwd(), 'apps', 'api', 'auth-state', 'master-bot'),
       join(process.cwd(), 'auth-state', 'master-bot'),
     ];
-    let authDirectory: string | undefined;
+    const masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
 
-    for (const candidate of authCandidates) {
-      if (!existsSync(join(candidate, 'creds.json'))) continue;
-      const loaded = await useMultiFileAuthState(candidate);
-      if (!loaded.state.creds.registered) continue;
-      authDirectory = candidate;
-      break;
-    }
-
-    if (!authDirectory) {
+    if (!masterAuthState) {
       this.logger.error(
-        'No paired Master Bot session found. Checked apps/api/auth-state/master-bot and auth-state/master-bot.',
+        'No paired Master Bot session found in encrypted storage or the supported legacy auth-state directories.',
       );
       return;
     }
@@ -197,14 +188,13 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
     const connectMasterBot = async (): Promise<void> => {
       if (this.masterStopRequested) return;
-      const loaded = await useMultiFileAuthState(authDirectory);
-      if (!loaded.state.creds.registered) {
+      if (!masterAuthState.state.creds.registered) {
         this.logger.error('Master Bot auth-state is no longer registered. Pair the testing account again.');
         return;
       }
       this.transport?.close();
       this.transport = startBaileysTransport(
-        loaded.state,
+        masterAuthState.state,
         {
           onInboundMessage: (message) => onboarding.handle(message),
           onInboundProcessingError: ({ botId, providerMessageId, error }) =>
@@ -213,7 +203,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                 error instanceof Error ? error.message : 'Unknown error'
               }`,
             ),
-          onCredentialsUpdated: loaded.saveCreds,
+          onCredentialsUpdated: masterAuthState.saveState,
           onConnection: (connection) => {
             if (connection === 'open') {
               this.healthState.setReady(true);
@@ -232,7 +222,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         },
         MASTER_BOT_ID,
       );
-      this.logger.log(`Using Master Bot session from ${authDirectory}.`);
+      this.logger.log('Using encrypted Master Bot auth-state storage.');
     };
 
     await connectMasterBot();
