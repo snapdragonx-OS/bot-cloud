@@ -105,7 +105,7 @@ describe('Master Bot encrypted auth-state migration', () => {
   it('does not delete or persist a legacy directory containing an unknown key file', async () => {
     directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
     const creds = initAuthCreds();
-    creds.registered = true;
+    creds.me = { id: '628123456789@s.whatsapp.net', name: 'Master Bot' };
     await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
     await writeFile(join(directory, 'unknown-key-1.json'), JSON.stringify({ value: 'fixture' }));
 
