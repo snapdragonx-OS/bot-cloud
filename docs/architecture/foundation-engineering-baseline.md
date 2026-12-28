@@ -123,7 +123,6 @@ The following is a **minimum logical model proposal**, not a finalized physical 
 3. **IdentityAlias** — optional phone-number alias or other explicitly validated alias linked to a canonical WhatsAppIdentity; never use a phone number as the sole account key.
 4. **MasterBotConnection** — environment-scoped connection identity, state/status, last transition metadata, and a reference to protected auth-state storage. Never store plaintext session keys in this table.
 5. **VirtualBotConfiguration** — owner USER account, configuration status, version, and minimal routing/configuration metadata. Enforce ownership and tenant boundaries.
-6. **ProviderEventReceipt** — only the minimum stable provider event/message identifier, event category, processing state, and timestamps required for deduplication. No body, media, transcript, full provider event, or AI prompt/response.
 7. **OutboundDeliveryReceipt** — internal operation/idempotency ID, provider message ID when returned, status, attempt metadata, and timestamps. No rendered message body.
 
 The exact Baileys JID/LID event forms and identity transitions must be validated with pinned-version fixtures before physical schema finalization. Do not assume all identity forms are interchangeable or that a phone alias is always present.
@@ -151,7 +150,9 @@ This is intentionally a simple WhatsApp-only operating model. Operators and deve
 
 ### Inbound path
 
-`Baileys event -> validate/filter -> extract minimum identity/event metadata -> idempotency check -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response -> persist content-free outcome metadata`.
+`Baileys event -> readiness + socket-generation/freshness gate -> validate/filter -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response`.
+
+Per ADR-025, reject events before identity enrollment, database writes, queue insertion, or other side effects whenever the server/bot is not ready or freshness cannot be proven. Never queue, persist as an inbound receipt, replay, catch up, or answer later an event received during downtime/disconnection. Optional duplicate suppression while ready is bounded in-memory only.
 
 The message body and complete provider event object remain transient in the API process. They are not written to PostgreSQL, BullMQ, logs, traces, metrics labels, error reports, or a separate ephemeral content store.
 
@@ -252,3 +253,7 @@ G0-06 and G0-07 are approved at decision level under ADR-023; compatibility evid
 
 
 The HTTP adapter and quality toolchain recommendations in this document were approved by the OWNER in ADR-023 on 2026-12-26. This supersedes the prior pending-approval wording; implementation validation remains outstanding.
+
+### Inbound availability boundary (ADR-025 — final OWNER decision)
+
+The inbound callback must enforce the readiness/freshness gate before any application side effect. A process/socket generation gets a new ready boundary; events from prior generations, history-sync/offline backlog, or ambiguous timestamps are rejected. Server unavailable means bot unavailable: messages during that interval are invalid permanently and cannot be recovered after startup/reconnect. This rule applies to Master Bot and all OWN BOTs.
