@@ -2,7 +2,11 @@ import type { AuthenticationState } from '@whiskeysockets/baileys';
 import type { BotOutboundSender } from '@bot-cloud/contracts';
 import type { BotSessionAdapter, PairingMethod } from '@bot-cloud/server-core';
 
-import { startBaileysTransport, type BaileysTransport, type InboundWhatsAppMessage } from './baileys.transport.js';
+import {
+  startBaileysTransport,
+  type BaileysTransport,
+  type InboundWhatsAppMessage,
+} from './baileys.transport.js';
 import type { EncryptedBotAuthStore } from './bot-auth-store.js';
 import { createBaileysAuthState } from './baileys-auth-state.js';
 import type { BotTransportRegistry } from './bot-transport-registry.js';
@@ -59,7 +63,8 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
       state,
       {
         onQr: (qr) => this.callbacks.onQr?.(botId, generation, qr),
-        onConnection: (conn, identity) => this.callbacks.onConnection?.(botId, generation, conn, identity),
+        onConnection: (conn, identity) =>
+          this.callbacks.onConnection?.(botId, generation, conn, identity),
         onInboundMessage: (msg) => this.callbacks.onInboundMessage(msg),
         onInboundProcessingError: (failure) => this.callbacks.onInboundProcessingError?.(failure),
         onCredentialsUpdated: saveState,
@@ -90,5 +95,4 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
   async cancelPairing(botId: string): Promise<void> {
     this.registry.stop(botId);
   }
-
 }
