@@ -21,7 +21,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Select npm Workspaces as the official package manager/workspace baseline. See ADR-019.
 - [x] Use npm scripts without Turborepo as the initial build/task orchestration approach. See ADR-020.
 - [x] Define exact workspace members and package responsibilities in ADR-021. Implement and verify dependency direction, build order, and root/workspace scripts.
-- [x] Select NestJS NodeAdapter and Vitest + ESLint/typescript-eslint + Prettier as the initial adapter and quality toolchain (ADR-023). [ ] Validate compatibility, pin versions, and establish repeatable CI commands.
+- [x] Select NestJS NodeAdapter and Vitest + ESLint/typescript-eslint + Prettier as the initial adapter and quality toolchain (ADR-023). [x] Establish repeatable GitHub Actions CI commands; the 2026-12-28 run passed 117 tests, including six PostgreSQL integration tests. [ ] Validate the NestJS NodeAdapter compatibility spike and complete remaining security/load/recovery test evidence.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
@@ -31,7 +31,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
 - [ ] Establish logging, error monitoring, health checks, alerts, secret rotation, and incident procedures. [x] CI/CD responsibility selected: GitHub Actions CI + Hostless CD (ADR-022). [ ] Backup/recovery design is deferred by OWNER and remains a G2 blocker; no recovery targets are approved.
-- [ ] Establish unit, integration, contract, end-to-end, and CI verification for the foundation.
+- [x] Establish baseline CI verification for clean install, shared-package build, type-check, unit/integration tests, lint, formatting, and application build. [ ] Complete contract/provider-event, negative security, load/recovery, and authorized end-to-end verification for the foundation.
 - [ ] Validate the Foundation Readiness Gate with repeatable evidence and obtain explicit OWNER acceptance before product feature implementation.
 
 ## Confirmed so far
