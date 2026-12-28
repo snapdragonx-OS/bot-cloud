@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EncryptedBotAuthStore } from './bot-auth-store.js';
-import { loadMasterBotAuthState } from './baileys-auth-state.js';
+import { createBaileysAuthState, loadMasterBotAuthState } from './baileys-auth-state.js';
 import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
 
 describe('Master Bot encrypted auth-state migration', () => {
@@ -17,7 +17,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     directory = undefined;
   });
 
-  function createStore() {
+  function createStore(beforeWrite?: (writeNumber: number) => Promise<void>) {
     type AuthStateRecord = {
       botId: string;
       encryptedCreds: string;
@@ -27,9 +27,12 @@ describe('Master Bot encrypted auth-state migration', () => {
       updatedAt: Date;
     };
     const records = new Map<string, AuthStateRecord>();
+    let writeNumber = 0;
     const repository = {
       findByBotId: vi.fn(async (botId: string) => records.get(botId)),
       upsertEncrypted: vi.fn(async (record: AuthStateRecord) => {
+        const currentWrite = writeNumber++;
+        await beforeWrite?.(currentWrite);
         records.set(record.botId, record);
       }),
       deleteByBotId: vi.fn(async (botId: string) => {
@@ -66,6 +69,39 @@ describe('Master Bot encrypted auth-state migration', () => {
     expect(restored?.state.creds.registered).toBe(true);
     expect(await restored?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('serializes concurrent auth-state writes so an older snapshot cannot overwrite newer keys', async () => {
+    let releaseFirstWrite!: () => void;
+    let signalFirstWriteStarted!: () => void;
+    const firstWriteGate = new Promise<void>((resolve) => {
+      releaseFirstWrite = resolve;
+    });
+    const firstWriteStarted = new Promise<void>((resolve) => {
+      signalFirstWriteStarted = resolve;
+    });
+    const { store } = createStore(async (writeNumber) => {
+      if (writeNumber === 0) {
+        signalFirstWriteStarted();
+        await firstWriteGate;
+      }
+    });
+    const auth = await createBaileysAuthState(store, 'master-bot');
+    const preKey = { public: randomBytes(32), private: randomBytes(32) };
+
+    const firstWrite = auth.state.keys.set({ 'pre-key': { '1': preKey } });
+    await firstWriteStarted;
+    const secondWrite = auth.state.keys.set({
+      session: { 'user@s.whatsapp.net': randomBytes(32) },
+    });
+    releaseFirstWrite();
+    await Promise.all([firstWrite, secondWrite]);
+
+    const restored = await createBaileysAuthState(store, 'master-bot');
+    expect(await restored.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
+    expect(await restored.state.keys.get('session', ['user@s.whatsapp.net'])).toHaveProperty(
+      'user@s.whatsapp.net',
+    );
   });
 
   it('does not delete or persist a legacy directory containing an unknown key file', async () => {
