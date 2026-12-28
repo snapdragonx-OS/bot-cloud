@@ -46,6 +46,46 @@ describe('loadRuntimeEnvironment', () => {
     });
   });
 
+  it('accepts a separate non-production test database URL', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        TEST_DATABASE_URL: 'postgresql://test:secret@test-pooler.example.neon.tech/neondb?sslmode=require',
+      }),
+    ).toMatchObject({ TEST_DATABASE_URL: expect.stringContaining('test-pooler') });
+  });
+
+  it('accepts a 32-byte hexadecimal auth-state encryption key', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        BOT_AUTH_ENCRYPTION_KEY: 'a'.repeat(64),
+      }),
+    ).toMatchObject({ BOT_AUTH_ENCRYPTION_KEY: 'a'.repeat(64) });
+  });
+
+  it('treats empty optional environment values as unset', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DATABASE_URL: '',
+        DATABASE_DIRECT_URL: '',
+        DASHSCOPE_API_KEY: '',
+        ALIBABA_MODEL_STUDIO_BASE_URL: '',
+        ALIBABA_MODEL_STUDIO_MODEL: '',
+      }),
+    ).toMatchObject({ DATABASE_URL: undefined, DATABASE_DIRECT_URL: undefined });
+  });
+
+  it('rejects an auth-state encryption key with the wrong length or encoding', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        BOT_AUTH_ENCRYPTION_KEY: 'not-a-key',
+      }),
+    ).toThrow('Runtime configuration is invalid');
+  });
+
   it('rejects non-PostgreSQL database URLs', () => {
     expect(() =>
       loadRuntimeEnvironment({
