@@ -97,6 +97,16 @@ export async function loadMasterBotAuthState(
     if (!loaded.state.creds.registered) {
       throw new Error('Encrypted Master Bot auth state is not registered.');
     }
+    for (const directory of legacyDirectories) {
+      try {
+        const files = await readdir(directory);
+        if (files.includes('creds.json')) {
+          await rm(directory, { recursive: true, force: false });
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      }
+    }
     return loaded;
   }
 
@@ -143,13 +153,10 @@ export async function loadMasterBotAuthState(
     const verified = await authStore.load(MASTER_BOT_ID);
     if (!verified) throw new Error('Encrypted Master Bot auth-state migration could not be verified.');
     const verifiedCreds = JSON.parse(verified.credsJson, BufferJSON.reviver) as AuthenticationCreds;
-    const verifiedKeys = JSON.parse(
-      verified.keysJson,
-      BufferJSON.reviver,
-    ) as Record<string, Record<string, unknown>>;
     if (
       !verifiedCreds.registered ||
-      Object.keys(verifiedKeys).length !== Object.keys(keys).length
+      verified.credsJson !== legacyState.credsJson ||
+      verified.keysJson !== legacyState.keysJson
     ) {
       throw new Error('Encrypted Master Bot auth-state migration validation failed.');
     }
