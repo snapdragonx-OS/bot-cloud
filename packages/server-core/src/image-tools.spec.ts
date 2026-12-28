@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 
-import { IMAGE_TOOLS_MENU, ImageToolProcessor, ImageToolsSession } from './image-tools.js';
+import {
+  ALIBABA_IMAGE_TOOLS_MENU,
+  IMAGE_TOOLS_MENU,
+  LOCAL_IMAGE_TOOLS_MENU,
+  ImageToolProcessor,
+  ImageToolsSession,
+} from './image-tools.js';
 
 async function sampleImage(): Promise<Buffer> {
   return sharp({
@@ -20,6 +26,20 @@ describe('Image Tools click-first flow', () => {
   it('exposes exactly ten menu choices', () => {
     expect(IMAGE_TOOLS_MENU).toHaveLength(10);
     expect(new Set(IMAGE_TOOLS_MENU.map((tool) => tool.id)).size).toBe(10);
+    expect(LOCAL_IMAGE_TOOLS_MENU.map((tool) => tool.id)).toEqual([
+      'enhancer',
+      'upscaler',
+      'compressor',
+      'sticker',
+      'pdf',
+      'collage',
+    ]);
+    expect(ALIBABA_IMAGE_TOOLS_MENU.map((tool) => tool.id)).toEqual([
+      'background-remover',
+      'cartoonizer',
+      'colorizer',
+      'generator',
+    ]);
   });
 
   it('transitions from tool selection to image input and supports cancellation', () => {
