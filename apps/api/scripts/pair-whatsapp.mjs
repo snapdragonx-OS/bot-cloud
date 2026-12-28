@@ -42,7 +42,9 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(2);
 }
 if (!expectedNumber || !/^\+[1-9]\d{7,14}$/.test(expectedNumber)) {
-  process.stderr.write('[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n');
+  process.stderr.write(
+    '[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n',
+  );
   process.exit(2);
 }
 if (!['qr', 'code'].includes(mode)) {
@@ -126,11 +128,11 @@ async function connect() {
     }
 
     if (update.connection === 'open') {
-      const connectedDigits =
-        phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
+      const connectedDigits = phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
       if (!connectedDigits || connectedDigits !== expectedDigits) {
         process.stderr.write(
-          '[ERROR] Connected WhatsApp identity could not be verified against MASTER_BOT_WHATSAPP_NUMBER, or it belongs to a different account. Disconnecting.\n',
+          '[ERROR] Connected WhatsApp identity could not be verified against ' +
+            'MASTER_BOT_WHATSAPP_NUMBER, or it belongs to a different account. Disconnecting.\n',
         );
         process.exitCode = 1;
         shutdown();

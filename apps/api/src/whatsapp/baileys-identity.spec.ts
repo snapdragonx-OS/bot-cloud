@@ -48,7 +48,6 @@ describe('Phase 2 Baileys Inbound Identity Extraction', () => {
   });
 });
 
-
 describe('Baileys connected phone identity verification', () => {
   it('normalizes a phone JID with a device suffix to E.164', () => {
     expect(extractPhoneNumberFromBaileysIdentity('628123456789:17@s.whatsapp.net')).toBe('+628123456789');

@@ -220,8 +220,10 @@ export class WhatsAppOnboardingService {
       const messageType = describeInboundMessageType(content);
       const response =
         'locale' in interaction && interaction.locale === 'id'
-          ? `Pesan ${messageType} diterima, tetapi belum didukung pada tahap pengujian ini. Kirim teks atau gunakan respons tombol/menu.`
-          : 'The message was received, but this message type is not processable in the current test scope. Send text or use a supported button/menu response.';
+          ? `Pesan ${messageType} diterima, tetapi belum didukung pada tahap pengujian ini. ` +
+            'Kirim teks atau gunakan respons tombol/menu.'
+          : 'The message was received, but this message type is not processable ' +
+            'in the current test scope. Send text or use a supported button/menu response.';
       await this.messenger.sendText(sender.value, response);
       return;
     }
