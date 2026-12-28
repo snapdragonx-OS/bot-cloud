@@ -19,7 +19,7 @@ import { EncryptedBotAuthStore } from './bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
-import type { HealthRuntimeState } from '../health/health.controller.js';
+import type { HealthRuntimeState } from '../health/health-runtime.state.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
