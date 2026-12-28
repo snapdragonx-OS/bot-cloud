@@ -53,7 +53,7 @@ The OWNER explicitly clarified that a syntactically valid command is **not** eli
 - A valid command sent while the server/runtime is OFFLINE, STARTING, STOPPING, disconnected, or otherwise not READY MUST be permanently ignored.
 - Such a command MUST NOT be queued, replayed, caught up, or executed after the server/runtime becomes READY, even if Baileys redelivers the event after reconnect.
 - Prefix validation (for example, requiring `.` in group chats) is an independent filter. It MUST NOT override the online/readiness gate.
-- Group messages that do not begin with the configured command prefix MUST be discarded as early as practical and MUST NOT be forwarded into command/business processing or have their message contents written to application logs.
+- In group mode, a command MUST begin with the configured `.` prefix (for example, `.gc close` is a command candidate; `gc close` and ordinary chat are not). Group messages without `.` MUST be discarded as early as practical and MUST NOT be forwarded into command/business processing or have their message contents written to application logs. This prefix rule is only a command-format filter; it never overrides the online/readiness and freshness requirements.
 - The same online-only eligibility rule applies to private chats, group chats, Master Bot, and every Owned Bot. The group prefix rule remains specific to group command handling and does not redefine private-chat behavior.
 
 **Required invariant:** command syntax validity AND receipt during the active READY runtime are both required. If either condition is false or cannot be verified, do not dispatch the event.
