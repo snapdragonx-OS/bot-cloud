@@ -24,6 +24,11 @@ export interface BaileysSessionAdapterCallbacks {
   ) => void | Promise<void>;
   readonly onCredentialsPersistenceError?: (botId: string) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onInboundProcessingError?: (failure: {
+    readonly botId: string;
+    readonly providerMessageId: string;
+    readonly error: unknown;
+  }) => void;
 }
 
 export type TransportFactory = (
@@ -61,6 +66,7 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
         onQr: (qr) => this.callbacks.onQr?.(botId, generation, qr),
         onConnection: (conn, identity) => this.callbacks.onConnection?.(botId, generation, conn, identity),
         onInboundMessage: (msg) => this.callbacks.onInboundMessage(msg),
+        onInboundProcessingError: (failure) => this.callbacks.onInboundProcessingError?.(failure),
         onCredentialsUpdated: saveState,
         onCredentialsPersistenceError: () => this.callbacks.onCredentialsPersistenceError?.(botId),
       },
