@@ -133,7 +133,7 @@ Of 18 decision topics:
   - Limit the lifetime of temporary data.
   - Bound log retention and clean logs automatically.
   - Prevent completed jobs from accumulating indefinitely.
-  - Retain event receipts only as needed for idempotency and duplicate protection.
+  - Historical OD-010 allowance for event receipts is superseded for inbound WhatsApp messages by OD-018 / ADR-025. Do not retain inbound message IDs or receipts; only bounded in-memory duplicate suppression while READY is permitted.
   - Do not store message payloads permanently without a defined need.
   - Cleanup must account for active processes and data dependencies.
   - Exact retention durations for each data category remain unspecified.
@@ -279,4 +279,4 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - Optional duplicate suppression while ready may be bounded and in-memory only.
   - Applies to Master Bot and every OWN BOT, without exception.
   - No inbound receipt retention period is needed or approved because durable inbound receipts are not authorized.
-- **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-018, ADR-022, or planning documents.
+- **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-008, ADR-012, ADR-018, ADR-022, OD-010, or planning documents.
