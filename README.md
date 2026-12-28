@@ -149,6 +149,11 @@ The root verification scripts are:
 
 CI results apply to the exact commit and workflow run being checked. A green CI result is necessary repository evidence, not a substitute for live integration tests, security review, or OWNER readiness acceptance.
 
+GitHub Actions runs once per pushed commit on `main` and `dev/**` (or by manual `workflow_dispatch`). It intentionally does not subscribe to both `push` and `pull_request`, which would verify the same branch commit twice. Concurrent runs for the same branch share a concurrency group; a newer run cancels the older one.
+
+The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 17 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
+
+
 ## Documentation map
 
 Start with the [Documentation Index](docs/README.md).
