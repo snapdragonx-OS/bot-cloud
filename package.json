@@ -29,6 +29,8 @@
     "format": "prettier --write \"**/*.{json,ts,tsx,mjs,css}\"",
     "format:check": "prettier --check \"**/*.{json,ts,tsx,mjs,css}\"",
     "dev:api": "npm run build:packages && npm run dev -w @bot-cloud/api",
+    "preflight:whatsapp": "node --env-file-if-exists=.env apps/api/scripts/preflight-whatsapp.mjs",
+    "db:migrate:local": "npm run build -w @bot-cloud/database && npm run db:migrate:local -w @bot-cloud/database",
     "dev:worker": "npm run build:packages && npm run dev -w @bot-cloud/worker",
     "dev:website": "npm run dev -w @bot-cloud/website"
   },

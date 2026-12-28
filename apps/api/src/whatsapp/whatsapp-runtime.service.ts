@@ -30,6 +30,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private ownedBotRuntime?: OwnedBotRuntimeService;
   private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private masterStopRequested = false;
+  private masterIdentityMismatch = false;
 
   constructor(
     private readonly environment: RuntimeEnvironment,
@@ -38,13 +39,18 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     this.masterStopRequested = false;
+    this.masterIdentityMismatch = false;
     this.healthState.setReady(false);
     const databaseUrl =
       this.environment.NODE_ENV === 'production'
         ? this.environment.DATABASE_URL
-        : (this.environment.TEST_DATABASE_URL ?? this.environment.DATABASE_URL);
+        : this.environment.TEST_DATABASE_URL;
     if (!databaseUrl) {
-      throw new Error('DATABASE_URL or TEST_DATABASE_URL is required for BOT CLOUD API runtime.');
+      throw new Error(
+        this.environment.NODE_ENV === 'production'
+          ? 'DATABASE_URL is required for production API runtime.'
+          : 'TEST_DATABASE_URL is required for non-production API runtime; refusing to fall back to DATABASE_URL.',
+      );
     }
 
     this.database = createDatabaseClient(databaseUrl);
@@ -176,7 +182,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     onboardingRef.current = onboarding;
 
     const scheduleMasterReconnect = (): void => {
-      if (this.masterStopRequested || this.masterReconnectTimer) return;
+      if (this.masterStopRequested || this.masterIdentityMismatch || this.masterReconnectTimer) return;
       this.masterReconnectTimer = setTimeout(() => {
         this.masterReconnectTimer = undefined;
         void connectMasterBot().catch((error: unknown) => {
@@ -204,15 +210,28 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               }`,
             ),
           onCredentialsUpdated: masterAuthState.saveState,
-          onConnection: (connection) => {
+          onConnection: (connection, _identity, phoneNumber) => {
             if (connection === 'open') {
+              if (phoneNumber !== this.environment.MASTER_BOT_WHATSAPP_NUMBER) {
+                this.masterIdentityMismatch = true;
+                this.healthState.setReady(false);
+                this.logger.error(
+                  phoneNumber
+                    ? 'Connected WhatsApp identity does not match MASTER_BOT_WHATSAPP_NUMBER. Disconnecting; verify the dedicated test account.'
+                    : 'Could not verify the connected WhatsApp phone identity. Disconnecting rather than accepting an unverified account.',
+                );
+                this.transport?.close();
+                return;
+              }
               this.healthState.setReady(true);
-              this.logger.log('Master Bot WhatsApp transport connected.');
+              this.logger.log('Master Bot WhatsApp transport connected; configured test identity verified.');
             }
             if (connection === 'close') {
               this.healthState.setReady(false);
-              this.logger.warn('Master Bot WhatsApp transport disconnected; reconnect scheduled.');
-              scheduleMasterReconnect();
+              if (!this.masterIdentityMismatch) {
+                this.logger.warn('Master Bot WhatsApp transport disconnected; reconnect scheduled.');
+                scheduleMasterReconnect();
+              }
             }
             if (connection === 'auth_failed') {
               this.healthState.setReady(false);

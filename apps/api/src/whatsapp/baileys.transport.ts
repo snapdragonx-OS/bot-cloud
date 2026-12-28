@@ -36,6 +36,20 @@ export function toProviderIdentity(jid: string): ProviderIdentity {
   };
 }
 
+/** Returns a verified phone number only when Baileys exposes a phone JID or raw number. */
+export function extractPhoneNumberFromBaileysIdentity(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const separator = value.indexOf('@');
+  if (separator >= 0) {
+    if (value.slice(separator + 1) !== 's.whatsapp.net') return undefined;
+    const localPart = value.slice(0, separator).split(':')[0];
+    const digits = localPart.replace(/\\D/g, '');
+    return /^\\d{8,15}$/.test(digits) ? `+${digits}` : undefined;
+  }
+  const digits = value.replace(/\\D/g, '');
+  return /^\\d{8,15}$/.test(digits) ? `+${digits}` : undefined;
+}
+
 export function extractInboundIdentity(
   botId: string,
   key: { readonly remoteJid?: string | null; readonly participant?: string | null },
@@ -68,6 +82,7 @@ export interface BaileysTransportCallbacks {
   readonly onConnection?: (
     state: 'connecting' | 'open' | 'close' | 'auth_failed',
     identity?: ProviderIdentity,
+    phoneNumber?: string,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: {
@@ -103,6 +118,11 @@ export function startBaileysTransport(
     if (update.qr) callbacks.onQr?.(update.qr);
     if (update.connection) {
       const identity = update.connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
+      const phoneNumber =
+        update.connection === 'open'
+          ? (extractPhoneNumberFromBaileysIdentity(socket.user?.phoneNumber) ??
+            extractPhoneNumberFromBaileysIdentity(socket.user?.id))
+          : undefined;
       const reason =
         update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
           ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
@@ -112,6 +132,7 @@ export function startBaileysTransport(
           ? 'auth_failed'
           : update.connection,
         identity,
+        phoneNumber,
       );
     }
   });

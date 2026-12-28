@@ -1,44 +1,74 @@
-# Real WhatsApp Trial Runbook
+# Real WhatsApp Integration Test Runbook
 
 **Branch:** `dev/sanjidewe`  
-**Purpose:** Controlled non-production trial of the Master Bot, local BOT Private tools, OWN BOT lifecycle, and initial SHARED GRUP administration.
+**Purpose:** OWNER-led, non-production verification of the Master Bot linked-device connection, encrypted auth-state migration, health/readiness, OWNER identity routing, first-contact USER enrollment, and explicit handling of unsupported inbound message types.
 
-This runbook is for a dedicated testing WhatsApp number and a non-production database only. Do not use production Master Bot credentials, production auth-state, or a production database for this trial.
+This runbook is limited to foundation/integration verification. It does not authorize production WhatsApp use, BOT Private tool execution, BOT Grup feature testing, OWN BOT pairing, or any deferred product feature.
 
-## 1. Required environment
+## 1. Safety boundary
 
-Create a local `.env` from `.env.example` and provide values through the local environment only:
+- Use only the dedicated WhatsApp Business test account/number confirmed by the OWNER.
+- Use the OWNER's separate personal WhatsApp identity for OWNER-path verification.
+- Use a non-production PostgreSQL database. The API now refuses to fall back from a missing `TEST_DATABASE_URL` to `DATABASE_URL` in development/test.
+- Do not use production WhatsApp credentials, production auth-state, or a production database.
+- The local pairing harness temporarily creates Baileys multi-file auth state. The API migrates it into the encrypted database store and removes the plaintext directory only after encrypted read-back validation succeeds.
+- Never share QR codes, pairing codes, auth files, encryption keys, connection strings, message bodies, or complete provider payloads.
+- The local pairing harness is disabled when `NODE_ENV=production`.
 
-```text
+## 2. Local environment
+
+From the repository root, create `.env` from `.env.example` and set:
+
+```dotenv
 NODE_ENV=development
-OWNER_WHATSAPP_NUMBER=<OWNER personal WhatsApp number in E.164>
-MASTER_BOT_WHATSAPP_NUMBER=<dedicated testing Master Bot number in E.164>
-TEST_DATABASE_URL=<non-production PostgreSQL/Neon pooled URL>
-BOT_AUTH_ENCRYPTION_KEY=<32 random bytes encoded as 64 hexadecimal characters>
+PORT=3000
+OWNER_WHATSAPP_NUMBER=+62<OWNER_PERSONAL_NUMBER>
+MASTER_BOT_WHATSAPP_NUMBER=+62<DEDICATED_TEST_MASTER_BOT_NUMBER>
+TEST_DATABASE_URL=postgresql://<test-user>:<password>@<test-pooler-host>/<database>?sslmode=require
+DATABASE_DIRECT_URL=postgresql://<test-user>:<password>@<test-direct-host>/<database>?sslmode=require
+BOT_AUTH_ENCRYPTION_KEY=<64 hexadecimal characters>
 ```
 
-The API prioritizes `TEST_DATABASE_URL` whenever `NODE_ENV` is not `production`. Production runtime uses `DATABASE_URL` and does not fall back to the test URL.
+Requirements:
+- OWNER and Master Bot numbers must be valid E.164 numbers and must be different.
+- `TEST_DATABASE_URL` is the pooled connection for local API runtime.
+- `DATABASE_DIRECT_URL` is the direct connection to that same non-production database, used only for migrations.
+- `BOT_AUTH_ENCRYPTION_KEY` is 32 random bytes encoded as 64 hexadecimal characters. OD-007 selects one shared auth-state encryption key across environments; keep it in a secret manager/local environment and tightly restrict access. Do not paste it into chat or commit it.
+- Do not put production credentials in this file.
 
-`BOT_AUTH_ENCRYPTION_KEY` must remain stable for the environment. Changing it without a planned key migration makes existing encrypted OWN BOT auth-state unreadable.
+## 3. Install and verify locally
 
-## 2. Preflight checks
-
-Run from the repository root:
+Use PowerShell from the repository root:
 
 ```powershell
-git branch --show-current
+git switch dev/sanjidewe
+git pull --ff-only origin dev/sanjidewe
 git status --short
+node -v
+npm -v
 npm ci
+npm run build
 npm run typecheck
 npm run lint
 npm test
+npm run preflight:whatsapp
 ```
 
-Expected branch: `dev/sanjidewe`. The test database must already contain the approved schema for the current branch. Do not point the trial at production and do not run an unapproved migration against any production database.
+Expected local runtime: Node.js 26.x and npm 11.x. The preflight must pass before pairing. It checks the local environment without printing secrets or full phone numbers.
 
-## 3. Master Bot pairing
+## 4. Apply migrations to the non-production test database
 
-Pair the dedicated testing Master Bot account as a linked device. The pairing harness stores local auth-state under `auth-state/master-bot` unless another directory is explicitly supplied.
+After confirming that `DATABASE_DIRECT_URL` points to the test database:
+
+```powershell
+npm run db:migrate:local
+```
+
+Expected result: `Non-production database migrations completed successfully.`
+
+This command refuses to run with `NODE_ENV=production` and requires `DATABASE_DIRECT_URL`. Do not substitute a production connection string.
+
+## 5. Pair the dedicated Master Bot test account
 
 QR pairing:
 
@@ -46,104 +76,92 @@ QR pairing:
 npm run pair:whatsapp -w @bot-cloud/api -- --mode qr --auth-dir auth-state/master-bot
 ```
 
-Pairing-code mode:
+On the dedicated Master Bot phone, open WhatsApp Business > Linked devices > Link a device and scan the QR displayed in the local terminal.
+
+Pairing-code alternative (the number must match `MASTER_BOT_WHATSAPP_NUMBER`):
 
 ```powershell
-npm run pair:whatsapp -w @bot-cloud/api -- --mode code --phone <testing-master-bot-number-with-country-code> --auth-dir auth-state/master-bot
+npm run pair:whatsapp -w @bot-cloud/api -- --mode code --phone <TEST_NUMBER_WITH_COUNTRY_CODE_DIGITS_ONLY> --auth-dir auth-state/master-bot
 ```
 
-The local pairing harness must report `Master Bot is ONLINE` before starting the API runtime. Keep the auth-state directory private and never commit it.
+Expected:
+- The harness reports that the Master Bot is online.
+- The harness verifies the connected phone identity against the configured test number and prints only a masked number.
+- If the identity is different or cannot be verified, the harness disconnects and exits with an error. Do not bypass this check; investigate the test account configuration.
+- Keep the process open until the connection is confirmed, then press Ctrl+C.
 
-During the API trial, a non-auth Master Bot disconnect is retried automatically after a short delay. A logout or bad-session auth failure stops automatic retry and requires pairing the testing account again.
+The temporary local auth directory is Git-ignored. Do not copy it, upload it, or commit it.
 
-## 4. API trial
+## 6. Start the API and verify encrypted auth-state migration
 
-Start the API after the dedicated Master Bot session and non-production database are ready:
+Start the API in a new PowerShell window from the repository root:
 
 ```powershell
 npm run dev:api
 ```
 
-Initial verification should use the OWNER personal WhatsApp identity and the dedicated testing Master Bot number. Verify that the configured OWNER number and Master Bot number are different.
+On first startup after pairing:
+- The API reads the local legacy auth-state.
+- It encrypts and saves the credentials and Signal keys to the non-production database.
+- It reads the encrypted state back and validates it.
+- Only after successful validation does it remove the plaintext local auth directory.
+- It connects using the encrypted database-backed state.
+- The configured Master Bot phone identity must match the connected account before readiness becomes healthy.
 
-## 5. Approved trial behaviors
+If migration fails, the plaintext source directory must remain available for diagnosis. Do not delete it manually until the cause is understood.
 
-### BOT Private
+## 7. Health checks
 
-The trial menu exposes local tools only:
+In another PowerShell window:
 
-- Image Enhancer
-- Image Upscaler
-- Image Compressor
-- Image to Sticker
-- Image to PDF
-- Image Collage Maker
-
-The following Alibaba-dependent tools remain hidden and disabled for this trial:
-
-- AI Background Remover
-- Image Cartoonizer
-- Image Colorizer
-- AI Image Generator
-
-BOT Private is restricted to private chat. A BOT Private selection from a group is not started.
-
-### SHARED GRUP
-
-Only commands with the dot prefix are accepted inside a group:
-
-```text
-.gc close
-.gc open
+```powershell
+Invoke-RestMethod http://localhost:3000/api/health/live
+Invoke-RestMethod http://localhost:3000/api/health/ready
 ```
 
-Semantics:
+Expected:
+- `/api/health/live`: HTTP 200 while the API process is alive.
+- `/api/health/ready`: HTTP 200 only after the Master Bot connection is open and the connected phone identity matches the configured test number.
+- Before pairing or while disconnected, readiness must not report healthy.
 
-- `.gc close`: changes the group to admin-only messaging.
-- `.gc open`: allows all group members to send messages.
-- `gc close`, ordinary text, and unknown group commands are ignored.
-- The requesting participant must be a verified group admin.
-- The Bot Cloud account must also be a WhatsApp group admin; otherwise the operation fails closed.
+## 8. OWNER-led real WhatsApp checks
 
-Test with a non-production group first. Confirm the group setting in WhatsApp after each command.
+Use only private one-to-one chats for this first test.
 
-### OWN BOT
+1. From the OWNER personal WhatsApp identity, send a short text to the dedicated Master Bot test number.
+2. If prompted, choose a language using the displayed button.
+3. Confirm that the reply identifies the sender as the OWNER and that the OWNER path is reached.
+4. From a separate test-user WhatsApp identity under your control, send a short text.
+5. Choose a language when prompted and confirm the initial USER contact/menu response.
+6. Send one unsupported media type (for example audio, video, document, location, contact, or sticker) and confirm that the bot gives an explicit unsupported-type outcome rather than silently pretending it processed the content.
+7. Restart the API without unlinking the WhatsApp device. Confirm it reconnects using encrypted database auth-state and becomes ready again.
+8. Temporarily disconnect/reconnect the test phone's network or linked device. Confirm readiness goes false while disconnected and returns healthy after reconnection.
+9. Confirm that no message body, media, QR, pairing code, auth-state, or secret appears in logs or persistent database records.
 
-The OWN BOT menu currently provides:
+Do not select BOT Private, BOT Grup, or OWN BOT feature actions during this foundation test. Those are outside this runbook's authorized scope.
 
-- Status
-- QR pairing
-- Pairing code
-- Cancel pairing
-- Disconnect
-- Recovery
+## 9. Evidence to report
 
-Recovery uses saved encrypted credentials and does not create a new pairing silently. If no saved paired credentials exist, pairing must be started explicitly.
+Report only:
+- test step number;
+- pass/fail;
+- timestamp and local environment (development/test);
+- health status code;
+- whether the connected account identity matched (yes/no; do not send the full number);
+- whether restart/reconnect succeeded;
+- sanitized error category and the relevant log line with numbers/secrets/message content removed.
 
-## 6. Trial evidence to record
+Do not send screenshots containing QR codes, pairing codes, phone numbers, auth directories, database URLs, or message contents.
 
-Record only operational metadata and outcomes, not message bodies or auth material:
+## 10. Stop conditions
 
-- pairing method and timestamp;
-- connection open/close outcome;
-- bot/session identifier;
-- group JID and operation outcome;
-- whether the bot was an admin;
-- reconnect or recovery result;
-- any error category and remediation.
+Stop the test immediately if:
+- the connected number does not match the configured dedicated test number;
+- the API is configured with production credentials or a production database;
+- the API reports ready while the Master Bot is disconnected or identity verification failed;
+- a message body, complete provider event, QR/pairing code, or auth-state is persisted or logged;
+- an unsupported message type is silently treated as successfully processed;
+- an OWNER identity other than the configured OWNER reaches the OWNER path;
+- any test causes an outbound message to an unintended recipient.
 
-Do not record WhatsApp message bodies, QR contents, pairing codes, complete provider payloads, or decrypted auth-state.
-
-## 7. Stop conditions
-
-Stop the trial immediately if any of the following occurs:
-
-- the runtime connects to a production database or production WhatsApp session;
-- an auth-state or pairing code appears in logs or source control;
-- a non-admin can change group messaging mode;
-- a group command without the `.` prefix changes state;
-- BOT Private sends a response to the wrong chat;
-- message content is written to durable storage or logs;
-- a session crosses from one user/bot ID to another.
-
-This runbook does not authorize production rollout, automated billing, SHARED_PRIVATE, or Alibaba AI tool activation.
+Baileys is an unofficial WhatsApp Web integration. A successful test confirms only the tested integration behavior; it does not guarantee long-term compatibility, account availability, or production readiness.

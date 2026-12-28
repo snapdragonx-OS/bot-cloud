@@ -97,6 +97,27 @@ describe('Phase 2 Persistence Enforcement', () => {
     expect(messenger2.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
   });
 
+  it('returns an explicit outcome for an inbound media type outside the current processing scope', async () => {
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, makePersistentStore());
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'unsupported-audio-1',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { audioMessage: { mimetype: 'audio/ogg' } },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      sender.value,
+      'The message was received, but this message type is not processable in the current test scope. Send text or use a supported button/menu response.',
+    );
+  });
+
   it('accepts only prefixed group administration commands', async () => {
     const store = makePersistentStore();
     const messenger = makeSender();

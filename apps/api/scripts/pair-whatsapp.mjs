@@ -14,17 +14,47 @@ function option(name) {
   return index >= 0 ? args[index + 1] : undefined;
 }
 
-const mode = option('--mode') ?? 'qr';
-const phone = option('--phone')?.replace(/\D/g, '');
-const authDirectory = path.resolve(process.cwd(), option('--auth-dir') ?? 'auth-state/master-bot');
-
-if (!['qr', 'code'].includes(mode)) {
-  process.stderr.write('Mode must be either qr or code.\n');
-  process.exit(2);
+function phoneDigits(value) {
+  if (typeof value !== 'string') return undefined;
+  const separator = value.indexOf('@');
+  if (separator >= 0) {
+    if (value.slice(separator + 1) !== 's.whatsapp.net') return undefined;
+    const localPart = value.slice(0, separator).split(':')[0];
+    const digits = localPart.replace(/\\D/g, '');
+    return /^\\d{8,15}$/.test(digits) ? digits : undefined;
+  }
+  const digits = value.replace(/\\D/g, '');
+  return /^\\d{8,15}$/.test(digits) ? digits : undefined;
 }
 
-if (mode === 'code' && (!phone || !/^\d{8,15}$/.test(phone))) {
-  process.stderr.write('Pairing-code mode requires --phone with country code, digits only (example: 6281234567890).\n');
+function maskedNumber(digits) {
+  return `+${digits.slice(0, 3)}***${digits.slice(-2)}`;
+}
+
+const mode = option('--mode') ?? 'qr';
+const phone = option('--phone')?.replace(/\\D/g, '');
+const expectedNumber = process.env.MASTER_BOT_WHATSAPP_NUMBER;
+const expectedDigits = expectedNumber?.replace(/\\D/g, '');
+const authDirectory = path.resolve(process.cwd(), option('--auth-dir') ?? 'auth-state/master-bot');
+
+if (process.env.NODE_ENV === 'production') {
+  process.stderr.write('[ERROR] The local pairing harness is disabled in production.\\n');
+  process.exit(2);
+}
+if (!expectedNumber || !/^\\+[1-9]\\d{7,14}$/.test(expectedNumber)) {
+  process.stderr.write('[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\\n');
+  process.exit(2);
+}
+if (!['qr', 'code'].includes(mode)) {
+  process.stderr.write('Mode must be either qr or code.\\n');
+  process.exit(2);
+}
+if (mode === 'code' && (!phone || !/^\\d{8,15}$/.test(phone))) {
+  process.stderr.write('Pairing-code mode requires --phone with country code, digits only.\\n');
+  process.exit(2);
+}
+if (mode === 'code' && phone !== expectedDigits) {
+  process.stderr.write('[ERROR] --phone does not match MASTER_BOT_WHATSAPP_NUMBER from .env.\\n');
   process.exit(2);
 }
 
@@ -37,23 +67,20 @@ let pairingCodeRequested = false;
 let connectionAttempt = 0;
 
 function info(message) {
-  process.stdout.write(`[INFO] ${message}\n`);
+  process.stdout.write(`[INFO] ${message}\\n`);
 }
-
 function success(message) {
-  process.stdout.write(`[OK]   ${message}\n`);
+  process.stdout.write(`[OK]   ${message}\\n`);
 }
-
 function warn(message) {
-  process.stderr.write(`[WARN] ${message}\n`);
+  process.stderr.write(`[WARN] ${message}\\n`);
 }
-
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   activeSocket?.end(undefined);
-  process.stdout.write('\nMaster Bot stopped. Local session was retained.\n');
+  process.stdout.write('\\nMaster Bot pairing process stopped. Local auth state was retained.\\n');
 }
 
 process.once('SIGINT', shutdown);
@@ -77,7 +104,7 @@ async function connect() {
 
   socket.ev.on('connection.update', async (update) => {
     if (update.qr && mode === 'qr') {
-      info('Scan the QR code with WhatsApp > Linked devices > Link a device.');
+      info('Scan the QR code with WhatsApp Business > Linked devices > Link a device.');
       qrcode.generate(update.qr, { small: true });
     }
 
@@ -85,12 +112,12 @@ async function connect() {
       pairingCodeRequested = true;
       try {
         const code = await socket.requestPairingCode(phone);
-        process.stdout.write('\nPairing code: ');
+        process.stdout.write('\\nPairing code: ');
         process.stdout.write(code.match(/.{1,4}/g)?.join('-') ?? code);
-        process.stdout.write('\nEnter it in WhatsApp > Linked devices > Link with phone number instead.\n');
+        process.stdout.write('\\nEnter it in WhatsApp Business > Linked devices > Link with phone number instead.\\n');
       } catch {
         pairingCodeRequested = false;
-        process.stderr.write('[ERROR] Could not request a pairing code. Check the phone number and retry.\n');
+        process.stderr.write('[ERROR] Could not request a pairing code. Check the phone number and retry.\\n');
       }
     }
 
@@ -99,41 +126,54 @@ async function connect() {
     }
 
     if (update.connection === 'open') {
-      const connectedId = socket.user?.id ?? 'unknown';
-      process.stdout.write('\n========================================\n');
-      process.stdout.write('           BOT CLOUD — MASTER BOT\n');
-      process.stdout.write('========================================\n');
+      const connectedDigits =
+        phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
+      if (!connectedDigits || connectedDigits !== expectedDigits) {
+        process.stderr.write(
+          '[ERROR] Connected WhatsApp identity could not be verified against MASTER_BOT_WHATSAPP_NUMBER, or it belongs to a different account. Disconnecting.\\n',
+        );
+        process.exitCode = 1;
+        shutdown();
+        return;
+      }
+
+      process.stdout.write('\\n========================================\\n');
+      process.stdout.write('           BOT CLOUD — MASTER BOT\\n');
+      process.stdout.write('========================================\\n');
       success('Master Bot is ONLINE.');
-      process.stdout.write(`WhatsApp : ${connectedId}\nSession  : Saved locally\nStatus   : CONNECTED\n\n`);
-      process.stdout.write('Press CTRL+C to stop.\n========================================\n');
+      success(`Connected account matches configured test number: ${maskedNumber(connectedDigits)}`);
+      process.stdout.write('Session  : Saved locally (temporary pairing state)\\n');
+      process.stdout.write('Status   : CONNECTED\\n\\n');
+      process.stdout.write('Keep this process open until pairing is complete. Press CTRL+C to stop.\\n');
+      process.stdout.write('========================================\\n');
     }
 
     if (update.connection === 'close') {
+      if (shuttingDown) return;
       const statusCode = update.lastDisconnect?.error?.output?.statusCode;
       if (statusCode === DisconnectReason.loggedOut) {
-        process.stderr.write('[ERROR] WhatsApp session logged out. Pair the device again to reconnect.\n');
+        process.stderr.write('[ERROR] WhatsApp session logged out. Pair the test device again.\\n');
         return;
       }
 
       warn('Connection lost. Reconnecting in 5 seconds...');
-      if (!shuttingDown) {
-        reconnectTimer = setTimeout(() => {
-          info('Reconnecting to WhatsApp...');
-          void connect().catch((error) => {
-            process.stderr.write(`[ERROR] Reconnect failed: ${error.message}\n`);
-          });
-        }, 5_000);
-      }
+      reconnectTimer = setTimeout(() => {
+        info('Reconnecting to WhatsApp...');
+        void connect().catch(() => {
+          process.stderr.write('[ERROR] Reconnect failed. Check the local environment and pairing state.\\n');
+        });
+      }, 5_000);
     }
   });
 }
 
-process.stdout.write('========================================\n');
-process.stdout.write('           BOT CLOUD — MASTER BOT\n');
-process.stdout.write('========================================\n');
+process.stdout.write('========================================\\n');
+process.stdout.write('           BOT CLOUD — MASTER BOT\\n');
+process.stdout.write('========================================\\n');
 info(`Pairing method: ${mode === 'qr' ? 'QR Code' : 'Pairing Code'}`);
+info(`Expected test account: ${maskedNumber(expectedDigits)}`);
 info('Starting WhatsApp connection...');
 if (debug) info('DEBUG mode enabled; detailed Baileys logs are visible.');
-process.stdout.write('Press CTRL+C to stop.\n\n');
+process.stdout.write('Press CTRL+C to stop.\\n\\n');
 
 await connect();

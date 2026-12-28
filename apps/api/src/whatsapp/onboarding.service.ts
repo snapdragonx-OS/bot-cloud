@@ -47,6 +47,37 @@ function readText(message: proto.IMessage): string {
   ).trim();
 }
 
+function hasSupportedTextInteraction(message: proto.IMessage): boolean {
+  return Boolean(
+    message.conversation?.trim() ||
+      message.extendedTextMessage?.text?.trim() ||
+      message.buttonsResponseMessage?.selectedButtonId?.trim() ||
+      message.templateButtonReplyMessage?.selectedId?.trim() ||
+      message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim(),
+  );
+}
+
+function describeInboundMessageType(message: proto.IMessage): string {
+  const types: readonly [keyof proto.IMessage, string][] = [
+    ['imageMessage', 'image'],
+    ['videoMessage', 'video'],
+    ['audioMessage', 'audio'],
+    ['documentMessage', 'document'],
+    ['locationMessage', 'location'],
+    ['liveLocationMessage', 'live location'],
+    ['contactMessage', 'contact'],
+    ['contactsArrayMessage', 'contacts'],
+    ['stickerMessage', 'sticker'],
+    ['reactionMessage', 'reaction'],
+    ['pollCreationMessage', 'poll'],
+    ['pollUpdateMessage', 'poll update'],
+    ['productMessage', 'product'],
+    ['orderMessage', 'order'],
+    ['eventMessage', 'event'],
+  ];
+  return types.find(([key]) => Boolean(message[key]))?.[1] ?? 'unsupported';
+}
+
 function parseLocale(input: string): SupportedLocale | undefined {
   const value = input.trim().toLowerCase();
   if (value === 'locale:id' || value === 'id' || value === '1' || value === 'bahasa indonesia') {
@@ -182,6 +213,16 @@ export class WhatsAppOnboardingService {
 
     if (activeImageSession) {
       await this.dispatchImageTool(sender.value, content, input, activeImageSession, providerMessageId);
+      return;
+    }
+
+    if (!hasSupportedTextInteraction(content)) {
+      const messageType = describeInboundMessageType(content);
+      const response =
+        'locale' in interaction && interaction.locale === 'id'
+          ? `Pesan ${messageType} diterima, tetapi belum didukung pada tahap pengujian ini. Kirim teks atau gunakan respons tombol/menu.`
+          : 'The message was received, but this message type is not processable in the current test scope. Send text or use a supported button/menu response.';
+      await this.messenger.sendText(sender.value, response);
       return;
     }
 
