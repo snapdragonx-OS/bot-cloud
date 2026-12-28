@@ -26,12 +26,14 @@ Already recorded:
 - Product roles are OWNER and USER only.
 - Initial onboarding prompt and the BOT Private / BOT Grup choices.
 - No internal message archive: WhatsApp message bodies and transcripts are not persisted by Bot Cloud; content is handled transiently and only justified operational metadata is retained.
+- Online-only inbound acceptance: process only new messages/commands received while the server and relevant runtime are fully ONLINE and READY. Downtime, reconnect-backlog, stale, or unverifiable events are permanently ignored; no inbound queue, receipt, replay, catch-up, or delayed response is allowed (ADR-025).
+- Group command format: in group mode, only messages beginning with `.` are command candidates; ordinary chat is discarded early. Prefix validity never overrides the online-only requirement.
 
 **Output:** Project baseline, product overview, approved decision register, initial onboarding specification.
 
 ## Stage 0A — Technology foundation selection
 
-**Status:** ADR-001 through ADR-020 record the approved core stack and current product/architecture boundaries. ADR-014 and ADR-017 are superseded historical records. ADR-018 is the active approved decision for the Baileys linked-device transport and socket-event processing; ADR-019 selects npm Workspaces and ADR-020 selects npm scripts without Turborepo for initial task orchestration.
+**Status:** ADR-001 through ADR-025 record the approved core stack and current product/architecture boundaries. ADR-014 and ADR-017 are superseded historical records. ADR-018 is the active approved decision for the Baileys linked-device transport; ADR-025 is authoritative for online-only inbound acceptance, freshness, and no-replay behavior. ADR-019 selects npm Workspaces and ADR-020 selects npm scripts without Turborepo for initial task orchestration.
 
 The OWNER has approved the primary language, runtime, backend framework, frontend framework, database, ORM, queue, Hostless deployment platform, Alibaba as the initial reasoning provider behind a replaceable adapter, the public static informational website with no backend, the two-number Master Bot sender/OWNER identity model, Baileys linked-device transport with the exact initial baseline @whiskeysockets/baileys@7.2.4, npm Workspaces as the package-manager/workspace baseline, and npm scripts without Turborepo as the initial build/task orchestration approach.
 
@@ -53,7 +55,7 @@ Foundation engineering includes:
 - shared contracts, configuration validation, TypeScript/build/test tooling, and CI;
 - Neon development/test isolation, migration workflow, and foundational OWNER/USER identity and tenant-isolation contracts;
 - Baileys linked-device integration smoke tests using a controlled test account; verify QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, OWNER routing, automatic USER enrollment, reconnect/recovery, outbound delivery, and message-body non-persistence;
-- validate Baileys socket-event processing, duplicate handling, reconnect, and metadata-only idempotency under ADR-018; any ephemeral handoff must be separately reviewed and must not place message content in PostgreSQL-backed BullMQ jobs;
+- validate Baileys socket-event processing against ADR-025: READY gating, stale/history-sync/offline-backlog rejection, no replay after reconnect, group `.` prefix filtering, and bounded in-memory duplicate suppression only while READY. Do not introduce inbound receipts, metadata-only inbound idempotency, queueing, or any deferred handoff;
 - AI reasoning/tool-selection provider contract, isolated Alibaba adapter, and mock-provider tests; no chatbot or persistent memory;
 - BullMQ PostgreSQL backend verification with Neon's direct connection;
 - Hostless deployment layout and non-production deployment validation;
