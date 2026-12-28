@@ -1,11 +1,11 @@
-import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Inject, ServiceUnavailableException } from '@nestjs/common';
 import type { HealthStatus } from '@bot-cloud/contracts';
 
 import { HealthRuntimeState } from './health-runtime.state.js';
 
 @Controller('health')
 export class HealthController {
-  constructor(private readonly runtimeState: HealthRuntimeState) {}
+  constructor(@Inject(HealthRuntimeState) private readonly runtimeState: HealthRuntimeState) {}
 
   @Get('live')
   live(): HealthStatus {
