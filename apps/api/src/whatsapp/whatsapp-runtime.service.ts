@@ -19,6 +19,7 @@ import { EncryptedBotAuthStore } from './bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+import { HealthRuntimeState } from '../health/health.controller.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
@@ -31,10 +32,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private masterStopRequested = false;
 
-  constructor(private readonly environment: RuntimeEnvironment) {}
+  constructor(
+    private readonly environment: RuntimeEnvironment,
+    private readonly healthState: HealthRuntimeState,
+  ) {}
 
   async onModuleInit(): Promise<void> {
     this.masterStopRequested = false;
+    this.healthState.setReady(false);
     const databaseUrl =
       this.environment.NODE_ENV === 'production'
         ? this.environment.DATABASE_URL
@@ -206,12 +211,17 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             ),
           onCredentialsUpdated: loaded.saveCreds,
           onConnection: (connection) => {
-            if (connection === 'open') this.logger.log('Master Bot WhatsApp transport connected.');
+            if (connection === 'open') {
+              this.healthState.setReady(true);
+              this.logger.log('Master Bot WhatsApp transport connected.');
+            }
             if (connection === 'close') {
+              this.healthState.setReady(false);
               this.logger.warn('Master Bot WhatsApp transport disconnected; reconnect scheduled.');
               scheduleMasterReconnect();
             }
             if (connection === 'auth_failed') {
+              this.healthState.setReady(false);
               this.logger.error('Master Bot WhatsApp auth failed. Pair the testing account again.');
             }
           },
@@ -227,6 +237,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.masterStopRequested = true;
+    this.healthState.setReady(false);
     if (this.masterReconnectTimer) clearTimeout(this.masterReconnectTimer);
     this.masterReconnectTimer = undefined;
     this.transport?.close();
