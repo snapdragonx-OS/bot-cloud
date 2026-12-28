@@ -267,3 +267,16 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 **Document:** Bot Cloud — Owner Decision Register  
 **Version:** 1.0  
 **Status:** Recorded for Engineering Reference
+
+## OD-018 — Inbound messages require a ready server and bot
+- **Owner decision:** A message is valid for processing only when the server is alive and the relevant bot runtime is fully ready. If the server or bot is unavailable, the message is ignored and invalid for later processing.
+- **Status:** APPROVED — FINAL (2026-12-29).
+- **Implementation boundaries:**
+  - Never queue, persist for later, replay, catch up, or send delayed responses for messages received while unavailable.
+  - Do not store inbound message IDs/receipts in PostgreSQL or durable BullMQ jobs for cross-restart deduplication.
+  - After restart/reconnect, process only demonstrably new events received after readiness; reject history-sync, offline backlog, old socket-generation events, and events whose freshness cannot be verified.
+  - Fail closed when readiness or freshness is uncertain.
+  - Optional duplicate suppression while ready may be bounded and in-memory only.
+  - Applies to Master Bot and every OWN BOT, without exception.
+  - No inbound receipt retention period is needed or approved because durable inbound receipts are not authorized.
+- **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-018, ADR-022, or planning documents.
