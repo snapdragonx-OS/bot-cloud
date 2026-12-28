@@ -42,7 +42,7 @@ export function extractPhoneNumberFromBaileysIdentity(value?: string | null): st
   const separator = value.indexOf('@');
   if (separator >= 0) {
     if (value.slice(separator + 1) !== 's.whatsapp.net') return undefined;
-    const localPart = value.slice(0, separator).split(':')[0];
+    const localPart = value.slice(0, separator).split(':')[0] ?? '';
     const digits = localPart.replace(/\D/g, '');
     return /^\d{8,15}$/.test(digits) ? `+${digits}` : undefined;
   }
