@@ -99,9 +99,7 @@ describe('Master Bot encrypted auth-state migration', () => {
 
     const restored = await createBaileysAuthState(store, 'master-bot');
     expect(await restored.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
-    expect(await restored.state.keys.get('session', ['user@s.whatsapp.net'])).toHaveProperty(
-      'user@s.whatsapp.net',
-    );
+    expect(await restored.state.keys.get('session', ['user@s.whatsapp.net'])).toHaveProperty('user@s.whatsapp.net');
   });
 
   it('does not delete or persist a legacy directory containing an unknown key file', async () => {
