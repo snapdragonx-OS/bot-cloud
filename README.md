@@ -170,6 +170,7 @@ Start with the [Documentation Index](docs/README.md).
 
 - [Discovery Roadmap](docs/planning/discovery-roadmap.md)
 - [Pre-Implementation Blocker Register](docs/planning/pre-implementation-blocker-register.md)
+- [Owner Decision Register](docs/planning/owner-decision-register.md)
 - [Foundation Engineering and Readiness Plan](docs/planning/foundation-readiness-plan.md)
 - [OWN BOT Implementation Plan](docs/planning/owned-bot-implementation-plan.md)
 - [Foundation Implementation Work Log](docs/planning/implementation-log-2026-12-26.md)
