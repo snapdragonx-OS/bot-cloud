@@ -65,6 +65,7 @@ let reconnectTimer;
 let pairingCodeRequested = false;
 let connectionAttempt = 0;
 let completionReported = false;
+let credentialSaveQueue = Promise.resolve();
 
 function info(message) {
   process.stdout.write('[INFO] ' + message + '\n');
@@ -75,6 +76,15 @@ function success(message) {
 function warn(message) {
   process.stderr.write('[WARN] ' + message + '\n');
 }
+
+// Serialize writes because creds.update can fire repeatedly while the socket is
+// connecting. A final validation must wait for every earlier write to finish.
+function persistCredentials(saveCreds) {
+  const nextWrite = credentialSaveQueue.catch(() => undefined).then(() => saveCreds());
+  credentialSaveQueue = nextWrite;
+  return nextWrite;
+}
+
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -101,7 +111,9 @@ async function connect() {
 
   activeSocket = socket;
   socket.ev.on('creds.update', () => {
-    void saveCreds().catch(() => warn('Could not persist the latest local WhatsApp credentials.'));
+    void persistCredentials(saveCreds).catch(() => {
+      warn('Credential update could not be written to local auth storage. Pairing will not be marked complete.');
+    });
   });
 
   socket.ev.on('connection.update', async (update) => {
@@ -135,16 +147,20 @@ async function connect() {
       }
 
       try {
-        await saveCreds();
+        await persistCredentials(saveCreds);
         const persistedCreds = JSON.parse(await readFile(path.join(authDirectory, 'creds.json'), 'utf8'));
-        if (persistedCreds.registered !== true) {
-          process.stderr.write('[ERROR] WhatsApp connected, but persisted creds.json is not registered. Pairing is incomplete; do not start the API or delete this directory.\n');
+        if (state.creds.registered !== true || persistedCreds.registered !== true) {
+          process.stderr.write(
+            '[ERROR] WhatsApp socket opened, but Baileys credentials are not registered. ' +
+            'The pairing handshake did not produce registered credentials; this is not a file-write timing issue. ' +
+            'Do not start the API.\n',
+          );
           process.exitCode = 1;
           shutdown();
           return;
         }
       } catch {
-        process.stderr.write('[ERROR] WhatsApp connected, but local credential persistence could not be verified. Do not start the API or delete this directory.\n');
+        process.stderr.write('[ERROR] WhatsApp connected, but credential persistence failed. Do not start the API. Check local disk permissions and available space.\n');
         process.exitCode = 1;
         shutdown();
         return;
