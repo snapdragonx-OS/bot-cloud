@@ -61,7 +61,7 @@ This document lists product decisions that have been explicitly established so f
 - Detailed BOT Grup flow and validation of Baileys group receive/send behavior and required group capabilities.
 - Bot configuration fields, capabilities, activation, pause, deletion, and ownership transfer.
 - Minimum operational metadata fields and their retention periods.
-- Reliable Baileys socket-event processing, reconnect, deduplication, and idempotency behavior; see ADR-018. Meta webhook handling is no longer selected.
+- Reliable Baileys socket-event processing and reconnect behavior under ADR-018/ADR-025; group command prefix filtering; and proof that only new events received while the server and relevant runtime are ONLINE and READY can be processed. Offline commands remain permanently invalid even if syntactically correct or redelivered after reconnect. No durable inbound receipts, queueing, replay, catch-up, or delayed replies. Meta webhook handling is no longer selected.
 - Baileys QR/pairing flow, encrypted auth-state persistence, session recovery/revocation, single-socket ownership, and Node.js 26/Hostless compatibility validation.
 - AI provider model, API surface, region, SDK, cost, limits, and exact tool capability requirements.
 - Website page list, design, copy, supported languages, domain, SEO, legal content, and contact details.
