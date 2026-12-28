@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { BotOutboundSender, GroupMetadataProvider, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
 import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
+import { GroupAdministrationService } from '@bot-cloud/server-core';
 
 function makeSender(): BotOutboundSender {
   return {
@@ -94,5 +95,51 @@ describe('Phase 2 Persistence Enforcement', () => {
     });
 
     expect(messenger2.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
+  });
+
+  it('accepts only prefixed group administration commands', async () => {
+    const store = makePersistentStore();
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
+    const groupJid = '120363000@g.us';
+    const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
+    const metadataProvider: GroupMetadataProvider = {
+      getGroupParticipants: async () => [{ identity: sender, isAdmin: true }],
+    };
+    const service = new WhatsAppOnboardingService(
+      '+628111111111',
+      messenger,
+      store,
+      undefined,
+      new GroupAdministrationService(metadataProvider, { setGroupMessagingMode }),
+    );
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'group-invalid',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: 'gc close' },
+      receivedAt: new Date(),
+    });
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'group-valid',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: '.gc close' },
+      receivedAt: new Date(),
+    });
+
+    expect(setGroupMessagingMode).toHaveBeenCalledTimes(1);
+    expect(setGroupMessagingMode).toHaveBeenCalledWith(groupJid, 'CLOSED');
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      groupJid,
+      'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
+    );
   });
 });

@@ -40,12 +40,20 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     const findByUserAccountId = vi.fn().mockResolvedValue({ id: 'own-1', userAccountId: 'user-1' });
     const cancelPairing = vi.fn().mockResolvedValue(undefined);
     const disconnectBot = vi.fn().mockResolvedValue(undefined);
+    const getBotStatus = vi.fn().mockResolvedValue({
+      recordStatus: 'CONNECTED',
+      sessionStatus: 'CONNECTED',
+      pairingStatus: 'COMPLETED',
+    });
+    const recoverBot = vi.fn().mockResolvedValue(undefined);
 
     const ownBotRuntime = {
       requestDualPairing,
       findByUserAccountId,
       cancelPairing,
       disconnectBot,
+      getBotStatus,
+      recoverBot,
     } as unknown as OwnedBotRuntimeService;
 
     const service = new WhatsAppOnboardingService('+628999999999', messenger, makeUserRepo(sender), ownBotRuntime);
@@ -60,6 +68,17 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       receivedAt: new Date(),
     });
     expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'OWN BOT — Choose an action:', expect.any(Array));
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'm-status',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'own-bot:status' },
+      receivedAt: new Date(),
+    });
+    expect(getBotStatus).toHaveBeenCalledWith('user-1', 'own-1');
 
     await service.handle({
       botId: 'master-bot',
@@ -96,5 +115,16 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       receivedAt: new Date(),
     });
     expect(disconnectBot).toHaveBeenCalledWith('user-1', 'own-1');
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'm-recovery',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'own-bot:recovery' },
+      receivedAt: new Date(),
+    });
+    expect(recoverBot).toHaveBeenCalledWith('user-1', 'own-1');
   });
 });
