@@ -11,8 +11,8 @@
 
 ## 1. Decision Summary
 
-Of 17 decision topics:
-- 16 have an Owner response, including the clarified active-session lifecycle.
+Of 18 decision topics:
+- 17 have an Owner response, including the clarified active-session lifecycle and the final inbound availability rule.
 - 1 remains pending: database backup and recovery.
 - Some approved directions still require technical detail before implementation.
 
