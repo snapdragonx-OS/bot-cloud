@@ -117,7 +117,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       ownBotSessionManager,
       ownBotRegistry,
       authStore,
-      async () => undefined,
+      async () => {
+        throw new Error(
+          'OWN BOT inbound execution is not configured; no approved execution tools are registered. Refusing to silently discard the message.',
+        );
+      },
       {
         onQr: (userAccountId, botId, qr) =>
           onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
