@@ -42,9 +42,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     this.masterIdentityMismatch = false;
     this.healthState.setReady(false);
     const databaseUrl =
-      this.environment.NODE_ENV === 'production'
-        ? this.environment.DATABASE_URL
-        : this.environment.TEST_DATABASE_URL;
+      this.environment.NODE_ENV === 'production' ? this.environment.DATABASE_URL : this.environment.TEST_DATABASE_URL;
     if (!databaseUrl) {
       throw new Error(
         this.environment.NODE_ENV === 'production'

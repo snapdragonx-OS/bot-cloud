@@ -50,10 +50,10 @@ function readText(message: proto.IMessage): string {
 function hasSupportedTextInteraction(message: proto.IMessage): boolean {
   return Boolean(
     message.conversation?.trim() ||
-      message.extendedTextMessage?.text?.trim() ||
-      message.buttonsResponseMessage?.selectedButtonId?.trim() ||
-      message.templateButtonReplyMessage?.selectedId?.trim() ||
-      message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim(),
+    message.extendedTextMessage?.text?.trim() ||
+    message.buttonsResponseMessage?.selectedButtonId?.trim() ||
+    message.templateButtonReplyMessage?.selectedId?.trim() ||
+    message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim(),
   );
 }
 

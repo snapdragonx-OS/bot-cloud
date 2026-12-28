@@ -52,12 +52,15 @@ function makePersistentStore(): OnboardingUserAccountRepository {
 
 describe('Phase 2 Persistence Enforcement', () => {
   it('fails WhatsAppRuntimeService startup when DATABASE_URL is missing', async () => {
-    const runtime = new WhatsAppRuntimeService({
-      NODE_ENV: 'test',
-      PORT: 3000,
-      OWNER_WHATSAPP_NUMBER: '+628111111111',
-      MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
-    }, new HealthRuntimeState());
+    const runtime = new WhatsAppRuntimeService(
+      {
+        NODE_ENV: 'test',
+        PORT: 3000,
+        OWNER_WHATSAPP_NUMBER: '+628111111111',
+        MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
+      },
+      new HealthRuntimeState(),
+    );
 
     await expect(runtime.onModuleInit()).rejects.toThrow();
   });
@@ -74,7 +77,9 @@ describe('Phase 2 Persistence Enforcement', () => {
       new HealthRuntimeState(),
     );
 
-    await expect(runtime.onModuleInit()).rejects.toThrow('TEST_DATABASE_URL is required for non-production API runtime');
+    await expect(runtime.onModuleInit()).rejects.toThrow(
+      'TEST_DATABASE_URL is required for non-production API runtime',
+    );
   });
 
   it('rejects WhatsAppOnboardingService construction without a persistent repository', () => {

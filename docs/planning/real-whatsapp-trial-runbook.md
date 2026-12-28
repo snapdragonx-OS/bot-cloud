@@ -17,7 +17,14 @@ This runbook is limited to foundation/integration verification. It does not auth
 
 ## 2. Local environment
 
-From the repository root, create `.env` from `.env.example` and set:
+From the repository root, create the local file once, then edit it. Do not overwrite an existing `.env`:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+node --input-type=module -e "import { randomBytes } from 'node:crypto'; console.log(randomBytes(32).toString('hex'))"
+```
+
+Copy the generated 64-character value into `BOT_AUTH_ENCRYPTION_KEY`, then set:
 
 ```dotenv
 NODE_ENV=development
@@ -32,7 +39,8 @@ BOT_AUTH_ENCRYPTION_KEY=<64 hexadecimal characters>
 Requirements:
 - OWNER and Master Bot numbers must be valid E.164 numbers and must be different.
 - `TEST_DATABASE_URL` is the pooled connection for local API runtime.
-- `DATABASE_DIRECT_URL` is the direct connection to that same non-production database, used only for migrations.
+- `DATABASE_DIRECT_URL` is the direct connection to that same non-production database, used only for migrations. The preflight and migration command verify that its host/database match the pooled test URL.
+- Use a dedicated, non-production Neon branch/database for this test. Do not point either URL at production.
 - `BOT_AUTH_ENCRYPTION_KEY` is 32 random bytes encoded as 64 hexadecimal characters. OD-007 selects one shared auth-state encryption key across environments; keep it in a secret manager/local environment and tightly restrict access. Do not paste it into chat or commit it.
 - Do not put production credentials in this file.
 
@@ -59,7 +67,7 @@ Expected local runtime: Node.js 26.x and npm 11.x. The preflight must pass befor
 
 ## 4. Apply migrations to the non-production test database
 
-After confirming that `DATABASE_DIRECT_URL` points to the test database:
+After confirming that `DATABASE_DIRECT_URL` points to the same dedicated non-production database as `TEST_DATABASE_URL`:
 
 ```powershell
 npm run db:migrate:local
@@ -67,7 +75,7 @@ npm run db:migrate:local
 
 Expected result: `Non-production database migrations completed successfully.`
 
-This command refuses to run with `NODE_ENV=production` and requires `DATABASE_DIRECT_URL`. Do not substitute a production connection string.
+This command refuses to run with `NODE_ENV=production` and requires both URLs. It rejects a pooler endpoint in the direct slot and a host/database mismatch. Do not substitute a production connection string.
 
 ## 5. Pair the dedicated Master Bot test account
 
@@ -79,10 +87,10 @@ npm run pair:whatsapp -w @bot-cloud/api -- --mode qr --auth-dir auth-state/maste
 
 On the dedicated Master Bot phone, open WhatsApp Business > Linked devices > Link a device and scan the QR displayed in the local terminal.
 
-Pairing-code alternative (the number must match `MASTER_BOT_WHATSAPP_NUMBER`):
+Pairing-code alternative (replace the example digits with the test number; it must match `MASTER_BOT_WHATSAPP_NUMBER`):
 
 ```powershell
-npm run pair:whatsapp -w @bot-cloud/api -- --mode code --phone <TEST_NUMBER_WITH_COUNTRY_CODE_DIGITS_ONLY> --auth-dir auth-state/master-bot
+npm run pair:whatsapp -w @bot-cloud/api -- --mode code --phone 6281234567890 --auth-dir auth-state/master-bot
 ```
 
 Expected:
@@ -131,7 +139,7 @@ Use only private one-to-one chats for this first test.
 
 1. From the OWNER personal WhatsApp identity, send a short text to the dedicated Master Bot test number.
 2. If prompted, choose a language using the displayed button.
-3. Confirm that the reply identifies the sender as the OWNER and that the OWNER path is reached.
+3. Confirm that the reply identifies the sender as the OWNER and that the OWNER path is reached. If the OWNER is routed as a USER instead, stop immediately; do not continue onboarding. JID/LID OWNER mapping remains a live validation item.
 4. From a separate test-user WhatsApp identity under your control, send a short text.
 5. Choose a language when prompted and confirm the initial USER contact/menu response.
 6. Send one unsupported media type (for example audio, video, document, location, contact, or sticker) and confirm that the bot gives an explicit unsupported-type outcome rather than silently pretending it processed the content.

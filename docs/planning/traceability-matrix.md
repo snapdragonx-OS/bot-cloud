@@ -1,7 +1,7 @@
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
 
@@ -48,7 +48,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 
 ## Requirement-to-test traceability
 
-Initial foundation requirement records FR-001–FR-011, NFR-001–NFR-005, DATA-001–DATA-002, SEC-001–SEC-005, and INT-001–INT-002 are registered in the Requirements Register. Several are IN REVIEW and are not considered approved until the required OWNER decisions and implementation evidence exist. Detailed test IDs remain to be added as foundation work proceeds.
+Initial foundation requirement records FR-001–FR-014, NFR-001–NFR-005, DATA-001–DATA-002, SEC-001–SEC-005, and INT-001–INT-002 are registered in the Requirements Register. Several are IN REVIEW and are not considered approved until the required OWNER decisions and implementation evidence exist. Detailed test IDs remain to be added as foundation work proceeds.
 
 When requirements are approved, add one row per requirement:
 
@@ -77,7 +77,10 @@ Before approving a specification or implementation change, check:
 | Deployment-configured OWNER and Master Bot identities | ADR-022 | FR-001, SEC-001 | Startup validation, OWNER routing enforcement, deployment-only number changes, and configuration redaction |
 | Synchronous message processing; metadata-only queue | ADR-022, ADR-012, ADR-018 | FR-002, NFR-001, DATA-001, INT-002 | Queue/database/log/trace inspection and crash/reconnect/idempotency tests |
 | Metadata-minimization recommendation; retention approval pending | ADR-022, blocker G0-14 | DATA-002 | Field inventory and OWNER approval record |
-| Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and test pairing evidence |
+| Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and OWNER-run test pairing evidence |
+| Non-production database selection | G0-09; G1-13 | FR-012 | TEST_DATABASE_URL-only API runtime, matching direct migration endpoint, and OWNER local preflight |
+| Connected Master Bot identity gate | ADR-018; G1-02; G1-06 | FR-013, FR-001 | Connected number matches MASTER_BOT_WHATSAPP_NUMBER before readiness; OWNER confirms in live pairing |
+| Unsupported inbound message outcome | OD-002; G1-10 | FR-014 | Automated unsupported-media test and OWNER-run WhatsApp message-type matrix |
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
 | Backup/recovery deferred | Blocker G2-02 | — | OWNER decision and successful restore test required before G2 closure |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
@@ -95,3 +98,13 @@ Before approving a specification or implementation change, check:
 | Metadata inventory and synchronous message reliability | [Data Inventory and Retention Proposal](data-inventory-and-retention-proposal.md); [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Draft field inventory exists; reconcile all data stores, complete engineering/security review, obtain OWNER retention approval; crash/reconnect/outbound tests and risk review |
 | Metadata-only queue and security baseline | [Foundation Security Threat Model](../security/foundation-threat-model.md); [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Threat model draft exists; complete security review, strict payload schema tests, adversarial/negative security tests, and OWNER residual-risk acceptance |
 | Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
+
+
+## Local WhatsApp integration verification traceability
+
+| Work item | Canonical implementation / procedure | Requirement IDs | Evidence boundary |
+|---|---|---|---|
+| Local environment preflight and safe database selection | npm run preflight:whatsapp; npm run db:migrate:local | FR-003, FR-012, SEC-002 | CI verifies code; OWNER supplies private .env values and verifies against the dedicated non-production database. |
+| Master Bot pairing and identity check | npm run pair:whatsapp -w @bot-cloud/api -- --mode qr | FR-013, INT-001 | Harness masks the configured test number and refuses mismatched/unverifiable connected identities; OWNER performs pairing. |
+| Encrypted auth-state migration and API readiness | Real WhatsApp Integration Test Runbook | FR-013, SEC-004 | OWNER verifies encrypted migration, ready/not-ready, restart, and reconnect behavior. |
+| Unsupported inbound message outcomes | WhatsAppOnboardingService and OWNER-run message-type matrix | FR-014 | CI tests explicit unsupported-media response; OWNER validates actual WhatsApp event types. |
