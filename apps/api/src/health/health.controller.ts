@@ -1,17 +1,7 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import type { HealthStatus } from '@bot-cloud/contracts';
 
-export class HealthRuntimeState {
-  private ready = false;
-
-  setReady(ready: boolean): void {
-    this.ready = ready;
-  }
-
-  isReady(): boolean {
-    return this.ready;
-  }
-}
+import { HealthRuntimeState } from './health-runtime.state.js';
 
 @Controller('health')
 export class HealthController {
