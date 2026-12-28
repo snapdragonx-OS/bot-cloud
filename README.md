@@ -1,8 +1,8 @@
-# Bot Cloud
+# BOT CLOUD
 
 Bot Cloud is a WhatsApp-integrated platform for operating user-configured bot experiences through WhatsApp. It is **not an AI chatbot product**: AI is a bounded reasoning component that interprets the current input and selects authorized tools; it does not provide an open-ended chat persona or persistent conversational memory.
 
-## Project status
+## PROJECT STATUS : UNDER DEVELOPMENT
 
 **Development stage:** Foundation implementation and early capability slices are in progress.  
 **Production status:** Not production-ready. Foundation Readiness Gate acceptance and live operational verification are still pending.  
@@ -63,7 +63,7 @@ Passing CI confirms the configured repository checks pass for that commit; it do
 - **Transport:** Baileys 7.2.4 is the OWNER-selected linked-device transport. It is an unofficial third-party implementation, not an official Meta SDK. Applicable terms, legal obligations, security controls, and technical readiness must be checked before production.
 - **Commercial scope:** automated plans, subscriptions, payment gateways, billing, usage charging, and in-platform monetization are outside the current implementation scope. This does not establish that Bot Cloud is free or define a free tier.
 
-## Repository structure
+## REPOSITORY STRUCTURE
 
 ADR-021 defines the authoritative workspace layout. Do not add workspace members or move responsibilities without an OWNER-approved decision.
 
@@ -94,7 +94,7 @@ bot-cloud/
 
 Applications may depend on shared packages; packages must not depend on applications. Keep domain contracts provider-neutral and avoid circular dependencies. Root npm scripts define the build, type-check, test, lint, and formatting workflows. npm scripts are the approved task orchestration approach; do not introduce a second task orchestrator without approval.
 
-## Technology baseline
+## TECHNOLOGY BASELINE
 
 | Area | Current baseline |
 |---|---|
@@ -112,7 +112,7 @@ Applications may depend on shared packages; packages must not depend on applicat
 
 Provider-specific SDK types must not leak into domain contracts. Keep credentials and environment-specific values outside source code.
 
-## Local development
+## LOCAL DEVELOPMENT
 
 Requirements: Node.js 26 and npm 11 or newer.
 
@@ -135,7 +135,7 @@ npm run dev:website
 
 The API and worker read a local `.env` file when present. Never commit real credentials, WhatsApp auth state, API keys, or production secrets. Use the repository's configuration and operations documentation for the current environment contract.
 
-## Verification
+## VERIFICATION
 
 The root verification scripts are:
 
@@ -154,11 +154,11 @@ GitHub Actions runs once per pushed commit on `main` and `dev/**` (or by manual 
 The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 17 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
 
 
-## Documentation map
+## DOCUMENTATION MAP
 
 Start with the [Documentation Index](docs/README.md).
 
-### Product
+### PRODUCT
 
 - [Product Overview](docs/product/overview.md)
 - [Product Decisions](docs/product/decisions.md)
