@@ -1,9 +1,4 @@
-import {
-  BufferJSON,
-  initAuthCreds,
-  type AuthenticationState,
-  type SignalDataTypeMap,
-} from '@whiskeysockets/baileys';
+import { BufferJSON, initAuthCreds, type AuthenticationState, type SignalDataTypeMap } from '@whiskeysockets/baileys';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -106,10 +101,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     newCreds.me = { id: '628123456789@s.whatsapp.net', name: 'New Master Bot session' };
     const newSessionKey = randomBytes(32);
     await writeFile(join(directory, 'creds.json'), JSON.stringify(newCreds, BufferJSON.replacer));
-    await writeFile(
-      join(directory, 'session-new-session.json'),
-      JSON.stringify(newSessionKey, BufferJSON.replacer),
-    );
+    await writeFile(join(directory, 'session-new-session.json'), JSON.stringify(newSessionKey, BufferJSON.replacer));
 
     const loaded = await loadMasterBotAuthState(store, [directory]);
 
@@ -149,9 +141,7 @@ describe('Master Bot encrypted auth-state migration', () => {
 
     const restored = await createBaileysAuthState(store, 'master-bot');
     expect(await restored.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
-    expect(
-      await restored.state.keys.get('session', ['user@s.whatsapp.net']),
-    ).toHaveProperty('user@s.whatsapp.net');
+    expect(await restored.state.keys.get('session', ['user@s.whatsapp.net'])).toHaveProperty('user@s.whatsapp.net');
   });
 
   it('does not delete or persist a legacy directory containing an unknown key file', async () => {

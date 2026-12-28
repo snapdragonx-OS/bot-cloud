@@ -55,9 +55,7 @@ if (mode === 'code' && (!phone || !/^\d{8,15}$/.test(phone))) {
   process.exit(2);
 }
 if (mode === 'code' && phone !== expectedDigits) {
-  process.stderr.write(
-    '[ERROR] --phone does not match MASTER_BOT_WHATSAPP_NUMBER from .env.\n',
-  );
+  process.stderr.write('[ERROR] --phone does not match MASTER_BOT_WHATSAPP_NUMBER from .env.\n');
   process.exit(2);
 }
 
@@ -144,7 +142,9 @@ async function connect() {
     if (update.connection === 'open' && !completionReported) {
       const connectedDigits = phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
       if (!connectedDigits || connectedDigits !== expectedDigits) {
-        process.stderr.write('[ERROR] Connected WhatsApp identity could not be verified against MASTER_BOT_WHATSAPP_NUMBER. Disconnecting.\n');
+        process.stderr.write(
+          '[ERROR] Connected WhatsApp identity could not be verified against MASTER_BOT_WHATSAPP_NUMBER. Disconnecting.\n',
+        );
         process.exitCode = 1;
         shutdown();
         return;
@@ -159,7 +159,7 @@ async function connect() {
         if (!state.creds.me || !persistedCreds.me) {
           process.stderr.write(
             '[ERROR] WhatsApp socket opened, but the linked-device identity was not persisted. ' +
-            'Do not start the API; preserve the auth state for diagnosis.\n',
+              'Do not start the API; preserve the auth state for diagnosis.\n',
           );
           process.exitCode = 1;
           shutdown();
@@ -179,9 +179,7 @@ async function connect() {
       process.stdout.write('           BOT CLOUD — MASTER BOT\n');
       process.stdout.write('========================================\n');
       success('Master Bot is ONLINE.');
-      success(
-        'Connected account matches configured test number: ' + maskedNumber(connectedDigits),
-      );
+      success('Connected account matches configured test number: ' + maskedNumber(connectedDigits));
       success('Persisted linked-device credentials are ready for API migration.');
       process.stdout.write('Session  : Saved locally; API will migrate it to encrypted database storage\n');
       process.stdout.write('Status   : CONNECTED\n\n');
@@ -217,20 +215,25 @@ async function connect() {
         warn('Connection lost. Reconnecting in 5 seconds...');
       }
 
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = undefined;
-        void (async () => {
-          try {
-            // Baileys may mutate the live auth state during the pairing handshake.
-            // Flush queued writes before a replacement socket reads the auth files.
-            await credentialSaveQueue;
-            info('Reconnecting to WhatsApp...');
-            await connect();
-          } catch {
-            process.stderr.write('[ERROR] Reconnect failed. Preserve the auth state and inspect the sanitized connection diagnostics.\n');
-          }
-        })();
-      }, isRestartRequired ? 500 : 5_000);
+      reconnectTimer = setTimeout(
+        () => {
+          reconnectTimer = undefined;
+          void (async () => {
+            try {
+              // Baileys may mutate the live auth state during the pairing handshake.
+              // Flush queued writes before a replacement socket reads the auth files.
+              await credentialSaveQueue;
+              info('Reconnecting to WhatsApp...');
+              await connect();
+            } catch {
+              process.stderr.write(
+                '[ERROR] Reconnect failed. Preserve the auth state and inspect the sanitized connection diagnostics.\n',
+              );
+            }
+          })();
+        },
+        isRestartRequired ? 500 : 5_000,
+      );
     }
   });
 }
