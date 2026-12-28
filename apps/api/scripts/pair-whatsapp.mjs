@@ -41,7 +41,9 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(2);
 }
 if (!expectedNumber || !/^\+[1-9]\d{7,14}$/.test(expectedNumber)) {
-  process.stderr.write('[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n');
+  process.stderr.write(
+    '[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n',
+  );
   process.exit(2);
 }
 if (!['qr', 'code'].includes(mode)) {
@@ -53,7 +55,9 @@ if (mode === 'code' && (!phone || !/^\d{8,15}$/.test(phone))) {
   process.exit(2);
 }
 if (mode === 'code' && phone !== expectedDigits) {
-  process.stderr.write('[ERROR] --phone does not match MASTER_BOT_WHATSAPP_NUMBER from .env.\n');
+  process.stderr.write(
+    '[ERROR] --phone does not match MASTER_BOT_WHATSAPP_NUMBER from .env.\n',
+  );
   process.exit(2);
 }
 
@@ -162,7 +166,9 @@ async function connect() {
           return;
         }
       } catch {
-        process.stderr.write('[ERROR] WhatsApp connected, but credential persistence failed. Do not start the API. Check local disk permissions and available space.\n');
+        process.stderr.write(
+          '[ERROR] WhatsApp connected, but credential persistence failed. Do not start the API. Check local disk permissions and available space.\n',
+        );
         process.exitCode = 1;
         shutdown();
         return;
@@ -173,7 +179,9 @@ async function connect() {
       process.stdout.write('           BOT CLOUD — MASTER BOT\n');
       process.stdout.write('========================================\n');
       success('Master Bot is ONLINE.');
-      success('Connected account matches configured test number: ' + maskedNumber(connectedDigits));
+      success(
+        'Connected account matches configured test number: ' + maskedNumber(connectedDigits),
+      );
       success('Persisted linked-device credentials are ready for API migration.');
       process.stdout.write('Session  : Saved locally; API will migrate it to encrypted database storage\n');
       process.stdout.write('Status   : CONNECTED\n\n');
