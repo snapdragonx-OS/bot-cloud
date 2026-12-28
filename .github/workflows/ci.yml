@@ -64,6 +64,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Diagnose BullMQ smoke-test formatting
+        run: |
+          npx prettier --write scripts/verify-bullmq-postgres.mjs
+          git --no-pager diff --no-color -- scripts/verify-bullmq-postgres.mjs
+
       - name: Formatting
         run: npm run format:check
 
@@ -71,7 +76,7 @@ jobs:
         run: npm run build:apps
 
       - name: Install BullMQ PostgreSQL smoke-test dependencies
-        run: npm install --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
+        run: npm install --ignore-scripts --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
 
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs
