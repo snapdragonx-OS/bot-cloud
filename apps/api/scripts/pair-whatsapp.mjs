@@ -1,7 +1,7 @@
 import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -27,7 +27,7 @@ function phoneDigits(value) {
 }
 
 function maskedNumber(digits) {
-  return `+${digits.slice(0, 3)}***${digits.slice(-2)}`;
+  return \`+\${digits.slice(0, 3)}***\${digits.slice(-2)}\`;
 }
 
 const mode = option('--mode') ?? 'qr';
@@ -66,15 +66,16 @@ let shuttingDown = false;
 let reconnectTimer;
 let pairingCodeRequested = false;
 let connectionAttempt = 0;
+let completionReported = false;
 
 function info(message) {
-  process.stdout.write(`[INFO] ${message}\n`);
+  process.stdout.write(\`[INFO] \${message}\n\`);
 }
 function success(message) {
-  process.stdout.write(`[OK]   ${message}\n`);
+  process.stdout.write(\`[OK]   \${message}\n\`);
 }
 function warn(message) {
-  process.stderr.write(`[WARN] ${message}\n`);
+  process.stderr.write(\`[WARN] \${message}\n\`);
 }
 function shutdown() {
   if (shuttingDown) return;
@@ -101,7 +102,11 @@ async function connect() {
   });
 
   activeSocket = socket;
-  socket.ev.on('creds.update', saveCreds);
+  socket.ev.on('creds.update', () => {
+    void saveCreds().catch(() => {
+      warn('Could not persist the latest local WhatsApp credentials.');
+    });
+  });
 
   socket.ev.on('connection.update', async (update) => {
     if (update.qr && mode === 'qr') {
@@ -126,7 +131,7 @@ async function connect() {
       info('Connecting to WhatsApp...');
     }
 
-    if (update.connection === 'open') {
+    if (update.connection === 'open' && !completionReported) {
       const connectedDigits = phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
       if (!connectedDigits || connectedDigits !== expectedDigits) {
         process.stderr.write(
@@ -138,12 +143,38 @@ async function connect() {
         return;
       }
 
+      try {
+        // Flush the latest credentials, then verify the exact file consumed by
+        // the API's legacy-to-encrypted migration path.
+        await saveCreds();
+        const persistedCreds = JSON.parse(await readFile(path.join(authDirectory, 'creds.json'), 'utf8'));
+        if (persistedCreds.registered !== true) {
+          process.stderr.write(
+            '[ERROR] WhatsApp connected, but persisted creds.json is not registered. ' +
+              'Pairing is incomplete; do not start the API or delete this directory.\n',
+          );
+          process.exitCode = 1;
+          shutdown();
+          return;
+        }
+      } catch {
+        process.stderr.write(
+          '[ERROR] WhatsApp connected, but local credential persistence could not be verified. ' +
+            'Do not start the API or delete this directory.\n',
+        );
+        process.exitCode = 1;
+        shutdown();
+        return;
+      }
+
+      completionReported = true;
       process.stdout.write('\n========================================\n');
       process.stdout.write('           BOT CLOUD — MASTER BOT\n');
       process.stdout.write('========================================\n');
       success('Master Bot is ONLINE.');
-      success(`Connected account matches configured test number: ${maskedNumber(connectedDigits)}`);
-      process.stdout.write('Session  : Saved locally (temporary pairing state)\n');
+      success(\`Connected account matches configured test number: \${maskedNumber(connectedDigits)}\`);
+      success('Persisted creds.json is registered and ready for API migration.');
+      process.stdout.write('Session  : Saved locally; API will migrate it to encrypted database storage\n');
       process.stdout.write('Status   : CONNECTED\n\n');
       process.stdout.write('Keep this process open until pairing is complete. Press CTRL+C to stop.\n');
       process.stdout.write('========================================\n');
@@ -171,8 +202,8 @@ async function connect() {
 process.stdout.write('========================================\n');
 process.stdout.write('           BOT CLOUD — MASTER BOT\n');
 process.stdout.write('========================================\n');
-info(`Pairing method: ${mode === 'qr' ? 'QR Code' : 'Pairing Code'}`);
-info(`Expected test account: ${maskedNumber(expectedDigits)}`);
+info(\`Pairing method: \${mode === 'qr' ? 'QR Code' : 'Pairing Code'}\`);
+info(\`Expected test account: \${maskedNumber(expectedDigits)}\`);
 info('Starting WhatsApp connection...');
 process.stdout.write('Press CTRL+C to stop.\n\n');
 
