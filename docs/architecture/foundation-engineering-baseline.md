@@ -107,7 +107,7 @@ Configuration classes:
 - Website: public build-time variables only; never inject server secrets into the static bundle.
 
 Rules:
-- Separate local, automated-test, staging/test, and production configuration and credentials.
+- Keep local, automated-test, staging/test, and production configuration boundaries explicit. Per OD-007, the Owner selected one shared auth-state encryption key across environments; do not silently substitute per-environment keys. Restrict access to the shared key and document its larger compromise blast radius. Other credentials remain environment-scoped.
 - Commit only placeholder examples. Actual local environment files are ignored by Git.
 - Hostless Secrets/environment variables are the deployment secret source under ADR-009; do not add a separate secret manager without a new decision.
 - Never log environment dumps, secret values, connection strings, auth state, raw event payloads, or message content.
@@ -123,7 +123,6 @@ The following is a **minimum logical model proposal**, not a finalized physical 
 3. **IdentityAlias** — optional phone-number alias or other explicitly validated alias linked to a canonical WhatsAppIdentity; never use a phone number as the sole account key.
 4. **MasterBotConnection** — environment-scoped connection identity, state/status, last transition metadata, and a reference to protected auth-state storage. Never store plaintext session keys in this table.
 5. **VirtualBotConfiguration** — owner USER account, configuration status, version, and minimal routing/configuration metadata. Enforce ownership and tenant boundaries.
-6. **ProviderEventReceipt** — only the minimum stable provider event/message identifier, event category, processing state, and timestamps required for deduplication. No body, media, transcript, full provider event, or AI prompt/response.
 7. **OutboundDeliveryReceipt** — internal operation/idempotency ID, provider message ID when returned, status, attempt metadata, and timestamps. No rendered message body.
 
 The exact Baileys JID/LID event forms and identity transitions must be validated with pinned-version fixtures before physical schema finalization. Do not assume all identity forms are interchangeable or that a phone alias is always present.
@@ -151,19 +150,25 @@ This is intentionally a simple WhatsApp-only operating model. Operators and deve
 
 ### Inbound path
 
-`Baileys event -> validate/filter -> extract minimum identity/event metadata -> idempotency check -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response -> persist content-free outcome metadata`.
+`Baileys event -> server/runtime READY + active socket-generation/freshness gate -> early event filter -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response`. For group chats, ordinary non-command messages that do not begin with `.` are discarded before identity lookup/business processing and are not logged with message content. This prefix rule is group-specific; private-chat behavior remains governed by its own approved flow.
+
+Per ADR-025, reject events before identity enrollment, database writes, queue insertion, or other side effects whenever the server/bot is not ready or freshness cannot be proven. A command's syntax or `.` prefix never overrides this rule: a command sent while OFFLINE, STARTING, STOPPING, disconnected, or not READY is permanently invalid, including after Baileys redelivery/reconnect. Never queue, persist as an inbound receipt, replay, catch up, or answer later an event received during downtime/disconnection. Optional duplicate suppression while READY is bounded in-memory only and scoped to the active process/socket generation.
 
 The message body and complete provider event object remain transient in the API process. They are not written to PostgreSQL, BullMQ, logs, traces, metrics labels, error reports, or a separate ephemeral content store.
 
 ### BullMQ job taxonomy proposal
 
 Only use job types that can execute from IDs and approved metadata, for example:
-- `delivery-reconciliation`: internal delivery operation ID and bounded reconciliation mode; no message content.
+- `delivery-status-recording`: internal delivery operation ID and bounded status metadata only. Per OD-005, outbound sends must not be automatically retried. Reconciliation may clarify status but must not resend; manual recovery remains undefined and cannot be invented.
 - `scheduled-operation`: scheduled operation ID and due-time metadata; the worker loads only approved configuration/state needed for the operation.
 - `provider-session-maintenance`: connection ID and maintenance action enum; never auth-state bytes.
 - `metadata-cleanup`: bounded record category and cutoff metadata, subject to the separately approved retention schedule.
 
 Each job type must have a strict runtime schema and allowlisted fields. Reject unknown keys and nested arbitrary objects. Persist only job IDs, type, state, retry metadata, and allowlisted payload fields. Processors must be idempotent. Use a transactional outbox for business transactions that must reliably schedule metadata-only follow-up work; do not write BullMQ internal tables directly.
+
+### Outbound delivery policy (OD-005)
+
+The Owner selected no automatic retry for outbound WhatsApp delivery. Record a content-free delivery outcome and surface every failure. Use `UNKNOWN` when the transport result cannot be established; never report success without provider confirmation. Do not automatically resend after timeout or ambiguous outcomes. Manual resend/recovery is not defined and requires a separate Owner decision before implementation.
 
 ### Reliability constraint requiring explicit acceptance evidence
 
@@ -173,7 +178,7 @@ The technical spike must measure:
 - event-to-ack latency and memory limits;
 - process crash/restart during each processing stage;
 - reconnect and provider redelivery behavior;
-- duplicate and out-of-order events;
+- duplicate events received while READY (memory-only suppression) and stale/out-of-order events rejected before dispatch;
 - tool side effects under replay;
 - outbound send timeout/ambiguous result reconciliation;
 - behavior when a sender must retry manually.
@@ -202,7 +207,7 @@ Foundational controls:
 - encrypted Baileys auth-state at rest with keys held separately in Hostless Secrets; least-privilege runtime access;
 - content-free structured logs and traces with correlation IDs;
 - dependency lockfile, automated dependency/security scanning, minimal CI token permissions, and protected deployment secrets;
-- idempotency for inbound events, tool side effects, and durable jobs;
+- idempotency for authorized tool side effects and unrelated durable metadata-only jobs; inbound event eligibility is controlled by ADR-025 freshness/readiness rejection, not durable receipts or cross-restart idempotency;
 - no production credentials in local/test/PR environments.
 
 Security review must produce testable SEC requirements and negative tests. Any decision to accept a material residual risk remains OWNER-only.
@@ -215,7 +220,7 @@ Expand the Requirements Register into atomic requirements grouped by:
 - OWNER bootstrap and recovery;
 - identity and role routing;
 - data minimization and metadata retention;
-- synchronous message processing and idempotency;
+- synchronous online-only inbound processing and readiness/freshness enforcement;
 - metadata-only queue jobs;
 - tenant isolation and authorization;
 - security and observability;
@@ -248,3 +253,7 @@ G0-06 and G0-07 are approved at decision level under ADR-023; compatibility evid
 
 
 The HTTP adapter and quality toolchain recommendations in this document were approved by the OWNER in ADR-023 on 2026-12-26. This supersedes the prior pending-approval wording; implementation validation remains outstanding.
+
+### Inbound availability boundary (ADR-025 — final OWNER decision)
+
+The inbound callback must enforce the readiness/freshness gate before any application side effect. A process/socket generation gets a new ready boundary; events from prior generations, history-sync/offline backlog, or ambiguous timestamps are rejected. Server unavailable means bot unavailable: messages during that interval are invalid permanently and cannot be recovered after startup/reconnect. This rule applies to Master Bot and all OWN BOTs.

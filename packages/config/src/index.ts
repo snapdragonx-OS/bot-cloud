@@ -10,9 +10,7 @@ const httpsUrl = z
       const url = new URL(value);
       return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
     },
-    {
-      message: 'Must be an HTTPS URL without credentials, query, or fragment',
-    },
+    { message: 'Must be an HTTPS URL without credentials, query, or fragment' },
   );
 
 const postgresUrl = z
@@ -26,17 +24,24 @@ const postgresUrl = z
     { message: 'Must be a valid PostgreSQL connection URL' },
   );
 
+const optionalEnv = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 const runtimeEnvironmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
     OWNER_WHATSAPP_NUMBER: e164Number,
     MASTER_BOT_WHATSAPP_NUMBER: e164Number,
-    DATABASE_URL: postgresUrl.optional(),
-    DATABASE_DIRECT_URL: postgresUrl.optional(),
-    DASHSCOPE_API_KEY: z.string().min(1).optional(),
-    ALIBABA_MODEL_STUDIO_BASE_URL: httpsUrl.optional(),
-    ALIBABA_MODEL_STUDIO_MODEL: z.string().min(1).optional(),
+    DATABASE_URL: optionalEnv(postgresUrl),
+    TEST_DATABASE_URL: optionalEnv(postgresUrl),
+    DATABASE_DIRECT_URL: optionalEnv(postgresUrl),
+    BOT_AUTH_ENCRYPTION_KEY: optionalEnv(
+      z.string().regex(/^[0-9a-fA-F]{64}$/, 'Must be a 32-byte encryption key encoded as 64 hexadecimal characters'),
+    ),
+    DASHSCOPE_API_KEY: optionalEnv(z.string().min(1)),
+    ALIBABA_MODEL_STUDIO_BASE_URL: optionalEnv(httpsUrl),
+    ALIBABA_MODEL_STUDIO_MODEL: optionalEnv(z.string().min(1)),
   })
   .superRefine((value, context) => {
     const providerSettings = [
@@ -60,7 +65,13 @@ export function loadRuntimeEnvironment(source: NodeJS.ProcessEnv = process.env):
   const parsed = runtimeEnvironmentSchema.safeParse(source);
 
   if (!parsed.success) {
-    throw new Error('Runtime configuration is invalid. Check required environment variables.');
+    const details = parsed.error.issues
+      .map((issue) => {
+        const field = issue.path.length > 0 ? issue.path.join('.') : 'environment configuration';
+        return field + ': ' + issue.message;
+      })
+      .join('; ');
+    throw new Error('Runtime configuration is invalid: ' + details);
   }
 
   if (parsed.data.OWNER_WHATSAPP_NUMBER === parsed.data.MASTER_BOT_WHATSAPP_NUMBER) {

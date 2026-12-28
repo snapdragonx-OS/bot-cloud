@@ -1,7 +1,7 @@
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-28
 
 This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
 
@@ -21,14 +21,14 @@ This matrix ensures approved decisions are represented in the canonical specific
 | PD-010 | Bot Cloud is not an AI chatbot; no internal conversation archive or persistent conversational memory. | Product Decisions | Product Overview, Architecture Overview, ADR-012 | Test transient message handling and content-free operational records. |
 | PD-011 | Dedicated Master Bot sender plus separate OWNER personal WhatsApp identity. | Product Decisions | Product Overview, Glossary, ADR-013 | Validate the Master Bot primary phone, linked-device setup, deployment-configured OWNER and Master Bot numbers, and sender-to-account mapping. |
 | PD-012 | A recognized OWNER is routed into a dedicated OWNER path. | Product Decisions | Onboarding, ADR-013 / ADR-016 | Test OWNER recognition and isolation from USER onboarding; detailed OWNER commands remain TBD. |
-| PD-013 | A non-OWNER becomes a USER through first valid interaction; no manual website signup. | Product Decisions | Onboarding | Test automatic account provisioning, duplicate delivery handling, and minimum USER record creation. |
+| PD-013 | A non-OWNER becomes a USER through first valid interaction; no manual website signup. | Product Decisions | Onboarding | Test automatic account provisioning only for an eligible event received while READY; stale/offline events must not enroll a sender or create records. |
 | PD-014 | Earlier Meta webhook / BSUID identity mapping. | Product Decisions | Historical decision; superseded by PD-020 / ADR-018 | Retained for history only; validate Baileys JID/LID mapping under PD-020. |
 | PD-015 | Earlier Meta Business App + Cloud API Coexistence direction. | Product Decisions | Historical decision; superseded by PD-020 / ADR-018 | Retained for history only. |
 | PD-016 | AI only reasons about current input and selects/operates authorized tools. | Product Decisions | Product Overview, ADR-016, ADR-010 | Test structured tool selection, schema validation, authorization, idempotency, and no persistent prompt/response storage. |
 | PD-017 | Public informational website only; no website backend or dashboard. | Product Decisions | Product Overview, ADR-015 | Test Next.js static export and Hostless static deployment; approve website content before public release. |
 | PD-018 | Automated paid plans, subscriptions, payments, billing, usage charging, and in-platform monetization are excluded from the current scope; OWNER handles commercial arrangements manually/off-platform. | Product Decisions | Product Overview, Pre-Implementation Blocker Register | Verify no payment/billing/monetization modules or requirements are introduced without a separate OWNER-approved scope change. Manual arrangements do not imply a free product or free tier. |
 | PD-019 | A sender without a saved locale selects ID/EN before role-specific onboarding; save and reuse the preference. | Product Decisions | Onboarding Specification (FLOW-001), Product Overview | Test the bilingual selector for new OWNER/USER identities, saved-locale reuse, role-specific routing after selection, and localized onboarding controls. Finalize EN copy and locale-change behavior separately. |
-| PD-020 | Use OWNER-selected Baileys linked-device transport with exact initial baseline @whiskeysockets/baileys@7.2.4; implementation proceeds and provider selection is closed. | Product Decisions | ADR-018, ADR-013, Product Overview | Test pairing, auth-state security, reconnect, JID/LID mapping, group behavior, idempotency, and Node.js 26/Hostless compatibility. Before production, verify applicable platform terms/legal obligations and complete security/technical readiness; do not reopen transport selection. |
+| PD-020 | Use OWNER-selected Baileys linked-device transport with exact initial baseline @whiskeysockets/baileys@7.2.4; implementation proceeds and provider selection is closed. | Product Decisions | ADR-018, ADR-013, Product Overview | Test pairing, auth-state security, reconnect, JID/LID mapping, group behavior, ADR-025 online-only freshness rejection, group prefix filtering, and Node.js 26/Hostless compatibility. Inbound duplicate suppression, if used, is memory-only while READY; no durable inbound receipt or replay is allowed. |
 
 ## Architecture decision and technical validation coverage
 
@@ -38,8 +38,8 @@ This matrix ensures approved decisions are represented in the canonical specific
 | ADR-014 | WhatsApp Business App + Cloud API Coexistence | Superseded by ADR-018 | Historical record only; no active implementation requirements. |
 | ADR-015 | Static public informational website | Approved | Static export and Hostless Site deployment without website backend. |
 | ADR-016 | AI reasoning and tool execution only | Approved | Structured reasoning/tool-selection contract, backend authorization, and provider substitution tests. |
-| ADR-017 | Meta webhook processing and idempotency | Superseded by ADR-018 | Historical record only; retain applicable metadata-only/idempotency principles in Baileys event processing. |
-| ADR-018 | Baileys linked-device transport and version baseline | Approved — OWNER-confirmed; implementation proceeds | Verify exact v7.2.4 installation, QR/pairing, encrypted auth state, reconnect, JID/LID mapping, idempotency, group behavior, and runtime compatibility. Before production, verify applicable platform terms/legal obligations and complete security/technical readiness; this does not reopen provider selection. |
+| ADR-017 | Meta webhook processing and idempotency | Superseded by ADR-018 | Historical record only. Do not carry forward its webhook retry, receipt, or durable idempotency mechanisms into Baileys; inbound acceptance and freshness are governed exclusively by ADR-025. |
+| ADR-018 | Baileys linked-device transport and version baseline | Approved — OWNER-confirmed; implementation proceeds | Verify exact v7.2.4 installation, QR/pairing, encrypted auth state, reconnect, JID/LID mapping, group behavior, and runtime compatibility. ADR-025 governs online-only inbound freshness; no durable inbound receipts, queueing, replay, or catch-up. Any idempotency testing for other operations or durable jobs is separate. Before production, verify applicable platform terms/legal obligations and complete security/technical readiness; this does not reopen provider selection. |
 | ADR-019 | npm Workspaces package manager | Approved | Verify clean Windows installation with npm install/npm ci, a single root package-lock.json, workspace dependency resolution, workspace scripts, and deterministic CI installation. Workspace layout is approved by ADR-021; dependency/build order must be implemented and verified. |
 | ADR-020 | npm scripts for initial build/task orchestration; no Turborepo initially | Approved | Verify root/workspace scripts expose required workflows, enforce explicit task order, and propagate failures. |
 | ADR-021 | Workspace structure and package responsibilities | Approved | Verify the seven approved workspace members, dependency direction, package ownership, and no circular dependencies. |
@@ -48,7 +48,7 @@ This matrix ensures approved decisions are represented in the canonical specific
 
 ## Requirement-to-test traceability
 
-Initial foundation requirement records FR-001–FR-011, NFR-001–NFR-005, DATA-001–DATA-002, SEC-001–SEC-005, and INT-001–INT-002 are registered in the Requirements Register. Several are IN REVIEW and are not considered approved until the required OWNER decisions and implementation evidence exist. Detailed test IDs remain to be added as foundation work proceeds.
+Initial foundation requirement records FR-001–FR-014, NFR-001–NFR-005, DATA-001–DATA-002, SEC-001–SEC-005, and INT-001–INT-002 are registered in the Requirements Register. Several are IN REVIEW and are not considered approved until the required OWNER decisions and implementation evidence exist. Detailed test IDs remain to be added as foundation work proceeds.
 
 When requirements are approved, add one row per requirement:
 
@@ -75,9 +75,12 @@ Before approving a specification or implementation change, check:
 | Decision | Canonical record | Requirement IDs | Verification |
 |---|---|---|---|
 | Deployment-configured OWNER and Master Bot identities | ADR-022 | FR-001, SEC-001 | Startup validation, OWNER routing enforcement, deployment-only number changes, and configuration redaction |
-| Synchronous message processing; metadata-only queue | ADR-022, ADR-012, ADR-018 | FR-002, NFR-001, DATA-001, INT-002 | Queue/database/log/trace inspection and crash/reconnect/idempotency tests |
+| Online-only synchronous inbound processing; metadata-only queue for unrelated background jobs | ADR-022, ADR-025, ADR-008 | FR-002, NFR-001, DATA-001, INT-002 | Prove offline/stale events are rejected before side effects; no inbound queue/receipt/replay; inspect database/queue/logs; test memory-only duplicate suppression while READY. Test durable-job idempotency separately. |
 | Metadata-minimization recommendation; retention approval pending | ADR-022, blocker G0-14 | DATA-002 | Field inventory and OWNER approval record |
-| Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and test pairing evidence |
+| Dedicated WhatsApp test account | ADR-022 | FR-003, SEC-002, INT-001 | Environment isolation and OWNER-run test pairing evidence |
+| Non-production database selection | G0-09; G1-13 | FR-012 | TEST_DATABASE_URL-only API runtime, matching direct migration endpoint, and OWNER local preflight |
+| Connected Master Bot identity gate | ADR-018; G1-02; G1-06 | FR-013, FR-001 | Connected number matches MASTER_BOT_WHATSAPP_NUMBER before readiness; OWNER confirms in live pairing |
+| Unsupported inbound message outcome | OD-002; G1-10 | FR-014 | Automated unsupported-media test and OWNER-run WhatsApp message-type matrix |
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
 | Backup/recovery deferred | Blocker G2-02 | — | OWNER decision and successful restore test required before G2 closure |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
@@ -92,6 +95,16 @@ Before approving a specification or implementation change, check:
 | Vitest + ESLint + Prettier toolchain | ADR-023; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-07 | OWNER approval recorded; compatible versions pinned and repeatable CI checks |
 | API/worker lifecycle and configuration | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-08 / G0-09 | Startup, readiness, shutdown, config validation tests |
 | OWNER identity and minimum data model | ADR-022; [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-10 / G0-12 / G0-13 | Deployment-variable validation, OWNER-only routing, Baileys fixtures, ERD and tenant-isolation tests |
-| Metadata inventory and synchronous message reliability | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Field-level inventory + OWNER retention approval; crash/reconnect/outbound tests and risk review |
-| Metadata-only queue and security baseline | [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Strict payload schema tests, threat model, negative security tests |
+| Metadata inventory and synchronous message reliability | [Data Inventory and Retention Proposal](data-inventory-and-retention-proposal.md); [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-14 / G0-15 | Draft field inventory exists; reconcile all data stores, complete engineering/security review, obtain OWNER retention approval; crash/reconnect/outbound tests and risk review |
+| Metadata-only queue and security baseline | [Foundation Security Threat Model](../security/foundation-threat-model.md); [Foundation Engineering Baseline](../architecture/foundation-engineering-baseline.md) | G0-16 / G0-17 | Threat model draft exists; complete security review, strict payload schema tests, adversarial/negative security tests, and OWNER residual-risk acceptance |
 | Atomic requirements and acceptance evidence | Requirements Register | G0-18 | Each requirement traced to automated/manual verification |
+
+
+## Local WhatsApp integration verification traceability
+
+| Work item | Canonical implementation / procedure | Requirement IDs | Evidence boundary |
+|---|---|---|---|
+| Local environment preflight and safe database selection | npm run preflight:whatsapp; npm run db:migrate:local | FR-003, FR-012, SEC-002 | CI verifies code; OWNER supplies private .env values and verifies against the dedicated non-production database. |
+| Master Bot pairing and identity check | npm run pair:whatsapp -w @bot-cloud/api -- --mode qr | FR-013, INT-001 | Harness masks the configured test number and refuses mismatched/unverifiable connected identities; OWNER performs pairing. |
+| Encrypted auth-state migration and API readiness | Real WhatsApp Integration Test Runbook | FR-013, SEC-004 | OWNER verifies encrypted migration, ready/not-ready, restart, and reconnect behavior. |
+| Unsupported inbound message outcomes | WhatsAppOnboardingService and OWNER-run message-type matrix | FR-014 | CI tests explicit unsupported-media response; OWNER validates actual WhatsApp event types. |

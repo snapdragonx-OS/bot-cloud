@@ -14,7 +14,7 @@ AI is a bounded reasoning component used to understand the current user input an
 ## 2. Product model
 
 - **OWNER:** Owns and operates the Bot Cloud platform, controls the Master Bot WhatsApp Business app on the primary phone and its linked-device setup, and uses a separate personal WhatsApp identity to contact and operate the Master Bot.
-- **USER:** Uses Bot Cloud by interacting with the Master Bot through WhatsApp. Initial USER enrollment happens automatically on a first valid interaction; no separate website signup is required.
+- **USER:** Uses Bot Cloud by interacting with the Master Bot through WhatsApp. Initial USER enrollment happens automatically only after a new inbound interaction is received while the server and relevant bot runtime are fully ONLINE and READY and passes the freshness boundary; no separate website signup is required. Messages/commands sent while unavailable are permanently ignored and never processed after recovery.
 
 ### 2.1 Language selection and onboarding
 
@@ -30,7 +30,7 @@ The Master Bot number remains usable in the WhatsApp Business mobile app because
 
 The OWNER's personal WhatsApp number/account is a separate identity. The OWNER contacts the Master Bot from that personal account to perform OWNER-authorized operations. The personal account is not the shared platform sender and is not the number recipients see on BOT PRIVATE or BOT GRUP outbound messages.
 
-When an inbound sender is recognized as the OWNER, the platform routes the interaction to a dedicated OWNER path. Other unrecognized senders are automatically provisioned as USERs after their first valid interaction and enter the approved first-contact onboarding.
+When a newly received inbound event passes the server/runtime ONLINE-and-READY and freshness gates, a recognized OWNER is routed to the dedicated OWNER path. Other unrecognized senders are automatically provisioned as USERs only after that eligible interaction passes the gates. Offline or stale events never enroll users or trigger onboarding.
 
 ## 4. Identity model
 
@@ -58,6 +58,8 @@ The NestJS backend remains part of the Bot Cloud platform for the Baileys linked
 - The platform must preserve Baileys JID/LID identity forms and must not assume every identity includes a usable phone-number alias.
 - Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, chat transcripts, AI prompts/responses as conversation history, or persistent conversational memory in Bot Cloud's internal database.
 - Handle message content transiently only as required for the current operation; WhatsApp remains the user's messaging surface and Bot Cloud must not mirror its message history.
+- Accept inbound messages/commands only when the server and relevant runtime are fully ONLINE and READY. Events received during downtime, startup, shutdown, disconnection, or reconnect are permanently invalid and must never be queued, replayed, caught up, or answered later (ADR-025).
+- In group mode, only `.`-prefixed messages are command candidates; ordinary group chat without the prefix is discarded early without forwarding message content to business processing or logs. The prefix does not override the online-only rule.
 - Persist only platform configuration, identity/ownership, routing references, and operational metadata that have a documented need.
 - BOT Grup remains subject to validation of Baileys group receive/send behavior and required group capabilities.
 - OWN BOT has one USER-owned WhatsApp number per USER in the initial release and may be disconnected by its USER at any time. Its shared capability architecture models SHARED PRIVATE and SHARED GRUP; only SHARED GRUP is initially enabled. The former Meta Groups API / Coexistence restriction is no longer the selected integration basis.
@@ -78,4 +80,4 @@ See [OWN BOT Specification](owned-bot.md), [ADR-024](../architecture/decisions/A
 
 ## 10. Status and unresolved areas
 
-The Master Bot / OWNER identity separation, three product options, OWN BOT USER-owned sender model, SHARED GRUP initial rollout, OWNER-specific routing, automatic first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, socket-event idempotency, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.
+The Master Bot / OWNER identity separation, three product options, OWN BOT USER-owned sender model, SHARED GRUP initial rollout, OWNER-specific routing, online-only first-interaction USER enrollment, Baileys JID/LID identity mapping, AI reasoning/tool scope, public static website scope, and exclusion of automated commercial/payment features from the current implementation are recorded. Baileys policy/compliance eligibility, linked-device session lifecycle, OWNER bootstrap/recovery, ADR-025 readiness/freshness and no-replay verification, group prefix-filter verification, Node.js 26/Hostless compatibility, detailed OWNER path, and BOT Grup feasibility still require validation or further specification.

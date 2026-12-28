@@ -20,16 +20,16 @@ The initial queue choice uses BullMQ with PostgreSQL as its backend. Queue job d
 3. **No message-body persistence:** Do not persist inbound or outbound WhatsApp message content or full conversation transcripts in Bot Cloud's application database.
 4. **Transient processing only:** Message content may be handled transiently when required to process a currently received event and produce the corresponding operation. Transient handling does not authorize durable retention.
 5. **No payload leakage through infrastructure:** Do not place full message bodies or complete provider event payloads in persisted BullMQ PostgreSQL job payloads, application logs, traces, metrics labels, error dumps, or diagnostic exports.
-6. **Minimum platform metadata only:** Persistent database records may include account and identity relationships, bot configuration, ownership and routing references, provider event/message identifiers needed for idempotency, delivery outcomes, usage counters, and security/operational metadata—but only where a documented platform requirement justifies each field.
+6. **Minimum platform metadata only:** Persistent database records may include account and identity relationships, bot configuration, ownership and routing references, outbound delivery outcomes, usage counters, and justified security/operational metadata. Inbound WhatsApp message IDs, event receipts, and inbound idempotency records are explicitly prohibited by ADR-025, even when content-free.
 7. **WhatsApp remains the message-history surface:** Bot Cloud must not mirror message history into its own database. Do not assume that historical messages can be fetched from the WhatsApp transport unless a separately validated official capability establishes that.
-8. **Asynchronous handoff remains a foundation task:** The technical design must provide reliable inbound processing and any required delivery/retry behavior without persisting message bodies in PostgreSQL-backed BullMQ jobs. The exact transient handoff or processing pattern is not selected by this ADR and must be validated before the Foundation Readiness Gate passes.
+8. **Inbound processing is online-only and synchronous:** The current inbound event must be processed synchronously in API-process memory only after the server and relevant bot runtime are fully ONLINE and READY. Under ADR-025, never enqueue, persist, hand off, replay, catch up, or answer later an inbound message received while unavailable. BullMQ remains limited to independently authorized metadata-only background jobs unrelated to deferred inbound messages; outbound delivery behavior is governed separately by OD-005.
 
 ## Consequences
 
 - PostgreSQL remains the system of record for platform configuration, identity, ownership, routing, and justified operational metadata—not a message archive.
 - There is no foundation requirement to implement chat transcript storage or conversational memory.
 - Queue jobs and observability systems must be content-minimized by design, not merely by convention.
-- The current socket-event-to-worker and outbound retry design requires a technical validation step because reliable asynchronous processing must not depend on a durable copy of message content.
+- Inbound WhatsApp events do not flow through a worker or asynchronous handoff. The earliest transport callback enforces ADR-025; only currently eligible events enter the synchronous in-memory path. Outbound delivery behavior is governed separately by OD-005.
 - Metadata fields and their retention periods still require a documented inventory and OWNER review.
 - This decision does not define user-facing BOT Private or BOT Grup features.
 
@@ -40,8 +40,8 @@ Before the Foundation Readiness Gate:
 1. Review database schemas and migrations to ensure no message-body or conversation-transcript storage is introduced.
 2. Verify persisted BullMQ job data contains no full inbound/outbound message body or complete provider event object.
 3. Verify application logs, traces, metrics, and error reports do not record message content or complete provider event payloads.
-4. Demonstrate a repeatable Baileys linked-device test flow that processes a live socket event and delivers the required outbound response without creating a durable internal copy of the message content.
-5. Document the transient processing/handoff design, retry behavior, failure modes, and any data that is retained as operational metadata.
+4. Demonstrate a repeatable Baileys linked-device test flow that accepts only a new event received after the server and relevant runtime are READY, processes it synchronously, and delivers the required outbound response without creating a durable internal copy of the message content.
+5. Document the synchronous online-only inbound path, freshness/reconnect rejection, failure modes, and any independently justified operational metadata. Do not design an inbound handoff or replay mechanism.
 6. Document each retained metadata field, its purpose, access boundary, and retention period.
 
 ## Approval

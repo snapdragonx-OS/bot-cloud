@@ -60,6 +60,37 @@ export class OwnedBotRuntimeService {
     return this.ownedBotRepository.findByUserAccountId(userAccountId);
   }
 
+  async getBotStatus(
+    userAccountId: string,
+    botId: string,
+  ): Promise<{
+    readonly recordStatus: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED';
+    readonly sessionStatus: string;
+    readonly pairingStatus?: string;
+  }> {
+    const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+    if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
+    const session = this.sessionManager.getSession(botId);
+    const pairing = this.sessionManager.getPairing(botId);
+    return {
+      recordStatus: record.status,
+      sessionStatus: session?.status ?? 'NOT_RUNNING',
+      ...(pairing ? { pairingStatus: pairing.status } : {}),
+    };
+  }
+
+  async recoverBot(userAccountId: string, botId: string): Promise<void> {
+    await this.enqueueLifecycle(botId, async () => {
+      const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+      if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
+      const stored = await this.authStore.load(botId);
+      if (!stored) throw new Error('No saved OWN BOT credentials. Start pairing again.');
+      const creds = JSON.parse(stored.credsJson) as { readonly registered?: boolean };
+      if (!creds.registered) throw new Error('OWN BOT credentials are not paired. Start pairing again.');
+      await this.sessionManager.startSession(botId);
+    });
+  }
+
   async requestDualPairing(input: {
     readonly userAccountId: string;
     readonly phoneNumber?: string;

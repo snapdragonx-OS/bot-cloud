@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { BotOutboundSender, GroupMetadataProvider, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
 import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
+import { HealthRuntimeState } from '../health/health-runtime.state.js';
+import { GroupAdministrationService } from '@bot-cloud/server-core';
 
 function makeSender(): BotOutboundSender {
   return {
@@ -50,14 +52,34 @@ function makePersistentStore(): OnboardingUserAccountRepository {
 
 describe('Phase 2 Persistence Enforcement', () => {
   it('fails WhatsAppRuntimeService startup when DATABASE_URL is missing', async () => {
-    const runtime = new WhatsAppRuntimeService({
-      NODE_ENV: 'test',
-      PORT: 3000,
-      OWNER_WHATSAPP_NUMBER: '+628111111111',
-      MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
-    });
+    const runtime = new WhatsAppRuntimeService(
+      {
+        NODE_ENV: 'test',
+        PORT: 3000,
+        OWNER_WHATSAPP_NUMBER: '+628111111111',
+        MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
+      },
+      new HealthRuntimeState(),
+    );
 
     await expect(runtime.onModuleInit()).rejects.toThrow();
+  });
+
+  it('does not fall back to DATABASE_URL for non-production runtime', async () => {
+    const runtime = new WhatsAppRuntimeService(
+      {
+        NODE_ENV: 'development',
+        PORT: 3000,
+        OWNER_WHATSAPP_NUMBER: '+628111111111',
+        MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
+        DATABASE_URL: 'postgresql://production:secret@production.example/neondb',
+      },
+      new HealthRuntimeState(),
+    );
+
+    await expect(runtime.onModuleInit()).rejects.toThrow(
+      'TEST_DATABASE_URL is required for non-production API runtime',
+    );
   });
 
   it('rejects WhatsAppOnboardingService construction without a persistent repository', () => {
@@ -94,5 +116,72 @@ describe('Phase 2 Persistence Enforcement', () => {
     });
 
     expect(messenger2.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
+  });
+
+  it('returns an explicit outcome for an inbound media type outside the current processing scope', async () => {
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, makePersistentStore());
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'unsupported-audio-1',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { audioMessage: { mimetype: 'audio/ogg' } },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      sender.value,
+      'Received audio message; processing this type is not enabled in the current test scope.',
+    );
+  });
+
+  it('accepts only prefixed group administration commands', async () => {
+    const store = makePersistentStore();
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
+    const groupJid = '120363000@g.us';
+    const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
+    const metadataProvider: GroupMetadataProvider = {
+      getGroupParticipants: async () => [{ identity: sender, isAdmin: true }],
+    };
+    const service = new WhatsAppOnboardingService(
+      '+628111111111',
+      messenger,
+      store,
+      undefined,
+      new GroupAdministrationService(metadataProvider, { setGroupMessagingMode }),
+    );
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'group-invalid',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: 'gc close' },
+      receivedAt: new Date(),
+    });
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'group-valid',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: '.gc close' },
+      receivedAt: new Date(),
+    });
+
+    expect(setGroupMessagingMode).toHaveBeenCalledTimes(1);
+    expect(setGroupMessagingMode).toHaveBeenCalledWith(groupJid, 'CLOSED');
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      groupJid,
+      'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
+    );
   });
 });

@@ -21,17 +21,18 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Select npm Workspaces as the official package manager/workspace baseline. See ADR-019.
 - [x] Use npm scripts without Turborepo as the initial build/task orchestration approach. See ADR-020.
 - [x] Define exact workspace members and package responsibilities in ADR-021. Implement and verify dependency direction, build order, and root/workspace scripts.
-- [x] Select NestJS NodeAdapter and Vitest + ESLint/typescript-eslint + Prettier as the initial adapter and quality toolchain (ADR-023). [ ] Validate compatibility, pin versions, and establish repeatable CI commands.
+- [x] Select NestJS NodeAdapter and Vitest + ESLint/typescript-eslint + Prettier as the initial adapter and quality toolchain (ADR-023). [x] Establish repeatable GitHub Actions CI commands; the 2026-12-28 run passed 121 tests, including six PostgreSQL integration tests. [ ] Validate the NestJS NodeAdapter compatibility spike and complete remaining security/load/recovery test evidence.
 - [ ] Define Neon development/test branch strategy and separate access from production.
 - [x] OWNER has a dedicated interaction path; new non-OWNER senders are automatically enrolled as USERs on first valid interaction; Baileys JID/LID identity mapping is the selected provider-identity basis. See PD-012, PD-013, and PD-020.
 - [x] A sender without a saved locale selects ID or EN before the role-specific OWNER/USER flow; save and reuse the preference. See PD-019.
 - [x] OWNER identity source selected: `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` deployment variables; changing a number requires redeployment (ADR-022). [ ] Implement and test OWNER/USER identity mapping, phone alias handling, USER lifecycle, ownership, tenant isolation, and routing contracts.
-- [ ] Validate the OWNER-selected Baileys integration: Master Bot WhatsApp Business app primary-device ownership, Baileys QR/pairing, encrypted auth-state persistence, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility.
+- [x] Implement encrypted database-backed auth-state persistence for Master Bot and OWN BOT; migrate legacy Master Bot multi-file state and remove plaintext files only after successful verification. Fixture tests cover migration, cleanup, fail-closed handling, and concurrent writes.
+- [ ] Validate the OWNER-selected live Baileys integration: Master Bot WhatsApp Business app primary-device ownership, controlled QR/pairing, JID/LID identity mapping, single-socket ownership, reconnect/recovery, group capabilities, and Node.js 26/Hostless compatibility. Real WhatsApp E2E remains deferred until the later authorized stage.
 - [ ] Select and validate exact Alibaba API/product surface, initial model, region, endpoint, SDK, and required capabilities for adapter testing.
 - [ ] Define Hostless web/API/worker resource mapping, runtime configuration, deployment build, health checks, and non-production deployment.
 - [x] Public website contains no dashboard, login, account data, or private/tenant-specific information; no website access policy or backend is required. See ADR-015.
 - [ ] Establish logging, error monitoring, health checks, alerts, secret rotation, and incident procedures. [x] CI/CD responsibility selected: GitHub Actions CI + Hostless CD (ADR-022). [ ] Backup/recovery design is deferred by OWNER and remains a G2 blocker; no recovery targets are approved.
-- [ ] Establish unit, integration, contract, end-to-end, and CI verification for the foundation.
+- [x] Establish baseline CI verification for clean install, shared-package build, type-check, unit/integration tests, lint, formatting, and application build. [ ] Complete contract/provider-event, negative security, load/recovery, and authorized end-to-end verification for the foundation.
 - [ ] Validate the Foundation Readiness Gate with repeatable evidence and obtain explicit OWNER acceptance before product feature implementation.
 
 ## Confirmed so far
@@ -62,7 +63,7 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 - [x] Use Baileys JID/LID identity forms and validated identity aliases; a phone number is not the sole identity key. See PD-020 / ADR-018. Earlier Meta BSUID direction is superseded.
 - [x] Route recognized OWNER senders to the dedicated OWNER path and automatically enroll new non-OWNER senders as USERs. See PD-012 / PD-013.
 - [x] The prior Coexistence/Groups API restriction is no longer the selected integration basis. BOT Grup still requires direct validation of group receive/send behavior and required Baileys events before approval.
-- [x] Baileys socket-event handling, reconnect, deduplication, idempotency, and no-message-persistence constraints are recorded in ADR-018. Technical spike and evidence remain required.
+- [x] Baileys transport is recorded in ADR-018; ready-only inbound acceptance and stale-event rejection are finally decided in ADR-025. [ ] Implement and verify the readiness/freshness gate, history-sync rejection, reconnect behavior, and no-replay guarantee.
 - [x] OWNER and Master Bot deployment-number configuration and OWNER-only recovery authorization are settled in ADR-022. [ ] Implement and test identity mapping, phone alias updates, and relevant revocation procedures.
 - [ ] Complete the technical mapping of validated Baileys JID/LID identities to OWNER/USER accounts, virtual bot configuration, ownership scope, and tenant-isolation rules.
 - [ ] Validate QR/pairing, encrypted auth-state persistence, restart/reconnect/revocation, single active socket ownership, JID/LID mapping, and interactive UI behavior using the dedicated test WhatsApp Business account/number approved by OWNER (ADR-022).
@@ -71,8 +72,8 @@ See the [Pre-Implementation Blocker Register](pre-implementation-blocker-registe
 ## Data, privacy, and security
 
 - [x] Do not persist inbound/outbound WhatsApp message bodies, complete provider event objects, chat transcripts, or persistent conversational memory in Bot Cloud. See PD-008, PD-010, and ADR-012.
-- [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, event idempotency, and delivery status.
-- [x] Metadata-only event processing and idempotency constraints are carried forward under ADR-018. Validate socket-event deduplication and side-effect safety; no message-body persistence is permitted.
+- [ ] List the minimum platform and operational metadata required for accounts, bot configuration, ownership, routing, and outbound delivery status. Inbound message IDs/receipts are excluded by ADR-025.
+- [x] Inbound messages are processed only when the server and bot runtime are fully ready (ADR-025). Messages received during downtime/disconnection are invalid and are never queued, stored as receipts, replayed, or answered later. Any optional duplicate suppression is in-memory only. [ ] Verify this behavior against Baileys reconnect/history-sync events.
 - [ ] Define purpose, access boundaries, and retention/deletion rules for each retained metadata category.
 - [ ] Define OWNER and USER access boundaries.
 - [ ] Define tenant-isolation, abuse-prevention, and security requirements.
@@ -104,7 +105,7 @@ Review and approve the technology foundation first, as requested by the OWNER. P
 
 ## 8. Resolved foundation decisions and remaining gates
 
-Resolved by OWNER on 2026-12-26 and recorded in ADR-022: deployment variables `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` define the OWNER and Master Bot identities; only the configured OWNER number may authorize recovery; synchronous in-memory message processing; metadata-only BullMQ jobs; dedicated WhatsApp test account; GitHub Actions CI and Hostless CD. The metadata retention schedule still needs OWNER approval. Database backup/disaster recovery is explicitly deferred and remains a mandatory G2 decision before Foundation Readiness Gate acceptance.
+Resolved by OWNER on 2026-12-26 and recorded in ADR-022: deployment variables `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` define the OWNER and Master Bot identities; only the configured OWNER number may authorize recovery; synchronous in-memory message processing; metadata-only BullMQ jobs; dedicated WhatsApp test account; GitHub Actions CI and Hostless CD. The final OWNER decision in ADR-025 (2026-12-29) additionally requires ready-only inbound acceptance: downtime messages are invalid permanently, with no inbound receipts, queueing, replay, catch-up, or delayed replies. Retention decisions remain open only for other approved metadata categories; inbound receipt retention is not applicable. Database backup/disaster recovery is explicitly deferred and remains a mandatory G2 decision before Foundation Readiness Gate acceptance.
 
 The repository layout is fixed by ADR-021. Do not ask the OWNER to reselect workspace members or package responsibilities.
 

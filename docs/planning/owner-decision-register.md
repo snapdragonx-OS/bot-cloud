@@ -1,0 +1,282 @@
+# BOT CLOUD
+## OWNER DECISION REGISTER
+
+**Document Version:** 1.1  
+**Project:** Bot Cloud  
+**Document Status:** Owner Decisions Recorded  
+**Decision Authority:** Project Owner  
+**Purpose:** Source of truth for Owner decisions governing Bot Cloud engineering, product behavior, security, infrastructure, and operations.
+
+---
+
+## 1. Decision Summary
+
+Of 18 decision topics:
+- 17 have an Owner response, including the clarified active-session lifecycle and the final inbound availability rule.
+- 1 remains pending: database backup and recovery.
+- Some approved directions still require technical detail before implementation.
+
+**Governance rule:** A technical recommendation is not an Owner decision until explicitly approved. No approved policy may be changed without Owner approval.
+
+## 2. Owner Decisions
+
+### A. OWN BOT — Execution and Messaging
+
+#### OD-001 — OWN BOT Execution Model
+- **Owner decision:** A — Registered Tools Only.
+- **Owner rationale:** Private Bot uses the Click First method.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - OWN BOT may use only registered and authorized tools.
+  - Tools must have defined contracts and input validation.
+  - Unregistered tools must not execute.
+  - The system must not invent execution capabilities that do not exist.
+  - The exact Click First interaction contract must follow the Private Bot specification; it is not inferred by this register.
+
+#### OD-002 — Supported WhatsApp Message Types
+- **Owner decision:** D — All message types technically supported.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Support message types that the integration can technically receive and handle.
+  - Validate every message type and its content.
+  - Unsupported or unprocessable messages must produce a clear outcome.
+  - Technical support for receiving a message does not imply that every type can be processed by AI.
+
+#### OD-003 — Conversation Context
+- **Owner decision:** B — Context within the active session.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Conversation context is available within an active session.
+  - Long-term memory is not authorized by this decision.
+  - An active session remains active indefinitely until the OWNER or an authorized manual control explicitly deactivates or revokes it.
+  - Inactivity, process restart, and temporary WhatsApp disconnection do not by themselves expire the logical session.
+  - Reconnection must restore the active-session state without creating a second logical session.
+  - Manual deactivation/revocation must take effect explicitly and prevent further use of that session.
+  - This does not authorize long-term conversational memory or permanent message-body/transcript storage; context remains limited to the active session and the approved in-memory processing boundary.
+  - The implementation must define and test how context is safely re-established after process restart without persisting prohibited message content.
+
+### B. WORKER AND QUEUE
+
+#### OD-004 — Worker Job Execution
+- **Owner decision:** D — Registered Job Registry.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Workers process only registered jobs.
+  - Each job must have a contract and input validation.
+  - Jobs must have execution limits and explicit failure handling.
+  - Idempotency must be considered to prevent duplicate processing.
+  - Arbitrary or unregistered jobs must not execute.
+
+#### OD-005 — Failed Outbound Message Delivery
+- **Owner decision:** A — No automatic retry.
+- **Additional Owner requirement:** Every delivery failure must produce clear information. Silent failure is not acceptable.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Do not automatically retry failed outbound messages.
+  - Record failures and make them visible to the relevant system or operator.
+  - Explain the failure reason when it is available.
+  - Never report a message as delivered without confirmation.
+  - An UNKNOWN state is required when the delivery outcome cannot be established.
+  - Manual recovery and resend behavior remains unspecified and must not be invented.
+
+### C. SECURITY AND WHATSAPP POLICY
+
+#### OD-006 — Consent, Opt-out, and Anti-Spam
+- **Owner decision:** D — Comprehensive protection.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Consent management.
+  - Opt-out handling.
+  - Rate limiting.
+  - Suppression list.
+  - Consent audit records.
+  - Risk scoring.
+  - Automated protection against suspicious activity.
+  - Opt-out requests must not be bypassed by other workflows.
+
+#### OD-007 — Encryption Key Strategy
+- **Owner decision:** A — One encryption key across environments.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Preserve the Owner's selected shared-key strategy.
+  - Access to the key must still be controlled through secret management.
+  - Document the increased blast radius if the shared key is compromised.
+  - Key rotation and revocation policies have not yet been decided.
+  - Do not silently replace this decision with per-environment keys.
+
+### D. INFRASTRUCTURE AND DATABASE
+
+#### OD-008 — Deployment Topology
+- **Owner decision:** A — Single region.
+- **Region:** Singapore.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Initial deployment uses one region in Singapore.
+  - API and Worker follow the single-region deployment direction.
+  - Preserve a reasonable path to future horizontal scaling.
+  - Do not allow multiple instances to own the same WhatsApp session without safe session-ownership coordination.
+
+#### OD-009 — Database Backup and Recovery
+- **Owner decision:** Not decided.
+- **Status:** PENDING.
+- **Implementation boundaries:**
+  - Do not finalize a backup or recovery policy before Owner approval.
+  - Options to explain and evaluate include scheduled backups, Point-in-Time Recovery (PITR), or a combination.
+  - Explain cost, operational impact, recovery behavior, and limitations before asking for a decision.
+  - Do not claim recovery capability is verified until restore testing has been performed.
+
+#### OD-010 — Data Retention
+- **Owner decision:** D — Hybrid retention policy.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Retain important data according to application needs.
+  - Limit the lifetime of temporary data.
+  - Bound log retention and clean logs automatically.
+  - Prevent completed jobs from accumulating indefinitely.
+  - Historical OD-010 allowance for event receipts is superseded for inbound WhatsApp messages by OD-018 / ADR-025. Do not retain inbound message IDs or receipts; only bounded in-memory duplicate suppression while READY is permitted.
+  - Do not store message payloads permanently without a defined need.
+  - Cleanup must account for active processes and data dependencies.
+  - Exact retention durations for each data category remain unspecified.
+
+### E. AI PROVIDER AND OPERATIONS
+
+#### OD-011 — AI Provider and Region
+- **Owner direction:** Alibaba.
+- **Requested region:** Singapore.
+- **Status:** APPROVED AS DIRECTION; technical verification required.
+- **Implementation boundaries:**
+  - Alibaba is the provider direction selected by the Owner.
+  - Singapore is the requested processing region.
+  - The exact Alibaba product/model and API are not selected by this decision.
+  - Verify model availability, API support, regional processing, and applicable data-processing terms before integration.
+  - Preserve provider adapters so the architecture is not permanently locked to one provider.
+
+#### OD-012 — Observability
+- **Owner decision:** A — Application logs only.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Application logging is the initial observability requirement.
+  - Logs must support diagnosis of application failures.
+  - Avoid logging sensitive payloads or unnecessary data.
+  - Metrics, distributed tracing, and dashboards are not initial Owner requirements.
+  - Avoid unnecessary load on the internal database.
+
+#### OD-013 — SLA and Reliability Target
+- **Owner decision:** A — No SLA set yet.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Do not publish or promise an availability SLA.
+  - The application must still implement correct health checks and error handling.
+  - Reliability targets may be decided later.
+
+#### OD-014 — Usage and Cost Limits
+- **Owner decision:** Daily limits per user.
+- **Status:** POLICY APPROVED; DETAILS PENDING.
+- **Implementation boundaries:**
+  - Each user must be subject to a daily usage limit.
+  - Usage must be attributable to the relevant user.
+  - Enforce the limit consistently.
+  - Quota dimensions, daily amounts, reset timezone, and behavior at the limit remain unspecified.
+  - Do not invent quota numbers or reset rules.
+
+### F. TESTING AND PRODUCTION READINESS
+
+#### OD-015 — Minimum Testing Requirements
+- **Owner decision:** B — Build, unit tests, and integration tests.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Build must pass.
+  - Unit tests must run.
+  - Integration tests must run.
+  - Test results must be verifiable.
+  - Security, load, and recovery testing are not part of the minimum requirement selected here.
+  - Real WhatsApp E2E testing with an actual account still requires explicit Owner authorization.
+
+#### OD-016 — Account and User Data Deletion
+- **Owner decision:** A — Immediate and permanent deletion.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Delete data permanently from the active system.
+  - Do not provide Trash or Recycle Bin as a recovery area.
+  - Account deletion must consider dependent records.
+  - Backups may have a separate lifecycle; define safeguards so deleted accounts or data are not unintentionally reintroduced after a restore.
+  - Applicable legal retention obligations must still be respected.
+
+#### OD-017 — Operational Support
+- **Owner decision:** B — Documentation and runbooks.
+- **Status:** APPROVED.
+- **Implementation boundaries:**
+  - Operational documentation must be available.
+  - Runbooks must describe procedures for handling operational problems.
+  - A broader incident escalation framework has not been selected.
+
+## 3. Outstanding Decisions and Details
+
+The following must not be treated as approved specifications:
+
+1. Database backup and recovery policy.
+2. Exact retention duration for each data category.
+3. Daily quota dimensions, amounts, and reset behavior per user.
+4. Exact Alibaba model/product and API configuration.
+5. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
+6. Encryption key rotation and revocation.
+7. Safeguards preventing deleted data from being unintentionally restored from backups.
+8. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+
+The active-session lifetime is no longer an outstanding Owner decision: OD-003 now specifies manual deactivation/revocation with no automatic inactivity expiry. The technical method for restoring session operation after process restart, without persisting prohibited message content, remains an engineering requirement.
+
+## 4. Engineering Constraints
+
+All subsequent implementation must respect these constraints:
+
+1. Do not change Owner decisions without approval.
+2. Do not execute OWN BOT capabilities outside Registered Tools.
+3. Do not execute unregistered Worker jobs.
+4. Do not automatically retry WhatsApp outbound delivery.
+5. Do not allow outbound delivery failures to remain silent.
+6. Use Singapore as the initial deployment region.
+7. Avoid unnecessary storage of data and logs.
+8. Implement per-user daily limits only after the quota details are defined.
+9. Do not treat CI success as proof of production readiness.
+10. Do not run real WhatsApp E2E tests without explicit Owner authorization.
+11. Do not finalize backup policy while OD-009 remains PENDING.
+
+## 5. Change Control
+
+Any change to a decision in this register must:
+- Identify the affected decision ID.
+- Explain the reason for the change.
+- Describe technical and operational impact.
+- Receive explicit Owner approval.
+- Update this register and its change history.
+
+A PENDING item must never become APPROVED through assumption or an engineering recommendation.
+
+## 6. Status Definitions
+
+- **APPROVED:** The Owner has provided the decision.
+- **PENDING:** The Owner has not made the decision or final selection.
+- **IMPLEMENTED:** The implementation has been completed.
+- **VERIFIED:** The implementation has passed the relevant verification.
+
+APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
+
+---
+
+**Document Owner:** Project Owner  
+**Document:** Bot Cloud — Owner Decision Register  
+**Version:** 1.0  
+**Status:** Recorded for Engineering Reference
+
+## OD-018 — Inbound messages require a ready server and bot
+- **Owner decision:** A message is valid for processing only when the server is alive and the relevant bot runtime is fully ready. If the server or bot is unavailable, the message is ignored and invalid for later processing.
+- **Status:** APPROVED — FINAL (2026-12-29).
+- **Implementation boundaries:**
+  - Never queue, persist for later, replay, catch up, or send delayed responses for messages received while unavailable.
+  - Do not store inbound message IDs/receipts in PostgreSQL or durable BullMQ jobs for cross-restart deduplication.
+  - After restart/reconnect, process only demonstrably new events received after readiness; reject history-sync, offline backlog, old socket-generation events, and events whose freshness cannot be verified.
+  - Fail closed when readiness or freshness is uncertain.
+  - Optional duplicate suppression while ready may be bounded and in-memory only.
+  - Applies to Master Bot and every OWN BOT, without exception.
+  - No inbound receipt retention period is needed or approved because durable inbound receipts are not authorized.
+- **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-008, ADR-012, ADR-018, ADR-022, OD-010, or planning documents.

@@ -4,6 +4,7 @@ export type BotCloudRole = 'OWNER' | 'USER';
 export type BotKind = 'MASTER_BOT' | 'OWN_BOT';
 export type GroupRole = 'ADMIN' | 'MEMBER';
 export type GroupFeatureAccessPolicy = 'ADMIN_ONLY' | 'ALL_MEMBERS';
+export type GroupMessagingMode = 'OPEN' | 'CLOSED';
 export type SupportedLocale = 'id' | 'en';
 export type ProviderIdentityKind = 'jid' | 'lid';
 export const botOptionSchema = z.enum(['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT']);
@@ -35,6 +36,10 @@ export interface GroupParticipant {
 
 export interface GroupMetadataProvider {
   getGroupParticipants(botId: string, groupJid: string): Promise<readonly GroupParticipant[]>;
+}
+
+export interface GroupAdministration {
+  setGroupMessagingMode(groupJid: string, mode: GroupMessagingMode): Promise<void>;
 }
 
 export interface HealthStatus {

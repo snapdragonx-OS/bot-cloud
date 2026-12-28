@@ -19,6 +19,10 @@ This directory contains the maintained product, planning, requirements, architec
 13. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
 14. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
 15. [Decision Log](planning/decision-log.md) — chronological product decision history.
+16. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — current engineering condition, progress estimate, and urgent next work.
+17. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
+18. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
+19. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
 
 ## Product specifications
 
@@ -58,8 +62,9 @@ This directory contains the maintained product, planning, requirements, architec
 22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
+25. [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](architecture/decisions/ADR-025-inbound-ready-runtime-only.md) — final OWNER decision: downtime messages are invalid permanently; no inbound receipt persistence, queueing, replay, catch-up, or delayed replies.
 
-25. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
+26. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
 
 ## OWN BOT implementation
 

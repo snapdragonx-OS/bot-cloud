@@ -1,7 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { useMultiFileAuthState } from '@whiskeysockets/baileys';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -12,13 +10,15 @@ import {
   DrizzleUserAccountRepository,
   type DatabaseHandle,
 } from '@bot-cloud/database';
-import { OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
+import { GroupAdministrationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from './baileys-session.adapter.js';
+import { loadMasterBotAuthState } from './baileys-auth-state.js';
 import { startBaileysTransport, type BaileysTransport } from './baileys.transport.js';
 import { EncryptedBotAuthStore } from './bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+import type { HealthRuntimeState } from '../health/health-runtime.state.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
@@ -28,15 +28,30 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private transport?: BaileysTransport;
   private database?: DatabaseHandle;
   private ownedBotRuntime?: OwnedBotRuntimeService;
+  private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private masterStopRequested = false;
+  private masterIdentityMismatch = false;
 
-  constructor(private readonly environment: RuntimeEnvironment) {}
+  constructor(
+    private readonly environment: RuntimeEnvironment,
+    private readonly healthState: HealthRuntimeState,
+  ) {}
 
   async onModuleInit(): Promise<void> {
-    if (!this.environment.DATABASE_URL) {
-      throw new Error('DATABASE_URL is required for BOT CLOUD API runtime.');
+    this.masterStopRequested = false;
+    this.masterIdentityMismatch = false;
+    this.healthState.setReady(false);
+    const databaseUrl =
+      this.environment.NODE_ENV === 'production' ? this.environment.DATABASE_URL : this.environment.TEST_DATABASE_URL;
+    if (!databaseUrl) {
+      throw new Error(
+        this.environment.NODE_ENV === 'production'
+          ? 'DATABASE_URL is required for production API runtime.'
+          : 'TEST_DATABASE_URL is required for non-production API runtime; refusing to fall back to DATABASE_URL.',
+      );
     }
 
-    this.database = createDatabaseClient(this.environment.DATABASE_URL);
+    this.database = createDatabaseClient(databaseUrl);
     try {
       await this.database.pool.query('SELECT 1');
     } catch (error) {
@@ -48,13 +63,31 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const userAccountRepository = new DrizzleUserAccountRepository(this.database.db);
     const ownedBotRepository = new DrizzleOwnedBotRepository(this.database.db);
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
-    const authKey = process.env.BOT_AUTH_ENCRYPTION_KEY
-      ? Buffer.from(process.env.BOT_AUTH_ENCRYPTION_KEY, 'hex')
-      : randomBytes(32);
+    const authKey = this.environment.BOT_AUTH_ENCRYPTION_KEY
+      ? Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex')
+      : this.environment.NODE_ENV === 'test'
+        ? randomBytes(32)
+        : (() => {
+            throw new Error('BOT_AUTH_ENCRYPTION_KEY is required outside test runtime.');
+          })();
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
     const onboardingRef: { current?: WhatsAppOnboardingService } = {};
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
+    const masterGroupAdministration = new GroupAdministrationService(
+      {
+        getGroupParticipants: async (botId, groupJid) => {
+          if (!this.transport) throw new Error('Master Bot WhatsApp transport is not ready.');
+          return this.transport.getGroupParticipants(botId, groupJid);
+        },
+      },
+      {
+        setGroupMessagingMode: async (groupJid, mode) => {
+          if (!this.transport) throw new Error('Master Bot WhatsApp transport is not ready.');
+          await this.transport.setGroupMessagingMode(groupJid, mode);
+        },
+      },
+    );
     const ownBotAdapter = new BaileysBotSessionAdapter(ownBotRegistry, authStore, {
       onSessionCreated: (botId, generation) => this.ownedBotRuntime?.handleSessionCreated(botId, generation),
       onQr: (botId, generation, qr) => void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr),
@@ -66,6 +99,12 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       onInboundMessage: async (msg) => {
         await this.ownedBotRuntime?.handleInboundMessage(msg);
       },
+      onInboundProcessingError: ({ botId, providerMessageId, error }) =>
+        this.logger.error(
+          `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
+            error instanceof Error ? error.message : 'Unknown error'
+          }`,
+        ),
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
       onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
@@ -81,7 +120,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       ownBotSessionManager,
       ownBotRegistry,
       authStore,
-      async () => undefined,
+      async () => {
+        throw new Error(
+          'OWN BOT inbound execution is not configured; no approved execution tools are registered. Refusing to silently discard the message.',
+        );
+      },
       {
         onQr: (userAccountId, botId, qr) =>
           onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
@@ -100,28 +143,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       join(process.cwd(), 'apps', 'api', 'auth-state', 'master-bot'),
       join(process.cwd(), 'auth-state', 'master-bot'),
     ];
-    let authDirectory: string | undefined;
-    let state: Awaited<ReturnType<typeof useMultiFileAuthState>>['state'] | undefined;
-    let saveCreds: Awaited<ReturnType<typeof useMultiFileAuthState>>['saveCreds'] | undefined;
+    const masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
 
-    for (const candidate of authCandidates) {
-      if (!existsSync(join(candidate, 'creds.json'))) continue;
-      const loaded = await useMultiFileAuthState(candidate);
-      if (!loaded.state.creds.registered) continue;
-      authDirectory = candidate;
-      state = loaded.state;
-      saveCreds = loaded.saveCreds;
-      break;
-    }
-
-    if (!authDirectory || !state || !saveCreds) {
+    if (!masterAuthState) {
       this.logger.error(
-        'No paired Master Bot session found. Checked apps/api/auth-state/master-bot and auth-state/master-bot.',
+        'No paired Master Bot session found in encrypted storage or the supported legacy auth-state directories.',
       );
       return;
     }
-
-    this.logger.log(`Using Master Bot session from ${authDirectory}.`);
 
     const onboarding = new WhatsAppOnboardingService(
       this.environment.OWNER_WHATSAPP_NUMBER,
@@ -146,25 +175,81 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       userAccountRepository,
       this.ownedBotRuntime,
+      masterGroupAdministration,
     );
     onboardingRef.current = onboarding;
 
-    this.transport = startBaileysTransport(
-      state,
-      {
-        onInboundMessage: (message) => onboarding.handle(message),
-        onCredentialsUpdated: saveCreds,
-        onConnection: (connection) => {
-          if (connection === 'open') this.logger.log('Master Bot WhatsApp transport connected.');
-          if (connection === 'close') this.logger.warn('Master Bot WhatsApp transport disconnected.');
+    const scheduleMasterReconnect = (): void => {
+      if (this.masterStopRequested || this.masterIdentityMismatch || this.masterReconnectTimer) return;
+      this.masterReconnectTimer = setTimeout(() => {
+        this.masterReconnectTimer = undefined;
+        void connectMasterBot().catch((error: unknown) => {
+          this.logger.error(`Master Bot reconnect failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          scheduleMasterReconnect();
+        });
+      }, 5_000);
+    };
+
+    const connectMasterBot = async (): Promise<void> => {
+      if (this.masterStopRequested) return;
+      if (!masterAuthState.state.creds.me) {
+        this.logger.error('Master Bot auth-state has no linked-device identity. Pair the testing account again.');
+        return;
+      }
+      this.transport?.close();
+      this.transport = startBaileysTransport(
+        masterAuthState.state,
+        {
+          onInboundMessage: (message) => onboarding.handle(message),
+          onInboundProcessingError: ({ botId, providerMessageId, error }) =>
+            this.logger.error(
+              `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
+                error instanceof Error ? error.message : 'Unknown error'
+              }`,
+            ),
+          onCredentialsUpdated: masterAuthState.saveState,
+          onConnection: (connection, _identity, phoneNumber) => {
+            if (connection === 'open') {
+              if (phoneNumber !== this.environment.MASTER_BOT_WHATSAPP_NUMBER) {
+                this.masterIdentityMismatch = true;
+                this.healthState.setReady(false);
+                const reason = phoneNumber
+                  ? 'Connected account does not match MASTER_BOT_WHATSAPP_NUMBER.'
+                  : 'Connected account phone number could not be verified.';
+                this.logger.error(`${reason} Disconnecting the Master Bot transport.`);
+                this.transport?.close();
+                return;
+              }
+              this.healthState.setReady(true);
+              this.logger.log('Master Bot WhatsApp transport connected; configured test identity verified.');
+            }
+            if (connection === 'close') {
+              this.healthState.setReady(false);
+              if (!this.masterIdentityMismatch) {
+                this.logger.warn('Master Bot WhatsApp transport disconnected; reconnect scheduled.');
+                scheduleMasterReconnect();
+              }
+            }
+            if (connection === 'auth_failed') {
+              this.healthState.setReady(false);
+              this.logger.error('Master Bot WhatsApp auth failed. Pair the testing account again.');
+            }
+          },
         },
-      },
-      MASTER_BOT_ID,
-    );
+        MASTER_BOT_ID,
+      );
+      this.logger.log('Using encrypted Master Bot auth-state storage.');
+    };
+
+    await connectMasterBot();
     this.logger.log('Master Bot WhatsApp onboarding runtime started.');
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.masterStopRequested = true;
+    this.healthState.setReady(false);
+    if (this.masterReconnectTimer) clearTimeout(this.masterReconnectTimer);
+    this.masterReconnectTimer = undefined;
     this.transport?.close();
     await this.ownedBotRuntime?.shutdown();
     await this.database?.close();

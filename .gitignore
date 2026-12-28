@@ -26,3 +26,6 @@ auth_info_baileys/
 
 # Deployment tooling
 .vercel/
+
+# TypeScript incremental build cache
+*.tsbuildinfo

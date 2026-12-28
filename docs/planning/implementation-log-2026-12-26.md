@@ -34,8 +34,8 @@ This record captures the foundation implementation and repository quality work c
 - Added deployment-configured OWNER and Master Bot WhatsApp identity handling.
 - Added provider-neutral identity handling and OWNER matching.
 - Added locale-first entry routing for ID and EN.
-- Added the inbound WhatsApp processing foundation, including deduplication and tests.
-- Kept inbound message processing in memory; durable job data is metadata-only.
+- Added the inbound WhatsApp processing foundation, including bounded in-memory deduplication and tests. This is a historical implementation note only; final eligibility, freshness, and no-replay behavior are governed by ADR-025.
+- Kept inbound message processing in memory; durable job data is metadata-only. The later final OWNER decision in ADR-025 prohibits durable inbound receipts/idempotency, inbound queueing, replay, and catch-up; any inbound duplicate suppression is memory-only while READY.
 - Added role-gated tool registration and AI orchestration boundaries.
 - Kept message bodies, complete provider event payloads, transcripts, and persistent conversational memory out of durable application storage.
 

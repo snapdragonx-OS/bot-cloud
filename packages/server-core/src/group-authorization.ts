@@ -1,7 +1,9 @@
 import type {
   GroupFeatureAccessPolicy,
+  GroupAdministration,
   GroupMetadataProvider,
   GroupRole,
+  GroupMessagingMode,
   ProviderIdentity,
 } from '@bot-cloud/contracts';
 
@@ -120,5 +122,26 @@ export class GroupFeatureRegistry {
 
     const authorized = await authorizationService.authorize(context, feature.accessPolicy);
     return (await feature.execute(input, authorized)) as TOutput;
+  }
+}
+
+/**
+ * Performs the first approved SHARED GRUP operation: an authenticated group
+ * administrator can open or close member messaging. The transport adapter is
+ * responsible for verifying that the Bot Cloud bot itself has admin rights.
+ */
+export class GroupAdministrationService {
+  private readonly authorization: GroupAuthorizationService;
+
+  constructor(
+    metadataProvider: GroupMetadataProvider,
+    private readonly administration: GroupAdministration,
+  ) {
+    this.authorization = new GroupAuthorizationService(metadataProvider);
+  }
+
+  async setMessagingMode(context: BotExecutionContext, mode: GroupMessagingMode): Promise<void> {
+    const authorized = await this.authorization.authorize(context, 'ADMIN_ONLY');
+    await this.administration.setGroupMessagingMode(authorized.groupJid, mode);
   }
 }

@@ -29,7 +29,7 @@ Baileys is a third-party TypeScript library that communicates with the WhatsApp 
 6. **Device model:** The Master Bot WhatsApp Business app on the OWNER-controlled phone is the primary device. The Bot Cloud runtime is paired as a linked/companion device. QR or pairing-code data is shown only through a protected OWNER-only setup flow and must never be exposed to ordinary USERs.
 7. **Transport boundary:** Keep Baileys behind an internal WhatsApp transport interface. Domain modules must not import Baileys types or call Baileys directly. The adapter translates Baileys events and send operations into Bot Cloud-owned contracts.
 8. **Identity mapping:** Use the provider identities emitted by Baileys, including WhatsApp JID and LID forms where available. Preserve the exact provider identifier and its type/scope. Map identity aliases to OWNER/USER records using controlled linking rules. A phone number may be stored as an available alias where justified, but must not be the only canonical identity key. Do not use Meta BSUID webhook fields as the identity source for this transport.
-9. **Event processing:** Process live Baileys socket events through the backend's WhatsApp adapter and normal processing pipeline. Define deduplication and idempotency from stable provider message/event identifiers and action identifiers. Reconnect, duplicate delivery, delayed updates, and ambiguous outbound outcomes must be handled without repeating side effects.
+9. **Event processing:** Process only inbound events accepted by the ready-runtime and freshness boundary defined in ADR-025. Events received while unavailable, stale events from a previous socket generation, history-sync/offline backlog, and events whose freshness cannot be proven must be ignored. Do not persist inbound event receipts or replay messages after recovery. Any duplicate suppression while ready is ephemeral/in-memory only. Outbound delivery ambiguity remains governed by OD-005.
 10. **No conversation archive:** This decision does not change ADR-012. Message bodies and media may be handled transiently for the active operation only. Do not persist full messages, history-sync content, complete event objects, transcripts, or AI prompts/responses as conversation history in PostgreSQL, BullMQ job data, logs, traces, metrics labels, or error reports.
 11. **Authentication-state security:** Baileys authentication state and Signal/session keys are long-lived credentials capable of taking over the linked session. Store them only in a protected persistent store, encrypted at rest with a key managed outside the database. Restrict access to the WhatsApp runtime, never commit auth files, never bake them into container images, and never expose them through logs, diagnostics, screenshots, support tickets, or AI prompts. Before production, define and test session revocation and controlled re-pairing. Database backup/disaster-recovery policy is separately deferred under ADR-022/G2-02; do not assume auth-state may be stored unencrypted or exposed while that database decision is deferred.
 12. **Logging:** Disable debug-level protocol logging in production or apply strict redaction. Logs may contain correlation IDs and sanitized operational metadata only; never log message bodies, media, QR/pairing secrets, auth state, session keys, or unnecessary contact identifiers.
@@ -61,7 +61,7 @@ Before the Foundation Readiness Gate and production use:
 8. Verify live one-to-one inbound/outbound messages, interactive menus/buttons/lists required by the click-first UX, and delivery/error handling.
 9. Verify group receive/send and required group events separately before BOT Grup is approved.
 10. Confirm that history-sync and other non-live historical content are not imported into Bot Cloud's operational data.
-11. Demonstrate that duplicate events or retried operations cannot repeat high-impact tool side effects or create uncontrolled duplicate outbound messages.
+11. Demonstrate that stale/offline/history-sync events are rejected under ADR-025 and never dispatched after recovery. Any bounded duplicate suppression for inbound events applies only within the active READY process/socket generation and remains in memory. Separately demonstrate that retried non-inbound operations cannot repeat high-impact tool side effects or create uncontrolled duplicate outbound messages.
 12. Prove that auth state, session keys, QR/pairing secrets, message bodies, and complete event payloads do not leak into unauthorized databases, queue payloads, logs, traces, plaintext backup artifacts, or error reports.
 13. Run a representative stability/soak test on the pinned release. Compare v7.3.x only in a separate test branch/environment before proposing an upgrade.
 14. Review upstream releases and security advisories on a defined maintenance cadence and apply security fixes through controlled upgrades.
@@ -79,7 +79,7 @@ Before the Foundation Readiness Gate and production use:
 
 - The Cloud API transport and no-QR decision in ADR-013 are superseded by this ADR. ADR-013 remains authoritative for the separate Master Bot sender and OWNER identity model.
 - The Meta Business App + Cloud API Coexistence direction in ADR-014 is superseded.
-- The Meta webhook-specific processing proposal in ADR-017 is superseded. Its metadata-only persistence and idempotency principles remain constraints where applicable, but webhook signatures, Meta webhook retries, and Meta delivery-status handling are not part of the Baileys transport.
+- The Meta webhook-specific processing proposal in ADR-017 is superseded. Its webhook-specific mechanisms are not part of the Baileys transport. Inbound acceptance, freshness, and deduplication are governed by ADR-025; no durable inbound receipt or replay is permitted.
 
 ## References
 
@@ -96,3 +96,7 @@ Before the Foundation Readiness Gate and production use:
 - **OWNER approval:** On 2026-12-25, the OWNER selected Baileys as the primary WhatsApp connection mechanism and requested the most stable available version. The recommended initial pinned baseline is @whiskeysockets/baileys@7.2.4.
 - **Transport decision:** OWNER confirmed Baileys as the selected transport and instructed engineering to proceed without further transport evaluation.
 - **Implementation status:** NOT STARTED — package not installed; no source code changed by this ADR.
+
+## Later OWNER decision — inbound availability and stale-event handling
+
+ADR-025 (2026-12-29) is authoritative for inbound acceptance. It supersedes any earlier generic wording in this ADR that could be read as permitting durable inbound idempotency receipts, reconnect replay, history-sync processing, or delayed catch-up.

@@ -29,7 +29,7 @@ The OWNER has approved:
 - **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, with implementation and technical safeguards defined in ADR-018.
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-022](decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) for individual decisions and their status.
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-025](decisions/ADR-025-inbound-ready-runtime-only.md) for individual decisions and their status.
 
 Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp socket runtime/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -39,9 +39,9 @@ The following are responsibility areas for investigation, not a finalized servic
 
 - **Public website:** Static public information about Bot Cloud, approved product explanations, and a click-to-chat entry link. No backend, database, login, or dashboard.
 - **WhatsApp integration:** Maintains the Baileys linked-device socket and sends/receives messages through the dedicated Master Bot WhatsApp Business Number.
-- **Socket event ingress:** Receives and normalizes Baileys events, handles duplicate events and reconnect behavior, and protects message content from persistence.
+- **Socket event ingress:** Enforces the ADR-025 server/runtime ONLINE-and-READY boundary and active socket-generation freshness before dispatch; filters group chat to `.`-prefixed command candidates; rejects stale/history-sync/offline events; uses only bounded in-memory duplicate suppression while READY; and protects message content from persistence.
 - **Identity and ownership:** Resolves Baileys JID/LID identities and maps them to OWNER or USER account records.
-- **Enrollment and routing:** Recognizes the OWNER and routes to a dedicated OWNER path. Automatically enrolls a new non-OWNER sender as a USER on the first valid interaction.
+- **Enrollment and routing:** Runs only after the inbound event passes ADR-025 readiness/freshness checks. Recognizes the OWNER and routes to a dedicated OWNER path; automatically enrolls a new non-OWNER sender only on an eligible new interaction received while the server and relevant runtime are ONLINE and READY.
 - **AI reasoning:** Interprets the current user input and selects structured platform tools. It does not provide a chatbot persona or persistent conversational memory.
 - **Tool registry and execution:** Validates tool schemas, permissions, ownership, idempotency, and side-effect safeguards before executing operations.
 - **Configuration storage:** Persists account, identity, ownership, bot configuration, and only justified operational metadata.
@@ -52,7 +52,7 @@ The following are responsibility areas for investigation, not a finalized servic
 
 The Master Bot number is the outbound sender for BOT PRIVATE and BOT GRUP. OWN BOT uses the USER's connected WhatsApp number as its sender. The OWNER's personal WhatsApp identity is separate and is used to contact and operate the Master Bot.
 
-On each inbound Baileys event, the backend resolves the provider's JID/LID sender identity. When the sender matches the registered OWNER identity, the event routes to the dedicated OWNER path. Otherwise, a known USER is resolved or an unknown valid sender is automatically enrolled as a USER. The first-contact USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE and BOT GRUP remain on the Master Bot sender; OWN BOT starts a separate USER-owned number pairing flow.
+An inbound Baileys event is eligible only if it is demonstrably new and received while the server and the relevant bot runtime are fully ONLINE and READY. Events received while OFFLINE, STARTING, STOPPING, disconnected, or reconnecting, and stale/history-sync events redelivered after recovery, are permanently ignored before identity resolution, enrollment, database writes, queue insertion, or tool execution. A syntactically valid command does not override this rule. In group mode, only messages beginning with `.` are command candidates; ordinary group chat without the prefix is discarded as early as practical and is not logged with message content. After the gates pass, the backend resolves the provider JID/LID identity, routes the OWNER to the dedicated OWNER path, or resolves/enrolls a USER. The first-contact USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE and BOT GRUP remain on the Master Bot sender; OWN BOT starts a separate USER-owned number pairing flow.
 
 The public website is informational only. It must not issue bot commands, modify configuration, display private account data, or rely on an application backend.
 
@@ -84,7 +84,7 @@ These are architectural requirements to validate and refine against approved pro
 - Runtime context must be scoped to the correct OWNER/USER and virtual bot.
 - OWNER-only operations must be available only to the registered OWNER identity.
 - Routing must not accidentally cross USER boundaries.
-- Provider events must be validated and handled idempotently.
+- Inbound provider events must pass the server/runtime READY and freshness boundary in ADR-025 before any side effect. Do not persist inbound event IDs/receipts or use cross-restart inbound idempotency; optional duplicate suppression is bounded in-memory and scoped to the active READY process/socket generation.
 - Inbound/outbound message bodies, AI prompts/responses, and complete provider event payloads must not be persisted.
 - Logs, traces, metrics labels, and error reports must not capture message content or credentials.
 - BullMQ's persisted PostgreSQL job payloads must not contain full WhatsApp message bodies or provider event payloads.
@@ -101,13 +101,13 @@ Bot Cloud uses **BullMQ 6.x + `@nestjs/bullmq` 12.x** with the BullMQ PostgreSQL
 
 BullMQ jobs may carry identifiers and operational metadata, but never full inbound/outbound message bodies or complete provider event payloads.
 
-Baileys socket events, duplicate deliveries, delayed updates, reconnects, and ambiguous outbound outcomes must be handled using stable provider IDs and metadata-only idempotency records. Message content remains transient in process memory and must not be placed in durable queues. Event-processing, reconnect, and idempotency validation are defined in [ADR-018](decisions/ADR-018-baileys-linked-device-transport.md). No durable or ephemeral message-body handoff is authorized under ADR-022. If a longer-running operation cannot complete synchronously, it must be redesigned to operate from identifiers and approved metadata only, or paused for a new OWNER decision. Do not introduce a TTL message-content store.
+Baileys inbound events are subject to the online-only readiness/freshness boundary in [ADR-025](decisions/ADR-025-inbound-ready-runtime-only.md). Do not persist inbound event IDs/receipts, enqueue inbound commands, or replay/catch up after reconnect. Optional inbound duplicate suppression is memory-only while READY. Generic idempotency and retries apply only to separately authorized tool side effects and unrelated durable metadata-only jobs, not inbound WhatsApp events. Message content remains transient in API-process memory and must not be placed in durable queues. No durable or ephemeral message-body handoff is authorized under ADR-022. If a longer-running operation cannot complete synchronously, it must be redesigned to operate from independently authorized identifiers and metadata only, or paused for a new OWNER decision. Do not introduce a TTL message-content store.
 
 ## 10. Data minimization
 
 Bot Cloud is not an AI chatbot product and must not create an internal archive of WhatsApp conversations. Do not persist inbound or outbound message bodies, complete provider event payloads, full chat transcripts, prompts/responses as conversation history, or persistent conversational memory in the platform database.
 
-The internal database is limited to durable platform records (accounts, bot configuration, ownership, Baileys JID/LID identity mapping and routing references) and minimum justified operational metadata (for example, provider message/event identifiers needed for idempotency, delivery outcomes, usage counters, and security/diagnostic metadata). Each retained field must have a documented purpose and retention period.
+The internal database is limited to durable platform records (accounts, bot configuration, ownership, Baileys JID/LID identity mapping and routing references) and minimum justified operational metadata (for example, outbound delivery outcomes, usage counters, and security/diagnostic metadata). Inbound WhatsApp message/event identifiers and receipts are prohibited by ADR-025, even when content-free. Each retained field must have a documented purpose and retention period.
 
 Message content may be handled transiently for the current operation only. It must not leak into PostgreSQL-backed BullMQ job payloads, application logs, traces, metrics labels, or error dumps.
 
@@ -122,7 +122,7 @@ This document records the approved high-level architecture, not a complete detai
 - NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
 - OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
 - Baileys QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
-- Synchronous in-memory message processing is selected by ADR-022; socket-event deduplication, crash/reconnect behavior, and idempotency technical tests remain open.
+- Synchronous online-only inbound processing is selected by ADR-022/ADR-025; readiness/freshness rejection, no-replay behavior, group prefix filtering, and memory-only duplicate suppression while READY remain technical validation items.
 - Exact Alibaba product/model/region and tool-calling capability.
 - Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
 - CI/CD responsibility is selected by ADR-022; workflow implementation, backup/recovery policy (deferred by OWNER), observability, and operational evidence remain open.

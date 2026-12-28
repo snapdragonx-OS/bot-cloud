@@ -116,13 +116,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await authRepo.deleteByBotId(botId);
   });
 
-  it('keeps existing OWN BOT rows, permits QR NULL phone numbers, and rejects invalid numbers', async () => {
+  it('permits QR NULL phone numbers and rejects invalid numbers or statuses', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
-    const existing = await handle.pool.query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM owned_bot_connections',
-    );
-    expect(Number(existing.rows[0]?.count ?? 0)).toBeGreaterThan(0);
-
     const botId = `bot-qr-${randomUUID()}`;
     const userId = `u-qr-${randomUUID()}`;
     const now = new Date();

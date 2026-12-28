@@ -15,6 +15,16 @@ export const IMAGE_TOOLS_MENU = [
   { id: 'collage', label: 'Image Collage Maker' },
 ] as const;
 
+/** Tools that can run without an external AI provider. */
+export const LOCAL_IMAGE_TOOLS_MENU = IMAGE_TOOLS_MENU.filter(
+  (tool) => !['background-remover', 'cartoonizer', 'colorizer', 'generator'].includes(tool.id),
+);
+
+/** Tools reserved for a future approved Alibaba Model Studio integration. */
+export const ALIBABA_IMAGE_TOOLS_MENU = IMAGE_TOOLS_MENU.filter((tool) =>
+  ['background-remover', 'cartoonizer', 'colorizer', 'generator'].includes(tool.id),
+);
+
 export type ImageToolId = (typeof IMAGE_TOOLS_MENU)[number]['id'];
 export type ImageToolsSessionState = 'SELECTING_TOOL' | 'WAITING_FOR_IMAGE' | 'WAITING_FOR_PROMPT' | 'READY';
 

@@ -1,10 +1,16 @@
 name: CI
 
+# Keep only the newest verification run when multiple commits land close together.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 on:
-  pull_request:
+  workflow_dispatch:
   push:
     branches:
       - main
+      - 'dev/**'
 
 permissions:
   contents: read
@@ -13,23 +19,47 @@ jobs:
   verify:
     name: Verify workspaces
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bot_cloud_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bot_cloud_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bot_cloud_test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 26
+          cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Type-check
-        run: npm run typecheck
+      # Build shared packages once; downstream checks reuse their dist output.
+      - name: Build shared packages
+        run: npm run build:packages
+
+      - name: Type-check packages
+        run: npm run typecheck:packages
+
+      - name: Type-check applications
+        run: npm run typecheck:apps
 
       - name: Unit and integration tests
-        run: npm test
+        run: npm exec vitest run
 
       - name: Lint
         run: npm run lint
@@ -37,5 +67,11 @@ jobs:
       - name: Formatting
         run: npm run format:check
 
-      - name: Build
-        run: npm run build
+      - name: Build applications
+        run: npm run build:apps
+
+      - name: Install BullMQ PostgreSQL smoke-test dependencies
+        run: npm install --ignore-scripts --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
+
+      - name: Verify BullMQ PostgreSQL backend
+        run: node scripts/verify-bullmq-postgres.mjs

@@ -4,6 +4,7 @@ import type { BotOutboundSender, GroupMetadataProvider, ProviderIdentity } from 
 import {
   createBotExecutionContext,
   GroupAuthorizationError,
+  GroupAdministrationService,
   GroupAuthorizationService,
   GroupFeatureRegistry,
   type BotExecutionContext,
@@ -120,5 +121,24 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
     ).rejects.toThrow(GroupAuthorizationError);
 
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('GroupAdministrationService', () => {
+  it('executes open/close only after admin authorization', async () => {
+    const metadataProvider: GroupMetadataProvider = {
+      getGroupParticipants: async () => [
+        { identity: adminId, isAdmin: true },
+        { identity: memberId, isAdmin: false },
+      ],
+    };
+    const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
+    const service = new GroupAdministrationService(metadataProvider, { setGroupMessagingMode });
+
+    await service.setMessagingMode(makeGroupContext(adminId), 'CLOSED');
+    expect(setGroupMessagingMode).toHaveBeenCalledWith('120363000@g.us', 'CLOSED');
+
+    await expect(service.setMessagingMode(makeGroupContext(memberId), 'OPEN')).rejects.toThrow(GroupAuthorizationError);
+    expect(setGroupMessagingMode).toHaveBeenCalledTimes(1);
   });
 });
