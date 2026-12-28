@@ -128,7 +128,10 @@ export async function loadMasterBotAuthState(
       const id = file.slice(type.length + 1, -'.json'.length);
       if (!id) throw new Error('Legacy Master Bot auth state contains an invalid key filename.');
       keys[type] ??= {};
-      keys[type][id] = JSON.parse(await readFile(join(directory, file), 'utf8'), BufferJSON.reviver);
+      keys[type][id] = JSON.parse(
+        await readFile(join(directory, file), 'utf8'),
+        BufferJSON.reviver,
+      );
     }
 
     const legacyState: SerializedBotAuthState = {
@@ -144,7 +147,10 @@ export async function loadMasterBotAuthState(
       verified.keysJson,
       BufferJSON.reviver,
     ) as Record<string, Record<string, unknown>>;
-    if (!verifiedCreds.registered || Object.keys(verifiedKeys).length !== Object.keys(keys).length) {
+    if (
+      !verifiedCreds.registered ||
+      Object.keys(verifiedKeys).length !== Object.keys(keys).length
+    ) {
       throw new Error('Encrypted Master Bot auth-state migration validation failed.');
     }
 
