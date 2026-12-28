@@ -138,10 +138,7 @@ export async function loadMasterBotAuthState(
       const id = file.slice(type.length + 1, -'.json'.length);
       if (!id) throw new Error('Legacy Master Bot auth state contains an invalid key filename.');
       keys[type] ??= {};
-      keys[type][id] = JSON.parse(
-        await readFile(join(directory, file), 'utf8'),
-        BufferJSON.reviver,
-      );
+      keys[type][id] = JSON.parse(await readFile(join(directory, file), 'utf8'), BufferJSON.reviver);
     }
 
     const legacyState: SerializedBotAuthState = {
