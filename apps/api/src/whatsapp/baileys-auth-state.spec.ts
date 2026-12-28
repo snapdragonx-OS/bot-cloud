@@ -1,4 +1,4 @@
-import { BufferJSON, initAuthCreds } from '@whiskeysockets/baileys';
+import { BufferJSON, initAuthCreds, type AuthenticationState, type SignalDataTypeMap } from '@whiskeysockets/baileys';
 import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -52,14 +52,28 @@ describe('Master Bot encrypted auth-state migration', () => {
     const creds = initAuthCreds();
     creds.me = { id: '628123456789@s.whatsapp.net', name: 'Master Bot' };
     const preKey = { public: randomBytes(32), private: randomBytes(32) };
+    const messageSecretId = 'user@s.whatsapp.net_message-1';
+    const messageSecret = randomBytes(32);
     await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
     await writeFile(join(directory, 'pre-key-1.json'), JSON.stringify(preKey, BufferJSON.replacer));
+    await writeFile(
+      join(directory, `message-secret-${messageSecretId}.json`),
+      JSON.stringify(messageSecret, BufferJSON.replacer),
+    );
 
     const { store, records } = createStore();
     const loaded = await loadMasterBotAuthState(store, [directory]);
 
     expect(loaded?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
     expect(await loaded?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
+    const messageSecretType = 'message-secret' as keyof SignalDataTypeMap;
+    expect(await loaded?.state.keys.get(messageSecretType, [messageSecretId])).toEqual({
+      [messageSecretId]: messageSecret,
+    });
+    const keysWithListIds = loaded!.state.keys as AuthenticationState['keys'] & {
+      listIds?: (type: string) => Promise<string[]>;
+    };
+    expect(await keysWithListIds.listIds?.('message-secret')).toContain(messageSecretId);
     expect(records.has('master-bot')).toBe(true);
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
 
@@ -68,6 +82,9 @@ describe('Master Bot encrypted auth-state migration', () => {
     const restored = await loadMasterBotAuthState(store, [directory]);
     expect(restored?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
     expect(await restored?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
+    expect(await restored?.state.keys.get(messageSecretType, [messageSecretId])).toEqual({
+      [messageSecretId]: messageSecret,
+    });
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
