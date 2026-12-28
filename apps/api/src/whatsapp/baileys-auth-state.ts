@@ -101,25 +101,8 @@ export async function loadMasterBotAuthState(
   authStore: EncryptedBotAuthStore,
   legacyDirectories: readonly string[],
 ): Promise<LoadedBaileysAuthState | undefined> {
-  const stored = await authStore.load(MASTER_BOT_ID);
-  if (stored) {
-    const loaded = await createBaileysAuthState(authStore, MASTER_BOT_ID);
-    if (!loaded.state.creds.me) {
-      throw new Error('Encrypted Master Bot auth state has no linked-device identity.');
-    }
-    for (const directory of legacyDirectories) {
-      try {
-        const files = await readdir(directory);
-        if (files.includes('creds.json')) {
-          await rm(directory, { recursive: true, force: false });
-        }
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-    }
-    return loaded;
-  }
-
+  // A newly paired local session must take precedence over an older encrypted
+  // record. This is essential after the owner revokes and re-links the device.
   for (const directory of legacyDirectories) {
     let files: string[];
     try {
@@ -172,5 +155,14 @@ export async function loadMasterBotAuthState(
     return createBaileysAuthState(authStore, MASTER_BOT_ID);
   }
 
-  return undefined;
+  // Fall back to the existing encrypted session only when no newly paired
+  // plaintext session is present.
+  const stored = await authStore.load(MASTER_BOT_ID);
+  if (!stored) return undefined;
+
+  const loaded = await createBaileysAuthState(authStore, MASTER_BOT_ID);
+  if (!loaded.state.creds.me) {
+    throw new Error('Encrypted Master Bot auth state has no linked-device identity.');
+  }
+  return loaded;
 }
