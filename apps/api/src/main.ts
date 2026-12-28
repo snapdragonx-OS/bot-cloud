@@ -7,8 +7,8 @@ import { AppModule } from './app.module.js';
 
 function redactSensitiveValues(value: string): string {
   return value
-    .replace(/\\b(postgres(?:ql)?|https?):\\/\\/[^\\s"'\x60]+/gi, '$1://[REDACTED]')
-    .replace(/((?:password|passwd|token|secret|api[_-]?key)\\s*[=:]\\s*)[^\\s,;]+/gi, '$1[REDACTED]');
+    .replace(/\b(postgres(?:ql)?|https?):\/\/[^\s"']+/gi, '$1://[REDACTED]')
+    .replace(/((?:password|passwd|token|secret|api[_-]?key)\s*[=:]\s*)[^\s,;]+/gi, '$1[REDACTED]');
 }
 
 async function bootstrap(): Promise<void> {
@@ -22,11 +22,9 @@ async function bootstrap(): Promise<void> {
 
 bootstrap().catch((error: unknown) => {
   if (error instanceof Error) {
-    process.stderr.write(
-      `[API STARTUP ERROR] ${error.name}: ${redactSensitiveValues(error.message)}\\n`,
-    );
+    process.stderr.write('[API STARTUP ERROR] ' + error.name + ': ' + redactSensitiveValues(error.message) + '\n');
   } else {
-    process.stderr.write('[API STARTUP ERROR] Unknown non-Error failure.\\n');
+    process.stderr.write('[API STARTUP ERROR] Unknown non-Error failure.\n');
   }
   process.exitCode = 1;
 });
