@@ -22,11 +22,11 @@ The inventory is based on the current Drizzle schema under `packages/database/sr
 3. **Minimum access.** Restrict identity and connection data to the API/runtime paths that need it. Restrict encrypted WhatsApp auth state to the WhatsApp runtime and tightly controlled operational access.
 4. **No invented retention period.** Until OWNER approval, production retention and deletion schedules must not be inferred from this proposal.
 5. **Dependency-aware deletion.** Deletion must account for foreign keys, active sessions, security investigations, and legal obligations. Do not preserve unrelated personal data merely because a dependent record exists.
-10. **Inbound message receipt exclusion.** Under ADR-025, do not persist inbound message IDs/receipts or retain them for cross-restart deduplication. Messages received while unavailable are ignored, never replayed, and require no inbound receipt retention schedule.
-6. **Permanent account deletion.** OD-016 requires immediate permanent deletion rather than Trash/Archive. A dependency may require a controlled deletion sequence, but it is not permission to retain the account indefinitely.
-7. **Backup is separate.** Backup/recovery is deferred under G2-02. If backup is later approved, its lifecycle must prevent deleted data from being unintentionally reintroduced after restore.
-8. **Content-free diagnostics.** Logs and errors may contain only the minimum operational fields needed to diagnose failures. Never log secrets, auth state, message content, full provider events, or connection strings.
-9. **Shared encryption key.** OD-007 selects one auth-state encryption key across environments. Access must be restricted and its wider compromise blast radius documented; this inventory does not redefine key scope or rotation policy.
+6. **Inbound message receipt exclusion.** Under ADR-025, do not persist inbound message IDs/receipts or retain them for cross-restart deduplication. Messages received while unavailable are ignored, never replayed, and require no inbound receipt retention schedule.
+7. **Permanent account deletion.** OD-016 requires immediate permanent deletion rather than Trash/Archive. A dependency may require a controlled deletion sequence, but it is not permission to retain the account indefinitely.
+8. **Backup is separate.** Backup/recovery is deferred under G2-02. If backup is later approved, its lifecycle must prevent deleted data from being unintentionally reintroduced after restore.
+9. **Content-free diagnostics.** Logs and errors may contain only the minimum operational fields needed to diagnose failures. Never log secrets, auth state, message content, full provider events, or connection strings.
+10. **Shared encryption key.** OD-007 selects one auth-state encryption key across environments. Access must be restricted and its wider compromise blast radius documented; this inventory does not redefine key scope or rotation policy.
 
 ## 3. Current persisted schema inventory
 
