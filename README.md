@@ -42,7 +42,7 @@ The OWN BOT foundation includes QR/pairing orchestration, per-user database repo
 
 - Production-grade Master Bot / OWN BOT session lifecycle, including cross-process ownership, key management, rotation, revocation, backup/recovery, and live WhatsApp verification.
 - Complete database schema/migration and operational retention review.
-- Full queue integration and worker consumers.
+- Full queue integration and approved worker job consumers. CI currently smoke-tests BullMQ 6.8.0 with its PostgreSQL backend against isolated PostgreSQL 17; Neon capacity and production job handlers remain unverified.
 - Complete OWN BOT multi-session inbound/outbound routing.
 - Live end-to-end WhatsApp verification, including group behavior and reconnect/recovery.
 - Hostless deployment verification, production security review, compliance review, monitoring, and recovery runbooks.
