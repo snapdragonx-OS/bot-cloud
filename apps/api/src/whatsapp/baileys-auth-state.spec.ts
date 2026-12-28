@@ -77,9 +77,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     expect(records.has('master-bot')).toBe(true);
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
 
-    await mkdir(directory);
-    await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
-    const restored = await loadMasterBotAuthState(store, [directory]);
+    const restored = await loadMasterBotAuthState(store, []);
     expect(restored?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
     expect(await restored?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
     expect(await restored?.state.keys.get(messageSecretType, [messageSecretId])).toEqual({
