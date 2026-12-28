@@ -27,7 +27,7 @@ function phoneDigits(value) {
 }
 
 function maskedNumber(digits) {
-  return \`+\${digits.slice(0, 3)}***\${digits.slice(-2)}\`;
+  return '+' + digits.slice(0, 3) + '***' + digits.slice(-2);
 }
 
 const mode = option('--mode') ?? 'qr';
@@ -41,9 +41,7 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(2);
 }
 if (!expectedNumber || !/^\+[1-9]\d{7,14}$/.test(expectedNumber)) {
-  process.stderr.write(
-    '[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n',
-  );
+  process.stderr.write('[ERROR] Set MASTER_BOT_WHATSAPP_NUMBER in the local .env file to the dedicated test account.\n');
   process.exit(2);
 }
 if (!['qr', 'code'].includes(mode)) {
@@ -69,13 +67,13 @@ let connectionAttempt = 0;
 let completionReported = false;
 
 function info(message) {
-  process.stdout.write(\`[INFO] \${message}\n\`);
+  process.stdout.write('[INFO] ' + message + '\n');
 }
 function success(message) {
-  process.stdout.write(\`[OK]   \${message}\n\`);
+  process.stdout.write('[OK]   ' + message + '\n');
 }
 function warn(message) {
-  process.stderr.write(\`[WARN] \${message}\n\`);
+  process.stderr.write('[WARN] ' + message + '\n');
 }
 function shutdown() {
   if (shuttingDown) return;
@@ -103,9 +101,7 @@ async function connect() {
 
   activeSocket = socket;
   socket.ev.on('creds.update', () => {
-    void saveCreds().catch(() => {
-      warn('Could not persist the latest local WhatsApp credentials.');
-    });
+    void saveCreds().catch(() => warn('Could not persist the latest local WhatsApp credentials.'));
   });
 
   socket.ev.on('connection.update', async (update) => {
@@ -127,41 +123,28 @@ async function connect() {
       }
     }
 
-    if (update.connection === 'connecting' && connectionAttempt === 1) {
-      info('Connecting to WhatsApp...');
-    }
+    if (update.connection === 'connecting' && connectionAttempt === 1) info('Connecting to WhatsApp...');
 
     if (update.connection === 'open' && !completionReported) {
       const connectedDigits = phoneDigits(socket.user?.phoneNumber) ?? phoneDigits(socket.user?.id);
       if (!connectedDigits || connectedDigits !== expectedDigits) {
-        process.stderr.write(
-          '[ERROR] Connected WhatsApp identity could not be verified against ' +
-            'MASTER_BOT_WHATSAPP_NUMBER, or it belongs to a different account. Disconnecting.\n',
-        );
+        process.stderr.write('[ERROR] Connected WhatsApp identity could not be verified against MASTER_BOT_WHATSAPP_NUMBER. Disconnecting.\n');
         process.exitCode = 1;
         shutdown();
         return;
       }
 
       try {
-        // Flush the latest credentials, then verify the exact file consumed by
-        // the API's legacy-to-encrypted migration path.
         await saveCreds();
         const persistedCreds = JSON.parse(await readFile(path.join(authDirectory, 'creds.json'), 'utf8'));
         if (persistedCreds.registered !== true) {
-          process.stderr.write(
-            '[ERROR] WhatsApp connected, but persisted creds.json is not registered. ' +
-              'Pairing is incomplete; do not start the API or delete this directory.\n',
-          );
+          process.stderr.write('[ERROR] WhatsApp connected, but persisted creds.json is not registered. Pairing is incomplete; do not start the API or delete this directory.\n');
           process.exitCode = 1;
           shutdown();
           return;
         }
       } catch {
-        process.stderr.write(
-          '[ERROR] WhatsApp connected, but local credential persistence could not be verified. ' +
-            'Do not start the API or delete this directory.\n',
-        );
+        process.stderr.write('[ERROR] WhatsApp connected, but local credential persistence could not be verified. Do not start the API or delete this directory.\n');
         process.exitCode = 1;
         shutdown();
         return;
@@ -172,7 +155,7 @@ async function connect() {
       process.stdout.write('           BOT CLOUD — MASTER BOT\n');
       process.stdout.write('========================================\n');
       success('Master Bot is ONLINE.');
-      success(\`Connected account matches configured test number: \${maskedNumber(connectedDigits)}\`);
+      success('Connected account matches configured test number: ' + maskedNumber(connectedDigits));
       success('Persisted creds.json is registered and ready for API migration.');
       process.stdout.write('Session  : Saved locally; API will migrate it to encrypted database storage\n');
       process.stdout.write('Status   : CONNECTED\n\n');
@@ -187,13 +170,10 @@ async function connect() {
         process.stderr.write('[ERROR] WhatsApp session logged out. Pair the test device again.\n');
         return;
       }
-
       warn('Connection lost. Reconnecting in 5 seconds...');
       reconnectTimer = setTimeout(() => {
         info('Reconnecting to WhatsApp...');
-        void connect().catch(() => {
-          process.stderr.write('[ERROR] Reconnect failed. Check the local environment and pairing state.\n');
-        });
+        void connect().catch(() => process.stderr.write('[ERROR] Reconnect failed. Check the local environment and pairing state.\n'));
       }, 5_000);
     }
   });
@@ -202,8 +182,8 @@ async function connect() {
 process.stdout.write('========================================\n');
 process.stdout.write('           BOT CLOUD — MASTER BOT\n');
 process.stdout.write('========================================\n');
-info(\`Pairing method: \${mode === 'qr' ? 'QR Code' : 'Pairing Code'}\`);
-info(\`Expected test account: \${maskedNumber(expectedDigits)}\`);
+info('Pairing method: ' + (mode === 'qr' ? 'QR Code' : 'Pairing Code'));
+info('Expected test account: ' + maskedNumber(expectedDigits));
 info('Starting WhatsApp connection...');
 process.stdout.write('Press CTRL+C to stop.\n\n');
 
