@@ -21,7 +21,8 @@ The inventory is based on the current Drizzle schema under `packages/database/sr
 2. **Purpose limitation.** Store a field only where an approved runtime or security requirement needs it. A convenient field is not sufficient justification.
 3. **Minimum access.** Restrict identity and connection data to the API/runtime paths that need it. Restrict encrypted WhatsApp auth state to the WhatsApp runtime and tightly controlled operational access.
 4. **No invented retention period.** Until OWNER approval, production retention and deletion schedules must not be inferred from this proposal.
-5. **Dependency-aware deletion.** Deletion must account for foreign keys, active sessions, idempotency windows, security investigations, and legal obligations. Do not preserve unrelated personal data merely because a dependent record exists.
+5. **Dependency-aware deletion.** Deletion must account for foreign keys, active sessions, security investigations, and legal obligations. Do not preserve unrelated personal data merely because a dependent record exists.
+10. **Inbound message receipt exclusion.** Under ADR-025, do not persist inbound message IDs/receipts or retain them for cross-restart deduplication. Messages received while unavailable are ignored, never replayed, and require no inbound receipt retention schedule.
 6. **Permanent account deletion.** OD-016 requires immediate permanent deletion rather than Trash/Archive. A dependency may require a controlled deletion sequence, but it is not permission to retain the account indefinitely.
 7. **Backup is separate.** Backup/recovery is deferred under G2-02. If backup is later approved, its lifecycle must prevent deleted data from being unintentionally reintroduced after restore.
 8. **Content-free diagnostics.** Logs and errors may contain only the minimum operational fields needed to diagnose failures. Never log secrets, auth state, message content, full provider events, or connection strings.
@@ -76,7 +77,6 @@ These categories are architectural requirements or proposals, not confirmation t
 
 | Category | Minimum permitted content | Purpose | Sensitivity / access | Deletion dependency | Retention proposal |
 |---|---|---|---|---|---|
-| Provider event/idempotency receipt | Stable provider event/message identifier, event category, processing state, timestamps only. No body or full event. | Duplicate protection and safe event handling. | Personal-linkage metadata; API event processor only. | Retain only while needed to prevent duplicate side effects; remove after the relevant idempotency window. | Window length and cleanup schedule require OWNER approval. |
 | Outbound delivery receipt | Internal operation ID, provider message ID if returned, status including `UNKNOWN`, bounded attempt/status metadata, timestamps. No rendered message body. | Record provider-confirmed outcome and explain failures. | Operational metadata; API delivery path and restricted support. | Must not trigger automatic resend. Retain only while needed to establish/report delivery outcome and support approved manual handling. | Duration and manual recovery process require OWNER approval. |
 | BullMQ job metadata | Allowlisted job type, internal IDs, bounded status/attempt metadata, due time, and approved scalar fields. No message content, auth state, arbitrary nested payload, or provider event. | Execute approved durable background work. | Operational metadata; worker and restricted operations. | Completed/failed jobs must not accumulate indefinitely; cleanup must not remove data still needed for active processing or deduplication. | Completed-job retention and cleanup policy require OWNER approval. |
 | Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | Automatic bounded cleanup; exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. | Log retention duration requires OWNER approval. |
@@ -110,7 +110,6 @@ The engineering proposal is to use lifecycle-driven retention where possible and
 | Disconnected OWN BOT connection and phone/identity metadata | Retain only while needed for safe lifecycle completion, conflict prevention, or approved support. | Define cleanup point and any minimum operational history. |
 | Encrypted auth state | Retain only while the linked-device session is active. | Confirm immediate cleanup behavior after disconnect and any recovery exception. |
 | Group configuration | Retain while configuration is enabled or intentionally disabled but still configured. | Define cleanup behavior for removed groups and deleted bots. |
-| Event/idempotency receipts | Retain only for the period needed to prevent duplicate processing. | Set the idempotency window and post-window cleanup. |
 | Outbound delivery receipts | Retain only to establish/report delivery outcome and support approved recovery. | Set duration and decide manual UNKNOWN/failure handling. |
 | Completed/failed BullMQ jobs | Bounded operational retention; no indefinite accumulation. | Set completed/failed job retention and cleanup schedule. |
 | Application logs | Bounded retention with automatic cleanup and content-free redaction. | Set log retention and access roles. |
@@ -138,7 +137,7 @@ Before G0-14 or G0-13 can close, collect evidence for:
 | ID | Decision | Owner |
 |---|---|---|
 | DATA-RET-01 | Exact retention duration for account/identity and disconnected connection metadata. | OWNER |
-| DATA-RET-02 | Event/idempotency receipt window. | OWNER |
+| DATA-RET-02 | Event/idempotency receipt window. | CLOSED — not applicable under ADR-025; inbound receipts are not authorized. |
 | DATA-RET-03 | Outbound receipt duration and manual handling of failed/`UNKNOWN` delivery. | OWNER |
 | DATA-RET-04 | Completed/failed BullMQ job retention and cleanup schedule. | OWNER |
 | DATA-RET-05 | Application log retention and access roles. | OWNER |
