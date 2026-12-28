@@ -44,3 +44,18 @@ This is a final OWNER decision. Engineering recommendations cannot weaken it. An
 
 - **OWNER approval:** Confirmed explicitly on 2026-12-29.
 - **Decision:** Final; no further retention-period selection is required for inbound message receipts.
+
+
+## OWNER clarification — command syntax never overrides online eligibility
+
+The OWNER explicitly clarified that a syntactically valid command is **not** eligible for processing merely because it has the required prefix. For example, a group command such as `.gc close` is eligible only when it is newly received while the server and the relevant bot runtime are fully ONLINE and READY.
+
+- A valid command sent while the server/runtime is OFFLINE, STARTING, STOPPING, disconnected, or otherwise not READY MUST be permanently ignored.
+- Such a command MUST NOT be queued, replayed, caught up, or executed after the server/runtime becomes READY, even if Baileys redelivers the event after reconnect.
+- Prefix validation (for example, requiring `.` in group chats) is an independent filter. It MUST NOT override the online/readiness gate.
+- Group messages that do not begin with the configured command prefix MUST be discarded as early as practical and MUST NOT be forwarded into command/business processing or have their message contents written to application logs.
+- The same online-only eligibility rule applies to private chats, group chats, Master Bot, and every Owned Bot. The group prefix rule remains specific to group command handling and does not redefine private-chat behavior.
+
+**Required invariant:** command syntax validity AND receipt during the active READY runtime are both required. If either condition is false or cannot be verified, do not dispatch the event.
+
+This clarification is final and non-negotiable. It does not authorize offline receipt or deferred execution.
