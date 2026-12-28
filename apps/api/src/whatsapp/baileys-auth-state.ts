@@ -23,7 +23,8 @@ const AUTH_KEY_TYPES = [
   'device-list',
   'tctoken',
   'identity-key',
-] as const satisfies readonly (keyof SignalDataTypeMap)[];
+  'message-secret',
+] as const;
 
 export interface LoadedBaileysAuthState {
   readonly state: AuthenticationState;
@@ -57,30 +58,36 @@ export async function createBaileysAuthState(
     await write;
   };
 
-  const state: AuthenticationState = {
-    creds,
-    keys: {
-      get: async <T extends keyof SignalDataTypeMap>(type: T, ids: string[]) => {
-        const bucket = keyMap[type] ?? {};
-        const result: Record<string, SignalDataTypeMap[T]> = {};
-        for (const id of ids) {
-          if (bucket[id] !== undefined) result[id] = bucket[id] as SignalDataTypeMap[T];
+  const keys: AuthenticationState['keys'] = {
+    get: async <T extends keyof SignalDataTypeMap>(type: T, ids: string[]) => {
+      const bucket = keyMap[type] ?? {};
+      const result: Record<string, SignalDataTypeMap[T]> = {};
+      for (const id of ids) {
+        if (bucket[id] !== undefined) result[id] = bucket[id] as SignalDataTypeMap[T];
+      }
+      return result;
+    },
+    set: async (data) => {
+      for (const [category, entries] of Object.entries(data)) {
+        if (!entries) continue;
+        keyMap[category] ??= {};
+        for (const [id, value] of Object.entries(entries)) {
+          if (value === null || value === undefined) delete keyMap[category][id];
+          else keyMap[category][id] = value;
         }
-        return result;
-      },
-      set: async (data) => {
-        for (const [category, entries] of Object.entries(data)) {
-          if (!entries) continue;
-          keyMap[category] ??= {};
-          for (const [id, value] of Object.entries(entries)) {
-            if (value === null || value === undefined) delete keyMap[category][id];
-            else keyMap[category][id] = value;
-          }
-        }
-        await saveState();
-      },
+      }
+      await saveState();
     },
   };
+
+  // Baileys 7.2.x uses this optional extension for message-secret cleanup.
+  // Keep it available even when the installed public SignalDataTypeMap omits
+  // the newer key type from its declaration.
+  Object.assign(keys, {
+    listIds: async (type: string): Promise<string[]> => Object.keys(keyMap[type] ?? {}),
+  });
+
+  const state: AuthenticationState = { creds, keys };
 
   return { state, saveState };
 }
