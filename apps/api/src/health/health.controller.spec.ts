@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { NodeAdapter, type NestNodeApplication } from '@nestjs/platform-node';
 
-import { HealthController, HealthRuntimeState } from './health.controller.js';
+import { HealthController } from './health.controller.js';
+import { HealthRuntimeState } from './health-runtime.state.js';
 
 describe('HealthController HTTP integration', () => {
   let app: NestNodeApplication | undefined;
