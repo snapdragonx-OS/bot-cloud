@@ -46,12 +46,15 @@ export async function createBaileysAuthState(
     ? (JSON.parse(stored.keysJson, BufferJSON.reviver) as Record<string, Record<string, unknown>>)
     : {};
 
+  let saveQueue: Promise<void> = Promise.resolve();
   const saveState = async (): Promise<void> => {
     const serialized: SerializedBotAuthState = {
       credsJson: JSON.stringify(creds, BufferJSON.replacer),
       keysJson: JSON.stringify(keyMap, BufferJSON.replacer),
     };
-    await authStore.save(botId, serialized);
+    const write = saveQueue.then(() => authStore.save(botId, serialized));
+    saveQueue = write.catch(() => undefined);
+    await write;
   };
 
   const state: AuthenticationState = {
