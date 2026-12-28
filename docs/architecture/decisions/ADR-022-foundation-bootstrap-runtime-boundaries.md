@@ -45,9 +45,9 @@ Process current WhatsApp message content **synchronously in process memory** for
 - Do not put message bodies, media payloads, transcripts, prompts/responses, or complete provider event objects into BullMQ job data.
 - BullMQ is limited to durable background work that requires only identifiers and justified operational metadata.
 - Do not introduce a separate ephemeral message-content store or TTL handoff under this decision.
-- Keep metadata-only idempotency records and content-free operational telemetry.
+- Keep only justified content-free operational telemetry. **Inbound message receipts/idempotency records are not authorized.** ADR-025 (2026-12-29) supersedes this earlier wording and requires ready-only inbound acceptance with no durable inbound deduplication or replay.
 
-Synchronous processing is a selected architecture constraint, not a claim that reliability is already proven. Engineering must validate event latency, process crashes, reconnects, duplicate events, idempotency, and ambiguous outbound outcomes. If measured acceptance criteria cannot be met, stop and submit evidence and a new design for OWNER review. Do not silently switch to a persisted or ephemeral message-body queue.
+Synchronous processing is a selected architecture constraint, not a claim that reliability is already proven. For inbound events, ADR-025 requires a ready-runtime/freshness gate: messages received while unavailable and stale events delivered after recovery are ignored, never queued or replayed. Any in-memory duplicate suppression is scoped to the active process/socket generation. Engineering must validate process crashes, reconnects, history-sync behavior, stale-event rejection, and ambiguous outbound outcomes. If measured acceptance criteria cannot be met, stop and submit evidence and a new design for OWNER review. Do not silently switch to a persisted or ephemeral message-body queue.
 
 ### 4. Metadata inventory and retention
 
@@ -117,3 +117,6 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 - [ ] Hostless is the only deployment/CD authority.
 - [ ] Database backup/disaster-recovery design and restore evidence are completed before G2 closure. Baileys auth-state protection is a separate mandatory security control: encrypt persisted auth state, restrict runtime access, and provide session revocation/re-pairing. Do not treat deferred database backup policy as permission to expose or leave auth-state unprotected.
 
+### Later OWNER decision — inbound availability gate (ADR-025)
+
+The OWNER's final 2026-12-29 decision rejects durable PostgreSQL inbound message receipts and any deferred inbound processing. Only new events received after the server and bot runtime are fully ready may be processed. Events received while unavailable, or delivered later from history-sync/offline backlog/old socket generations, must be ignored. This later decision controls wherever earlier wording in ADR-022 suggests metadata-only inbound idempotency.
