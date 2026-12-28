@@ -80,3 +80,11 @@ For each new requirement, capture:
 | Status | DRAFT, IN REVIEW, APPROVED, BLOCKED, or SUPERSEDED. |
 | Acceptance criteria | How compliance will be verified. |
 | Canonical specification | The document that defines full behavior. |
+
+## Additional approved requirements — ADR-025 (2026-12-29)
+
+| ID | Title | Requirement | Source | Status | Acceptance criteria |
+|---|---|---|---|---|---|
+| FR-015 | Ready-only inbound acceptance | The API MUST accept an inbound WhatsApp event for processing only when the server and the relevant bot runtime are fully ready. Events received while unavailable, initializing, reconnecting, or shutting down MUST be ignored and MUST NOT be processed later. | OWNER final decision 2026-12-29; ADR-025 | APPROVED | Tests prove no processing, enrollment, DB receipt, queue job, tool side effect, or outbound reply for downtime events, including after restart/reconnect; a new post-ready event is processed. |
+| NFR-006 | Reject stale and unverifiable inbound events | The system MUST reject history-sync/offline backlog events, events from an earlier socket/process generation, and events whose freshness cannot be verified. | ADR-025 | APPROVED | Pinned Baileys fixtures and integration tests cover old generation, history-sync, missing/invalid timestamps, and reconnect redelivery; fail-closed behavior is verified. |
+| INT-003 | No durable inbound receipt or replay | The inbound pipeline MUST NOT persist inbound message IDs/receipts for cross-restart deduplication, enqueue inbound messages for deferred processing, or replay/catch up messages after recovery. Optional deduplication while ready MUST be bounded and in-memory only. | ADR-025 | APPROVED | Database and BullMQ inspection confirms no inbound receipt/deferred job; restart/reconnect test proves no delayed response. |
