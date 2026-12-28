@@ -76,9 +76,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     await writeFile(join(directory, 'unknown-key-1.json'), JSON.stringify({ value: 'fixture' }));
 
     const { store, records } = createStore();
-    await expect(loadMasterBotAuthState(store, [directory])).rejects.toThrow(
-      'unrecognized key file',
-    );
+    await expect(loadMasterBotAuthState(store, [directory])).rejects.toThrow('unrecognized key file');
     expect(records.has('master-bot')).toBe(false);
     expect(await readFile(join(directory, 'creds.json'), 'utf8')).toContain('registered');
   });
