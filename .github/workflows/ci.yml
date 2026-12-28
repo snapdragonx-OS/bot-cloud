@@ -64,6 +64,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Diagnose Prettier output
+        run: |
+          npx prettier --write apps/api/src/whatsapp/baileys-auth-state.ts apps/api/src/whatsapp/baileys-auth-state.spec.ts apps/api/src/whatsapp/baileys-session.adapter.ts
+          git --no-pager diff --no-color -- apps/api/src/whatsapp/baileys-auth-state.ts apps/api/src/whatsapp/baileys-auth-state.spec.ts apps/api/src/whatsapp/baileys-session.adapter.ts
+
       - name: Formatting
         run: npm run format:check
 
