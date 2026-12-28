@@ -147,13 +147,15 @@ async function connect() {
       }
 
       try {
+        // QR-linked sessions can have registered=false. For QR pairing, the
+        // authenticated device identity (creds.me) is the persisted-session signal.
         await persistCredentials(saveCreds);
+        await credentialSaveQueue;
         const persistedCreds = JSON.parse(await readFile(path.join(authDirectory, 'creds.json'), 'utf8'));
-        if (state.creds.registered !== true || persistedCreds.registered !== true) {
+        if (!state.creds.me || !persistedCreds.me) {
           process.stderr.write(
-            '[ERROR] WhatsApp socket opened, but Baileys credentials are not registered. ' +
-            'The pairing handshake did not produce registered credentials; this is not a file-write timing issue. ' +
-            'Do not start the API.\n',
+            '[ERROR] WhatsApp socket opened, but the linked-device identity was not persisted. ' +
+            'Do not start the API; preserve the auth state for diagnosis.\n',
           );
           process.exitCode = 1;
           shutdown();
@@ -172,7 +174,7 @@ async function connect() {
       process.stdout.write('========================================\n');
       success('Master Bot is ONLINE.');
       success('Connected account matches configured test number: ' + maskedNumber(connectedDigits));
-      success('Persisted creds.json is registered and ready for API migration.');
+      success('Persisted linked-device credentials are ready for API migration.');
       process.stdout.write('Session  : Saved locally; API will migrate it to encrypted database storage\n');
       process.stdout.write('Status   : CONNECTED\n\n');
       process.stdout.write('Keep this process open until pairing is complete. Press CTRL+C to stop.\n');
@@ -180,17 +182,47 @@ async function connect() {
     }
 
     if (update.connection === 'close') {
-      if (shuttingDown) return;
+      if (shuttingDown || reconnectTimer) return;
       const statusCode = update.lastDisconnect?.error?.output?.statusCode;
-      if (statusCode === DisconnectReason.loggedOut) {
-        process.stderr.write('[ERROR] WhatsApp session logged out. Pair the test device again.\n');
+
+      if (
+        statusCode === DisconnectReason.loggedOut ||
+        statusCode === DisconnectReason.badSession ||
+        statusCode === DisconnectReason.connectionReplaced
+      ) {
+        process.stderr.write(
+          statusCode === DisconnectReason.loggedOut
+            ? '[ERROR] WhatsApp session logged out. Pair the test device again.\n'
+            : statusCode === DisconnectReason.badSession
+              ? '[ERROR] WhatsApp rejected the auth state as a bad session. Preserve it for diagnosis; do not retry automatically.\n'
+              : '[ERROR] This WhatsApp session was replaced by another connection. Stopping to avoid competing sessions.\n',
+        );
+        process.exitCode = 1;
+        shutdown();
         return;
       }
-      warn('Connection lost. Reconnecting in 5 seconds...');
+
+      const isRestartRequired = statusCode === DisconnectReason.restartRequired;
+      if (isRestartRequired) {
+        info('WhatsApp requested a socket restart after linking. Flushing credential updates before reconnecting...');
+      } else {
+        warn('Connection lost. Reconnecting in 5 seconds...');
+      }
+
       reconnectTimer = setTimeout(() => {
-        info('Reconnecting to WhatsApp...');
-        void connect().catch(() => process.stderr.write('[ERROR] Reconnect failed. Check the local environment and pairing state.\n'));
-      }, 5_000);
+        reconnectTimer = undefined;
+        void (async () => {
+          try {
+            // Baileys may mutate the live auth state during the pairing handshake.
+            // Flush queued writes before a replacement socket reads the auth files.
+            await credentialSaveQueue;
+            info('Reconnecting to WhatsApp...');
+            await connect();
+          } catch {
+            process.stderr.write('[ERROR] Reconnect failed. Preserve the auth state and inspect the sanitized connection diagnostics.\n');
+          }
+        })();
+      }, isRestartRequired ? 500 : 5_000);
     }
   });
 }
