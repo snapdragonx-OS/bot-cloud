@@ -22,12 +22,7 @@ const jobId = randomUUID();
 const nonce = randomUUID();
 const connection = { connection: connectionString };
 const queue = new Queue(queueName, connection, createPostgresBackend);
-const worker = new Worker(
-  queueName,
-  async (job) => ({ nonce: job.data.nonce }),
-  connection,
-  createPostgresBackend,
-);
+const worker = new Worker(queueName, async (job) => ({ nonce: job.data.nonce }), connection, createPostgresBackend);
 
 try {
   await worker.waitUntilReady();
