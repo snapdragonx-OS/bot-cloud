@@ -40,7 +40,7 @@ No BR items have been approved yet.
 | ID | Title | Requirement | Source | Status | Acceptance criteria |
 |---|---|---|---|---|---|
 | DATA-001 | Message content exclusion | The platform MUST NOT persist inbound/outbound message bodies, media content, complete provider event payloads, transcripts, or persistent conversational memory. | PD-008, PD-010, ADR-012 | APPROVED | Schema, queue, logging, tracing, and error-reporting tests demonstrate content exclusion. |
-| DATA-002 | Metadata purpose and retention inventory | Every durable metadata field MUST have a documented purpose, access boundary, sensitivity classification, and proposed retention/deletion rule before production use. | OWNER decision 2026-12-26; ADR-022 | IN REVIEW | Data inventory reviewed by engineering/security and separately approved by OWNER; no unapproved retention period is applied. |
+| DATA-002 | Metadata purpose and retention inventory | Every durable metadata field MUST have a documented purpose, access boundary, sensitivity classification, and proposed retention/deletion rule before production use. | OWNER decision 2026-12-26; ADR-022; [Data Inventory and Retention Proposal](../planning/data-inventory-and-retention-proposal.md) | IN REVIEW | Draft inventory is reconciled against all physical stores, reviewed by engineering/security, and separately approved by OWNER; no unapproved retention period is applied. |
 
 ## Security requirements
 
