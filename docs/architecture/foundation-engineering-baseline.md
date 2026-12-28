@@ -150,9 +150,9 @@ This is intentionally a simple WhatsApp-only operating model. Operators and deve
 
 ### Inbound path
 
-`Baileys event -> readiness + socket-generation/freshness gate -> validate/filter -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response`.
+`Baileys event -> server/runtime READY + active socket-generation/freshness gate -> early event filter -> resolve OWNER/USER -> process current content in memory -> authorize tool -> execute -> send response`. For group chats, ordinary non-command messages that do not begin with `.` are discarded before identity lookup/business processing and are not logged with message content. This prefix rule is group-specific; private-chat behavior remains governed by its own approved flow.
 
-Per ADR-025, reject events before identity enrollment, database writes, queue insertion, or other side effects whenever the server/bot is not ready or freshness cannot be proven. Never queue, persist as an inbound receipt, replay, catch up, or answer later an event received during downtime/disconnection. Optional duplicate suppression while ready is bounded in-memory only.
+Per ADR-025, reject events before identity enrollment, database writes, queue insertion, or other side effects whenever the server/bot is not ready or freshness cannot be proven. A command's syntax or `.` prefix never overrides this rule: a command sent while OFFLINE, STARTING, STOPPING, disconnected, or not READY is permanently invalid, including after Baileys redelivery/reconnect. Never queue, persist as an inbound receipt, replay, catch up, or answer later an event received during downtime/disconnection. Optional duplicate suppression while READY is bounded in-memory only and scoped to the active process/socket generation.
 
 The message body and complete provider event object remain transient in the API process. They are not written to PostgreSQL, BullMQ, logs, traces, metrics labels, error reports, or a separate ephemeral content store.
 
@@ -178,7 +178,7 @@ The technical spike must measure:
 - event-to-ack latency and memory limits;
 - process crash/restart during each processing stage;
 - reconnect and provider redelivery behavior;
-- duplicate and out-of-order events;
+- duplicate events received while READY (memory-only suppression) and stale/out-of-order events rejected before dispatch;
 - tool side effects under replay;
 - outbound send timeout/ambiguous result reconciliation;
 - behavior when a sender must retry manually.
@@ -207,7 +207,7 @@ Foundational controls:
 - encrypted Baileys auth-state at rest with keys held separately in Hostless Secrets; least-privilege runtime access;
 - content-free structured logs and traces with correlation IDs;
 - dependency lockfile, automated dependency/security scanning, minimal CI token permissions, and protected deployment secrets;
-- idempotency for inbound events, tool side effects, and durable jobs;
+- idempotency for authorized tool side effects and unrelated durable metadata-only jobs; inbound event eligibility is controlled by ADR-025 freshness/readiness rejection, not durable receipts or cross-restart idempotency;
 - no production credentials in local/test/PR environments.
 
 Security review must produce testable SEC requirements and negative tests. Any decision to accept a material residual risk remains OWNER-only.
@@ -220,7 +220,7 @@ Expand the Requirements Register into atomic requirements grouped by:
 - OWNER bootstrap and recovery;
 - identity and role routing;
 - data minimization and metadata retention;
-- synchronous message processing and idempotency;
+- synchronous online-only inbound processing and readiness/freshness enforcement;
 - metadata-only queue jobs;
 - tenant isolation and authorization;
 - security and observability;
