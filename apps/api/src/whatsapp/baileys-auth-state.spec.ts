@@ -18,17 +18,18 @@ describe('Master Bot encrypted auth-state migration', () => {
   });
 
   function createStore() {
-    const records = new Map<string, {
+    type AuthStateRecord = {
       botId: string;
       encryptedCreds: string;
       encryptedKeys: string;
       keyVersion: number;
       createdAt: Date;
       updatedAt: Date;
-    }>();
+    };
+    const records = new Map<string, AuthStateRecord>();
     const repository = {
       findByBotId: vi.fn(async (botId: string) => records.get(botId)),
-      upsertEncrypted: vi.fn(async (record: (typeof records extends Map<string, infer T> ? T : never)) => {
+      upsertEncrypted: vi.fn(async (record: AuthStateRecord) => {
         records.set(record.botId, record);
       }),
       deleteByBotId: vi.fn(async (botId: string) => {
