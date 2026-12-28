@@ -1,6 +1,6 @@
 import { BufferJSON, initAuthCreds } from '@whiskeysockets/baileys';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -56,13 +56,16 @@ describe('Master Bot encrypted auth-state migration', () => {
     const loaded = await loadMasterBotAuthState(store, [directory]);
 
     expect(loaded?.state.creds.registered).toBe(true);
-    expect(await loaded?.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
+    expect(await loaded?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
     expect(records.has('master-bot')).toBe(true);
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
 
-    const restored = await loadMasterBotAuthState(store, []);
+    await mkdir(directory);
+    await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
+    const restored = await loadMasterBotAuthState(store, [directory]);
     expect(restored?.state.creds.registered).toBe(true);
-    expect(await restored?.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
+    expect(await restored?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
+    await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('does not delete or persist a legacy directory containing an unknown key file', async () => {
