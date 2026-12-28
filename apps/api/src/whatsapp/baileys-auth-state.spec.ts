@@ -50,7 +50,7 @@ describe('Master Bot encrypted auth-state migration', () => {
   it('migrates credentials and Signal keys before deleting the plaintext legacy directory', async () => {
     directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
     const creds = initAuthCreds();
-    creds.registered = true;
+    creds.me = { id: '628123456789@s.whatsapp.net', name: 'Master Bot' };
     const preKey = { public: randomBytes(32), private: randomBytes(32) };
     await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
     await writeFile(join(directory, 'pre-key-1.json'), JSON.stringify(preKey, BufferJSON.replacer));
@@ -58,7 +58,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     const { store, records } = createStore();
     const loaded = await loadMasterBotAuthState(store, [directory]);
 
-    expect(loaded?.state.creds.registered).toBe(true);
+    expect(loaded?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
     expect(await loaded?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
     expect(records.has('master-bot')).toBe(true);
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -66,7 +66,7 @@ describe('Master Bot encrypted auth-state migration', () => {
     await mkdir(directory);
     await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
     const restored = await loadMasterBotAuthState(store, [directory]);
-    expect(restored?.state.creds.registered).toBe(true);
+    expect(restored?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
     expect(await restored?.state.keys.get('pre-key', ['1'])).toEqual({ '1': preKey });
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
