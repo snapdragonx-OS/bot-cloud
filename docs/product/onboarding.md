@@ -9,7 +9,7 @@
 
 ## 1. Entry condition
 
-Any person who sends a valid first message to the platform's Master Bot WhatsApp number enters the platform through WhatsApp.
+A person may enter onboarding only through a new inbound message received while the server and relevant bot runtime are fully ONLINE and READY and whose freshness is verifiable under ADR-025. A message sent while the server/runtime is OFFLINE, STARTING, STOPPING, disconnected, or reconnecting is permanently ignored and cannot trigger onboarding after recovery.
 
 The sender is identified from the WhatsApp identity emitted by Baileys, including JID and LID forms where available. Preserve the exact provider identifier and its type/scope. A phone number is an optional alias and may be unavailable.
 
@@ -17,15 +17,17 @@ The sender is identified from the WhatsApp identity emitted by Baileys, includin
 
 On an inbound interaction:
 
-1. Receive a live Baileys socket event and resolve the provider sender identity.
-2. Determine whether the identity belongs to the OWNER or a USER.
-3. If the identity is unknown and is not the OWNER, automatically provision the minimum USER account and link the validated Baileys identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
-4. Check whether the sender has a saved locale preference.
-5. If no locale is saved, show the language selector before displaying the OWNER path or USER onboarding:
+1. Enforce the server/runtime ONLINE-and-READY gate and active socket-generation freshness boundary before identity lookup or any side effect. Reject stale, history-sync, offline-backlog, prior-generation, and unverifiable events permanently.
+2. In group mode, discard messages that do not begin with `.` before command/business processing; this prefix filter does not override step 1. Private-chat behavior is not changed by the group-specific prefix rule.
+3. Receive the eligible live Baileys socket event and resolve the provider sender identity.
+4. Determine whether the identity belongs to the OWNER or a USER.
+5. If the identity is unknown and is not the OWNER, automatically provision the minimum USER account and link the validated Baileys identity. Do not require a separate website signup, registration form, or manual approval for initial enrollment.
+6. Check whether the sender has a saved locale preference.
+7. If no locale is saved, show the language selector before displaying the OWNER path or USER onboarding:
    - **Bahasa Indonesia (ID)**
    - **English (EN)**
-6. Save the selected locale as the sender's Bot Cloud language preference.
-7. Continue to the appropriate role-specific experience using the selected locale:
+8. Save the selected locale as the sender's Bot Cloud language preference.
+9. Continue to the appropriate role-specific experience using the selected locale:
    - Recognized OWNER → dedicated OWNER path.
    - USER → normal USER onboarding.
 
@@ -76,7 +78,7 @@ AI may reason about the current input and select/operate authorized platform too
 Approved:
 - Baileys JID/LID identity forms are the basis for provider identity resolution.
 - OWNER receives a dedicated interaction path.
-- A non-OWNER becomes a USER through ordinary first interaction with the Master Bot.
+- A non-OWNER becomes a USER only through a new, eligible first interaction received while the server and relevant bot runtime are ONLINE and READY.
 - A sender without a saved locale must select ID or EN before entering the role-specific interaction path.
 - The selected locale is saved and used for subsequent Bot Cloud interactions.
 - First-time USERs receive the onboarding prompt and the three initial choices after language selection.
@@ -94,7 +96,7 @@ Still unspecified:
 
 ## 8. Technical validation note
 
-Use the Baileys linked-device transport defined in ADR-018. Validate QR/pairing, encrypted auth-state persistence, reconnect/recovery, socket-event deduplication, JID/LID sender mapping, and Node.js 26/Hostless compatibility. Baileys is unofficial; complete the policy/compliance gate and obtain any required written authorization before production.
+Use the Baileys linked-device transport defined in ADR-018. Enforce ADR-025 online-only readiness/freshness acceptance and no-replay behavior before identity resolution or onboarding. Validate QR/pairing, encrypted auth-state persistence, reconnect/recovery, stale/history-sync/offline-event rejection, bounded in-memory duplicate suppression while READY, group `.` prefix filtering, JID/LID sender mapping, and Node.js 26/Hostless compatibility. Baileys is unofficial; complete the policy/compliance gate and obtain any required written authorization before production.
 
 ## 9. Approval and implementation
 
