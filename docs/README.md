@@ -19,6 +19,8 @@ This directory contains the maintained product, planning, requirements, architec
 13. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
 14. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
 15. [Decision Log](planning/decision-log.md) — chronological product decision history.
+16. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — current engineering condition, progress estimate, and urgent next work.
+17. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
 
 ## Product specifications
 
