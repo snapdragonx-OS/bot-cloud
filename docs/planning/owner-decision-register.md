@@ -1,7 +1,7 @@
 # BOT CLOUD
 ## OWNER DECISION REGISTER
 
-**Document Version:** 1.0  
+**Document Version:** 1.1  
 **Project:** Bot Cloud  
 **Document Status:** Owner Decisions Recorded  
 **Decision Authority:** Project Owner  
@@ -12,7 +12,7 @@
 ## 1. Decision Summary
 
 Of 17 decision topics:
-- 16 have an Owner response.
+- 16 have an Owner response, including the clarified active-session lifecycle.
 - 1 remains pending: database backup and recovery.
 - Some approved directions still require technical detail before implementation.
 
@@ -48,7 +48,12 @@ Of 17 decision topics:
 - **Implementation boundaries:**
   - Conversation context is available within an active session.
   - Long-term memory is not authorized by this decision.
-  - Session expiration and context cleanup details remain to be specified.
+  - An active session remains active indefinitely until the OWNER or an authorized manual control explicitly deactivates or revokes it.
+  - Inactivity, process restart, and temporary WhatsApp disconnection do not by themselves expire the logical session.
+  - Reconnection must restore the active-session state without creating a second logical session.
+  - Manual deactivation/revocation must take effect explicitly and prevent further use of that session.
+  - This does not authorize long-term conversational memory or permanent message-body/transcript storage; context remains limited to the active session and the approved in-memory processing boundary.
+  - The implementation must define and test how context is safely re-established after process restart without persisting prohibited message content.
 
 ### B. WORKER AND QUEUE
 
@@ -213,11 +218,12 @@ The following must not be treated as approved specifications:
 2. Exact retention duration for each data category.
 3. Daily quota dimensions, amounts, and reset behavior per user.
 4. Exact Alibaba model/product and API configuration.
-5. Active-session expiration and context cleanup.
-6. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
-7. Encryption key rotation and revocation.
-8. Safeguards preventing deleted data from being unintentionally restored from backups.
-9. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+5. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
+6. Encryption key rotation and revocation.
+7. Safeguards preventing deleted data from being unintentionally restored from backups.
+8. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+
+The active-session lifetime is no longer an outstanding Owner decision: OD-003 now specifies manual deactivation/revocation with no automatic inactivity expiry. The technical method for restoring session operation after process restart, without persisting prohibited message content, remains an engineering requirement.
 
 ## 4. Engineering Constraints
 
