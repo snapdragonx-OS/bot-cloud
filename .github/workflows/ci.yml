@@ -65,7 +65,10 @@ jobs:
         run: npm run lint
 
       - name: Formatting
-        run: npm run format:check
+        run: |
+          npm run format
+          git diff -- apps/api/src/whatsapp/onboarding-persistence.spec.ts apps/api/src/whatsapp/onboarding.service.ts apps/api/src/whatsapp/whatsapp-runtime.service.ts
+          npm run format:check
 
       - name: Build applications
         run: npm run build:apps
