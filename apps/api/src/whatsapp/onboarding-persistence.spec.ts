@@ -4,6 +4,7 @@ import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
 import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
+import { HealthRuntimeState } from '../health/health-runtime.state.js';
 import { GroupAdministrationService } from '@bot-cloud/server-core';
 
 function makeSender(): BotOutboundSender {
@@ -56,9 +57,24 @@ describe('Phase 2 Persistence Enforcement', () => {
       PORT: 3000,
       OWNER_WHATSAPP_NUMBER: '+628111111111',
       MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
-    });
+    }, new HealthRuntimeState());
 
     await expect(runtime.onModuleInit()).rejects.toThrow();
+  });
+
+  it('does not fall back to DATABASE_URL for non-production runtime', async () => {
+    const runtime = new WhatsAppRuntimeService(
+      {
+        NODE_ENV: 'development',
+        PORT: 3000,
+        OWNER_WHATSAPP_NUMBER: '+628111111111',
+        MASTER_BOT_WHATSAPP_NUMBER: '+628222222222',
+        DATABASE_URL: 'postgresql://production:secret@production.example/neondb',
+      },
+      new HealthRuntimeState(),
+    );
+
+    await expect(runtime.onModuleInit()).rejects.toThrow('TEST_DATABASE_URL is required for non-production API runtime');
   });
 
   it('rejects WhatsAppOnboardingService construction without a persistent repository', () => {
@@ -114,7 +130,7 @@ describe('Phase 2 Persistence Enforcement', () => {
 
     expect(messenger.sendText).toHaveBeenCalledWith(
       sender.value,
-      'The message was received, but this message type is not processable in the current test scope. Send text or use a supported button/menu response.',
+      'Received audio message; processing this type is not enabled in the current test scope.',
     );
   });
 

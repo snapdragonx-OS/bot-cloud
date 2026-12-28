@@ -1,3 +1,4 @@
+import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
@@ -110,6 +111,7 @@ export function startBaileysTransport(
 ): BaileysTransport {
   const socket = makeWASocket({
     auth,
+    logger: pino({ level: 'silent' }),
     syncFullHistory: false,
     markOnlineOnConnect: false,
   });

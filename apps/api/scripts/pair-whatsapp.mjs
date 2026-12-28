@@ -6,8 +6,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 const args = process.argv.slice(2);
-const debug = process.env.DEBUG === '1';
-const logger = pino({ level: debug ? 'debug' : 'silent' });
+const logger = pino({ level: 'silent' });
 
 function option(name) {
   const index = args.indexOf(name);
@@ -175,7 +174,6 @@ process.stdout.write('========================================\n');
 info(`Pairing method: ${mode === 'qr' ? 'QR Code' : 'Pairing Code'}`);
 info(`Expected test account: ${maskedNumber(expectedDigits)}`);
 info('Starting WhatsApp connection...');
-if (debug) info('DEBUG mode enabled; detailed Baileys logs are visible.');
 process.stdout.write('Press CTRL+C to stop.\n\n');
 
 await connect();

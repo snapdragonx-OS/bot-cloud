@@ -41,6 +41,18 @@ if (!isPostgresUrl(process.env.TEST_DATABASE_URL)) {
 if (!isPostgresUrl(process.env.DATABASE_DIRECT_URL)) {
   fail('DATABASE_DIRECT_URL must point to the same non-production PostgreSQL database (direct connection).');
 }
+if (isPostgresUrl(process.env.TEST_DATABASE_URL) && isPostgresUrl(process.env.DATABASE_DIRECT_URL)) {
+  const pooledUrl = new URL(process.env.TEST_DATABASE_URL);
+  const directUrl = new URL(process.env.DATABASE_DIRECT_URL);
+  const normalizeHost = (hostname) => hostname.replace('-pooler.', '.');
+  if (
+    directUrl.hostname.includes('-pooler.') ||
+    normalizeHost(pooledUrl.hostname) !== normalizeHost(directUrl.hostname) ||
+    pooledUrl.pathname !== directUrl.pathname
+  ) {
+    fail('DATABASE_DIRECT_URL must be the direct endpoint for the same database as TEST_DATABASE_URL.');
+  }
+}
 
 if (!/^[0-9a-fA-F]{64}$/.test(process.env.BOT_AUTH_ENCRYPTION_KEY || '')) {
   fail('BOT_AUTH_ENCRYPTION_KEY must contain exactly 64 hexadecimal characters (32 bytes).');

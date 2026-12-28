@@ -57,6 +57,12 @@ function hasSupportedTextInteraction(message: proto.IMessage): boolean {
   );
 }
 
+function unsupportedMessage(messageType: string, locale?: SupportedLocale): string {
+  return locale === 'id'
+    ? `Pesan ${messageType} diterima, tetapi belum dapat diproses pada tahap ini.`
+    : `Received ${messageType} message; processing this type is not enabled in the current test scope.`;
+}
+
 function describeInboundMessageType(message: proto.IMessage): string {
   const types: readonly [keyof proto.IMessage, string][] = [
     ['imageMessage', 'image'],
@@ -218,13 +224,8 @@ export class WhatsAppOnboardingService {
 
     if (!hasSupportedTextInteraction(content)) {
       const messageType = describeInboundMessageType(content);
-      const response =
-        'locale' in interaction && interaction.locale === 'id'
-          ? `Pesan ${messageType} diterima, tetapi belum didukung pada tahap pengujian ini. ` +
-            'Kirim teks atau gunakan respons tombol/menu.'
-          : 'The message was received, but this message type is not processable ' +
-            'in the current test scope. Send text or use a supported button/menu response.';
-      await this.messenger.sendText(sender.value, response);
+      const locale = 'locale' in interaction ? interaction.locale : undefined;
+      await this.messenger.sendText(sender.value, unsupportedMessage(messageType, locale));
       return;
     }
 

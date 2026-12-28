@@ -6,13 +6,24 @@ async function main(): Promise<void> {
   }
 
   const connectionString = process.env.DATABASE_DIRECT_URL;
-  if (!connectionString) {
-    throw new Error('Set DATABASE_DIRECT_URL to the direct connection string for the non-production test database.');
+  const testConnectionString = process.env.TEST_DATABASE_URL;
+  if (!connectionString || !testConnectionString) {
+    throw new Error('Set DATABASE_DIRECT_URL and TEST_DATABASE_URL for the same non-production database.');
   }
 
-  const url = new URL(connectionString);
-  if (url.protocol !== 'postgres:' && url.protocol !== 'postgresql:') {
-    throw new Error('DATABASE_DIRECT_URL must use PostgreSQL.');
+  const directUrl = new URL(connectionString);
+  const testUrl = new URL(testConnectionString);
+  const isPostgres = (url: URL): boolean => url.protocol === 'postgres:' || url.protocol === 'postgresql:';
+  const normalizeHost = (hostname: string): string => hostname.replace('-pooler.', '.');
+  if (!isPostgres(directUrl) || !isPostgres(testUrl)) {
+    throw new Error('DATABASE_DIRECT_URL and TEST_DATABASE_URL must use PostgreSQL.');
+  }
+  if (
+    directUrl.hostname.includes('-pooler.') ||
+    normalizeHost(directUrl.hostname) !== normalizeHost(testUrl.hostname) ||
+    directUrl.pathname !== testUrl.pathname
+  ) {
+    throw new Error('DATABASE_DIRECT_URL must be the direct endpoint for the same database as TEST_DATABASE_URL.');
   }
 
   await runMigrations(connectionString);

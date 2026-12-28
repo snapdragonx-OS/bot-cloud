@@ -215,13 +215,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               if (phoneNumber !== this.environment.MASTER_BOT_WHATSAPP_NUMBER) {
                 this.masterIdentityMismatch = true;
                 this.healthState.setReady(false);
-                this.logger.error(
-                  phoneNumber
-                    ? 'Connected WhatsApp identity does not match MASTER_BOT_WHATSAPP_NUMBER. ' +
-                      'Disconnecting; verify the dedicated test account.'
-                    : 'Could not verify the connected WhatsApp phone identity. Disconnecting ' +
-                      'rather than accepting an unverified account.',
-                );
+                const reason = phoneNumber
+                  ? 'Connected account does not match MASTER_BOT_WHATSAPP_NUMBER.'
+                  : 'Connected account phone number could not be verified.';
+                this.logger.error(`${reason} Disconnecting the Master Bot transport.`);
                 this.transport?.close();
                 return;
               }

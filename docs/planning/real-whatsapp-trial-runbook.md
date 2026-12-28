@@ -50,6 +50,7 @@ npm ci
 npm run build
 npm run typecheck
 npm run lint
+npm run format:check
 npm test
 npm run preflight:whatsapp
 ```
