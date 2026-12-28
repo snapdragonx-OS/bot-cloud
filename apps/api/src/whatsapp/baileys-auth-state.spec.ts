@@ -88,6 +88,36 @@ describe('Master Bot encrypted auth-state migration', () => {
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('replaces a revoked encrypted session with a newly paired legacy session', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
+    const { store } = createStore();
+
+    const oldCreds = initAuthCreds();
+    oldCreds.me = { id: '628111111111@s.whatsapp.net', name: 'Old Master Bot session' };
+    await store.save('master-bot', {
+      credsJson: JSON.stringify(oldCreds, BufferJSON.replacer),
+      keysJson: JSON.stringify({ session: { old: randomBytes(32) } }, BufferJSON.replacer),
+    });
+
+    const newCreds = initAuthCreds();
+    newCreds.me = { id: '628123456789@s.whatsapp.net', name: 'New Master Bot session' };
+    const newSessionKey = randomBytes(32);
+    await writeFile(join(directory, 'creds.json'), JSON.stringify(newCreds, BufferJSON.replacer));
+    await writeFile(
+      join(directory, 'session-new-session.json'),
+      JSON.stringify(newSessionKey, BufferJSON.replacer),
+    );
+
+    const loaded = await loadMasterBotAuthState(store, [directory]);
+
+    expect(loaded?.state.creds.me?.id).toBe('628123456789@s.whatsapp.net');
+    expect(await loaded?.state.keys.get('session', ['new-session'])).toEqual({
+      'new-session': newSessionKey,
+    });
+    expect(await loaded?.state.keys.get('session', ['old'])).toEqual({});
+    await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('serializes concurrent auth-state writes so an older snapshot cannot overwrite newer keys', async () => {
     let releaseFirstWrite!: () => void;
     let signalFirstWriteStarted!: () => void;
