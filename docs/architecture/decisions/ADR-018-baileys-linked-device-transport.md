@@ -61,7 +61,7 @@ Before the Foundation Readiness Gate and production use:
 8. Verify live one-to-one inbound/outbound messages, interactive menus/buttons/lists required by the click-first UX, and delivery/error handling.
 9. Verify group receive/send and required group events separately before BOT Grup is approved.
 10. Confirm that history-sync and other non-live historical content are not imported into Bot Cloud's operational data.
-11. Demonstrate that duplicate events or retried operations cannot repeat high-impact tool side effects or create uncontrolled duplicate outbound messages.
+11. Demonstrate that stale/offline/history-sync events are rejected under ADR-025 and never dispatched after recovery. Any bounded duplicate suppression for inbound events applies only within the active READY process/socket generation and remains in memory. Separately demonstrate that retried non-inbound operations cannot repeat high-impact tool side effects or create uncontrolled duplicate outbound messages.
 12. Prove that auth state, session keys, QR/pairing secrets, message bodies, and complete event payloads do not leak into unauthorized databases, queue payloads, logs, traces, plaintext backup artifacts, or error reports.
 13. Run a representative stability/soak test on the pinned release. Compare v7.3.x only in a separate test branch/environment before proposing an upgrade.
 14. Review upstream releases and security advisories on a defined maintenance cadence and apply security fixes through controlled upgrades.
