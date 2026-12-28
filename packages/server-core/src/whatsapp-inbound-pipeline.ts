@@ -5,6 +5,8 @@ import { resolveInitialInteraction, resolveSenderRole, type InitialInteraction }
 export interface InboundPipelineMessage<TContent> {
   readonly providerMessageId: string;
   readonly sender: ProviderIdentity;
+  readonly chatJid?: string;
+  readonly isGroup?: boolean;
   readonly content: TContent;
   readonly receivedAt: Date;
 }
@@ -22,6 +24,8 @@ export interface InboundPipelineDependencies<TContent> {
     message: {
       readonly providerMessageId: string;
       readonly sender: ProviderIdentity;
+      readonly chatJid?: string;
+      readonly isGroup?: boolean;
       readonly content: TContent;
       readonly receivedAt: Date;
     },
@@ -73,6 +77,8 @@ export class WhatsAppInboundPipeline<TContent> {
       await this.dependencies.dispatch(interaction, {
         providerMessageId: message.providerMessageId,
         sender: message.sender,
+        ...(message.chatJid ? { chatJid: message.chatJid } : {}),
+        ...(message.isGroup !== undefined ? { isGroup: message.isGroup } : {}),
         content: message.content,
         receivedAt: message.receivedAt,
       });

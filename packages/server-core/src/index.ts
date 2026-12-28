@@ -70,7 +70,12 @@ export function resolveInitialInteraction(
 
 export { createBotExecutionContext } from './bot-execution-context.js';
 export type { BotExecutionContext } from './bot-execution-context.js';
-export { GroupAuthorizationError, GroupAuthorizationService, GroupFeatureRegistry } from './group-authorization.js';
+export {
+  GroupAdministrationService,
+  GroupAuthorizationError,
+  GroupAuthorizationService,
+  GroupFeatureRegistry,
+} from './group-authorization.js';
 export type { GroupAuthorizedContext, GroupFeatureDefinition } from './group-authorization.js';
 export { IdentityResolutionService } from './identity-resolution.js';
 export type { PersistentUserAccount, ResolvedIdentity, UserIdentityRepository } from './identity-resolution.js';
@@ -110,6 +115,8 @@ export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } fr
 export {
   DEFAULT_IMAGE_MAX_FILE_BYTES,
   IMAGE_TOOLS_MENU,
+  LOCAL_IMAGE_TOOLS_MENU,
+  ALIBABA_IMAGE_TOOLS_MENU,
   ImageToolProcessor,
   ImageToolsSession,
 } from './image-tools.js';

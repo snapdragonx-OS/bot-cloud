@@ -6,13 +6,14 @@ import type { UserAccountRecord } from '@bot-cloud/database';
 import {
   createBotExecutionContext,
   IdentityResolutionService,
-  IMAGE_TOOLS_MENU,
+  LOCAL_IMAGE_TOOLS_MENU,
   DEFAULT_IMAGE_MAX_FILE_BYTES,
   ImageToolProcessor,
   ImageToolsSession,
   WhatsAppInboundPipeline,
   resolveInitialInteraction,
   type ImageToolId,
+  type GroupAdministrationService,
   type InitialInteraction,
   type UserIdentityRepository,
 } from '@bot-cloud/server-core';
@@ -68,7 +69,7 @@ function parseImageTool(input: string): ImageToolId | undefined {
   const value = input.trim().toLowerCase();
   if (!value.startsWith('image-tool:')) return undefined;
   const selected = value.slice('image-tool:'.length);
-  return IMAGE_TOOLS_MENU.some((tool) => tool.id === selected) ? (selected as ImageToolId) : undefined;
+  return LOCAL_IMAGE_TOOLS_MENU.some((tool) => tool.id === selected) ? (selected as ImageToolId) : undefined;
 }
 
 function isCancel(input: string): boolean {
@@ -77,6 +78,13 @@ function isCancel(input: string): boolean {
 
 function isDone(input: string): boolean {
   return ['done', 'selesai', 'image-tools:done'].includes(input.trim().toLowerCase());
+}
+
+function parseGroupAdministrationCommand(input: string): 'OPEN' | 'CLOSED' | undefined {
+  const value = input.trim().toLowerCase();
+  if (value === '.gc open') return 'OPEN';
+  if (value === '.gc close') return 'CLOSED';
+  return undefined;
 }
 
 /**
@@ -97,6 +105,7 @@ export class WhatsAppOnboardingService {
     private readonly messenger: OnboardingMessenger,
     private readonly userAccountRepository: OnboardingUserAccountRepository,
     private readonly ownedBotRuntime?: OwnedBotRuntimeService,
+    private readonly groupAdministration?: GroupAdministrationService,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -115,7 +124,14 @@ export class WhatsAppOnboardingService {
         };
       },
       dispatch: async (interaction, message) => {
-        await this.dispatch(interaction, message.sender, message.content, message.providerMessageId);
+        await this.dispatch(
+          interaction,
+          message.sender,
+          message.content,
+          message.providerMessageId,
+          message.chatJid,
+          message.isGroup,
+        );
       },
     });
   }
@@ -135,6 +151,8 @@ export class WhatsAppOnboardingService {
       await this.pipeline.handle({
         providerMessageId: message.providerMessageId,
         sender: message.sender,
+        chatJid: message.chatJid,
+        isGroup: message.isGroup,
         content: message.content,
         receivedAt: message.receivedAt,
       });
@@ -148,8 +166,18 @@ export class WhatsAppOnboardingService {
     sender: ProviderIdentity,
     content: proto.IMessage,
     providerMessageId?: string,
+    chatJid?: string,
+    isGroup?: boolean,
   ): Promise<void> {
     const input = readText(content);
+    const groupMode = parseGroupAdministrationCommand(input);
+    if (isGroup) {
+      if (groupMode) {
+        const locale = 'locale' in interaction ? interaction.locale : undefined;
+        await this.handleGroupAdministrationCommand(sender, groupMode, chatJid, true, locale);
+      }
+      return;
+    }
     const activeImageSession = this.imageToolSessions.get(sender.value);
 
     if (activeImageSession) {
@@ -180,7 +208,7 @@ export class WhatsAppOnboardingService {
         });
       }
       const next = resolveInitialInteraction(sender, this.ownerIdentities, locale, Boolean(existing?.enrolledAt));
-      await this.dispatch(next, sender, content);
+      await this.dispatch(next, sender, content, undefined, chatJid, isGroup);
       return;
     }
 
@@ -237,15 +265,26 @@ export class WhatsAppOnboardingService {
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
+        if (isGroup) {
+          await this.messenger.sendText(
+            chatJid ?? sender.value,
+            interaction.locale === 'id'
+              ? 'BOT Private hanya tersedia melalui chat pribadi.'
+              : 'BOT Private is only available in a private chat.',
+          );
+          return;
+        }
         await this.sendImageToolsMenu(sender.value, interaction.locale);
         return;
       }
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
         await this.messenger.sendButtons(sender.value, 'OWN BOT — Choose an action:', [
+          { id: 'own-bot:status', label: 'Status' },
           { id: 'own-bot:qr', label: 'QR Code' },
           { id: 'own-bot:pairing-code', label: 'Pairing Code' },
           { id: 'own-bot:cancel', label: 'Cancel Pairing' },
           { id: 'own-bot:disconnect', label: 'Disconnect' },
+          { id: 'own-bot:recovery', label: 'Recovery' },
         ]);
         return;
       }
@@ -282,12 +321,64 @@ export class WhatsAppOnboardingService {
     );
   }
 
+  private async handleGroupAdministrationCommand(
+    sender: ProviderIdentity,
+    mode: 'OPEN' | 'CLOSED',
+    chatJid: string | undefined,
+    isGroup: boolean | undefined,
+    locale: SupportedLocale | undefined,
+  ): Promise<void> {
+    const recipient = chatJid ?? sender.value;
+    if (!isGroup || !chatJid) {
+      await this.messenger.sendText(
+        recipient,
+        locale === 'id' ? 'Perintah ini hanya dapat digunakan di grup.' : 'This command can only be used in a group.',
+      );
+      return;
+    }
+    if (!this.groupAdministration) {
+      await this.messenger.sendText(recipient, 'Group administration is not enabled in this runtime.');
+      return;
+    }
+
+    try {
+      await this.groupAdministration.setMessagingMode(
+        createBotExecutionContext({
+          botId: 'master-bot',
+          botKind: 'MASTER_BOT',
+          chatJid,
+          isGroup: true,
+          sender,
+          participantIdentity: sender,
+          outboundSender: this.messenger,
+        }),
+        mode,
+      );
+      await this.messenger.sendText(
+        recipient,
+        mode === 'CLOSED'
+          ? locale === 'id'
+            ? 'Grup ditutup. Hanya admin yang dapat mengirim pesan.'
+            : locale === 'en'
+              ? 'Group closed. Only admins can send messages.'
+              : 'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.'
+          : locale === 'id'
+            ? 'Grup dibuka. Semua anggota dapat mengirim pesan.'
+            : locale === 'en'
+              ? 'Group opened. All members can send messages.'
+              : 'Grup dibuka / Group opened. Semua anggota dapat mengirim pesan / All members can send messages.',
+      );
+    } catch (error) {
+      await this.messenger.sendText(recipient, error instanceof Error ? error.message : 'Group administration failed.');
+    }
+  }
+
   private async sendImageToolsMenu(to: string, locale: SupportedLocale): Promise<void> {
     const suffix = locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool';
     await this.messenger.sendButtons(
       to,
       suffix + '. Kirim \"batal\" kapan saja untuk membatalkan.',
-      IMAGE_TOOLS_MENU.map((tool) => ({ id: 'image-tool:' + tool.id, label: tool.label })),
+      LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({ id: 'image-tool:' + tool.id, label: tool.label })),
     );
   }
 
@@ -420,6 +511,16 @@ export class WhatsAppOnboardingService {
       await this.messenger.sendText(sender.value, 'No OWN BOT found for your account.');
       return;
     }
+    if (action === 'own-bot:status') {
+      const status = await this.ownedBotRuntime.getBotStatus(account.id, ownBot.id);
+      await this.messenger.sendText(
+        sender.value,
+        `OWN BOT status: record=${status.recordStatus}, session=${status.sessionStatus}${
+          status.pairingStatus ? `, pairing=${status.pairingStatus}` : ''
+        }.`,
+      );
+      return;
+    }
     if (action === 'own-bot:cancel') {
       await this.ownedBotRuntime.cancelPairing(account.id, ownBot.id);
       this.pendingOwnBotMethod.delete(sender.value);
@@ -430,6 +531,18 @@ export class WhatsAppOnboardingService {
     if (action === 'own-bot:disconnect') {
       await this.ownedBotRuntime.disconnectBot(account.id, ownBot.id);
       await this.messenger.sendText(sender.value, 'OWN BOT disconnected.');
+      return;
+    }
+    if (action === 'own-bot:recovery') {
+      try {
+        await this.ownedBotRuntime.recoverBot(account.id, ownBot.id);
+        await this.messenger.sendText(sender.value, 'OWN BOT recovery started.');
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT recovery failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
     }
   }
 

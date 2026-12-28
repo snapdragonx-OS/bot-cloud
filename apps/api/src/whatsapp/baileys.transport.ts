@@ -1,6 +1,7 @@
 import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
+  jidNormalizedUser,
   type AuthenticationState,
   type proto,
   type WAMessage,
@@ -8,8 +9,10 @@ import makeWASocket, {
 
 import type {
   BotOutboundSender,
+  GroupAdministration,
   GroupMetadataProvider,
   GroupParticipant,
+  GroupMessagingMode,
   ProviderIdentity,
 } from '@bot-cloud/contracts';
 
@@ -67,11 +70,16 @@ export interface BaileysTransportCallbacks {
     identity?: ProviderIdentity,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onInboundProcessingError?: (failure: {
+    readonly botId: string;
+    readonly providerMessageId: string;
+    readonly error: unknown;
+  }) => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
 }
 
-export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider {
+export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider, GroupAdministration {
   requestPairingCode(phoneNumber: string): Promise<string>;
   close(): void;
 }
@@ -136,8 +144,11 @@ export function startBaileysTransport(
         },
       };
 
-      void callbacks.onInboundMessage(inbound).catch(() => {
-        // Do not log or persist provider payloads or message content.
+      void callbacks.onInboundMessage(inbound).catch((error: unknown) => {
+        // Do not log or persist provider payloads or message content. Report only
+        // bounded operational metadata so failures are observable without leaking
+        // the inbound WhatsApp content.
+        callbacks.onInboundProcessingError?.({ botId, providerMessageId, error });
       });
     }
   });
@@ -160,6 +171,21 @@ export function startBaileysTransport(
         identity: toProviderIdentity(p.id),
         isAdmin: p.admin === 'admin' || p.admin === 'superadmin',
       }));
+    },
+    setGroupMessagingMode: async (groupJid: string, mode: GroupMessagingMode) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      const botIdentities = [socket.user?.id, socket.user?.lid, socket.user?.phoneNumber]
+        .filter((identity): identity is string => Boolean(identity))
+        .map((identity) => jidNormalizedUser(identity));
+      if (botIdentities.length === 0) throw new Error('WhatsApp bot identity is not available.');
+      const metadata = await socket.groupMetadata(groupJid);
+      const botParticipant = metadata.participants.find((participant) =>
+        botIdentities.includes(jidNormalizedUser(participant.id)),
+      );
+      if (!botParticipant || (botParticipant.admin !== 'admin' && botParticipant.admin !== 'superadmin')) {
+        throw new Error('Bot Cloud must be a WhatsApp group administrator.');
+      }
+      await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
     sendButtons: async (to, text, buttons) => {
       const payload = {
