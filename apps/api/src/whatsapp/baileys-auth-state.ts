@@ -97,8 +97,8 @@ export async function loadMasterBotAuthState(
   const stored = await authStore.load(MASTER_BOT_ID);
   if (stored) {
     const loaded = await createBaileysAuthState(authStore, MASTER_BOT_ID);
-    if (!loaded.state.creds.registered) {
-      throw new Error('Encrypted Master Bot auth state is not registered.');
+    if (!loaded.state.creds.me) {
+      throw new Error('Encrypted Master Bot auth state has no linked-device identity.');
     }
     for (const directory of legacyDirectories) {
       try {
@@ -128,7 +128,7 @@ export async function loadMasterBotAuthState(
       await readFile(join(directory, 'creds.json'), 'utf8'),
       BufferJSON.reviver,
     ) as AuthenticationCreds;
-    if (!creds.registered) continue;
+    if (!creds.me) continue;
 
     const keys: Record<string, Record<string, unknown>> = {};
     const keyFiles = files.filter((file) => file.endsWith('.json') && file !== 'creds.json');
@@ -154,7 +154,7 @@ export async function loadMasterBotAuthState(
     if (!verified) throw new Error('Encrypted Master Bot auth-state migration could not be verified.');
     const verifiedCreds = JSON.parse(verified.credsJson, BufferJSON.reviver) as AuthenticationCreds;
     if (
-      !verifiedCreds.registered ||
+      !verifiedCreds.me ||
       verified.credsJson !== legacyState.credsJson ||
       verified.keysJson !== legacyState.keysJson
     ) {
