@@ -62,8 +62,9 @@ This directory contains the maintained product, planning, requirements, architec
 22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
+25. [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](architecture/decisions/ADR-025-inbound-ready-runtime-only.md) — final OWNER decision: downtime messages are invalid permanently; no inbound receipt persistence, queueing, replay, catch-up, or delayed replies.
 
-25. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
+26. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
 
 ## OWN BOT implementation
 
