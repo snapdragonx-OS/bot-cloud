@@ -36,11 +36,11 @@ Bot Cloud has three product options:
 
 The shared capability model distinguishes **SHARED GRUP** and **SHARED PRIVATE**. SHARED GRUP is the initial enabled capability; SHARED PRIVATE remains disabled pending separate approval. Code-level progress does not imply that live WhatsApp group behavior or production execution has been verified.
 
-The OWN BOT implementation is deliberately incomplete: live QR/pairing orchestration, multi-session Baileys socket management, durable per-user repositories/migrations, encrypted per-session auth-state persistence and key lifecycle, inbound/outbound routing, and production recovery are still outstanding. Do not treat the current in-memory lifecycle tests as production persistence.
+The OWN BOT foundation includes QR/pairing orchestration, per-user database repositories/migrations, and encrypted per-bot auth-state persistence. Master Bot legacy multi-file sessions are migrated into the same encrypted database store; plaintext files are removed only after decrypt-and-byte-for-byte verification. Auth-state writes are serialized so concurrent key updates cannot overwrite a newer snapshot. Remaining gaps are distributed socket ownership, the full OWN BOT inbound execution pipeline (which currently fails closed because no approved execution tools are registered), outbound delivery/retry semantics, key rotation/revocation, and production recovery. In-memory lifecycle queues do not provide cross-process ownership.
 
 ### Explicitly not production-ready
 
-- Durable and recoverable Master Bot / OWN BOT WhatsApp session lifecycle, including encrypted auth-state persistence, key management, rotation, and revocation.
+- Production-grade Master Bot / OWN BOT session lifecycle, including cross-process ownership, key management, rotation, revocation, backup/recovery, and live WhatsApp verification.
 - Complete database schema/migration and operational retention review.
 - Full queue integration and worker consumers.
 - Complete OWN BOT multi-session inbound/outbound routing.
