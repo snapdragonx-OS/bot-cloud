@@ -1,0 +1,88 @@
+import { BufferJSON, initAuthCreds } from '@whiskeysockets/baileys';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { EncryptedBotAuthStore } from './bot-auth-store.js';
+import { loadMasterBotAuthState } from './baileys-auth-state.js';
+import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
+
+describe('Master Bot encrypted auth-state migration', () => {
+  let directory: string | undefined;
+
+  afterEach(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+    directory = undefined;
+  });
+
+  function createStore() {
+    const records = new Map<string, {
+      botId: string;
+      encryptedCreds: string;
+      encryptedKeys: string;
+      keyVersion: number;
+      createdAt: Date;
+      updatedAt: Date;
+    }>();
+    const repository = {
+      findByBotId: vi.fn(async (botId: string) => records.get(botId)),
+      upsertEncrypted: vi.fn(async (record: (typeof records extends Map<string, infer T> ? T : never)) => {
+        records.set(record.botId, record);
+      }),
+      deleteByBotId: vi.fn(async (botId: string) => {
+        records.delete(botId);
+      }),
+    };
+    const store = new EncryptedBotAuthStore(
+      repository as unknown as DrizzleBotAuthStateRepository,
+      randomBytes(32),
+      'test-key',
+    );
+    return { store, records };
+  }
+
+  it('migrates credentials and Signal keys before deleting the plaintext legacy directory', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
+    const creds = initAuthCreds();
+    creds.registered = true;
+    const preKey = { public: randomBytes(32), private: randomBytes(32) };
+    await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
+    await writeFile(join(directory, 'pre-key-1.json'), JSON.stringify(preKey, BufferJSON.replacer));
+
+    const { store, records } = createStore();
+    const loaded = await loadMasterBotAuthState(store, [directory]);
+
+    expect(loaded?.state.creds.registered).toBe(true);
+    expect(await loaded?.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
+    expect(records.has('master-bot')).toBe(true);
+    await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const restored = await loadMasterBotAuthState(store, []);
+    expect(restored?.state.creds.registered).toBe(true);
+    expect(await restored?.state.keys.get('pre-key', ['1'])).toHaveProperty('1');
+  });
+
+  it('does not delete or persist a legacy directory containing an unknown key file', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
+    const creds = initAuthCreds();
+    creds.registered = true;
+    await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
+    await writeFile(join(directory, 'unknown-key-1.json'), JSON.stringify({ value: 'fixture' }));
+
+    const { store, records } = createStore();
+    await expect(loadMasterBotAuthState(store, [directory])).rejects.toThrow(
+      'unrecognized key file',
+    );
+    expect(records.has('master-bot')).toBe(false);
+    expect(await readFile(join(directory, 'creds.json'), 'utf8')).toContain('registered');
+  });
+
+  it('returns undefined when neither encrypted nor legacy credentials exist', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
+    const { store } = createStore();
+
+    await expect(loadMasterBotAuthState(store, [directory])).resolves.toBeUndefined();
+  });
+});
