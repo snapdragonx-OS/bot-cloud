@@ -192,8 +192,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
     const connectMasterBot = async (): Promise<void> => {
       if (this.masterStopRequested) return;
-      if (!masterAuthState.state.creds.registered) {
-        this.logger.error('Master Bot auth-state is no longer registered. Pair the testing account again.');
+      if (!masterAuthState.state.creds.me) {
+        this.logger.error('Master Bot auth-state has no linked-device identity. Pair the testing account again.');
         return;
       }
       this.transport?.close();
