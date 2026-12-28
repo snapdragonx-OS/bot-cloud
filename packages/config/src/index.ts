@@ -10,9 +10,7 @@ const httpsUrl = z
       const url = new URL(value);
       return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash;
     },
-    {
-      message: 'Must be an HTTPS URL without credentials, query, or fragment',
-    },
+    { message: 'Must be an HTTPS URL without credentials, query, or fragment' },
   );
 
 const postgresUrl = z
@@ -67,7 +65,13 @@ export function loadRuntimeEnvironment(source: NodeJS.ProcessEnv = process.env):
   const parsed = runtimeEnvironmentSchema.safeParse(source);
 
   if (!parsed.success) {
-    throw new Error('Runtime configuration is invalid. Check required environment variables.');
+    const details = parsed.error.issues
+      .map((issue) => {
+        const field = issue.path.length > 0 ? issue.path.join('.') : 'environment configuration';
+        return field + ': ' + issue.message;
+      })
+      .join('; ');
+    throw new Error('Runtime configuration is invalid: ' + details);
   }
 
   if (parsed.data.OWNER_WHATSAPP_NUMBER === parsed.data.MASTER_BOT_WHATSAPP_NUMBER) {
