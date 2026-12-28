@@ -141,9 +141,10 @@ Run these checks on the dedicated non-production test account. They are mandator
 2. Start the server and wait until `/api/health/ready` reports HTTP 200 and the bot runtime is fully ready. Confirm the earlier message is not processed or answered after startup.
 3. While the bot is disconnected or reconnecting, send another message. Confirm it is ignored and is not processed after reconnection.
 4. After readiness returns, send a new message. Confirm only this new message is processed.
-5. Restart the API and verify Baileys history-sync/offline backlog and stale events from the prior socket generation are ignored. Events with missing or ambiguous freshness evidence must fail closed.
+5. Restart the API and verify Baileys history-sync/offline backlog and stale events from the prior socket generation are ignored. Include a syntactically valid group command candidate such as `.gc close` sent while the server/runtime was OFFLINE; it MUST remain ignored after reconnect, even if Baileys redelivers it. Events with missing or ambiguous freshness evidence must fail closed.
 6. Repeat for Master Bot and each OWN BOT runtime path that is enabled in the test environment.
-7. Inspect non-production database rows, BullMQ jobs, and sanitized logs to confirm no inbound message receipt or deferred inbound job was created.
+7. Verify the group command-format filter independently with Baileys fixtures: `.gc close` is a command candidate; `gc close` and ordinary group chat are discarded before command/business processing and their message contents are not logged. This format check never overrides the readiness/freshness gate.
+8. Inspect non-production database rows, BullMQ jobs, and sanitized logs to confirm no inbound message receipt or deferred inbound job was created.
 
 Expected result: **no delayed response for any message sent while the server or bot was unavailable.** Silence during an outage is expected; a new message after readiness is required.
 
