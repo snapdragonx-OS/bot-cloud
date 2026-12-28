@@ -64,11 +64,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Diagnose BullMQ smoke-test formatting
-        run: |
-          npx prettier --write scripts/verify-bullmq-postgres.mjs
-          git --no-pager diff --no-color -- scripts/verify-bullmq-postgres.mjs
-
       - name: Formatting
         run: npm run format:check
 
