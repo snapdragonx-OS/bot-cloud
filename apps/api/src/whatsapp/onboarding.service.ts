@@ -328,6 +328,19 @@ export class WhatsAppOnboardingService {
       return;
     }
 
+    if (input.startsWith('image-tool:') || input === 'image-tools:cancel' || input === 'image-tools:done') {
+      const selectedImageTool = parseImageTool(input);
+      if (selectedImageTool) {
+        const session = new ImageToolsSession();
+        session.selectTool(selectedImageTool);
+        this.imageToolSessions.set(sender.value, session);
+        await this.promptForImageToolInput(sender.value, session, interaction.locale);
+      } else if (input === 'image-tools:cancel') {
+        await this.sendMainMenu(sender.value, interaction.locale, interaction.role === 'OWNER');
+      }
+      return;
+    }
+
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
