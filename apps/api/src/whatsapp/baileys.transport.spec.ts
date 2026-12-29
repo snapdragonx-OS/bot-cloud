@@ -127,8 +127,9 @@ describe('Baileys native-flow interactive list transport', () => {
     });
 
     expect(socket.relayMessage).toHaveBeenCalledTimes(1);
-    const [, , options] = vi.mocked(socket.relayMessage).mock.calls[0] ?? [];
-    expect(options).toEqual(expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }));
+    const relayMessage = vi.mocked(socket.relayMessage);
+    const call = relayMessage.mock.calls[0];
+    expect(call?.[2]).toEqual(expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }));
   });
 
   it('extracts the selected native-flow row ID without requiring plain text', () => {
