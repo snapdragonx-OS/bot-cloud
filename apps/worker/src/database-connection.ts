@@ -4,9 +4,7 @@ export interface WorkerPostgresConnectionOptions {
   migrate: true;
 }
 
-export function createWorkerPostgresConnection(
-  databaseDirectUrl: string | undefined,
-): WorkerPostgresConnectionOptions {
+export function createWorkerPostgresConnection(databaseDirectUrl: string | undefined): WorkerPostgresConnectionOptions {
   if (!databaseDirectUrl) {
     throw new Error('DATABASE_DIRECT_URL is required by the Worker PostgreSQL queue backend.');
   }

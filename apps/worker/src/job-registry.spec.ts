@@ -42,7 +42,9 @@ function cleanupDefinition(
 }
 
 describe('RegisteredJobRegistry', () => {
-  it('executes only a registered job with a validated payload and stable idempotency key', async () => {
+  it(
+    'executes only a registered job with a validated payload and stable idempotency key',
+    async () => {
       const registry = new RegisteredJobRegistry();
       const definition = cleanupDefinition();
       registry.register(definition);
@@ -172,7 +174,9 @@ describe('RegisteredJobRegistry', () => {
     expect(receivedSignal?.aborted).toBe(true);
   });
 
-  it('keeps an idempotency key locked after timeout until the original handler settles', async () => {
+  it(
+    'keeps an idempotency key locked after timeout until the original handler settles',
+    async () => {
       const registry = new RegisteredJobRegistry();
       let calls = 0;
       let releaseFirst: (() => void) | undefined;
@@ -237,9 +241,9 @@ describe('RegisteredJobRegistry', () => {
   it('validates retry and timeout limits when registering a job', () => {
     const registry = new RegisteredJobRegistry();
 
-    expect(() =>
-      registry.register(cleanupDefinition({ timeoutMs: 0 })),
-    ).toThrow('positive integer timeoutMs');
+    expect(() => registry.register(cleanupDefinition({ timeoutMs: 0 }))).toThrow(
+      'positive integer timeoutMs',
+    );
     expect(() =>
       registry.register(
         cleanupDefinition({

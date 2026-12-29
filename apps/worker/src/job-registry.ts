@@ -125,9 +125,7 @@ export class RegisteredJobRegistry {
 
     const activeKey = `${job.name}:${key}`;
     if (this.activeIdempotencyKeys.has(activeKey)) {
-      throw new UnrecoverableJobError(
-        `Job "${job.name}" is already executing with this idempotency key.`,
-      );
+      throw new UnrecoverableJobError(`Job "${job.name}" is already executing with this idempotency key.`);
     }
     this.activeIdempotencyKeys.add(activeKey);
 

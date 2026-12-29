@@ -8,9 +8,7 @@ import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
 @Processor(RETENTION_QUEUE_NAME)
 export class RegisteredJobProcessor extends WorkerHost {
-  constructor(
-    @Inject(RegisteredJobRegistry) private readonly registry: RegisteredJobRegistry,
-  ) {
+  constructor(@Inject(RegisteredJobRegistry) private readonly registry: RegisteredJobRegistry) {
     super();
   }
 

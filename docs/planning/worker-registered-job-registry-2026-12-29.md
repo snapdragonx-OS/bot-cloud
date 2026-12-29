@@ -59,12 +59,12 @@ The queue defaults apply BullMQ's age-based removal settings. A recurring schedu
 
 - Registry unit tests cover registration, unknown jobs, payload validation, attempt limits, retry policy, timeout cancellation, handler failure propagation, and concurrent idempotency-key suppression.
 - Database connection tests cover required direct URL, PostgreSQL protocol, rejection of the Neon pooled endpoint, and the one-connection pool cap.
+- The PostgreSQL-backed WorkerModule integration test starts the real Nest Worker, executes the registered cleanup job, verifies unknown and invalid jobs fail without retry, and closes the Worker application context.
 - CI runs workspace type-checking, tests, lint, formatting, application builds, and a PostgreSQL-backed BullMQ smoke test that verifies worker execution and scheduler persistence.
 
 ## 4. Remaining before FND-02 can close
 
-1. Add a full Nest WorkerModule/PostgreSQL integration test proving that the actual Worker process executes only registered jobs, maps unknown jobs to unrecoverable failures, performs the approved retention cleanup, and shuts down gracefully.
-2. Validate the total API/worker/queue/listener connection budget against the selected Neon compute limit in a non-production environment. A per-backend pool cap is not a substitute for the total deployment connection budget.
+1. Validate the total API/worker/queue/listener connection budget against the selected Neon compute limit in a non-production environment. A per-backend pool cap is not a substitute for the total deployment connection budget.
 3. Verify cleanup behavior under backlog and partial failure, including the bounded batch limit and recurring recovery.
 4. Implement OD-022 retention for application logs (7 days), security events (7 days), and outbound delivery receipts (7 days) only after inventorying their actual approved stores and timestamp fields. These are separate from BullMQ job retention.
 5. Define durable, operation-specific idempotency for any future business job. The registry's active-key set is process-local; it is not a cross-process durable idempotency store. The current cleanup operation is idempotent by nature.
