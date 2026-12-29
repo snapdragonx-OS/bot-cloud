@@ -150,19 +150,25 @@ export class OwnedBotRuntimeService {
   }
 
   async revokeBot(userAccountId: string, botId: string): Promise<void> {
+    const authorized = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+    if (!authorized) return;
+    if (authorized.id !== botId) {
+      throw new Error('Unauthorized: OWN BOT does not belong to this user.');
+    }
+
+    // Revoke inbound eligibility synchronously after ownership is verified.
+    this.activeGenerations.delete(botId);
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
+    this.generationVersions.delete(botId);
+    this.reconnectAttempts.delete(botId);
+
     await this.enqueueLifecycle(botId, async () => {
-      const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
-      if (!record) return;
-      if (record.id !== botId) {
+      const current = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+      if (!current) return;
+      if (current.id !== botId) {
         throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       }
-
-      // Revoke inbound eligibility before awaiting transport or database work.
-      this.activeGenerations.delete(botId);
-      this.readyGenerations.delete(botId);
-      this.readyBoundariesMs.delete(botId);
-      this.generationVersions.delete(botId);
-      this.reconnectAttempts.delete(botId);
 
       // If the transport cannot be stopped, retain persisted data and fail closed.
       await this.sessionManager.disposeSession(botId);
@@ -377,6 +383,10 @@ export class OwnedBotRuntimeService {
       const outcome = await this.handleDisconnectNow(botId);
       if (outcome === 'MAX_RETRIES_EXCEEDED') {
         this.onOperationalError(new Error(`OWN BOT reconnect attempts exhausted for ${botId}.`), 'reconnect-exhausted');
+        if (record.status === 'PAIRING') {
+          await this.sessionManager.disposeSession(botId);
+          await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+        }
       }
     }
     if (state === 'auth_failed') {
