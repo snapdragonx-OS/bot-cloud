@@ -315,7 +315,22 @@ export function startBaileysTransport(
         },
       };
       const generated = generateWAMessageFromContent(to, content, { userJid: socket.user?.id || undefined });
-      await socket.relayMessage(to, generated.message, { messageId: generated.key.id });
+      const additionalNodes = [
+        { tag: 'bot', attrs: { biz_bot: '1' } },
+        {
+          tag: 'biz',
+          attrs: { actual_actors: '2', host_storage: '2' },
+          content: [{
+            tag: 'interactive',
+            attrs: { type: 'native_flow', v: '1' },
+            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+          }],
+        },
+      ];
+      await socket.relayMessage(to, generated.message, {
+        messageId: generated.key.id,
+        additionalNodes,
+      });
     },
     sendButtons: async (to, text, buttons) => {
       const payload = {
