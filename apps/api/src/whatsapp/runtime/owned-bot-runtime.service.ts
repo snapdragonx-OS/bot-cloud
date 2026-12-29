@@ -310,7 +310,11 @@ export class OwnedBotRuntimeService {
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
     this.generationVersions.delete(botId);
-    await this.sessionManager.handleAuthFailure(botId);
+    try {
+      await this.sessionManager.handleAuthFailure(botId);
+    } catch {
+      await this.disposeSessionSafely(botId, 'reconnect-exhaustion-cleanup');
+    }
     return 'MAX_RETRIES_EXCEEDED';
   }
 
@@ -403,7 +407,6 @@ export class OwnedBotRuntimeService {
           generation,
           `OWN BOT socket ${botId} opened without provider identity.`,
         );
-        if (!this.isActiveGeneration(botId, generation)) return;
         if (record.status === 'PAIRING') {
           try {
             await this.disposeSessionSafely(botId, 'open-without-identity-cleanup');
@@ -509,11 +512,16 @@ export class OwnedBotRuntimeService {
   }
 
   private async disposeSessionSafely(botId: string, operation: string): Promise<void> {
+    this.activeGenerations.delete(botId);
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
+    this.generationVersions.delete(botId);
+    this.reconnectAttempts.delete(botId);
     try {
       await this.sessionManager.disposeSession(botId);
     } catch {
       this.onOperationalError(
-        new Error(`OWN BOT ${operation} could not close the transport for ${botId}; runtime references were cleared.`),
+        new Error(`OWN BOT ${operation} transport disposal failed for ${botId}; continuing permanent cleanup.`),
         operation,
       );
     }
@@ -525,9 +533,15 @@ export class OwnedBotRuntimeService {
 
   private async stopForLifecycleFailure(botId: string, generation: number, message: string): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
+    this.activeGenerations.delete(botId);
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
+    this.generationVersions.delete(botId);
+    this.reconnectAttempts.delete(botId);
     try {
       await this.sessionManager.stopSession(botId);
     } catch {
+      await this.disposeSessionSafely(botId, 'lifecycle-failure-cleanup');
       this.onOperationalError(new Error(message), 'lifecycle-cleanup');
     }
   }
