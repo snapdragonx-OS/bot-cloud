@@ -132,6 +132,15 @@ export class RegisteredJobRegistry {
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
+    const execution = Promise.resolve().then(() =>
+      definition.handler(payload, {
+        idempotencyKey: key,
+        attempt: job.attempt,
+        signal: controller.signal,
+      }),
+    );
+    execution.finally(() => this.activeIdempotencyKeys.delete(activeKey));
+
     try {
       const timedOut = new Promise<never>((_, reject) => {
         timeout = setTimeout(() => {
@@ -140,17 +149,9 @@ export class RegisteredJobRegistry {
         }, definition.timeoutMs);
       });
 
-      return (await Promise.race([
-        definition.handler(payload, {
-          idempotencyKey: key,
-          attempt: job.attempt,
-          signal: controller.signal,
-        }),
-        timedOut,
-      ])) as TResult;
+      return (await Promise.race([execution, timedOut])) as TResult;
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
-      this.activeIdempotencyKeys.delete(activeKey);
     }
   }
 }
