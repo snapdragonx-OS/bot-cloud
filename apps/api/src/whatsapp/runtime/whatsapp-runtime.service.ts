@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
-import type { BotOutboundSender } from '@bot-cloud/contracts';
-import { resolveMasterBotLegacyAuthDirectories } from './master-bot-auth-paths.js';
+import type { BotOutboundSender, GroupAdministration } from '@bot-cloud/contracts';
+import { resolveMasterBotLegacyAuthDirectories } from '../auth/master-bot-auth-paths.js';
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
@@ -11,18 +11,33 @@ import {
   DrizzleUserAccountRepository,
   type DatabaseHandle,
 } from '@bot-cloud/database';
-import { GroupAdministrationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
-import { BaileysBotSessionAdapter } from './baileys-session.adapter.js';
-import { loadMasterBotAuthState } from './baileys-auth-state.js';
-import { startBaileysTransport, type BaileysTransport } from './baileys.transport.js';
-import { EncryptedBotAuthStore } from './bot-auth-store.js';
-import { BotTransportRegistry } from './bot-transport-registry.js';
-import { WhatsAppOnboardingService } from './onboarding.service.js';
+import { GroupAuthorizationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
+import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
+import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
+import { startBaileysTransport, type BaileysTransport } from '../transport/baileys.transport.js';
+import { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
+import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
-import type { HealthRuntimeState } from '../health/health-runtime.state.js';
-import { createMasterInboundHandler } from './master-inbound-handler.js';
+import type { HealthRuntimeState } from '../../health/health-runtime.state.js';
+import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js';
 
 const MASTER_BOT_ID = 'master-bot';
+
+function createGroupCommandServices(botId: string, getTransport: () => BaileysTransport) {
+  const authorization = new GroupAuthorizationService({
+    getGroupParticipants: async (requestedBotId, groupJid) => {
+      if (requestedBotId !== botId) throw new Error('Cross-bot group metadata request rejected.');
+      return getTransport().getGroupParticipants(requestedBotId, groupJid);
+    },
+  });
+  const administration: GroupAdministration = {
+    setGroupMessagingMode: async (groupJid, mode) => {
+      await getTransport().setGroupMessagingMode(groupJid, mode);
+    },
+  };
+  return { authorization, administration };
+}
 
 @Injectable()
 export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
@@ -98,33 +113,27 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         botId,
         sendText: (to, text) => getTransport().sendText(to, text),
         sendButtons: (to, text, buttons) => getTransport().sendButtons(to, text, buttons),
+        sendList: (to, text, list) => getTransport().sendList(to, text, list),
         sendImage: (to, image, mimeType, caption) => getTransport().sendImage(to, image, mimeType, caption),
         sendDocument: (to, document, fileName, mimeType, caption) =>
           getTransport().sendDocument(to, document, fileName, mimeType, caption),
       };
+      const groupCommandServices = createGroupCommandServices(botId, getTransport);
       const onboarding = new WhatsAppOnboardingService(
         this.environment.OWNER_WHATSAPP_NUMBER,
         messenger,
         userAccountRepository,
         runtimeRef.current,
+        groupCommandServices.authorization,
+        groupCommandServices.administration,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
     };
-    const masterGroupAdministration = new GroupAdministrationService(
-      {
-        getGroupParticipants: async (botId, groupJid) => {
-          if (!this.transport) throw new Error('Master Bot WhatsApp transport is not ready.');
-          return this.transport.getGroupParticipants(botId, groupJid);
-        },
-      },
-      {
-        setGroupMessagingMode: async (groupJid, mode) => {
-          if (!this.transport) throw new Error('Master Bot WhatsApp transport is not ready.');
-          await this.transport.setGroupMessagingMode(groupJid, mode);
-        },
-      },
-    );
+    const masterGroupCommandServices = createGroupCommandServices(MASTER_BOT_ID, () => {
+      if (!this.transport) throw new Error('Master Bot WhatsApp transport is not ready.');
+      return this.transport;
+    });
     const ownBotAdapter = new BaileysBotSessionAdapter(ownBotRegistry, authStore, {
       onSessionCreated: (botId, generation) => this.ownedBotRuntime?.handleSessionCreated(botId, generation),
       onQr: (botId, generation, qr) => void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr),
@@ -136,9 +145,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       onInboundMessage: async (msg) => {
         await this.ownedBotRuntime?.handleInboundMessage(msg);
       },
-      onInboundProcessingError: ({ botId, providerMessageId, error }) =>
+      onInboundProcessingError: ({ botId, error }) =>
         this.logger.error(
-          `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
+          `WhatsApp inbound processing failed for OWN BOT ${botId}: ${
             error instanceof Error ? error.message : 'Unknown error'
           }`,
         ),
@@ -157,8 +166,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       ownBotSessionManager,
       ownBotRegistry,
       authStore,
-      async (_context, message) => {
-        await getOwnBotOnboarding(message.botId).handle(message);
+      async (context, message) => {
+        await getOwnBotOnboarding(message.botId).handle(message, context);
       },
       {
         onQr: (userAccountId, botId, qr) =>
@@ -200,6 +209,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           if (!this.transport) throw new Error('WhatsApp transport is not ready.');
           await this.transport.sendButtons(to, text, buttons);
         },
+        sendList: async (to, text, list) => {
+          if (!this.transport) throw new Error('WhatsApp transport is not ready.');
+          await this.transport.sendList(to, text, list);
+        },
         sendImage: async (to, image, mimeType, caption) => {
           if (!this.transport) throw new Error('WhatsApp transport is not ready.');
           await this.transport.sendImage(to, image, mimeType, caption);
@@ -211,7 +224,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       userAccountRepository,
       this.ownedBotRuntime,
-      masterGroupAdministration,
+      masterGroupCommandServices.authorization,
+      masterGroupCommandServices.administration,
     );
     onboardingRef.current = onboarding;
 
@@ -247,11 +261,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
             onAccepted: (message) => onboarding.handle(message),
           }),
-          onInboundProcessingError: ({ botId, providerMessageId, error }) =>
+          onInboundProcessingError: ({ error }) =>
             this.logger.error(
-              `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
-                error instanceof Error ? error.message : 'Unknown error'
-              }`,
+              `Master Bot inbound processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
             ),
           onConnectionProcessingError: () => this.logger.error('WhatsApp connection lifecycle callback failed.'),
           onCredentialsUpdated: masterAuthState.saveState,

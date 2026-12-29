@@ -3,7 +3,12 @@ import type makeWASocket from '@whiskeysockets/baileys';
 import type { AuthenticationState } from '@whiskeysockets/baileys';
 import { describe, expect, it, vi } from 'vitest';
 
-import { isEligibleBaileysUpsert, startBaileysTransport, toProviderTimestampMs } from './baileys.transport.js';
+import {
+  extractNativeFlowResponseId,
+  isEligibleBaileysUpsert,
+  startBaileysTransport,
+  toProviderTimestampMs,
+} from './baileys.transport.js';
 
 describe('Baileys provider message timestamp', () => {
   it('converts valid Unix-second timestamps to milliseconds', () => {
@@ -95,5 +100,76 @@ describe('Baileys upsert classification', () => {
     expect(isEligibleBaileysUpsert('notify', 'resend-1')).toBe(false);
     expect(isEligibleBaileysUpsert('notify', '')).toBe(false);
     expect(isEligibleBaileysUpsert('unknown')).toBe(false);
+  });
+});
+
+describe('Baileys native-flow interactive list transport', () => {
+  it('relays a single-select list with stable row IDs', async () => {
+    const { socket, transport } = (() => {
+      const ev = new EventEmitter();
+      const socket = {
+        ev,
+        user: { id: '628111111111@s.whatsapp.net' },
+        end: vi.fn(),
+        requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+        relayMessage: vi.fn().mockResolvedValue(undefined),
+        groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+        groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+      } as unknown as ReturnType<typeof makeWASocket>;
+      const transport = startBaileysTransport(
+        {} as AuthenticationState,
+        {
+          onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        },
+        'test-bot',
+        1,
+        () => socket,
+      );
+      return { socket, transport };
+    })();
+
+    await transport.sendList('628222222222@s.whatsapp.net', 'Choose a menu', {
+      buttonText: 'Pilih Menu',
+      sections: [
+        {
+          title: 'MAIN MENU',
+          rows: [{ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE', description: 'Private tools' }],
+        },
+      ],
+    });
+
+    expect(socket.relayMessage).toHaveBeenCalledTimes(1);
+    expect((socket.relayMessage as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }),
+    );
+  });
+
+  it('extracts the selected native-flow row ID without requiring plain text', () => {
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) },
+        },
+      }),
+    ).toBe('option:BOT_PRIVATE');
+
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ selectedRowId: 'option:OWN_BOT' }) },
+        },
+      }),
+    ).toBe('option:OWN_BOT');
+  });
+
+  it('rejects malformed native-flow response JSON', () => {
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: '{not-json' },
+        },
+      }),
+    ).toBeUndefined();
   });
 });

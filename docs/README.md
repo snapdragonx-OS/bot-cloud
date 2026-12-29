@@ -8,7 +8,7 @@ This directory contains the maintained product, planning, requirements, architec
 2. [Product Overview](product/overview.md) — current high-level product direction.
 3. [Product Decisions](product/decisions.md) — approved product decision register PD-001 through PD-021.
 4. [Product Glossary](product/glossary.md) — canonical terms and definitions.
-5. [Product Onboarding](product/onboarding.md) — approved OWNER routing and initial USER entry interaction.
+5. [Product Onboarding](product/onboarding.md) — click-first language selection and OWNER/USER main-menu entry; detailed feature flows remain open.
 6. [OWN BOT Specification](product/owned-bot.md) — USER-owned WhatsApp number, independent session, and shared capability rollout.
 7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
 8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.

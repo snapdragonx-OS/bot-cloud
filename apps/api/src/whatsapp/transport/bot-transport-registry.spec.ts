@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
 
 import type { BaileysTransport } from './baileys.transport.js';
-import { EncryptedBotAuthStore } from './bot-auth-store.js';
+import { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
 
 function makeTransport(botId: string): BaileysTransport {
@@ -12,6 +12,7 @@ function makeTransport(botId: string): BaileysTransport {
     requestPairingCode: vi.fn().mockResolvedValue('1234-5678'),
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
     getGroupParticipants: vi.fn().mockResolvedValue([]),

@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { InboundWhatsAppMessage } from './baileys.transport.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { createMasterInboundHandler } from './master-inbound-handler.js';
 
 describe('Master Bot ready-only inbound handler', () => {
-  it('rejects unavailable, disconnected, old-generation, and pre-boundary events before onboarding', async () => {
+  it('silently drops unavailable, disconnected, old-generation, and pre-boundary events before onboarding', async () => {
     const state = {
       processReady: false,
       botReady: false,
@@ -32,13 +32,13 @@ describe('Master Bot ready-only inbound handler', () => {
       receivedAt: new Date(),
     };
 
-    await expect(handler(message)).rejects.toThrow(/received before READY/);
+    await expect(handler(message)).resolves.toBeUndefined();
     state.processReady = true;
-    await expect(handler(message)).rejects.toThrow(/received before READY/);
+    await expect(handler(message)).resolves.toBeUndefined();
     state.botReady = true;
-    await expect(handler({ ...message, socketGeneration: 6 })).rejects.toThrow(/inactive socket/);
-    await expect(handler({ ...message, providerTimestampMs: undefined })).rejects.toThrow(/received before READY/);
-    await expect(handler({ ...message, providerTimestampMs: 200 })).rejects.toThrow(/received before READY/);
+    await expect(handler({ ...message, socketGeneration: 6 })).resolves.toBeUndefined();
+    await expect(handler({ ...message, providerTimestampMs: undefined })).resolves.toBeUndefined();
+    await expect(handler({ ...message, providerTimestampMs: 200 })).resolves.toBeUndefined();
     expect(onAccepted).not.toHaveBeenCalled();
   });
 

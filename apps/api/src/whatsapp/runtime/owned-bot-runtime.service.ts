@@ -7,11 +7,11 @@ import {
   type PairingMethod,
 } from '@bot-cloud/server-core';
 
-import type { InboundWhatsAppMessage } from './baileys.transport.js';
-import type { EncryptedBotAuthStore } from './bot-auth-store.js';
-import type { BotTransportRegistry } from './bot-transport-registry.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
+import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import type { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
-import { isFreshInboundEvent } from './inbound-freshness.js';
+import { isFreshInboundEvent } from '../inbound/inbound-freshness.js';
 
 const MAX_RECONNECT_ATTEMPTS = 3;
 const DEFAULT_PAIRING_TTL_MS = 120_000;
@@ -216,31 +216,19 @@ export class OwnedBotRuntimeService {
     if (message.botId === 'master-bot') {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
     }
-    if (!this.isApiProcessReady()) {
-      throw new Error('API process is not READY; OWN BOT inbound message rejected.');
-    }
+    if (!this.isApiProcessReady()) return;
     const generation = message.socketGeneration;
-    if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) {
-      throw new Error(`OWN BOT "${message.botId}" inbound event belongs to an inactive socket generation.`);
-    }
-    if (this.readyGenerations.get(message.botId) !== generation) {
-      throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
-    }
+    if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) return;
+    if (this.readyGenerations.get(message.botId) !== generation) return;
     const botReadyBoundaryMs = this.readyBoundariesMs.get(message.botId);
     const processReadyBoundaryMs = this.getApiProcessReadyBoundaryMs();
     const effectiveReadyBoundaryMs =
       botReadyBoundaryMs === undefined || processReadyBoundaryMs === undefined
         ? undefined
         : Math.max(botReadyBoundaryMs, processReadyBoundaryMs);
-    if (!isFreshInboundEvent(message.providerTimestampMs, effectiveReadyBoundaryMs)) {
-      throw new Error(
-        `OWN BOT "${message.botId}" inbound event is stale or its provider timestamp is unavailable; message rejected.`,
-      );
-    }
+    if (!isFreshInboundEvent(message.providerTimestampMs, effectiveReadyBoundaryMs)) return;
     const session = this.sessionManager.getSession(message.botId);
-    if (session?.status !== 'CONNECTED') {
-      throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
-    }
+    if (session?.status !== 'CONNECTED') return;
     const sender = this.registry.get(message.botId);
     if (!sender) {
       throw new Error(`No active transport registered for OWN BOT "${message.botId}".`);

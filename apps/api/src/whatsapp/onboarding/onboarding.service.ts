@@ -1,0 +1,478 @@
+import { randomUUID } from 'node:crypto';
+import QRCode from 'qrcode';
+import type { proto } from '@whiskeysockets/baileys';
+import type {
+  BotCloudRole,
+  BotOutboundSender,
+  GroupAdministration,
+  ProviderIdentity,
+  SupportedLocale,
+} from '@bot-cloud/contracts';
+import type { UserAccountRecord } from '@bot-cloud/database';
+import {
+  createBotExecutionContext,
+  type GroupAuthorizationService,
+  IdentityResolutionService,
+  WhatsAppInboundPipeline,
+  resolveInitialInteraction,
+  type BotExecutionContext,
+  type InitialInteraction,
+  type UserIdentityRepository,
+} from '@bot-cloud/server-core';
+
+import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
+import { OnboardingPrivateService } from '../private/private.service.js';
+import { OnboardingGroupService } from '../group/group.service.js';
+import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
+
+export type OnboardingMessenger = BotOutboundSender;
+
+export interface OnboardingUserAccountRepository extends UserIdentityRepository {
+  createWithIdentity(input: {
+    readonly id: string;
+    readonly identityId: string;
+    readonly identity: ProviderIdentity;
+    readonly role?: BotCloudRole;
+    readonly locale?: SupportedLocale;
+    readonly now?: Date;
+  }): Promise<UserAccountRecord>;
+  updateLocale(userAccountId: string, locale: SupportedLocale, now?: Date): Promise<void>;
+  markEnrolled(userAccountId: string, now?: Date): Promise<void>;
+}
+
+function extractNativeFlowResponseId(message: proto.IMessage): string {
+  const paramsJson = message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (paramsJson) {
+    try {
+      const params = JSON.parse(paramsJson) as { id?: unknown; selectedRowId?: unknown; selectedRowID?: unknown };
+      const value = params.id ?? params.selectedRowId ?? params.selectedRowID;
+      if (typeof value === 'string') return value.trim();
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function readText(message: proto.IMessage): string {
+  return (
+    message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+      ? extractNativeFlowResponseId(message)
+      : (message.conversation ??
+        message.extendedTextMessage?.text ??
+        message.buttonsResponseMessage?.selectedButtonId ??
+        message.templateButtonReplyMessage?.selectedId ??
+        message.listResponseMessage?.singleSelectReply?.selectedRowId ??
+        '')
+  ).trim();
+}
+
+function hasSupportedTextInteraction(message: proto.IMessage): boolean {
+  return Boolean(
+    message.conversation?.trim() ||
+    message.extendedTextMessage?.text?.trim() ||
+    message.buttonsResponseMessage?.selectedButtonId?.trim() ||
+    message.templateButtonReplyMessage?.selectedId?.trim() ||
+    message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim() ||
+    Boolean(extractNativeFlowResponseId(message)),
+  );
+}
+
+function unsupportedMessage(messageType: string, locale?: SupportedLocale): string {
+  return locale === 'id'
+    ? `Pesan ${messageType} diterima, tetapi belum dapat diproses pada tahap ini.`
+    : `Received ${messageType} message; processing this type is not enabled in the current test scope.`;
+}
+
+function describeInboundMessageType(message: proto.IMessage): string {
+  const types: readonly [keyof proto.IMessage, string][] = [
+    ['imageMessage', 'image'],
+    ['videoMessage', 'video'],
+    ['audioMessage', 'audio'],
+    ['documentMessage', 'document'],
+    ['locationMessage', 'location'],
+    ['liveLocationMessage', 'live location'],
+    ['contactMessage', 'contact'],
+    ['contactsArrayMessage', 'contacts'],
+    ['stickerMessage', 'sticker'],
+    ['reactionMessage', 'reaction'],
+    ['pollCreationMessage', 'poll'],
+    ['pollUpdateMessage', 'poll update'],
+    ['productMessage', 'product'],
+    ['orderMessage', 'order'],
+    ['eventMessage', 'event'],
+  ];
+  return types.find(([key]) => Boolean(message[key]))?.[1] ?? 'unsupported';
+}
+
+function parseLocale(input: string): SupportedLocale | undefined {
+  const value = input.trim().toLowerCase();
+  if (value === 'locale:id') return 'id';
+  if (value === 'locale:en') return 'en';
+  return undefined;
+}
+
+function parseOption(input: string): string | undefined {
+  const match = input
+    .trim()
+    .toUpperCase()
+    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+  return match?.[1];
+}
+
+/**
+ * Live onboarding orchestration backed by persistent PostgreSQL user_accounts / user_identities.
+ */
+export class WhatsAppOnboardingService {
+  private readonly ownerIdentities: readonly ProviderIdentity[];
+  private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
+  private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
+  private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
+  private readonly pairingRecipients = new Map<string, string>();
+  private readonly privateService: OnboardingPrivateService;
+  private readonly groupService: OnboardingGroupService;
+  private readonly groupCommandRegistry = new GroupCommandRegistry();
+  private readonly identityResolution: IdentityResolutionService;
+
+  constructor(
+    ownerPhoneNumber: string,
+    private readonly messenger: OnboardingMessenger,
+    private readonly userAccountRepository: OnboardingUserAccountRepository,
+    private readonly ownedBotRuntime?: OwnedBotRuntimeService,
+    groupAuthorization?: GroupAuthorizationService,
+    groupAdministration?: GroupAdministration,
+  ) {
+    if (!userAccountRepository) {
+      throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
+    }
+    const normalizedNumber = ownerPhoneNumber.replace(/\D/g, '');
+    this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
+    this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
+    this.privateService = new OnboardingPrivateService(this.messenger);
+    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
+
+    this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
+      getRegisteredOwnerIdentities: async () => this.ownerIdentities,
+      getSenderState: async (sender) => {
+        const resolved = await this.identityResolution.resolve(sender, this.ownerIdentities);
+        return {
+          ...(resolved.savedLocale ? { savedLocale: resolved.savedLocale } : {}),
+          isAlreadyEnrolled: resolved.isAlreadyEnrolled,
+        };
+      },
+      dispatch: async (interaction, message) => {
+        await this.dispatch(interaction, message.sender, message.content, message.providerMessageId);
+      },
+    });
+  }
+
+  async handle(message: InboundWhatsAppMessage, executionContext?: BotExecutionContext): Promise<void> {
+    if (message.isGroup) {
+      const command = this.groupCommandRegistry.resolve(readText(message.content));
+      if (!command || !message.chatJid.endsWith('@g.us') || !message.participantIdentity) return;
+
+      const context =
+        executionContext ??
+        createBotExecutionContext({
+          botId: message.botId,
+          botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
+          chatJid: message.chatJid,
+          isGroup: true,
+          sender: message.sender,
+          ...(message.participantIdentity ? { participantIdentity: message.participantIdentity } : {}),
+          outboundSender: this.messenger,
+        });
+      await this.groupService.handleCommand(context, command);
+      return;
+    }
+
+    if (message.downloadImage) this.mediaDownloaders.set(message.providerMessageId, message.downloadImage);
+    try {
+      await this.pipeline.handle({
+        providerMessageId: message.providerMessageId,
+        sender: message.sender,
+        chatJid: message.chatJid,
+        isGroup: message.isGroup,
+        content: message.content,
+        receivedAt: message.receivedAt,
+      });
+    } finally {
+      this.mediaDownloaders.delete(message.providerMessageId);
+    }
+  }
+
+  private async dispatch(
+    interaction: InitialInteraction,
+    sender: ProviderIdentity,
+    content: proto.IMessage,
+    providerMessageId?: string,
+  ): Promise<void> {
+    const input = readText(content);
+    const locale = 'locale' in interaction ? interaction.locale : undefined;
+    if (input.toLowerCase().startsWith('.gc')) {
+      await this.messenger.sendText(
+        sender.value,
+        locale === 'id' ? 'Perintah ini hanya dapat digunakan di grup.' : 'This command can only be used in a group.',
+      );
+      return;
+    }
+    if (
+      await this.privateService.handleInput(
+        sender.value,
+        content,
+        input,
+        providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined,
+      )
+    )
+      return;
+    if (!hasSupportedTextInteraction(content)) {
+      const messageType = describeInboundMessageType(content);
+      const locale = 'locale' in interaction ? interaction.locale : undefined;
+      await this.messenger.sendText(sender.value, unsupportedMessage(messageType, locale));
+      return;
+    }
+
+    if (interaction.next === 'SELECT_LOCALE') {
+      const locale = parseLocale(input);
+      if (!locale) {
+        await this.messenger.sendList(sender.value, 'Pilih bahasa / Choose your language', {
+          buttonText: 'Pilih Bahasa / Choose Language',
+          sections: [
+            {
+              title: 'LANGUAGE / BAHASA',
+              rows: [
+                { id: 'locale:id', title: 'Bahasa Indonesia', description: 'Gunakan Bahasa Indonesia' },
+                { id: 'locale:en', title: 'English', description: 'Use English' },
+              ],
+            },
+          ],
+        });
+        return;
+      }
+
+      const existing = await this.userAccountRepository.findByIdentity(sender);
+      if (existing) {
+        await this.userAccountRepository.updateLocale(existing.id, locale);
+      } else {
+        await this.userAccountRepository.createWithIdentity({
+          id: randomUUID(),
+          identityId: randomUUID(),
+          identity: sender,
+          role: interaction.role,
+          locale,
+        });
+      }
+      const next = resolveInitialInteraction(sender, this.ownerIdentities, locale, Boolean(existing?.enrolledAt));
+      await this.dispatch(next, sender, content);
+      return;
+    }
+
+    if (interaction.next === 'USER_FIRST_CONTACT') {
+      const existing = await this.userAccountRepository.findByIdentity(sender);
+      if (existing) await this.userAccountRepository.markEnrolled(existing.id);
+      await this.sendUserChoices(sender.value, interaction.locale);
+      return;
+    }
+
+    const pendingMethod = this.pendingOwnBotMethod.get(sender.value);
+    if (pendingMethod && this.ownedBotRuntime) {
+      this.pendingOwnBotMethod.delete(sender.value);
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      try {
+        this.pairingRecipients.set(account.id, sender.value);
+        if (pendingMethod === 'PAIRING_CODE' && !/^\+[1-9]\d{7,14}$/.test(input.trim())) {
+          throw new Error('Phone number must use E.164 format.');
+        }
+        const result = await this.ownedBotRuntime.requestDualPairing({
+          userAccountId: account.id,
+          method: pendingMethod,
+          ...(pendingMethod === 'PAIRING_CODE' ? { phoneNumber: input.trim() } : {}),
+        });
+        await this.messenger.sendText(sender.value, `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`);
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
+      return;
+    }
+
+    if (input.startsWith('own-bot:') && this.ownedBotRuntime) {
+      await this.handleOwnBotAction(sender, input);
+      return;
+    }
+
+    if (input.startsWith('image-tool:')) {
+      if (await this.privateService.startTool(sender.value, input, interaction.locale)) return;
+    }
+    if (input === 'image-tools:cancel') {
+      await this.sendMainMenu(sender.value, interaction.locale, false);
+      return;
+    }
+    const selectedOption = parseOption(input);
+    if (selectedOption) {
+      if (selectedOption === 'BOT_PRIVATE') {
+        await this.privateService.showMenu(sender.value, interaction.locale);
+        return;
+      }
+      if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
+        await this.messenger.sendList(sender.value, 'OWN BOT — pilih tindakan:', {
+          buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
+          sections: [
+            {
+              title: 'OWN BOT',
+              rows: [
+                { id: 'own-bot:status', title: 'Status', description: 'Lihat status OWN BOT' },
+                { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
+                { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
+                { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
+                { id: 'own-bot:disconnect', title: 'Disconnect', description: 'Putuskan OWN BOT' },
+                { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
+              ],
+            },
+          ],
+        });
+        return;
+      }
+      await this.groupService.showMenu(sender.value, interaction.locale);
+      return;
+    }
+
+    if (interaction.next === 'OWNER_FLOW') {
+      await this.sendMainMenu(sender.value, interaction.locale, true);
+      return;
+    }
+
+    await this.sendUserChoices(sender.value, interaction.locale);
+  }
+
+  private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
+    const text = isOwner
+      ? locale === 'id'
+        ? 'BOT CLOUD — OWNER\n\nSelamat datang kembali. Pilih menu untuk melanjutkan.'
+        : 'BOT CLOUD — OWNER\n\nWelcome back. Choose a menu to continue.'
+      : locale === 'id'
+        ? 'Hi, mau di mulai dimana ?'
+        : 'Hi, where would you like to start?';
+
+    await this.messenger.sendList(to, text, {
+      buttonText: locale === 'id' ? 'Pilih Menu' : 'Choose Menu',
+      sections: [
+        {
+          title: locale === 'id' ? 'MENU UTAMA' : 'MAIN MENU',
+          rows: [
+            {
+              id: 'option:BOT_PRIVATE',
+              title: 'BOT PRIVATE',
+              description: locale === 'id' ? 'Asisten dan fitur pribadi' : 'Private features and tools',
+            },
+            {
+              id: 'option:BOT_GRUP',
+              title: 'BOT GRUP',
+              description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
+            },
+            {
+              id: 'option:OWN_BOT',
+              title: 'OWN BOT',
+              description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
+            },
+          ],
+        },
+      ],
+    });
+  }
+
+  private async sendUserChoices(to: string, locale: SupportedLocale): Promise<void> {
+    await this.sendMainMenu(to, locale);
+  }
+
+  private async handleOwnBotAction(sender: ProviderIdentity, action: string): Promise<void> {
+    if (!this.ownedBotRuntime) return;
+    if (action === 'own-bot:qr') {
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      try {
+        this.pairingRecipients.set(account.id, sender.value);
+        const result = await this.ownedBotRuntime.requestDualPairing({ userAccountId: account.id, method: 'QR_CODE' });
+        await this.messenger.sendText(sender.value, `OWN BOT QR pairing started for ${result.botId}.`);
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
+      return;
+    }
+    if (action === 'own-bot:pairing-code') {
+      this.pendingOwnBotMethod.set(sender.value, 'PAIRING_CODE');
+      await this.messenger.sendText(sender.value, 'Send your WhatsApp number in E.164 format (e.g. +628123456789).');
+      return;
+    }
+    const account = await this.userAccountRepository.findByIdentity(sender);
+    if (!account) {
+      await this.messenger.sendText(sender.value, 'User account not found.');
+      return;
+    }
+    const ownBot = await this.ownedBotRuntime.findByUserAccountId(account.id);
+    if (!ownBot) {
+      await this.messenger.sendText(sender.value, 'No OWN BOT found for your account.');
+      return;
+    }
+    if (action === 'own-bot:status') {
+      const status = await this.ownedBotRuntime.getBotStatus(account.id, ownBot.id);
+      await this.messenger.sendText(
+        sender.value,
+        `OWN BOT status: record=${status.recordStatus}, session=${status.sessionStatus}${
+          status.pairingStatus ? `, pairing=${status.pairingStatus}` : ''
+        }.`,
+      );
+      return;
+    }
+    if (action === 'own-bot:cancel') {
+      await this.ownedBotRuntime.cancelPairing(account.id, ownBot.id);
+      this.pendingOwnBotMethod.delete(sender.value);
+      this.pairingRecipients.delete(account.id);
+      await this.messenger.sendText(sender.value, 'OWN BOT pairing cancelled.');
+      return;
+    }
+    if (action === 'own-bot:disconnect') {
+      await this.ownedBotRuntime.disconnectBot(account.id, ownBot.id);
+      await this.messenger.sendText(sender.value, 'OWN BOT disconnected.');
+      return;
+    }
+    if (action === 'own-bot:recovery') {
+      try {
+        await this.ownedBotRuntime.recoverBot(account.id, ownBot.id);
+        await this.messenger.sendText(sender.value, 'OWN BOT recovery started.');
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT recovery failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
+    }
+  }
+
+  /** Delivers ephemeral pairing material only to the chat that initiated the pairing. */
+  async deliverPairingQr(userAccountId: string, botId: string, qr: string): Promise<void> {
+    const recipient = this.pairingRecipients.get(userAccountId);
+    if (!recipient) return;
+    const image = await QRCode.toBuffer(qr, { type: 'png', errorCorrectionLevel: 'M', margin: 2, width: 640 });
+    await this.messenger.sendImage(recipient, image, 'image/png', `Scan QR untuk OWN BOT (${botId})`);
+  }
+
+  async deliverPairingCode(userAccountId: string, botId: string, code: string): Promise<void> {
+    const recipient = this.pairingRecipients.get(userAccountId);
+    if (!recipient) return;
+    await this.messenger.sendText(recipient, `Pairing code OWN BOT (${botId}): ${code}`);
+  }
+}

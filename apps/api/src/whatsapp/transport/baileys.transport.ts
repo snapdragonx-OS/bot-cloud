@@ -3,8 +3,9 @@ import makeWASocket, {
   DisconnectReason,
   downloadContentFromMessage,
   jidNormalizedUser,
+  generateWAMessageFromContent,
+  proto,
   type AuthenticationState,
-  type proto,
 } from '@whiskeysockets/baileys';
 
 import type {
@@ -14,6 +15,7 @@ import type {
   GroupParticipant,
   GroupMessagingMode,
   ProviderIdentity,
+  WhatsAppList,
 } from '@bot-cloud/contracts';
 import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
 
@@ -126,15 +128,23 @@ export interface BaileysTransportCallbacks {
     phoneNumber?: string,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
-  readonly onInboundProcessingError?: (failure: {
-    readonly botId: string;
-    readonly providerMessageId: string;
-    readonly error: unknown;
-  }) => void;
+  readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
   readonly onConnectionProcessingError?: () => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
+}
+
+export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
+  const paramsJson = message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (!paramsJson) return undefined;
+  try {
+    const params = JSON.parse(paramsJson) as { id?: unknown; selectedRowId?: unknown; selectedRowID?: unknown };
+    const selected = params.id ?? params.selectedRowId ?? params.selectedRowID;
+    return typeof selected === 'string' && selected.trim() ? selected.trim() : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider, GroupAdministration {
@@ -227,7 +237,7 @@ export function startBaileysTransport(
         // Do not log or persist provider payloads or message content. Report only
         // bounded operational metadata so failures are observable without leaking
         // the inbound WhatsApp content.
-        callbacks.onInboundProcessingError?.({ botId, providerMessageId, error });
+        callbacks.onInboundProcessingError?.({ botId, error });
       });
     }
   });
@@ -265,6 +275,79 @@ export function startBaileysTransport(
         throw new Error('Bot Cloud must be a WhatsApp group administrator.');
       }
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
+    },
+    sendList: async (to: string, text: string, list: WhatsAppList) => {
+      const rows = list.sections.flatMap((section) => section.rows);
+      if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
+      if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
+      const buttonParamsJson = JSON.stringify({
+        title: list.buttonText,
+        sections: list.sections.map((section) => ({
+          title: section.title,
+          rows: section.rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            ...(row.description ? { description: row.description } : {}),
+          })),
+        })),
+      });
+      const content = {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: {
+              deviceListMetadata: {},
+              deviceListMetadataVersion: 2,
+            },
+            interactiveMessage: proto.Message.InteractiveMessage.create({
+              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                buttons: [{ name: 'single_select', buttonParamsJson }],
+                messageParamsJson: '{}',
+                messageVersion: 1,
+              }),
+            }),
+          },
+        },
+      };
+      const userJid = socket.user?.id;
+      if (!userJid) {
+        throw new Error('WhatsApp socket identity is not available.');
+      }
+      const generated = generateWAMessageFromContent(to, content, { userJid });
+      if (!generated.message) {
+        throw new Error('Failed to generate WhatsApp interactive list message.');
+      }
+      const additionalNodes = [
+        { tag: 'bot', attrs: { biz_bot: '1' } },
+        {
+          tag: 'biz',
+          attrs: {
+            actual_actors: '2',
+            host_storage: '2',
+            privacy_mode_ts: String(Math.floor(Date.now() / 1000) - 77_980_457),
+          },
+          content: [
+            {
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+            },
+            {
+              tag: 'quality_control',
+              attrs: { source_type: 'third_party' },
+            },
+          ],
+        },
+      ];
+      const messageId = generated.key.id;
+      if (!messageId) {
+        throw new Error('Failed to generate WhatsApp interactive list message ID.');
+      }
+      await socket.relayMessage(to, generated.message, {
+        messageId,
+        additionalNodes,
+      });
     },
     sendButtons: async (to, text, buttons) => {
       const payload = {

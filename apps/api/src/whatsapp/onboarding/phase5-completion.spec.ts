@@ -3,13 +3,14 @@ import type { BotOutboundSender, ProviderIdentity } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
-import type { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
 
 function makeSender(): BotOutboundSender {
   return {
     botId: 'master-bot',
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
   };
@@ -64,10 +65,18 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'option:OWN_BOT' },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:OWN_BOT' }) },
+        },
+      },
       receivedAt: new Date(),
     });
-    expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'OWN BOT — Choose an action:', expect.any(Array));
+    expect(messenger.sendList).toHaveBeenCalledWith(
+      sender.value,
+      'OWN BOT — pilih tindakan:',
+      expect.objectContaining({ buttonText: 'Choose Action' }),
+    );
 
     await service.handle({
       botId: 'master-bot',
@@ -75,7 +84,11 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'own-bot:status' },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:status' }) },
+        },
+      },
       receivedAt: new Date(),
     });
     expect(getBotStatus).toHaveBeenCalledWith('user-1', 'own-1');
@@ -86,7 +99,9 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'own-bot:qr' },
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:qr' }) } },
+      },
       receivedAt: new Date(),
     });
     expect(requestDualPairing).toHaveBeenCalledWith({
@@ -100,7 +115,11 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'own-bot:cancel' },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:cancel' }) },
+        },
+      },
       receivedAt: new Date(),
     });
     expect(cancelPairing).toHaveBeenCalledWith('user-1', 'own-1');
@@ -111,7 +130,11 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'own-bot:disconnect' },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:disconnect' }) },
+        },
+      },
       receivedAt: new Date(),
     });
     expect(disconnectBot).toHaveBeenCalledWith('user-1', 'own-1');
@@ -122,7 +145,11 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'own-bot:recovery' },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:recovery' }) },
+        },
+      },
       receivedAt: new Date(),
     });
     expect(recoverBot).toHaveBeenCalledWith('user-1', 'own-1');

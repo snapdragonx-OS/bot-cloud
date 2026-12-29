@@ -3,8 +3,8 @@ import type { BotOutboundSender } from '@bot-cloud/contracts';
 import type { BotSessionAdapter, PairingMethod } from '@bot-cloud/server-core';
 
 import { startBaileysTransport, type BaileysTransport, type InboundWhatsAppMessage } from './baileys.transport.js';
-import type { EncryptedBotAuthStore } from './bot-auth-store.js';
-import { createBaileysAuthState } from './baileys-auth-state.js';
+import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import { createBaileysAuthState } from '../auth/baileys-auth-state.js';
 import type { BotTransportRegistry } from './bot-transport-registry.js';
 
 export interface BaileysSessionAdapterCallbacks {
@@ -19,11 +19,7 @@ export interface BaileysSessionAdapterCallbacks {
   ) => void | Promise<void>;
   readonly onCredentialsPersistenceError?: (botId: string) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
-  readonly onInboundProcessingError?: (failure: {
-    readonly botId: string;
-    readonly providerMessageId: string;
-    readonly error: unknown;
-  }) => void;
+  readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
 }
 
 export type TransportFactory = (
