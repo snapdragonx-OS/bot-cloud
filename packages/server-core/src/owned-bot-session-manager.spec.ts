@@ -131,6 +131,23 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     expect(manager.getPairing('own-dispose')).toBeUndefined();
   });
 
+  it('clears session and pairing caches even when adapter disposal fails', async () => {
+    const adapter = makeAdapter();
+    adapter.disposeSession = vi.fn().mockRejectedValue(new Error('socket close failed'));
+    const manager = new OwnedBotSessionManager(adapter);
+    await manager.startPairing({
+      botId: 'own-dispose-failure',
+      userAccountId: 'u1',
+      method: 'QR_CODE',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await manager.startSession('own-dispose-failure');
+
+    await expect(manager.disposeSession('own-dispose-failure')).rejects.toThrow(/socket close failed/);
+    expect(manager.getSession('own-dispose-failure')).toBeUndefined();
+    expect(manager.getPairing('own-dispose-failure')).toBeUndefined();
+  });
+
   it('rejects a slow pairing start when expiry or cancellation wins the race', async () => {
     let releaseStart: (() => void) | undefined;
     const adapter = makeAdapter();
