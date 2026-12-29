@@ -272,7 +272,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.4  
+**Version:** 1.5  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
@@ -310,3 +310,27 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - Verify all referencing tables, queues, caches, runtime maps, and cleanup paths before implementing revocation.
   - Add PostgreSQL positive/negative tests for unique identities, valid ownership, invalid bot references, and complete deletion.
   - No schema migration or destructive production operation is authorized by recording this decision alone; implementation and testing remain subject to the foundation gates and existing authorization boundaries.
+
+
+## OD-020 — Persistent OWN BOT session and REVOKED-only lifecycle termination
+- **Owner decision:** APPROVED — FINAL (2026-12-29).
+- **Lifecycle model:**
+  - There is no USER-facing DISCONNECTED state or ordinary disconnect mechanism for an OWN BOT.
+  - A temporary WhatsApp transport interruption or Bot Cloud server restart does not terminate the bot, its canonical identity, ownership, or logical session.
+  - The platform must retain encrypted WhatsApp authentication state internally and restore the existing session after a server restart without requiring the USER to pair/scan a QR code again, provided the database and valid authentication state remain available.
+  - Encrypted credentials and keys are backend implementation details. Do not expose them, their values, or a user-facing control to manage them in the product UI.
+  - The only terminal bot lifecycle action is `REVOKED`. Revocation permanently deletes all bot-scoped data, including canonical identity, ownership link, WhatsApp number identity/mapping, connection metadata, encrypted credentials, encrypted keys, configuration, and runtime/cache state.
+  - Reconnection using the same WhatsApp number must resolve to/reconcile the existing canonical bot identity and existing bot record. It must not create duplicate bot identities, connection rows, auth-state rows, or stale records.
+  - Server restart/reconnect must be idempotent: restore or update the existing bot session; never append a second logical bot/session for the same canonical identity or same owned number.
+- **Relationship to OD-019:**
+  - This decision supersedes the OD-019 wording that describes ordinary `DISCONNECTED` as a separate bot lifecycle state. `REVOKED` remains the only terminal lifecycle state.
+  - A transport-level socket loss may be tracked internally as transient runtime/health information for reconnect logic, but it is not a user-facing bot lifecycle state and must not cause auth-state deletion.
+  - OD-019's canonical identity, 1:1 ownership, and complete irreversible revocation requirements remain unchanged.
+- **Implementation boundaries:**
+  - Reconcile the existing schema enum/status fields with this lifecycle; do not retain a user-facing or durable DISCONNECTED lifecycle state merely for UI presentation.
+  - Preserve encrypted auth state across process restarts while the bot remains provisioned and not revoked.
+  - Ensure one active runtime owner per canonical bot identity and safe reconnect coordination.
+  - Enforce uniqueness/idempotency for canonical bot identity, owned WhatsApp number mapping, connection, and auth-state records.
+  - On REVOKED, stop the runtime, invalidate the session, delete encrypted credentials/keys and every bot-scoped record, and verify no residual state remains.
+  - OD-009 remains controlling for catastrophic database loss: because backup/PITR is not enabled, a lost database cannot restore the old auth state; users must re-register/reconnect and re-authenticate against the fresh database.
+- **Authority:** This decision clarifies OD-019 and the session restoration behavior in OD-003. It does not authorize schema mutation, production revocation, or live WhatsApp operations outside existing foundation gates.
