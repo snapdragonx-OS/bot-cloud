@@ -1,21 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import type { proto } from '@whiskeysockets/baileys';
-import type { BotCloudRole, BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type {
+  BotCloudRole,
+  BotOutboundSender,
+  GroupAdministration,
+  ProviderIdentity,
+  SupportedLocale,
+} from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 import {
   createBotExecutionContext,
+  type GroupAuthorizationService,
   IdentityResolutionService,
   WhatsAppInboundPipeline,
   resolveInitialInteraction,
+  type BotExecutionContext,
   type InitialInteraction,
   type UserIdentityRepository,
 } from '@bot-cloud/server-core';
 
-import type { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
-import type { InboundWhatsAppMessage } from './baileys.transport.js';
-import { OnboardingPrivateService } from './onboarding.private-service.js';
-import { OnboardingGroupService, parseGroupAdministrationCommand } from './onboarding.group-service.js';
+import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
+import { OnboardingPrivateService } from '../private/private.service.js';
+import { OnboardingGroupService } from '../group/group.service.js';
+import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
 
 export type OnboardingMessenger = BotOutboundSender;
 
@@ -120,6 +129,7 @@ export class WhatsAppOnboardingService {
   private readonly pairingRecipients = new Map<string, string>();
   private readonly privateService: OnboardingPrivateService;
   private readonly groupService: OnboardingGroupService;
+  private readonly groupCommandRegistry = new GroupCommandRegistry();
   private readonly identityResolution: IdentityResolutionService;
 
   constructor(
@@ -127,7 +137,8 @@ export class WhatsAppOnboardingService {
     private readonly messenger: OnboardingMessenger,
     private readonly userAccountRepository: OnboardingUserAccountRepository,
     private readonly ownedBotRuntime?: OwnedBotRuntimeService,
-    groupAdministration?: import('@bot-cloud/server-core').GroupAdministrationService,
+    groupAuthorization?: GroupAuthorizationService,
+    groupAdministration?: GroupAdministration,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -136,7 +147,7 @@ export class WhatsAppOnboardingService {
     this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
     this.privateService = new OnboardingPrivateService(this.messenger);
-    this.groupService = new OnboardingGroupService(this.messenger, groupAdministration);
+    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
@@ -148,32 +159,31 @@ export class WhatsAppOnboardingService {
         };
       },
       dispatch: async (interaction, message) => {
-        await this.dispatch(
-          interaction,
-          message.sender,
-          message.content,
-          message.providerMessageId,
-          message.chatJid,
-          message.isGroup,
-        );
+        await this.dispatch(interaction, message.sender, message.content, message.providerMessageId);
       },
     });
   }
 
-  async handle(message: InboundWhatsAppMessage): Promise<void> {
-    // Drop ordinary group chatter before creating execution context or entering
-    // the inbound pipeline, which performs persistent identity lookups.
-    if (message.isGroup && !readText(message.content).startsWith('.')) return;
+  async handle(message: InboundWhatsAppMessage, executionContext?: BotExecutionContext): Promise<void> {
+    if (message.isGroup) {
+      const command = this.groupCommandRegistry.resolve(readText(message.content));
+      if (!command || !message.chatJid.endsWith('@g.us') || !message.participantIdentity) return;
 
-    createBotExecutionContext({
-      botId: message.botId,
-      botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
-      chatJid: message.chatJid,
-      isGroup: message.isGroup,
-      sender: message.sender,
-      ...(message.participantIdentity ? { participantIdentity: message.participantIdentity } : {}),
-      outboundSender: this.messenger,
-    });
+      const context =
+        executionContext ??
+        createBotExecutionContext({
+          botId: message.botId,
+          botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
+          chatJid: message.chatJid,
+          isGroup: true,
+          sender: message.sender,
+          ...(message.participantIdentity ? { participantIdentity: message.participantIdentity } : {}),
+          outboundSender: this.messenger,
+        });
+      await this.groupService.handleCommand(context, command);
+      return;
+    }
+
     if (message.downloadImage) this.mediaDownloaders.set(message.providerMessageId, message.downloadImage);
     try {
       await this.pipeline.handle({
@@ -194,21 +204,24 @@ export class WhatsAppOnboardingService {
     sender: ProviderIdentity,
     content: proto.IMessage,
     providerMessageId?: string,
-    chatJid?: string,
-    isGroup?: boolean,
   ): Promise<void> {
     const input = readText(content);
-    const groupMode = parseGroupAdministrationCommand(input);
     const locale = 'locale' in interaction ? interaction.locale : undefined;
-    if (isGroup) {
-      if (groupMode) await this.groupService.handleCommand(sender, groupMode, chatJid, true, locale);
-      return;
-    }
     if (input.toLowerCase().startsWith('.gc')) {
-      await this.groupService.handleCommand(sender, groupMode ?? 'CLOSED', undefined, false, locale);
+      await this.messenger.sendText(
+        sender.value,
+        locale === 'id' ? 'Perintah ini hanya dapat digunakan di grup.' : 'This command can only be used in a group.',
+      );
       return;
     }
-    if (await this.privateService.handleInput(sender.value, content, input, providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined)) return;
+    if (
+      await this.privateService.handleInput(
+        sender.value,
+        content,
+        input,
+        providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined,
+      )
+    ) return;
     if (!hasSupportedTextInteraction(content)) {
       const messageType = describeInboundMessageType(content);
       const locale = 'locale' in interaction ? interaction.locale : undefined;
@@ -247,7 +260,7 @@ export class WhatsAppOnboardingService {
         });
       }
       const next = resolveInitialInteraction(sender, this.ownerIdentities, locale, Boolean(existing?.enrolledAt));
-      await this.dispatch(next, sender, content, undefined, chatJid, isGroup);
+      await this.dispatch(next, sender, content);
       return;
     }
 
@@ -324,15 +337,6 @@ export class WhatsAppOnboardingService {
         return;
       }
       await this.groupService.showMenu(sender.value, interaction.locale);
-      return;
-    }
-
-    const selectedImageTool = parseImageTool(input);
-    if (selectedImageTool) {
-      const session = new ImageToolsSession();
-      session.selectTool(selectedImageTool);
-      this.imageToolSessions.set(sender.value, session);
-      await this.promptForImageToolInput(sender.value, session, interaction.locale);
       return;
     }
 

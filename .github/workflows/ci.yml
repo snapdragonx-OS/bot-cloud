@@ -12,6 +12,7 @@ on:
       - main
       - 'dev/**'
       - 'fix/**'
+      - 'feature/**'
       - 'sanjidewe/continue-development'
   push:
     branches:

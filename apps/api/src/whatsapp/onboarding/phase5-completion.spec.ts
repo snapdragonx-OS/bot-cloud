@@ -3,7 +3,7 @@ import type { BotOutboundSender, ProviderIdentity } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
-import type { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
 
 function makeSender(): BotOutboundSender {
   return {

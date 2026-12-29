@@ -8,10 +8,10 @@ import {
   type OwnedBotRepository,
 } from '@bot-cloud/server-core';
 
-import { BaileysBotSessionAdapter, type TransportFactory } from './baileys-session.adapter.js';
-import type { BaileysTransport } from './baileys.transport.js';
-import { EncryptedBotAuthStore } from './bot-auth-store.js';
-import { BotTransportRegistry } from './bot-transport-registry.js';
+import { BaileysBotSessionAdapter, type TransportFactory } from '../transport/baileys-session.adapter.js';
+import type { BaileysTransport } from '../transport/baileys.transport.js';
+import { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 
 function makeFakeTransportFactory(
@@ -189,7 +189,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     // Cross-user cancel rejected
     await expect(runtime.cancelPairing('u2', 'own-1')).rejects.toThrow(/Unauthorized/);
 
-    // A registered socket is not READY: reject before executing any inbound work.
+    // A registered socket is not READY: silently drop before executing any inbound work.
     const generation = generations.get(p1.botId)!;
     const inbound = {
       botId: 'own-1',
@@ -203,7 +203,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       providerTimestampMs: Date.now() + 60_000,
       receivedAt: new Date(),
     };
-    await expect(runtime.handleInboundMessage(inbound)).rejects.toThrow(/not READY/);
+    await expect(runtime.handleInboundMessage(inbound)).resolves.toBeUndefined();
     expect(inboundSpy).not.toHaveBeenCalled();
 
     // After the active socket reaches OPEN/CONNECTED, inbound may proceed.
@@ -217,18 +217,14 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     await expect(
       runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() - 60_000 }),
-    ).rejects.toThrow(/stale or its provider timestamp is unavailable/);
-    await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).rejects.toThrow(
-      /stale or its provider timestamp is unavailable/,
-    );
+    ).resolves.toBeUndefined();
+    await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).resolves.toBeUndefined();
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
     expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
 
-    // Events from a different socket generation are rejected even while the current one is READY.
-    await expect(runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 })).rejects.toThrow(
-      /inactive socket generation/,
-    );
+    // Events from a different socket generation are silently dropped even while the current one is READY.
+    await expect(runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 })).resolves.toBeUndefined();
     expect(inboundSpy).toHaveBeenCalledTimes(1);
 
     // Rejects master-bot routing through OWN BOT runtime
@@ -350,7 +346,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
         content: { conversation: 'must not run' },
         receivedAt: new Date(),
       }),
-    ).rejects.toThrow(/not READY/);
+    ).resolves.toBeUndefined();
 
     const second = setup();
     const connectedPairing = await second.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
@@ -530,7 +526,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     ).rejects.toThrow(/without provider identity/);
     expect(identitylessSetup.records.get(identityless.botId)?.status).toBe('DISCONNECTED');
   });
-  it('rejects inbound before any OWN BOT execution when the API process is not READY', async () => {
+  it('silently drops inbound before any OWN BOT execution when the API process is not READY', async () => {
     const { runtime, processReady, inboundSpy } = setup();
     processReady.value = false;
 
@@ -546,7 +542,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
         providerTimestampMs: Date.now() + 60_000,
         receivedAt: new Date(),
       }),
-    ).rejects.toThrow(/API process is not READY/);
+    ).resolves.toBeUndefined();
     expect(inboundSpy).not.toHaveBeenCalled();
   });
 });

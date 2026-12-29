@@ -130,7 +130,6 @@ export interface BaileysTransportCallbacks {
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: {
     readonly botId: string;
-    readonly providerMessageId: string;
     readonly error: unknown;
   }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
@@ -241,7 +240,7 @@ export function startBaileysTransport(
         // Do not log or persist provider payloads or message content. Report only
         // bounded operational metadata so failures are observable without leaking
         // the inbound WhatsApp content.
-        callbacks.onInboundProcessingError?.({ botId, providerMessageId, error });
+        callbacks.onInboundProcessingError?.({ botId, error });
       });
     }
   });

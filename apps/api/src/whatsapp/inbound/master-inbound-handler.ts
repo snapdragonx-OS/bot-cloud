@@ -1,4 +1,4 @@
-import type { InboundWhatsAppMessage } from './baileys.transport.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { isFreshInboundEvent } from './inbound-freshness.js';
 
 export interface MasterInboundHandlerOptions {
@@ -29,9 +29,7 @@ export function createMasterInboundHandler(options: MasterInboundHandlerOptions)
       !options.isBotReady() ||
       !isFreshInboundEvent(message.providerTimestampMs, effectiveBoundaryMs)
     ) {
-      throw new Error(
-        'Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.',
-      );
+      return;
     }
 
     return options.onAccepted(message);

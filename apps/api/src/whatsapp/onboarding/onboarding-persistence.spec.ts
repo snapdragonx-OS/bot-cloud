@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BotOutboundSender, GroupMetadataProvider, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
+import type { BotOutboundSender, ProviderIdentity, SupportedLocale } from '@bot-cloud/contracts';
 import type { UserAccountRecord } from '@bot-cloud/database';
 
 import { WhatsAppOnboardingService, type OnboardingUserAccountRepository } from './onboarding.service.js';
-import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
-import { HealthRuntimeState } from '../health/health-runtime.state.js';
-import { GroupAdministrationService } from '@bot-cloud/server-core';
+import { WhatsAppRuntimeService } from '../runtime/whatsapp-runtime.service.js';
+import { HealthRuntimeState } from '../../health/health-runtime.state.js';
+import { GroupAuthorizationService } from '@bot-cloud/server-core';
 
 function makeSender(botId = 'master-bot'): BotOutboundSender {
   return {
@@ -225,52 +225,124 @@ describe('Phase 2 Persistence Enforcement', () => {
     );
   });
 
-  it('accepts only prefixed group administration commands', async () => {
+  it('drops unregistered group messages before persistence and authorizes registered commands', async () => {
     const store = makePersistentStore();
     const findByIdentity = vi.spyOn(store, 'findByIdentity');
     const messenger = makeSender();
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
     const groupJid = '120363000@g.us';
     const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
-    const metadataProvider: GroupMetadataProvider = {
-      getGroupParticipants: async () => [{ identity: sender, isAdmin: true }],
-    };
+    const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: true }]);
+    const authorization = new GroupAuthorizationService({ getGroupParticipants });
     const service = new WhatsAppOnboardingService(
       '+628111111111',
       messenger,
       store,
       undefined,
-      new GroupAdministrationService(metadataProvider, { setGroupMessagingMode }),
+      authorization,
+      { setGroupMessagingMode },
     );
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'group-invalid',
-      chatJid: groupJid,
-      isGroup: true,
-      sender,
-      participantIdentity: sender,
-      content: { conversation: 'gc close' },
-      receivedAt: new Date(),
-    });
+    const sendGroupMessage = (providerMessageId: string, text: string) =>
+      service.handle({
+        botId: 'master-bot',
+        providerMessageId,
+        chatJid: groupJid,
+        isGroup: true,
+        sender,
+        participantIdentity: sender,
+        content: { conversation: text },
+        receivedAt: new Date(),
+      });
+
+    await sendGroupMessage('group-no-prefix', 'gc close');
+    await sendGroupMessage('group-chatter', 'hello everyone');
+    await sendGroupMessage('group-unregistered', '.gc reset');
+    await sendGroupMessage('group-extra-argument', '.gc close now');
+
     expect(findByIdentity).not.toHaveBeenCalled();
+    expect(getGroupParticipants).not.toHaveBeenCalled();
+    expect(setGroupMessagingMode).not.toHaveBeenCalled();
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'group-valid',
-      chatJid: groupJid,
-      isGroup: true,
-      sender,
-      participantIdentity: sender,
-      content: { conversation: '.gc close' },
-      receivedAt: new Date(),
-    });
+    await sendGroupMessage('group-valid', '.gc close');
 
+    expect(findByIdentity).not.toHaveBeenCalled();
+    expect(getGroupParticipants).toHaveBeenCalledTimes(1);
+    expect(getGroupParticipants).toHaveBeenCalledWith('master-bot', groupJid);
     expect(setGroupMessagingMode).toHaveBeenCalledTimes(1);
     expect(setGroupMessagingMode).toHaveBeenCalledWith(groupJid, 'CLOSED');
     expect(messenger.sendText).toHaveBeenCalledWith(
       groupJid,
       'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
+    );
+  });
+
+  it('runs registered group commands for an OWN BOT using that bot identity and permissions', async () => {
+    const store = makePersistentStore();
+    const messenger = makeSender('own-bot-1');
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'lid', value: '555666@lid' };
+    const groupJid = '120363001@g.us';
+    const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: true }]);
+    const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
+    const authorization = new GroupAuthorizationService({ getGroupParticipants });
+    const service = new WhatsAppOnboardingService(
+      '+628111111111',
+      messenger,
+      store,
+      undefined,
+      authorization,
+      { setGroupMessagingMode },
+    );
+
+    await service.handle({
+      botId: 'own-bot-1',
+      providerMessageId: 'own-group-valid',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: '.gc open' },
+      receivedAt: new Date(),
+    });
+
+    expect(getGroupParticipants).toHaveBeenCalledWith('own-bot-1', groupJid);
+    expect(setGroupMessagingMode).toHaveBeenCalledWith(groupJid, 'OPEN');
+  });
+
+  it('denies a registered command when the sender is not a group administrator', async () => {
+    const store = makePersistentStore();
+    const findByIdentity = vi.spyOn(store, 'findByIdentity');
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628444@s.whatsapp.net' };
+    const groupJid = '120363002@g.us';
+    const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: false }]);
+    const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
+    const authorization = new GroupAuthorizationService({ getGroupParticipants });
+    const service = new WhatsAppOnboardingService(
+      '+628111111111',
+      messenger,
+      store,
+      undefined,
+      authorization,
+      { setGroupMessagingMode },
+    );
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'group-member-command',
+      chatJid: groupJid,
+      isGroup: true,
+      sender,
+      participantIdentity: sender,
+      content: { conversation: '.gc open' },
+      receivedAt: new Date(),
+    });
+
+    expect(findByIdentity).not.toHaveBeenCalled();
+    expect(setGroupMessagingMode).not.toHaveBeenCalled();
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      groupJid,
+      'Perintah ini hanya untuk admin grup / This command is restricted to group administrators.',
     );
   });
 

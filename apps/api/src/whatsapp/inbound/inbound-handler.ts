@@ -1,7 +1,7 @@
 import type { proto } from '@whiskeysockets/baileys';
 import type { WhatsAppInboundPipeline } from '@bot-cloud/server-core';
 
-import type { InboundWhatsAppMessage } from './baileys.transport.js';
+import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 
 /**
  * Bridges Baileys notify events into the in-memory application pipeline.

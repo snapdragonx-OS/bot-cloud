@@ -4,7 +4,7 @@ import { loadRuntimeEnvironment } from '@bot-cloud/config';
 import { AiRuntimeService } from './ai/ai-runtime.service.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthRuntimeState } from './health/health-runtime.state.js';
-import { WhatsAppRuntimeService } from './whatsapp/whatsapp-runtime.service.js';
+import { WhatsAppRuntimeService } from './whatsapp/runtime/whatsapp-runtime.service.js';
 
 @Module({
   controllers: [HealthController],
