@@ -212,6 +212,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                 error instanceof Error ? error.message : 'Unknown error'
               }`,
             ),
+          onConnectionProcessingError: () =>
+            this.logger.error('WhatsApp connection lifecycle callback failed.'),
           onCredentialsUpdated: masterAuthState.saveState,
           onConnection: (connection, _identity, phoneNumber) => {
             if (connection === 'open') {
