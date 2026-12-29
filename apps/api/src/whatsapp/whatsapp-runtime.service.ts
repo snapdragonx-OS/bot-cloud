@@ -90,6 +90,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         return transport;
       };
       const messenger: BotOutboundSender = {
+        botId,
         sendText: (to, text) => getTransport().sendText(to, text),
         sendButtons: (to, text, buttons) => getTransport().sendButtons(to, text, buttons),
         sendImage: (to, image, mimeType, caption) => getTransport().sendImage(to, image, mimeType, caption),
