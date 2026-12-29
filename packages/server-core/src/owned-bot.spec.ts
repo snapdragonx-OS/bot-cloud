@@ -21,6 +21,10 @@ class InMemoryOwnedBotRepository implements OwnedBotRepository {
   async update(record: OwnedBotRecord): Promise<void> {
     this.records.set(record.id, record);
   }
+
+  async deleteByBotId(botId: string): Promise<void> {
+    this.records.delete(botId);
+  }
 }
 
 function createService() {
@@ -59,7 +63,7 @@ describe('OWN BOT lifecycle', () => {
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
 
     await expect(service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281111111111' })).rejects.toThrow(
-      'only one OWN BOT number',
+      'already has an OWN BOT',
     );
   });
 
