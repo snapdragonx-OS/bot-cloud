@@ -114,3 +114,12 @@ Before approving a specification or implementation change, check:
 | Work item | Canonical review | Blocker | Evidence / disposition |
 |---|---|---|---|
 | Physical schema and migration reconciliation | [Physical Schema Integrity Review — 2026-12-29](physical-schema-integrity-review-2026-12-29.md) | FND-03 / G0-13 | Source-level inventory and confirmed relationship/migration gaps recorded. Live Neon schema inspection, OWNER-approved deletion semantics, canonical bot identity model, forward-only migrations, and PostgreSQL negative tests remain open. |
+
+## Remediation progress evidence — 2026-12-29
+
+| Requirement / blocker | Implementation evidence | Automated verification | Remaining gate evidence |
+|---|---|---|---|
+| FND-01 / FR-015 / NFR-006 — ready-only inbound | Shared freshness check rejects future timestamps; Master Bot and OWN BOT use the shared gate. Baileys transport rejects append and requestId upserts. | Future timestamp tests added for the shared predicate, Master Bot handler, and OWN BOT runtime. CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Pinned Baileys history-sync/reconnect fixtures and controlled real WhatsApp test still required. |
+| FND-03 / G0-13 — physical schema | [Physical Schema Integrity Review](physical-schema-integrity-review-2026-12-29.md) records missing relationships and active/legacy migration differences. | Source-level review only. | OWNER deletion semantics, canonical bot identity design, existing-row inspection, live Neon schema reconciliation, forward-only migration and PostgreSQL negative tests. |
+| FND-04 / OD-007 — encrypted auth state | Auth-state load validates stored key ID and key version against configured values; shared key direction preserved. | Mismatch tests added; CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Key rotation/revocation/compromise recovery remain undecided by OWNER; deployment secret controls and operational runbook remain to be verified. |
+| FND-02 / OD-004 — Worker | No consumers or new queue job types introduced. | Existing CI BullMQ PostgreSQL smoke test passed; it is not an operational Worker test. | Concrete registered job contracts, execution limits, failure/retry/idempotency rules, and live Worker lifecycle tests. No inbound message or message-dependent work may enter the queue. |
