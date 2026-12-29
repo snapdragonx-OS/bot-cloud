@@ -177,3 +177,7 @@ No broad product feature development should start before this gate is passed. A 
 - [Data Inventory and Retention Proposal](data-inventory-and-retention-proposal.md)
 - [Traceability Matrix](traceability-matrix.md)
 - [Real WhatsApp Trial Runbook](real-whatsapp-trial-runbook.md)
+
+## 11. Database integrity review update
+
+A source-level physical schema review is recorded in [Physical Schema Integrity Review — 2026-12-29](physical-schema-integrity-review-2026-12-29.md). It confirms the missing OWN BOT account FK, the polymorphic Master/OWN BOT ID model for group configuration and encrypted auth state, and gaps between legacy SQL constraints and the active Drizzle migration chain. This is engineering evidence, not a completed physical ERD or live Neon verification. FND-03 remains BLOCKING; no FK, cascade, or deletion behavior has been changed pending OWNER review.
