@@ -67,16 +67,17 @@ Of 19 decision topics:
   - Arbitrary or unregistered jobs must not execute.
 
 #### OD-005 — Failed Outbound Message Delivery
-- **Owner decision:** A — No automatic retry.
+- **Owner decision:** No automatic retry and no manual resend/recovery of failed or UNKNOWN outbound messages.
 - **Additional Owner requirement:** Every delivery failure must produce clear information. Silent failure is not acceptable.
-- **Status:** APPROVED.
+- **Status:** APPROVED — FINAL.
 - **Implementation boundaries:**
   - Do not automatically retry failed outbound messages.
+  - Do not provide or perform manual resend/recovery for failed or UNKNOWN outbound messages.
   - Record failures and make them visible to the relevant system or operator.
   - Explain the failure reason when it is available.
   - Never report a message as delivered without confirmation.
   - An UNKNOWN state is required when the delivery outcome cannot be established.
-  - Manual recovery and resend behavior remains unspecified and must not be invented.
+  - A failed or UNKNOWN outbound attempt ends without another delivery attempt.
 
 ### C. SECURITY AND WHATSAPP POLICY
 
@@ -224,7 +225,7 @@ The following must not be treated as approved specifications:
 1. Retention durations are approved under OD-022; engineering implementation and verification remain outstanding.
 2. Daily quota dimensions, amounts, and reset behavior per user.
 3. Exact Alibaba model/product and API configuration is an engineering selection per capability, not an unresolved Owner provider decision; escalate only if the selection changes approved product, cost, or data policy.
-4. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
+4. Implement the Owner-approved terminal handling of failed or UNKNOWN outbound messages; no automatic retry or manual resend is permitted.
 5. Encryption key rotation and revocation.
 6. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
 
