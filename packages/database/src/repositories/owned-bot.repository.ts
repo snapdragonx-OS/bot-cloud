@@ -1,7 +1,8 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { ProviderIdentityKind } from '@bot-cloud/contracts';
 
-import { ownedBotConnection } from '../schema/owned-bot.js';\nimport { botIdentities } from '../schema/bot-identity.js';
+import { ownedBotConnection } from '../schema/owned-bot.js';
+import { botIdentities } from '../schema/bot-identity.js';
 import type { DatabaseClient } from './types.js';
 
 export interface OwnedBotRow {
