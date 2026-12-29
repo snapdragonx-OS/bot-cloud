@@ -60,7 +60,7 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
       {
         onQr: (qr) => this.callbacks.onQr?.(botId, generation, qr),
         onConnection: (conn, identity) => this.callbacks.onConnection?.(botId, generation, conn, identity),
-        onInboundMessage: (msg) => this.callbacks.onInboundMessage(msg),
+        onInboundMessage: (msg) => this.callbacks.onInboundMessage({ ...msg, socketGeneration: generation }),
         onInboundProcessingError: (failure) => this.callbacks.onInboundProcessingError?.(failure),
         onCredentialsUpdated: saveState,
         onCredentialsPersistenceError: () => this.callbacks.onCredentialsPersistenceError?.(botId),
