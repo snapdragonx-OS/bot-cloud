@@ -53,6 +53,15 @@ export interface InboundWhatsAppMessage {
   readonly downloadImage?: () => Promise<Buffer>;
 }
 
+/**
+ * Baileys uses `notify` for online deliveries and `append` for messages that
+ * waited while offline. A requestId marks a phone-resend event, not a new
+ * independently received message. Both cases fail closed for inbound execution.
+ */
+export function isEligibleBaileysUpsert(type: string, requestId?: string): boolean {
+  return type === 'notify' && requestId === undefined;
+}
+
 /** Convert Baileys' provider message timestamp (Unix seconds) to milliseconds. */
 export function toProviderTimestampMs(value: unknown): number | undefined {
   const seconds = Number(value);
@@ -165,19 +174,20 @@ export function startBaileysTransport(
         update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
           ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
           : undefined;
-      void Promise.resolve()
-        .then(() =>
-          callbacks.onConnection?.(
-            reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
-              ? 'auth_failed'
-              : connection,
-            identity,
-            phoneNumber,
-          ),
-        )
-        .catch(() => {
-          callbacks.onConnectionProcessingError?.();
-        });
+      try {
+        // Invoke the lifecycle callback in this event turn. Its synchronous prefix
+        // revokes READY before any queued inbound callback can pass the gate.
+        const result = callbacks.onConnection?.(
+          reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
+            ? 'auth_failed'
+            : connection,
+          identity,
+          phoneNumber,
+        );
+        void Promise.resolve(result).catch(() => callbacks.onConnectionProcessingError?.());
+      } catch {
+        callbacks.onConnectionProcessingError?.();
+      }
     }
   });
 
@@ -189,7 +199,7 @@ export function startBaileysTransport(
   });
 
   socket.ev.on('messages.upsert', (event) => {
-    if (event.type !== 'notify') return;
+    if (!isEligibleBaileysUpsert(event.type, event.requestId)) return;
 
     for (const message of event.messages) {
       if (message.key.fromMe || !message.message) continue;
@@ -198,13 +208,12 @@ export function startBaileysTransport(
       const identity = extractInboundIdentity(botId, message.key);
       if (!identity || !providerMessageId) continue;
 
+      const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
         content: message.message,
-        ...(toProviderTimestampMs(message.messageTimestamp) !== undefined
-          ? { providerTimestampMs: toProviderTimestampMs(message.messageTimestamp)! }
-          : {}),
+        ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
         downloadImage: async () => {
