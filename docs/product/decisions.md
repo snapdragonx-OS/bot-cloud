@@ -2,7 +2,7 @@
 
 **Register role:** Current list of approved product decisions  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-29  
 **History:** [Decision Log](../planning/decision-log.md)
 
 This document lists product decisions that have been explicitly established so far. Anything not listed as approved must not be treated as a final decision. The PD identifiers here are canonical and must be reused in the Decision Log and related documents.
@@ -55,7 +55,7 @@ This document lists product decisions that have been explicitly established so f
 - Whether and how a sender can change their saved locale later; final English onboarding wording and localized descriptions for BOT Private/BOT Grup.
 - USER account state lifecycle after automatic first-contact enrollment (for example blocked/suspended/deleted states), beyond the approved initial enrollment rule.
 - Account recovery, identity replacement, and phone-number change procedures.
-- Exact OWN BOT pairing UX, session recovery/revocation, and reconnect policy; see PD-021 and ADR-024.
+- Detailed OWN BOT session lifecycle, canonical identity, ownership, recovery and revocation implementation; see OD-019 through OD-021 and ADR-024.
 - BOT Private feature catalogue and priorities.
 - Detailed BOT Private onboarding and interaction flow after initial entry.
 - Detailed BOT Grup flow and validation of Baileys group receive/send behavior and required group capabilities.
