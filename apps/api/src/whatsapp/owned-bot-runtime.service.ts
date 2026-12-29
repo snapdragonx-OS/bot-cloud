@@ -222,7 +222,9 @@ export class OwnedBotRuntimeService {
       throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
     }
     if (!isFreshInboundEvent(message.providerTimestampMs, this.readyBoundariesMs.get(message.botId))) {
-      throw new Error(`OWN BOT "${message.botId}" inbound event is stale or its provider timestamp is unavailable; message rejected.`);
+      throw new Error(
+        `OWN BOT "${message.botId}" inbound event is stale or its provider timestamp is unavailable; message rejected.`,
+      );
     }
     const session = this.sessionManager.getSession(message.botId);
     if (session?.status !== 'CONNECTED') {

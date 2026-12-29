@@ -212,7 +212,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               !this.healthState.isReady() ||
               !isFreshInboundEvent(message.providerTimestampMs, this.masterReadyBoundaryMs)
             ) {
-              throw new Error('Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.');
+              throw new Error(
+                'Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.',
+              );
             }
             return onboarding.handle(message);
           },
