@@ -177,14 +177,14 @@ Of 19 decision topics:
   - Reliability targets may be decided later.
 
 #### OD-014 — Usage and Cost Limits
-- **Owner decision:** Daily limits per user.
-- **Status:** POLICY APPROVED; DETAILS PENDING.
+- **Owner decision:** No general usage limits for users. Restrictions apply only when a user consumes paid resources, such as AI services.
+- **Status:** POLICY APPROVED; PAID-RESOURCE METERING DETAILS PENDING.
 - **Implementation boundaries:**
-  - Each user must be subject to a daily usage limit.
-  - Usage must be attributable to the relevant user.
-  - Enforce the limit consistently.
-  - Quota dimensions, daily amounts, reset timezone, and behavior at the limit remain unspecified.
-  - Do not invent quota numbers or reset rules.
+  - Ordinary platform usage and core workflows must not be subject to daily usage caps.
+  - Usage controls, quotas, or spending limits may apply only to paid-resource consumption (for example, AI model or generation usage).
+  - Paid-resource consumption must be attributable to the relevant user for metering and billing.
+  - The specific paid-resource dimensions, included allowances, top-up rules, spending caps, reset periods, and behavior when an allowance is exhausted remain unspecified and require separate approval.
+  - Do not introduce limits on ordinary user activity or invent paid-resource quota amounts and billing rules.
 
 ### F. TESTING AND PRODUCTION READINESS
 
@@ -243,7 +243,7 @@ All subsequent implementation must respect these constraints:
 5. Do not allow outbound delivery failures to remain silent.
 6. Use Singapore as the initial deployment region.
 7. Avoid unnecessary storage of data and logs.
-8. Implement per-user daily limits only after the quota details are defined.
+8. Do not impose general daily usage limits; apply usage controls only to paid-resource consumption under OD-014.
 9. Do not treat CI success as proof of production readiness.
 10. Do not run real WhatsApp E2E tests without explicit Owner authorization.
 11. Do not introduce backup/PITR or hidden data-recovery storage for the current phase; follow the OWNER-approved fresh-database bootstrap and user re-onboarding model in OD-009.
