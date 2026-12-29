@@ -126,6 +126,19 @@ describe('Phase 1 Database Schemas & Migration', () => {
     const ownedBotRepo = new DrizzleOwnedBotRepository(mockDb);
     expect(await ownedBotRepo.findByUserAccountId('u1')).toBeUndefined();
 
+    const now = new Date();
+    await ownedBotRepo.insert({
+      id: 'own-1',
+      userAccountId: 'u1',
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(2);
+    await ownedBotRepo.deleteByBotId('own-1');
+    expect(del).toHaveBeenCalled();
+
     const userRepo = new DrizzleUserAccountRepository(mockDb);
     expect(await userRepo.findByIdentity({ provider: 'baileys', kind: 'lid', value: '123@lid' })).toBeUndefined();
 
