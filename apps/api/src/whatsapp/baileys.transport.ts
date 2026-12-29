@@ -47,8 +47,17 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
+  readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+}
+
+/** Convert Baileys' provider message timestamp (Unix seconds) to milliseconds. */
+export function toProviderTimestampMs(value: unknown): number | undefined {
+  const seconds = Number(value);
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return undefined;
+  return seconds * 1_000;
 }
 
 export function toProviderIdentity(jid: string): ProviderIdentity {
@@ -132,6 +141,7 @@ export function startBaileysTransport(
   auth: AuthenticationState,
   callbacks: BaileysTransportCallbacks,
   botId = 'master-bot',
+  socketGeneration?: number,
 ): BaileysTransport {
   const socket = makeWASocket({
     auth,
@@ -191,6 +201,8 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
+        providerTimestampMs: toProviderTimestampMs(message.messageTimestamp),
+        ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
         downloadImage: async () => {
           if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
