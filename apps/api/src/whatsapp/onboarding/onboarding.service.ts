@@ -389,12 +389,12 @@ export class WhatsAppOnboardingService {
   private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
     const text = isOwner
       ? locale === 'id'
-        ? 'BOT CLOUD — OWNER
+        ? `BOT CLOUD — OWNER
 
-Selamat datang kembali. Pilih menu untuk melanjutkan.'
-        : 'BOT CLOUD — OWNER
+Selamat datang kembali. Pilih menu untuk melanjutkan.`
+        : `BOT CLOUD — OWNER
 
-Welcome back. Choose a menu to continue.'
+Welcome back. Choose a menu to continue.`
       : locale === 'id'
         ? 'Hi, mau di mulai dimana ?'
         : 'Hi, where would you like to start?';
