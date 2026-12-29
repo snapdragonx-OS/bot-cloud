@@ -69,7 +69,8 @@ function hasSupportedTextInteraction(message: proto.IMessage): boolean {
     message.extendedTextMessage?.text?.trim() ||
     message.buttonsResponseMessage?.selectedButtonId?.trim() ||
     message.templateButtonReplyMessage?.selectedId?.trim() ||
-    message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim(),
+    message.listResponseMessage?.singleSelectReply?.selectedRowId?.trim() ||
+    Boolean(extractNativeFlowResponseId(message)),
   );
 }
 
@@ -252,10 +253,16 @@ export class WhatsAppOnboardingService {
     if (interaction.next === 'SELECT_LOCALE') {
       const locale = parseLocale(input);
       if (!locale) {
-        await this.messenger.sendButtons(sender.value, 'Pilih bahasa / Choose your language', [
-          { id: 'locale:id', label: 'Bahasa Indonesia (ID)' },
-          { id: 'locale:en', label: 'English (EN)' },
-        ]);
+        await this.messenger.sendList(sender.value, 'Pilih bahasa / Choose your language', {
+          buttonText: 'Pilih Bahasa / Choose Language',
+          sections: [{
+            title: 'LANGUAGE / BAHASA',
+            rows: [
+              { id: 'locale:id', title: 'Bahasa Indonesia', description: 'Gunakan Bahasa Indonesia' },
+              { id: 'locale:en', title: 'English', description: 'Use English' },
+            ],
+          }],
+        });
         return;
       }
 
@@ -368,8 +375,8 @@ export class WhatsAppOnboardingService {
   private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
     const text = isOwner
       ? locale === 'id'
-        ? 'BOT CLOUD — OWNER\\n\\nSelamat datang kembali. Pilih menu untuk melanjutkan.'
-        : 'BOT CLOUD — OWNER\\n\\nWelcome back. Choose a menu to continue.'
+        ? 'BOT CLOUD — OWNER\n\nSelamat datang kembali. Pilih menu untuk melanjutkan.'
+        : 'BOT CLOUD — OWNER\n\nWelcome back. Choose a menu to continue.'
       : locale === 'id'
         ? 'Hi, mau di mulai dimana ?'
         : 'Hi, where would you like to start?';
