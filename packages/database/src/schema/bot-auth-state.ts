@@ -1,4 +1,6 @@
-import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';\n\nimport { botIdentities } from './bot-identity.js';
+import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+
+import { botIdentities } from './bot-identity.js';
 
 /**
  * Stores AES-256-GCM EncryptedStateEnvelope JSON strings for Baileys creds and keys.
