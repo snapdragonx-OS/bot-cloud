@@ -40,6 +40,17 @@ function makeFakeTransportFactory(
 describe('Phase 5 OWN BOT Runtime Integration', () => {
   function setup() {
     const records = new Map<string, OwnedBotRecord>();
+    const authRows = new Map<
+      string,
+      {
+        botId: string;
+        encryptedCreds: string;
+        encryptedKeys: string;
+        keyVersion: number;
+        createdAt: Date;
+        updatedAt: Date;
+      }
+    >();
     const failStatus: { value?: OwnedBotRecord['status'] } = {};
     const listGate: {
       wait?: Promise<void>;
@@ -83,17 +94,6 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       },
     };
 
-    const authRows = new Map<
-      string,
-      {
-        botId: string;
-        encryptedCreds: string;
-        encryptedKeys: string;
-        keyVersion: number;
-        createdAt: Date;
-        updatedAt: Date;
-      }
-    >();
     const authRepo = {
       findByBotId: async (botId: string) => authRows.get(botId),
       upsertEncrypted: async (r: {
