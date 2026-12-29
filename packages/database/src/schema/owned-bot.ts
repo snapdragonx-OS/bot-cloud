@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { foreignKey, index, integer, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+
+import { botIdentities } from './bot-identity.js';
 
 export const ownedBotConnectionStatus = pgEnum('owned_bot_connection_status', ['PAIRING', 'CONNECTED', 'DISCONNECTED']);
 
@@ -19,6 +21,11 @@ export const ownedBotConnection = pgTable(
     disconnectedAt: timestamp('disconnected_at', { withTimezone: true, mode: 'date' }),
   },
   (table) => [
+    foreignKey({
+      name: 'owned_bot_connections_identity_owner_fk',
+      columns: [table.id, table.userAccountId],
+      foreignColumns: [botIdentities.id, botIdentities.ownerUserAccountId],
+    }).onDelete('cascade'),
     uniqueIndex('owned_bot_connections_user_account_id_uq').on(table.userAccountId),
     uniqueIndex('owned_bot_connections_active_phone_number_uq')
       .on(table.phoneNumber)
