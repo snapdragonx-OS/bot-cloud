@@ -78,7 +78,6 @@ export function parseMetadataJob(input: unknown): MetadataJob {
   return metadataJobSchema.parse(input);
 }
 
-
 export const retentionCleanupJobSchema = z.strictObject({
   scheduleId: z.literal('retention-cleanup-hourly'),
 });
