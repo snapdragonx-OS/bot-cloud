@@ -1,11 +1,10 @@
 import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
-  downloadMediaMessage,
+  downloadContentFromMessage,
   jidNormalizedUser,
   type AuthenticationState,
   type proto,
-  type WAMessage,
 } from '@whiskeysockets/baileys';
 
 import type {
@@ -16,6 +15,27 @@ import type {
   GroupMessagingMode,
   ProviderIdentity,
 } from '@bot-cloud/contracts';
+import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
+
+export async function collectMediaWithinLimit(
+  stream: AsyncIterable<Uint8Array> & { destroy?: () => unknown },
+  maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of stream) {
+    const buffer = Buffer.from(chunk);
+    totalBytes += buffer.length;
+    if (totalBytes > maxBytes) {
+      stream.destroy?.();
+      throw new Error('Inbound image exceeds the maximum allowed size.');
+    }
+    chunks.push(buffer);
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
 
 export interface InboundWhatsAppMessage {
   readonly botId: string;
@@ -173,7 +193,8 @@ export function startBaileysTransport(
         receivedAt: new Date(),
         downloadImage: async () => {
           if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
-          return Buffer.from(await downloadMediaMessage(message as WAMessage, 'buffer', {}));
+          const stream = downloadContentFromMessage(message.message.imageMessage, 'image');
+          return collectMediaWithinLimit(stream);
         },
       };
 
