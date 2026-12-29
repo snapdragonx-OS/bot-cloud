@@ -64,7 +64,7 @@ This is automated CI evidence. It is not a live WhatsApp, Neon production, Hostl
 | FND-07 / FND-08 live WhatsApp validation | Still open | Requires controlled account/provider tests and evidence; CI cannot substitute for them. |
 | FND-09 AI provider validation | Still open | Exact deployed product/model/region and data-handling behavior must be verified before real user data is sent. |
 | FND-10 / FND-11 deployment and operations | Still open | Requires the approved non-production deployment environment, credentials, and operational evidence. |
-| FND-12 database loss recovery | Re-scoped by OWNER decision | OD-009 approves no backup/PITR for the current phase. Verify fresh PostgreSQL bootstrap, migrations, DB reconfiguration, readiness, and user re-onboarding; do not implement restore capability. |
+| FND-12 database loss recovery | OWNER-REPORTED VERIFIED | OD-009 approves no backup/PITR for the current phase. OWNER states fresh PostgreSQL bootstrap, schema initialization, and application reconfiguration have been tested repeatedly. No further bootstrap test is outstanding based on the OWNER's report; do not implement restore capability. |
 | FND-13 Windows clean checkout | Still open | Must be verified on the OWNER's supported Windows environment; CI does not prove local Windows behavior. |
 | FND-14 Foundation gate acceptance | Not passed | Requires complete traceability and explicit OWNER acceptance. |
 
@@ -73,7 +73,7 @@ This is automated CI evidence. It is not a live WhatsApp, Neon production, Hostl
 The following are not silently decided by this remediation:
 
 1. **OD-007:** key rotation, revocation, and compromise recovery.
-2. **OD-009:** APPROVED — no backup/PITR for the current phase; catastrophic database loss requires fresh database bootstrap and user re-registration/reconnection. Engineering verification remains pending.
+2. **OD-009:** APPROVED — no backup/PITR for the current phase. OWNER reports repeated successful fresh-database bootstrap, schema initialization, and application reconfiguration tests. This remediation records that evidence as OWNER-REPORTED / OWNER-VERIFIED; it does not claim an independent rerun.
 3. **OD-010:** exact retention durations for each data category.
 4. **OD-016 / FND-03:** exact account/bot deletion ordering and referential delete behavior, including any cascade/restrict semantics.
 5. **Canonical bot identity model:** whether and how to introduce a parent identity registry that represents both Master Bot and OWN BOT.
