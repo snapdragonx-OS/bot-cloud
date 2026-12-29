@@ -165,6 +165,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       revokedBots,
       inboundSpy,
       sessionManager,
+      adapter,
       runtime,
       socketCallbacks,
       failStatus,
@@ -211,6 +212,26 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     expect(revokedBots).toEqual([pairing.botId]);
 
     await runtime.revokeBot('u1', pairing.botId);
+    expect(revokedBots).toEqual([pairing.botId]);
+  });
+
+  it('completes permanent deletion when the underlying socket close reports an error', async () => {
+    const { runtime, records, adapter, sessionManager, registry, revokedBots } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    await runtime.handleConnection(pairing.botId, 1, 'open', identity);
+
+    const dispose = adapter.disposeSession.bind(adapter);
+    adapter.disposeSession = vi.fn(async (botId: string) => {
+      await dispose(botId);
+      throw new Error('simulated socket close failure');
+    });
+
+    await runtime.revokeBot('u1', pairing.botId);
+
+    expect(records.has(pairing.botId)).toBe(false);
+    expect(sessionManager.getSession(pairing.botId)).toBeUndefined();
+    expect(registry.get(pairing.botId)).toBeUndefined();
     expect(revokedBots).toEqual([pairing.botId]);
   });
 
