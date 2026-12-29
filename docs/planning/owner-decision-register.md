@@ -204,7 +204,7 @@ Of 18 decision topics:
   - Delete data permanently from the active system.
   - Do not provide Trash or Recycle Bin as a recovery area.
   - Account deletion must consider dependent records.
-  - Backups may have a separate lifecycle; define safeguards so deleted accounts or data are not unintentionally reintroduced after a restore.
+  - No database backup/PITR is authorized for the current phase under OD-009. If the OWNER later approves backups, define safeguards so deleted accounts or data are not unintentionally reintroduced after a restore before enabling them.
   - Applicable legal retention obligations must still be respected.
 
 #### OD-017 — Operational Support
