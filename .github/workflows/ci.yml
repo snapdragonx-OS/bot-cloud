@@ -72,6 +72,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Show Prettier diff for Baileys transport
+        run: npx prettier apps/api/src/whatsapp/baileys.transport.ts | diff -u apps/api/src/whatsapp/baileys.transport.ts - || true
+
       - name: Formatting
         run: npm run format:check
 
