@@ -19,6 +19,7 @@ on:
       - 'dev/**'
       - 'fix/**'
       - 'sanjidewe/continue-development'
+      - 'sanjidewe/foundation-remediation'
 
 permissions:
   contents: read
