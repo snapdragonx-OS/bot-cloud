@@ -2,7 +2,18 @@
 -- Existing DISCONNECTED rows are preserved as CONNECTED logical sessions. The
 -- runtime socket state remains transient and is not represented in PostgreSQL.
 
-DO $$
+-- Pending PAIRING records are not established logical sessions. They cannot
+-- survive a process restart and must begin again with a new canonical identity.
+-- DISCONNECTED rows with no phone number are also incomplete pairing attempts.
+DELETE FROM "bot_identities" bi
+USING "owned_bot_connections" c
+WHERE bi."id" = c."id"
+  AND (
+    c."status" = 'PAIRING'
+    OR (c."status" = 'DISCONNECTED' AND c."phone_number" IS NULL)
+  );
+--> statement-breakpoint
+DO $
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -13,7 +24,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Cannot remove DISCONNECTED lifecycle: duplicate OWN BOT phone numbers require explicit reconciliation.';
   END IF;
-END $$;
+END $;
 --> statement-breakpoint
 DROP INDEX IF EXISTS "owned_bot_connections_active_phone_number_uq";
 --> statement-breakpoint
