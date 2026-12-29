@@ -341,8 +341,12 @@ export function startBaileysTransport(
           }],
         },
       ];
+      const messageId = generated.key.id;
+      if (!messageId) {
+        throw new Error('Failed to generate WhatsApp interactive list message ID.');
+      }
       await socket.relayMessage(to, generated.message, {
-        messageId: generated.key.id,
+        messageId,
         additionalNodes,
       });
     },
