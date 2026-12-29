@@ -334,3 +334,17 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - On REVOKED, stop the runtime, invalidate the session, delete encrypted credentials/keys and every bot-scoped record, and verify no residual state remains.
   - OD-009 remains controlling for catastrophic database loss: because backup/PITR is not enabled, a lost database cannot restore the old auth state; users must re-register/reconnect and re-authenticate against the fresh database.
 - **Authority:** This decision clarifies OD-019 and the session restoration behavior in OD-003. It does not authorize schema mutation, production revocation, or live WhatsApp operations outside existing foundation gates.
+
+
+## OD-021 — Reuse of a WhatsApp number after OWN BOT revocation
+- **Owner decision:** APPROVED — FINAL (2026-12-29).
+- **Decision:** A WhatsApp number previously associated with an OWN BOT that was permanently `REVOKED` may be registered again as an OWN BOT.
+- **Required behavior:**
+  - Re-registration requires a new WhatsApp pairing/authentication flow.
+  - Create a new canonical bot identity and a new ownership/connection/auth-state record set for the new OWN BOT lifecycle.
+  - Do not restore, recover, reuse, or associate any data from the revoked bot lifecycle with the new bot. This includes old canonical IDs, configuration, group settings, encrypted credentials, encrypted keys, runtime state, caches, and bot-scoped metadata.
+  - The previous revocation remains permanent and complete; reusing the same phone number does not reverse or weaken it.
+  - Enforce uniqueness for currently provisioned bot-number ownership while permitting a new lifecycle after the previous bot's records have been permanently deleted.
+  - Ensure stale runtime events, delayed jobs, caches, and old auth material cannot attach to or affect the newly created bot identity.
+- **Relationship to OD-019 / OD-020:** OD-019's complete irreversible deletion and OD-020's persistent auth-state behavior remain unchanged. OD-021 clarifies only that the same WhatsApp number may begin a wholly new bot lifecycle after revocation.
+- **Authority:** This is an Owner-approved lifecycle rule. It does not authorize schema mutation, production pairing, revocation, or live WhatsApp operations outside existing foundation gates.
