@@ -14,8 +14,6 @@ async function main(): Promise<void> {
 }
 
 main().catch(() => {
-  process.stderr.write(
-    'Worker startup failed. Check runtime configuration and direct PostgreSQL connectivity.\n',
-  );
+  process.stderr.write('Worker startup failed. Check runtime configuration and direct PostgreSQL connectivity.\n');
   process.exitCode = 1;
 });
