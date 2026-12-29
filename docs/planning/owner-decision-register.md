@@ -12,8 +12,7 @@
 ## 1. Decision Summary
 
 Of 18 decision topics:
-- 17 have an Owner response, including the clarified active-session lifecycle and the final inbound availability rule.
-- 1 remains pending: database backup and recovery.
+- All 18 have an Owner response, including the clarified active-session lifecycle, the final inbound availability rule, and the decision to operate without database backup/PITR for the current phase.
 - Some approved directions still require technical detail before implementation.
 
 **Governance rule:** A technical recommendation is not an Owner decision until explicitly approved. No approved policy may be changed without Owner approval.
@@ -117,13 +116,19 @@ Of 18 decision topics:
   - Do not allow multiple instances to own the same WhatsApp session without safe session-ownership coordination.
 
 #### OD-009 — Database Backup and Recovery
-- **Owner decision:** Not decided.
-- **Status:** PENDING.
+- **Owner decision:** A — No database backup or Point-in-Time Recovery (PITR) mechanism for the current phase.
+- **Owner-approved failure recovery model:** If the primary internal PostgreSQL database is lost, dropped, corrupted beyond use, or otherwise unavailable, the service may be brought up against a newly provisioned PostgreSQL database. Initialize the new database from the current schema and migrations; users must register/reconnect and re-establish their bot connections/authentication. The previous database contents are treated as permanently lost; no restoration of the old data is promised.
+- **Status:** APPROVED — FINAL (2026-12-29).
+- **Rationale:** Avoid additional resource consumption and operating costs for backup/PITR at the current project stage. The OWNER explicitly accepts the resulting permanent data-loss risk and user re-onboarding requirement.
 - **Implementation boundaries:**
-  - Do not finalize a backup or recovery policy before Owner approval.
-  - Options to explain and evaluate include scheduled backups, Point-in-Time Recovery (PITR), or a combination.
-  - Explain cost, operational impact, recovery behavior, and limitations before asking for a decision.
-  - Do not claim recovery capability is verified until restore testing has been performed.
+  - Do not provision or enable scheduled database backups or PITR for the current phase unless the OWNER later changes this decision.
+  - Maintain a documented fresh-database bootstrap path using the repository's authoritative schema and forward migrations.
+  - The application must be configurable to connect to a newly provisioned PostgreSQL database and must validate schema readiness before accepting traffic.
+  - Treat all data in the lost database as unrecoverable, including account records, bot configuration, encrypted WhatsApp auth state, and operational records stored only there.
+  - Users must re-register/reconnect and re-authenticate bot connections as required; do not imply that reconnect alone recreates prior account/configuration data automatically.
+  - Do not add hidden backup, snapshot, export, or recovery storage as a substitute for the declined mechanism.
+  - This decision does not authorize replay or recovery of inbound WhatsApp messages; OD-018 / ADR-025 remains controlling.
+  - If this policy is reconsidered, obtain a new explicit OWNER decision before implementation.
 
 #### OD-010 — Data Retention
 - **Owner decision:** D — Hybrid retention policy.
@@ -214,14 +219,14 @@ Of 18 decision topics:
 
 The following must not be treated as approved specifications:
 
-1. Database backup and recovery policy.
-2. Exact retention duration for each data category.
-3. Daily quota dimensions, amounts, and reset behavior per user.
-4. Exact Alibaba model/product and API configuration.
-5. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
-6. Encryption key rotation and revocation.
-7. Safeguards preventing deleted data from being unintentionally restored from backups.
-8. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+1. Exact retention duration for each data category.
+2. Daily quota dimensions, amounts, and reset behavior per user.
+3. Exact Alibaba model/product and API configuration.
+4. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
+5. Encryption key rotation and revocation.
+6. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+
+OD-009 is no longer pending. Backup/PITR is intentionally disabled for the current phase; catastrophic database loss is handled by provisioning a fresh database and requiring user re-registration/reconnection, with permanent loss of old database contents accepted by the OWNER.
 
 The active-session lifetime is no longer an outstanding Owner decision: OD-003 now specifies manual deactivation/revocation with no automatic inactivity expiry. The technical method for restoring session operation after process restart, without persisting prohibited message content, remains an engineering requirement.
 
@@ -239,7 +244,7 @@ All subsequent implementation must respect these constraints:
 8. Implement per-user daily limits only after the quota details are defined.
 9. Do not treat CI success as proof of production readiness.
 10. Do not run real WhatsApp E2E tests without explicit Owner authorization.
-11. Do not finalize backup policy while OD-009 remains PENDING.
+11. Do not introduce backup/PITR or hidden data-recovery storage for the current phase; follow the OWNER-approved fresh-database bootstrap and user re-onboarding model in OD-009.
 
 ## 5. Change Control
 
@@ -265,7 +270,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.0  
+**Version:** 1.2  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
