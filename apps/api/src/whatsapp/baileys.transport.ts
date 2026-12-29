@@ -58,7 +58,10 @@ export interface InboundWhatsAppMessage {
  * waited while offline. A requestId marks a phone-resend event, not a new
  * independently received message. Both cases fail closed for inbound execution.
  */
-export function isEligibleBaileysUpsert(type: string, requestId?: string): boolean {
+export function isEligibleBaileysUpsert(
+  type: string,
+  requestId?: string,
+): boolean {
   return type === 'notify' && requestId === undefined;
 }
 
@@ -184,7 +187,9 @@ export function startBaileysTransport(
           identity,
           phoneNumber,
         );
-        void Promise.resolve(result).catch(() => callbacks.onConnectionProcessingError?.());
+        void Promise.resolve(result).catch(() => {
+          callbacks.onConnectionProcessingError?.();
+        });
       } catch {
         callbacks.onConnectionProcessingError?.();
       }

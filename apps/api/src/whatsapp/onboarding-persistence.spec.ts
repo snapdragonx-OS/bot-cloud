@@ -187,6 +187,7 @@ describe('Phase 2 Persistence Enforcement', () => {
       'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
     );
   });
+
   it('processes a newly received OWN BOT message through the onboarding flow', async () => {
     const store = makePersistentStore();
     const messenger = makeSender('own-bot-1');
@@ -214,5 +215,4 @@ describe('Phase 2 Persistence Enforcement', () => {
 
     expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
   });
-
 });
