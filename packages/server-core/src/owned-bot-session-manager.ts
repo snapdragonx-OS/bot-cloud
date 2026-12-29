@@ -21,7 +21,9 @@ export interface ManagedBotSession {
 
 export interface BotSessionAdapter {
   startSession(botId: string): Promise<BotOutboundSender>;
-  stopSession(botId: string): Promise<void>;\n  /** Permanently clears adapter-owned generation/cache state for a deleted bot identity. */\n  disposeSession?(botId: string): Promise<void>;
+  stopSession(botId: string): Promise<void>;
+  /** Permanently clears adapter-owned generation/cache state for a deleted bot identity. */
+  disposeSession?(botId: string): Promise<void>;
   startPairing(botId: string, method: PairingMethod, phoneNumber?: string): Promise<void>;
   cancelPairing(botId: string): Promise<void>;
 }
