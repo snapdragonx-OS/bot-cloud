@@ -33,8 +33,9 @@ CREATE TYPE "bot_identity_kind" AS ENUM ('MASTER', 'OWN');
 CREATE TABLE "bot_identities" (
   "id" text PRIMARY KEY NOT NULL,
   "kind" "bot_identity_kind" NOT NULL,
-  "owner_user_account_id" text REFERENCES "user_accounts"("id") ON DELETE CASCADE,
+  "owner_user_account_id" text,
   "created_at" timestamptz NOT NULL,
+  CONSTRAINT "bot_identities_owner_user_account_fk" FOREIGN KEY ("owner_user_account_id") REFERENCES "user_accounts"("id") ON DELETE CASCADE,
   CONSTRAINT "bot_identities_owner_kind_ck" CHECK (
     ("kind" = 'MASTER' AND "owner_user_account_id" IS NULL) OR
     ("kind" = 'OWN' AND "owner_user_account_id" IS NOT NULL)
