@@ -197,13 +197,26 @@ export class OwnedBotRuntimeService {
         await this.sessionManager.startSession(bot.id);
         this.reconnectAttempts.set(bot.id, 0);
         restored.push(bot.id);
-      } catch {
+      } catch (error) {
         failed.push(bot.id);
-        this.onOperationalError(new Error(`OWN BOT restoration failed for ${bot.id}.`), 'startup-restoration');
+        this.activeGenerations.delete(bot.id);
+        this.readyGenerations.delete(bot.id);
+        this.readyBoundariesMs.delete(bot.id);
+        this.generationVersions.delete(bot.id);
         this.onOperationalError(
-          new Error(`OWN BOT restoration cleanup failed for ${bot.id}.`),
-          'startup-restoration-cleanup',
+          error instanceof Error ? error : new Error(`OWN BOT restoration failed for ${bot.id}.`),
+          'startup-restoration',
         );
+        try {
+          await this.sessionManager.disposeSession(bot.id);
+        } catch (cleanupError) {
+          this.onOperationalError(
+            cleanupError instanceof Error
+              ? cleanupError
+              : new Error(`OWN BOT restoration cleanup failed for ${bot.id}.`),
+            'startup-restoration-cleanup',
+          );
+        }
       }
     }
 
