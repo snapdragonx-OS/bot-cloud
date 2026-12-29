@@ -111,7 +111,8 @@ The Owner-approved schedule under OD-022 uses lifecycle-driven deletion for acco
 | Encrypted auth state | Retain only while the linked-device session is active. | Retain encrypted auth state across server restarts while provisioned; delete credentials and keys only on REVOKED (or account deletion as applicable). |
 | Group configuration | Retain while configuration is enabled or intentionally disabled but still configured. | Define cleanup behavior for removed groups and deleted bots. |
 | Outbound delivery receipts | 7 days from delivery outcome. | OD-022 approves the duration. Manual UNKNOWN/failure handling remains separately unspecified under OD-005. |
-| Completed BullMQ jobs | 24 hours from completion. | OD-022 approves the duration; cleanup must not remove active work. |\n| Failed BullMQ jobs | 7 days from terminal failure. | OD-022 approves the duration; metadata-only jobs, never inbound message work. |
+| Completed BullMQ jobs | 24 hours from completion. | OD-022 approves the duration; cleanup must not remove active work. |
+| Failed BullMQ jobs | 7 days from terminal failure. | OD-022 approves the duration; metadata-only jobs, never inbound message work. |
 | Application logs | 7 days from event timestamp; automatic cleanup and content-free redaction. | OD-022 approves the duration. Access remains restricted by operational role. |
 | Security events | 7 days from event timestamp; purpose-limited and access-restricted. | OD-022 approves the duration. Applicable legal obligations and specifically documented lawful holds under OD-016 still apply. |
 | Backups | Separate lifecycle; currently deferred. | Decide only through G2-02; define how account/data deletion is preserved across restore. |
