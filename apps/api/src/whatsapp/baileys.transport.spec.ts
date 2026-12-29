@@ -126,10 +126,11 @@ describe('Baileys native-flow interactive list transport', () => {
       }],
     });
 
+    const relayMessage = vi.fn().mockResolvedValue(undefined);
     expect(socket.relayMessage).toHaveBeenCalledTimes(1);
-    const relayMessage = vi.mocked(socket.relayMessage);
-    const call = relayMessage.mock.calls[0];
-    expect(call?.[2]).toEqual(expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }));
+    expect((socket.relayMessage as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }),
+    );
   });
 
   it('extracts the selected native-flow row ID without requiring plain text', () => {
