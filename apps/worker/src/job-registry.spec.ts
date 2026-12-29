@@ -48,7 +48,7 @@ describe('RegisteredJobRegistry', () => {
       const registry = new RegisteredJobRegistry();
       const definition = cleanupDefinition();
       registry.register(definition);
-  
+
       await expect(
         registry.execute({
           name: 'metadata.cleanup',
@@ -181,37 +181,37 @@ describe('RegisteredJobRegistry', () => {
   it(
     'keeps an idempotency key locked after timeout until the original handler settles',
     async () => {
-        const registry = new RegisteredJobRegistry();
-        let calls = 0;
-        let releaseFirst: (() => void) | undefined;
-        registry.register(
-          cleanupDefinition({
-            timeoutMs: 5,
-            handler: async () => {
-              calls += 1;
-              if (calls === 1) {
-                return new Promise<string>((resolve) => {
-                  releaseFirst = () => resolve('first');
-                });
-              }
-              return 'second';
-            },
-          }),
-        );
-        const job = {
-          name: 'metadata.cleanup',
-          data: { cutoff: '2026-12-01T00:00:00.000Z' },
-          attempt: 1,
-        };
-    
-        const first = registry.execute(job);
-        await expect(first).rejects.toBeInstanceOf(JobExecutionTimeoutError);
-        await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
-    
-        releaseFirst?.();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        await expect(registry.execute(job)).resolves.toBe('second');
-        expect(calls).toBe(2);
+      const registry = new RegisteredJobRegistry();
+      let calls = 0;
+      let releaseFirst: (() => void) | undefined;
+      registry.register(
+        cleanupDefinition({
+          timeoutMs: 5,
+          handler: async () => {
+            calls += 1;
+            if (calls === 1) {
+              return new Promise<string>((resolve) => {
+                releaseFirst = () => resolve('first');
+              });
+            }
+            return 'second';
+          },
+        }),
+      );
+      const job = {
+        name: 'metadata.cleanup',
+        data: { cutoff: '2026-12-01T00:00:00.000Z' },
+        attempt: 1,
+      };
+
+      const first = registry.execute(job);
+      await expect(first).rejects.toBeInstanceOf(JobExecutionTimeoutError);
+      await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
+
+      releaseFirst?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await expect(registry.execute(job)).resolves.toBe('second');
+      expect(calls).toBe(2);
     },
   );
 
