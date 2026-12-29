@@ -5,21 +5,24 @@ import { resolveMasterBotLegacyAuthDirectories } from './master-bot-auth-paths.j
 
 describe('resolveMasterBotLegacyAuthDirectories', () => {
   it('resolves both legacy layouts from the repository root', () => {
-    expect(resolveMasterBotLegacyAuthDirectories('F:/bot-cloud')).toEqual([
-      resolve('F:/bot-cloud/apps/api/auth-state/master-bot'),
-      resolve('F:/bot-cloud/auth-state/master-bot'),
+    const repositoryRoot = resolve('repository-root');
+    expect(resolveMasterBotLegacyAuthDirectories(repositoryRoot)).toEqual([
+      resolve(repositoryRoot, 'apps', 'api', 'auth-state', 'master-bot'),
+      resolve(repositoryRoot, 'auth-state', 'master-bot'),
     ]);
   });
 
   it('resolves the same legacy layouts from the API workspace cwd', () => {
-    expect(resolveMasterBotLegacyAuthDirectories('F:/bot-cloud/apps/api')).toEqual([
-      resolve('F:/bot-cloud/apps/api/auth-state/master-bot'),
-      resolve('F:/bot-cloud/auth-state/master-bot'),
+    const repositoryRoot = resolve('repository-root');
+    const workspaceDirectory = resolve(repositoryRoot, 'apps', 'api');
+    expect(resolveMasterBotLegacyAuthDirectories(workspaceDirectory)).toEqual([
+      resolve(repositoryRoot, 'apps', 'api', 'auth-state', 'master-bot'),
+      resolve(repositoryRoot, 'auth-state', 'master-bot'),
     ]);
   });
 
   it('does not return duplicate candidates', () => {
-    const paths = resolveMasterBotLegacyAuthDirectories('F:/bot-cloud/apps/api');
+    const paths = resolveMasterBotLegacyAuthDirectories(resolve('repository-root', 'apps', 'api'));
     expect(new Set(paths).size).toBe(paths.length);
   });
 });
