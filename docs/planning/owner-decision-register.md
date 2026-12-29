@@ -68,7 +68,7 @@ Of 19 decision topics:
 
 #### OD-005 — Failed Outbound Message Delivery
 - **Owner decision:** No automatic retry and no manual resend/recovery of failed or UNKNOWN outbound messages.
-- **Additional Owner requirement:** Every delivery failure must produce clear information. Silent failure is not acceptable.
+- **Additional Owner requirement:** Every delivery failure must produce clear operational information for diagnosis; this does not require a user-facing reply in Group Bot.
 - **Status:** APPROVED — FINAL.
 - **Implementation boundaries:**
   - Do not automatically retry failed outbound messages.
@@ -371,3 +371,16 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - Logs and security events must remain content-minimized and must not include secrets, auth state, message bodies, or unnecessary full phone/JID/LID identifiers.
   - Cleanup must be safe, idempotent, observable without leaking deleted data, and must not delete active jobs or records before their approved retention window.
 - **Authority:** This decision closes the exact duration selections under OD-010. It does not authorize production rollout, new data collection, inbound receipt persistence, backup/PITR, or changes to other Owner decisions.
+
+## OD-023 — Private Bot and Group Bot response behavior
+- **Owner decision:** APPROVED — FINAL (2026-12-29).
+- **Private Bot (Click First):** Provide user-facing responses according to the operation state:
+  - `PROCESSING`: inform the user that the request is being processed and ask them to wait.
+  - `SUCCESS`: deliver the successful result/output.
+  - `ERROR`: clearly inform the user that a server/service error prevented completion and that they may submit a new request later.
+  - `USAGE_LIMIT`: explain that the applicable paid-resource allowance/limit has been reached and indicate the appropriate package/top-up path when available.
+- **Group Bot (Command Registry):** Silent by default, including when a registered command or its function encounters an error. Do not send routine processing, success, or error replies into the group.
+- **Operational diagnostics:** Group silence is a user-facing interaction rule, not permission to hide failures from system diagnostics. Record and expose actionable operational failure information through the approved internal logging/operations path, subject to OD-022 retention and content-minimization rules.
+- **Separation:** Do not apply Private Bot's Click First response contract to Group Bot. Group Bot's Command Registry interaction contract remains distinct.
+- **Relationship to OD-005:** No automatic retry or manual resend of failed/UNKNOWN outbound messages remains in force. Group Bot's silent user-facing behavior does not remove internal delivery-failure observability.
+- **Authority:** This decision defines response behavior only. It does not authorize production deployment, live WhatsApp E2E testing, or changes to the existing inbound readiness rules.
