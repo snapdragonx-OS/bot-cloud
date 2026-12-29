@@ -3,7 +3,7 @@ import { foreignKey, index, integer, pgEnum, pgTable, text, timestamp, uniqueInd
 
 import { botIdentities } from './bot-identity.js';
 
-export const ownedBotConnectionStatus = pgEnum('owned_bot_connection_status', ['PAIRING', 'CONNECTED', 'DISCONNECTED']);
+export const ownedBotConnectionStatus = pgEnum('owned_bot_connection_status', ['PAIRING', 'CONNECTED']);
 
 export const ownedBotConnection = pgTable(
   'owned_bot_connections',
@@ -18,7 +18,6 @@ export const ownedBotConnection = pgTable(
     providerIdentityValue: text('provider_identity_value'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
-    disconnectedAt: timestamp('disconnected_at', { withTimezone: true, mode: 'date' }),
   },
   (table) => [
     foreignKey({
@@ -29,7 +28,7 @@ export const ownedBotConnection = pgTable(
     uniqueIndex('owned_bot_connections_user_account_id_uq').on(table.userAccountId),
     uniqueIndex('owned_bot_connections_active_phone_number_uq')
       .on(table.phoneNumber)
-      .where(sql`${table.status} <> 'DISCONNECTED'`),
+      .where(sql`${table.phoneNumber} IS NOT NULL`),
     index('owned_bot_connections_status_idx').on(table.status),
   ],
 );
