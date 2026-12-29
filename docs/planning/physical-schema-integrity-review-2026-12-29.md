@@ -99,7 +99,7 @@ The source currently establishes the following controls:
 - `user_identities` has a unique index on `(provider, kind, value)` and a lookup index on `user_account_id`.
 - `owned_bot_connections.user_account_id` is unique.
 - Active OWN BOT phone numbers are unique where status is not `DISCONNECTED`.
-- `owned_bot_connections.status` uses the PostgreSQL enum `PAIRING | CONNECTED | DISCONNECTED`.
+- `owned_bot_connections.status` currently uses the PostgreSQL enum `PAIRING | CONNECTED | DISCONNECTED`. This is a schema mismatch against OD-020: DISCONNECTED is not an approved user-facing bot lifecycle state or action. Engineering must decide whether transient transport connectivity belongs in runtime health state rather than durable bot lifecycle status, and propose a forward-only migration; do not mutate the schema until the approved migration gate is met.
 - QR pairing permits a NULL phone number only while `PAIRING`, enforced by the active phone/status check migration.
 - `lifecycle_version` is non-null, defaults to zero, and has a non-negative check in migration `0004`.
 - `group_configs` is unique on `(bot_id, group_jid)`.
@@ -114,12 +114,12 @@ These controls do not close the missing relationships or migration drift above.
 | OWN BOT revocation behavior | OD-019 is final: REVOKED means irreversible deletion of every bot-scoped record and runtime artifact; the USER account remains. | Map all DB, auth, runtime, cache, queue, and temporary-artifact dependencies; design an idempotent fail-closed deletion workflow and tests. |
 | Canonical bot identity model | OD-019 is final: Master Bot and every OWN BOT have unique canonical identities; USER number and bot number identities remain distinct, linked by explicit 1:1 ownership (one USER to at most one OWN BOT, each OWN BOT to exactly one USER). | Prepare the ERD, type/ownership constraints, and forward-only migration proposal for a common bot registry. |
 | Historical invalid-row handling | New check constraints may fail if existing rows violate them. | Provide read-only validation queries and a remediation plan before migration. |
-| Retention and cleanup | Auth-state, disconnected connection, and configuration cleanup are tied to account lifecycle and retention decisions. | Keep the current draft inventory; do not set numeric durations or automatic deletion schedules. |
+| Retention and cleanup | Auth-state and configuration are retained while the bot remains provisioned; all bot-scoped data is deleted on REVOKED under OD-019/OD-020. | Align inventory and deletion dependency map; do not invent numeric durations for unrelated operational logs/jobs. |
 
 ## 6. Recommended implementation sequence after approval
 
 1. Capture a read-only schema snapshot and row-integrity report from the non-production Neon database.
-2. Implement the OD-019 canonical bot registry and OWN BOT revocation contract; separately preserve the account-deletion boundary.
+2. Implement the OD-019 canonical bot registry and OWN BOT revocation contract, incorporating OD-020 persistent auth-state restoration and REVOKED-only lifecycle termination; separately preserve the account-deletion boundary.
 3. Add forward-only migrations; do not edit applied migration files.
 4. Align Drizzle declarations with the resulting physical constraints.
 5. Add migration tests that start from both a clean database and a representative prior schema.
@@ -132,3 +132,17 @@ These controls do not close the missing relationships or migration drift above.
 **FND-03 remains BLOCKING.** This review narrows the database work and records concrete source-level gaps, but does not claim the physical ERD is accepted, Neon is reconciled, tenant isolation is proven, or the OWNER has approved deletion semantics.
 
 **No database migration or application schema change is authorized by this review.** The required Owner decisions are now recorded in OD-019. Proceed with source-level engineering preparation; stop before schema mutation until the ERD, existing-row impact, migration plan, and verification strategy are reviewed and the applicable foundation gate authorizes execution.
+
+
+## 8. OD-020 schema and lifecycle impact
+
+OD-020 is final and changes the approved OWN BOT lifecycle model:
+- There is no user-facing DISCONNECTED state or ordinary disconnect operation.
+- Temporary socket/transport loss is runtime connectivity information only; it must not delete authentication state or terminate the provisioned bot.
+- Encrypted auth credentials and keys remain stored internally across server restarts while the bot is provisioned and not REVOKED.
+- Reconnection with the same WhatsApp number must reuse the canonical bot identity and reconcile existing connection/auth rows idempotently.
+- REVOKED permanently deletes all bot-scoped data, including encrypted auth credentials and keys.
+
+The existing PostgreSQL enum `PAIRING | CONNECTED | DISCONNECTED` therefore requires an engineering compatibility assessment. Determine whether `PAIRING` and `CONNECTED` remain useful provisioning/runtime concepts and move transient transport status to runtime health state if appropriate. Prepare a forward-only migration and data-impact report; do not rewrite applied migrations or mutate schema before the foundation gate authorizes it.
+
+OD-009 remains unchanged: without backup/PITR, catastrophic database loss means auth state is lost and re-authentication is required after fresh-database bootstrap.
