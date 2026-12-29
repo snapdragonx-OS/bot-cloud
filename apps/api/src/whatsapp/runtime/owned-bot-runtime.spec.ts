@@ -379,11 +379,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       'open',
       identity,
     );
-    second.failStatus.value = 'DISCONNECTED';
-    await expect(
-      second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close'),
-    ).rejects.toThrow(/simulated/);
-    expect(second.sessionManager.getSession(connectedPairing.botId)?.status).toBe('DISCONNECTED');
+    await second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close');
+    expect(second.records.get(connectedPairing.botId)?.status).toBe('CONNECTED');
+    expect(second.sessionManager.getSession(connectedPairing.botId)?.status).toBe('STARTING');
   });
 
   it('serializes open and close per bot while allowing independent bot lifecycles', async () => {
