@@ -344,6 +344,37 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     expect(await runtime.handleDisconnect('own-a')).toBe('SKIPPED');
   });
 
+  it('abandons provisional pairing records on startup and allows a fresh bot identity', async () => {
+    const { runtime, records, sessionManager } = setup();
+    const pending = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+
+    const result = await runtime.restoreConnectedSessions();
+
+    expect(result.abandoned).toEqual([pending.botId]);
+    expect(records.has(pending.botId)).toBe(false);
+    expect(sessionManager.getSession(pending.botId)).toBeUndefined();
+
+    const fresh = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    expect(fresh.botId).not.toBe(pending.botId);
+  });
+
+  it('can cancel a stale PAIRING record when its in-memory pairing state was lost on restart', async () => {
+    const { runtime, records, sessionManager } = setup();
+    const now = new Date();
+    records.set('orphan-pairing', {
+      id: 'orphan-pairing',
+      userAccountId: 'u1',
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await runtime.cancelPairing('u1', 'orphan-pairing');
+
+    expect(records.has('orphan-pairing')).toBe(false);
+    expect(sessionManager.getSession('orphan-pairing')).toBeUndefined();
+  });
+
   it('preserves logical lifecycle on socket loss and auth failure', async () => {
     const { runtime, records, socketCallbacks, sessionManager, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
