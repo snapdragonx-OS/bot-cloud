@@ -1,20 +1,38 @@
-import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import type { Job } from 'bullmq';
+import { UnrecoverableError } from 'bullmq';
 
-import { RegisteredJobRegistry } from './job-registry.js';
+import {
+  RegisteredJobRegistry,
+  UnrecoverableJobError,
+} from './job-registry.js';
 import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
-@Processor({ name: RETENTION_QUEUE_NAME, concurrency: 1 })
+@Processor(RETENTION_QUEUE_NAME)
 export class RegisteredJobProcessor extends WorkerHost {
   constructor(private readonly registry: RegisteredJobRegistry) {
     super();
   }
 
-  override process(job: Job<unknown, unknown, string>): Promise<unknown> {
-    return this.registry.execute({
-      name: job.name,
-      data: job.data,
-      attempt: job.attemptsMade + 1,
-    });
+  override async process(job: Job<unknown, unknown, string>): Promise<unknown> {
+    try {
+      return await this.registry.execute({
+        name: job.name,
+        data: job.data,
+        attempt: job.attemptsMade + 1,
+      });
+    } catch (error) {
+      if (error instanceof UnrecoverableJobError) {
+        throw new UnrecoverableError(error.message);
+      }
+      throw error;
+    }
+  }
+
+  @OnWorkerEvent('failed')
+  onFailed(job: Job<unknown, unknown, string> | undefined, error: Error): void {
+    process.stderr.write(
+      `[WORKER JOB FAILED] name=${job?.name ?? 'unknown'} id=${job?.id ?? 'unknown'} error=${error.name}\n`,
+    );
   }
 }
