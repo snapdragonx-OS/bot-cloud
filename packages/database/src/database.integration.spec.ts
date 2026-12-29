@@ -247,6 +247,40 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
 
+  it('enforces complete and valid OWN BOT provider identity tuples and non-negative lifecycle versions', async () => {
+    const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
+    const botId = `bot-identity-guard-${randomUUID()}`;
+    const userId = `u-identity-guard-${randomUUID()}`;
+    const now = new Date();
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
+
+    await expect(
+      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_provider = $2 WHERE id = $1', [botId, 'baileys']),
+    ).rejects.toThrow();
+    await expect(
+      handle.pool.query(
+        'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, provider_identity_value = $4 WHERE id = $1',
+        [botId, 'other-provider', 'jid', '628123456789@s.whatsapp.net'],
+      ),
+    ).rejects.toThrow();
+
+    await handle.pool.query(
+      'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, provider_identity_value = $4 WHERE id = $1',
+      [botId, 'baileys', 'jid', '628123456789@s.whatsapp.net'],
+    );
+    await expect(
+      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_value = NULL WHERE id = $1', [botId]),
+    ).rejects.toThrow();
+    await expect(
+      handle.pool.query('UPDATE owned_bot_connections SET lifecycle_version = -1 WHERE id = $1', [botId]),
+    ).rejects.toThrow();
+
+    await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
+  });
   it('rejects stale lifecycle writes with PostgreSQL compare-and-swap semantics', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
     const botId = `bot-cas-${randomUUID()}`;
