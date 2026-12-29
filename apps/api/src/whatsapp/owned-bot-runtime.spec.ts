@@ -154,7 +154,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   }
 
   it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
-    const { runtime, pairingCodes, sockets, inboundSpy, generations } = setup();
+    const { runtime, pairingCodes, sockets, inboundSpy, socketCallbacks, generations } = setup();
 
     const p1 = await runtime.requestDualPairing({
       userAccountId: 'u1',
