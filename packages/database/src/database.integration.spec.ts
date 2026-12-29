@@ -305,7 +305,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const groupJid = `${randomUUID()}@g.us`;
     const now = new Date();
     await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
-    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'CONNECTED', createdAt: now, updatedAt: now });
+    await ownedRepo.insert({ id: botId, userAccountId: userId, phoneNumber: '+6281234567890', status: 'CONNECTED', createdAt: now, updatedAt: now });
     await authRepo.upsertEncrypted({
       botId,
       encryptedCreds: 'encrypted-creds-test',
