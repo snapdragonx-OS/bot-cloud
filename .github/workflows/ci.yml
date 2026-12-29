@@ -79,8 +79,5 @@ jobs:
       - name: Build applications
         run: npm run build:apps
 
-      - name: Install BullMQ PostgreSQL smoke-test dependencies
-        run: npm install --ignore-scripts --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
-
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs
