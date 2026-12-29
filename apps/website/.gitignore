@@ -1,0 +1,11 @@
+﻿# Next.js generated files
+.next/
+next-env.d.ts
+
+# Build output
+out/
+
+# Local environment
+.env
+.env.*
+!.env.example
