@@ -78,9 +78,9 @@ These categories are architectural requirements or proposals, not confirmation t
 | Category | Minimum permitted content | Purpose | Sensitivity / access | Deletion dependency | Retention proposal |
 |---|---|---|---|---|---|
 | Outbound delivery receipt | Internal operation ID, provider message ID if returned, status including `UNKNOWN`, bounded attempt/status metadata, timestamps. No rendered message body. | Record provider-confirmed outcome and explain failures. | Operational metadata; API delivery path and restricted support. | Must not trigger automatic resend. Retain only while needed to establish/report delivery outcome and support approved manual handling. | Duration and manual recovery process require OWNER approval. |
-| BullMQ job metadata | Allowlisted job type, internal IDs, bounded status/attempt metadata, due time, and approved scalar fields. No message content, auth state, arbitrary nested payload, or provider event. | Execute approved durable background work. | Operational metadata; worker and restricted operations. | Completed/failed jobs must not accumulate indefinitely; cleanup must not remove data still needed for active processing or deduplication. | Completed-job retention and cleanup policy require OWNER approval. |
-| Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | Automatic bounded cleanup; exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. | Log retention duration requires OWNER approval. |
-| Security events | Minimum event type, actor/account reference where necessary, target reference, outcome, timestamp, and reason code. | Detect/triage unauthorized access and suspicious activity. | Security-sensitive; restricted security/OWNER access. | Account deletion and legal/security holds require a documented process; avoid storing message bodies as evidence. | Duration, access, and exception policy require OWNER approval. |
+| BullMQ job metadata | Allowlisted job type, internal IDs, bounded status/attempt metadata, due time, and approved scalar fields. No message content, auth state, arbitrary nested payload, or provider event. | Execute approved durable background work. | Operational metadata; worker and restricted operations. | Completed jobs: 24 hours from completion. Failed jobs: 7 days from terminal failure. Cleanup must not remove active work; inbound messages and message-dependent work are prohibited from BullMQ under OD-018. |
+| Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | Automatic cleanup after 7 days from event timestamp; exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. |
+| Security events | Minimum event type, actor/account reference where necessary, target reference, outcome, timestamp, and reason code. | Detect/triage unauthorized access and suspicious activity. | Security-sensitive; restricted security/OWNER access. | Automatic cleanup after 7 days from event timestamp. Account deletion and applicable legal retention obligations or specifically documented lawful holds require a documented process; avoid storing message bodies as evidence. |
 | Configuration/deployment secrets | Secret values only in approved deployment secret storage; repository contains placeholders only. | Runtime authentication and provider access. | Secret material; least-privilege deployment/runtime access. | Revoke/replace under an approved incident or rotation procedure; never place values in database metadata or logs. | Key rotation/revocation policy remains an open OWNER decision. |
 | In-memory inbound content | Current message only while synchronously processing the event. | Execute the current approved operation. | Highly sensitive; API process memory only. | Release references after processing/abandonment; never persist, enqueue, log, trace, or copy to an ephemeral content store. | No durable retention. Session/context lifetime remains subject to OD-003 clarification. |
 | Temporary media/download artifacts | No category is currently approved for storage. If a future feature requires it, document source, location, encryption, access, cleanup trigger, and failure cleanup first. | Not applicable until a feature is approved. | Potentially highly sensitive. | Must be deleted after the approved operation and account/feature lifecycle. | No storage or retention period is approved. |
@@ -102,7 +102,7 @@ The exact ordering, transactional boundaries, active-job behavior, security-even
 
 ## 6. Retention decision schedule for OWNER
 
-The engineering proposal is to use lifecycle-driven retention where possible and bounded time-based cleanup for operational records. The following values must be decided explicitly; none is currently approved.
+The Owner-approved schedule under OD-022 uses lifecycle-driven deletion for account/bot data and bounded time-based cleanup for operational records:
 
 | Data category | Proposed basis | Required OWNER decision |
 |---|---|---|
@@ -110,10 +110,10 @@ The engineering proposal is to use lifecycle-driven retention where possible and
 | Provisioned OWN BOT connection and phone/identity metadata | Retain only while needed for safe lifecycle completion, conflict prevention, or approved support. | No separate disconnect retention: keep metadata while provisioned; remove all bot-scoped metadata with REVOKED. |
 | Encrypted auth state | Retain only while the linked-device session is active. | Retain encrypted auth state across server restarts while provisioned; delete credentials and keys only on REVOKED (or account deletion as applicable). |
 | Group configuration | Retain while configuration is enabled or intentionally disabled but still configured. | Define cleanup behavior for removed groups and deleted bots. |
-| Outbound delivery receipts | Retain only to establish/report delivery outcome and support approved recovery. | Set duration and decide manual UNKNOWN/failure handling. |
-| Completed/failed BullMQ jobs | Bounded operational retention; no indefinite accumulation. | Set completed/failed job retention and cleanup schedule. |
-| Application logs | Bounded retention with automatic cleanup and content-free redaction. | Set log retention and access roles. |
-| Security events | Purpose-limited, access-restricted retention. | Set duration, legal hold criteria, and deletion authority. |
+| Outbound delivery receipts | 7 days from delivery outcome. | OD-022 approves the duration. Manual UNKNOWN/failure handling remains separately unspecified under OD-005. |
+| Completed BullMQ jobs | 24 hours from completion. | OD-022 approves the duration; cleanup must not remove active work. |\n| Failed BullMQ jobs | 7 days from terminal failure. | OD-022 approves the duration; metadata-only jobs, never inbound message work. |
+| Application logs | 7 days from event timestamp; automatic cleanup and content-free redaction. | OD-022 approves the duration. Access remains restricted by operational role. |
+| Security events | 7 days from event timestamp; purpose-limited and access-restricted. | OD-022 approves the duration. Applicable legal obligations and specifically documented lawful holds under OD-016 still apply. |
 | Backups | Separate lifecycle; currently deferred. | Decide only through G2-02; define how account/data deletion is preserved across restore. |
 
 ## 7. Required technical verification
@@ -130,7 +130,7 @@ Before G0-14 or G0-13 can close, collect evidence for:
 - [ ] Completed/failed job cleanup does not remove active work or required idempotency records.
 - [ ] Account and bot deletion tests cover active sockets, in-flight work, dependent configuration, and failure during cleanup.
 - [ ] Restore/deletion behavior is tested only after backup/recovery is separately approved; no backup policy is implied here.
-- [ ] OWNER approves the exact retention schedule before production data collection.
+- [ ] Implement and test OD-022 cleanup schedules for all five approved operational categories before production rollout; verify boundary timestamps, idempotency, and no premature deletion.
 
 ## 8. Open decisions and ownership
 
@@ -138,10 +138,10 @@ Before G0-14 or G0-13 can close, collect evidence for:
 |---|---|---|
 | DATA-RET-01 | Exact retention duration for account/identity and provisioned connection metadata. | OWNER (account-deletion details only; bot data is removed on REVOKED) |
 | DATA-RET-02 | Event/idempotency receipt window. | CLOSED — not applicable under ADR-025; inbound receipts are not authorized. |
-| DATA-RET-03 | Outbound receipt duration and manual handling of failed/`UNKNOWN` delivery. | OWNER |
-| DATA-RET-04 | Completed/failed BullMQ job retention and cleanup schedule. | OWNER |
-| DATA-RET-05 | Application log retention and access roles. | OWNER |
-| DATA-RET-06 | Security-event retention, legal hold criteria, and deletion authority. | OWNER |
+| DATA-RET-03 | Outbound receipt duration and manual handling of failed/`UNKNOWN` delivery. | Duration CLOSED by OD-022 (7 days); manual handling remains OWNER/specification follow-up under OD-005. |
+| DATA-RET-04 | Completed/failed BullMQ job retention and cleanup schedule. | CLOSED by OD-022: completed 24 hours; failed 7 days. |
+| DATA-RET-05 | Application log retention and access roles. | Duration CLOSED by OD-022 (7 days); verify access controls in engineering. |
+| DATA-RET-06 | Security-event retention, legal hold criteria, and deletion authority. | Duration CLOSED by OD-022 (7 days); applicable legal obligations and documented lawful holds remain under OD-016. |
 | DATA-RET-07 | Auth-state deletion timing and key rotation/revocation policy. | Auth-state retained until REVOKED/account deletion; key rotation/revocation policy remains OWNER decision |
 | DATA-RET-08 | Account deletion exceptions and dependency/restore safeguards. | OWNER; backup portion remains deferred under G2-02 |
 | DATA-RET-09 | Whether any future feature may store temporary media artifacts. | OWNER, per feature scope |
@@ -176,3 +176,22 @@ A WhatsApp number whose previous OWN BOT was permanently revoked may be used aga
 - Current-number uniqueness applies to active/provisioned bot records; it must not become a permanent number blacklist after all old bot records have been deleted.
 
 This is not a retention exception or a recovery mechanism. The old bot remains permanently deleted. No old bot data may be retained solely to make same-number re-registration possible.
+
+
+## 12. OD-022 — Owner-approved operational retention schedule
+
+| Category | Approved retention | Retention anchor |
+|---|---:|---|
+| Application Logs | 7 days | Event timestamp |
+| Security Events | 7 days | Event timestamp |
+| Completed BullMQ Jobs | 24 hours | Completion timestamp |
+| Failed BullMQ Jobs | 7 days | Terminal failure timestamp |
+| Outbound Delivery Receipts | 7 days | Delivery outcome timestamp |
+
+A configured retention value of `0` means do not retain the record after the event/operation completes and immediate operational use ends. It does not suppress necessary live processing or diagnostics while the operation is active.
+
+OD-018 / ADR-025 continues to prohibit durable inbound message IDs/receipts and inbound message payload persistence. The outbound receipt window above does not create an inbound receipt exception. BullMQ remains metadata-only and must not carry inbound messages or message-dependent deferred work.
+
+OD-019 / OD-020 revocation takes precedence over normal retention: all OWN BOT-scoped data and runtime artifacts must be removed as part of permanent revocation, without waiting for the ordinary TTL. Account deletion and applicable legal obligations remain governed by OD-016. Any lawful hold must be specifically documented and narrowly scoped; no general indefinite retention exception is implied.
+
+The schedule is **OWNER-APPROVED**, while implementation, cleanup-job behavior, boundary tests, and production readiness remain engineering verification work.
