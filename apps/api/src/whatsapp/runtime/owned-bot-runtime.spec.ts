@@ -230,7 +230,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       await expect(
         runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() + 60_000 }),
       ).resolves.toBeUndefined();
-      await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).resolves.toBeUndefined();
+      await expect(
+        runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined }),
+      ).resolves.toBeUndefined();
       expect(inboundSpy).toHaveBeenCalledTimes(1);
       expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
       expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
