@@ -36,14 +36,30 @@ export interface OnboardingUserAccountRepository extends UserIdentityRepository 
   markEnrolled(userAccountId: string, now?: Date): Promise<void>;
 }
 
+function extractNativeFlowResponseId(message: proto.IMessage): string {
+  const paramsJson = message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (paramsJson) {
+    try {
+      const params = JSON.parse(paramsJson) as { id?: unknown; selectedRowId?: unknown; selectedRowID?: unknown };
+      const value = params.id ?? params.selectedRowId ?? params.selectedRowID;
+      if (typeof value === 'string') return value.trim();
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
 function readText(message: proto.IMessage): string {
   return (
-    message.conversation ??
-    message.extendedTextMessage?.text ??
-    message.buttonsResponseMessage?.selectedButtonId ??
-    message.templateButtonReplyMessage?.selectedId ??
-    message.listResponseMessage?.singleSelectReply?.selectedRowId ??
-    ''
+    message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
+      ? extractNativeFlowResponseId(message)
+      : message.conversation ??
+        message.extendedTextMessage?.text ??
+        message.buttonsResponseMessage?.selectedButtonId ??
+        message.templateButtonReplyMessage?.selectedId ??
+        message.listResponseMessage?.singleSelectReply?.selectedRowId ??
+        ''
   ).trim();
 }
 
