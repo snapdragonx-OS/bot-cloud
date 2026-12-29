@@ -48,6 +48,20 @@ try {
   await queue.add('ci-smoke', { nonce }, { jobId, removeOnComplete: true, removeOnFail: true });
   const result = await completed;
   if (result?.nonce !== nonce) throw new Error('BullMQ PostgreSQL smoke job returned an unexpected result.');
+
+  const schedulerId = `ci-scheduler-${randomUUID()}`;
+  await queue.upsertJobScheduler(
+    schedulerId,
+    { every: 60_000 },
+    {
+      name: 'ci-scheduler-smoke',
+      data: { nonce },
+      opts: { attempts: 1, removeOnComplete: true, removeOnFail: true },
+    },
+  );
+  const scheduler = await queue.getJobScheduler(schedulerId);
+  if (!scheduler) throw new Error('BullMQ PostgreSQL job scheduler was not persisted.');
+  await queue.removeJobScheduler(schedulerId);
 } finally {
   await worker.close();
   await queue.close();
