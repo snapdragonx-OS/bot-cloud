@@ -42,7 +42,9 @@ function cleanupDefinition(
 }
 
 describe('RegisteredJobRegistry', () => {
-  it('executes only a registered job with a validated payload and stable idempotency key', async () => {
+  it(
+    'executes only a registered job with a validated payload and stable idempotency key',
+    async () => {
     const registry = new RegisteredJobRegistry();
     const definition = cleanupDefinition();
     registry.register(definition);
@@ -55,7 +57,8 @@ describe('RegisteredJobRegistry', () => {
       }),
     ).resolves.toBe('cleaned');
     expect(definition.handler).toHaveBeenCalledOnce();
-  });
+    },
+  );
 
   it('rejects duplicate job registrations', () => {
     const registry = new RegisteredJobRegistry();
@@ -175,7 +178,9 @@ describe('RegisteredJobRegistry', () => {
     expect(receivedSignal?.aborted).toBe(true);
   });
 
-  it('keeps an idempotency key locked after timeout until the original handler settles', async () => {
+  it(
+    'keeps an idempotency key locked after timeout until the original handler settles',
+    async () => {
     const registry = new RegisteredJobRegistry();
     let calls = 0;
     let releaseFirst: (() => void) | undefined;
@@ -207,7 +212,8 @@ describe('RegisteredJobRegistry', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(registry.execute(job)).resolves.toBe('second');
     expect(calls).toBe(2);
-  });
+    },
+  );
 
   it('exposes the approved per-job retry policy to the queue adapter', () => {
     const registry = new RegisteredJobRegistry();
