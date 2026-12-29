@@ -130,6 +130,7 @@ export class WhatsAppOnboardingService {
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
   private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
   private readonly pairingRecipients = new Map<string, string>();
+  private readonly pendingOwnBotRevocation = new Map<string, { readonly userAccountId: string; readonly botId: string }>();
   private readonly privateService: OnboardingPrivateService;
   private readonly groupService: OnboardingGroupService;
   private readonly groupCommandRegistry = new GroupCommandRegistry();
@@ -332,7 +333,7 @@ export class WhatsAppOnboardingService {
                 { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
                 { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
                 { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
-                { id: 'own-bot:disconnect', title: 'Disconnect', description: 'Putuskan OWN BOT' },
+                { id: 'own-bot:revoke', title: 'Revoke OWN BOT', description: 'Hapus OWN BOT secara permanen' },
                 { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
               ],
             },
@@ -422,6 +423,31 @@ export class WhatsAppOnboardingService {
       await this.messenger.sendText(sender.value, 'User account not found.');
       return;
     }
+    if (action === 'own-bot:revoke:cancel') {
+      this.pendingOwnBotRevocation.delete(sender.value);
+      await this.messenger.sendText(sender.value, 'OWN BOT revocation cancelled.');
+      return;
+    }
+    if (action === 'own-bot:revoke:confirm') {
+      const pending = this.pendingOwnBotRevocation.get(sender.value);
+      if (!pending || pending.userAccountId !== account.id) {
+        await this.messenger.sendText(sender.value, 'No pending OWN BOT revocation confirmation.');
+        return;
+      }
+      try {
+        await this.ownedBotRuntime.revokeBot(account.id, pending.botId);
+        this.pendingOwnBotRevocation.delete(sender.value);
+        this.pendingOwnBotMethod.delete(sender.value);
+        this.pairingRecipients.delete(account.id);
+        await this.messenger.sendText(sender.value, 'OWN BOT has been permanently revoked and its bot data deleted.');
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          `OWN BOT revocation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+      }
+      return;
+    }
     const ownBot = await this.ownedBotRuntime.findByUserAccountId(account.id);
     if (!ownBot) {
       await this.messenger.sendText(sender.value, 'No OWN BOT found for your account.');
@@ -444,9 +470,24 @@ export class WhatsAppOnboardingService {
       await this.messenger.sendText(sender.value, 'OWN BOT pairing cancelled.');
       return;
     }
-    if (action === 'own-bot:disconnect') {
-      await this.ownedBotRuntime.disconnectBot(account.id, ownBot.id);
-      await this.messenger.sendText(sender.value, 'OWN BOT disconnected.');
+    if (action === 'own-bot:revoke') {
+      this.pendingOwnBotRevocation.set(sender.value, { userAccountId: account.id, botId: ownBot.id });
+      await this.messenger.sendList(
+        sender.value,
+        'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
+        {
+          buttonText: 'Confirm Revocation',
+          sections: [
+            {
+              title: 'Permanent deletion',
+              rows: [
+                { id: 'own-bot:revoke:confirm', title: 'Revoke permanently', description: 'Delete all OWN BOT data' },
+                { id: 'own-bot:revoke:cancel', title: 'Cancel', description: 'Keep the OWN BOT session' },
+              ],
+            },
+          ],
+        },
+      );
       return;
     }
     if (action === 'own-bot:recovery') {
