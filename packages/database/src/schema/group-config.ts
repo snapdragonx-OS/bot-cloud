@@ -1,10 +1,10 @@
-import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';\n\nimport { botIdentities } from './bot-identity.js';
 
 export const groupConfigs = pgTable(
   'group_configs',
   {
     id: text('id').primaryKey(),
-    botId: text('bot_id').notNull(),
+    botId: text('bot_id').notNull().references(() => botIdentities.id, { onDelete: 'cascade' }),
     groupJid: text('group_jid').notNull(),
     enabled: boolean('enabled').notNull().default(true),
     settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
