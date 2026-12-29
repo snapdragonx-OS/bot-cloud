@@ -1,5 +1,6 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import type { OnApplicationBootstrap } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 
 import { RegisteredJobRegistry } from './job-registry.js';
@@ -16,7 +17,7 @@ import {
 export class RetentionQueueScheduler implements OnApplicationBootstrap {
   constructor(
     @InjectQueue(RETENTION_QUEUE_NAME) private readonly queue: Queue,
-    private readonly registry: RegisteredJobRegistry,
+    @Inject(RegisteredJobRegistry) private readonly registry: RegisteredJobRegistry,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
