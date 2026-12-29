@@ -40,8 +40,15 @@ export class EncryptedBotAuthStore {
     const record = await this.repository.findByBotId(botId);
     if (!record) return undefined;
 
+    if (record.keyVersion !== this.keyVersion) {
+      throw new Error('Stored auth-state key version does not match the configured key version.');
+    }
+
     const credsEnvelope = JSON.parse(record.encryptedCreds) as EncryptedStateEnvelope;
     const keysEnvelope = JSON.parse(record.encryptedKeys) as EncryptedStateEnvelope;
+    if (credsEnvelope.keyId !== this.keyId || keysEnvelope.keyId !== this.keyId) {
+      throw new Error('Stored auth-state key ID does not match the configured key ID.');
+    }
 
     return {
       credsJson: decryptAuthState(credsEnvelope, this.encryptionKey).toString('utf8'),
