@@ -247,7 +247,13 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db
       .insert(userAccounts)
       .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
-    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
+    await ownedRepo.insert({
+      id: botId,
+      userAccountId: userId,
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
     expect((await ownedRepo.findByUserAccountId(userId))?.phoneNumber).toBeUndefined();
 
     await expect(
@@ -275,7 +281,10 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
 
     await expect(
-      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_provider = $2 WHERE id = $1', [botId, 'baileys']),
+      handle.pool.query(
+        'UPDATE owned_bot_connections SET provider_identity_provider = $2 WHERE id = $1',
+        [botId, 'baileys'],
+      ),
     ).rejects.toThrow();
     await expect(
       handle.pool.query(
