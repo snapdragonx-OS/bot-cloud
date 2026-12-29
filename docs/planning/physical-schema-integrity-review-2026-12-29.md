@@ -160,3 +160,22 @@ A number previously used by a revoked OWN BOT may be paired again as a wholly ne
 Required tests: revoke bot A; assert all bot A rows and runtime/cache state are absent; register the same number as bot B; assert bot B has a different canonical ID and fresh auth state; assert no bot A configuration or auth material is visible to bot B; replay/stale-generation attempts from bot A fail closed.
 
 OD-021 does not authorize production pairing or schema mutation. Include this case in the forward-only migration and PostgreSQL/runtime verification plan.
+
+## 10. Engineering implementation addendum — 2026-12-29
+
+The OWNER has now finalized OD-019 through OD-023 and the engineering handover explicitly authorizes implementation of approved schema/lifecycle decisions on `sanjidewe/foundation-remediation`. This supersedes the earlier Section 7 statement that no schema mutation was authorized and the earlier instruction to stop pending a new OWNER decision.
+
+### Source-level disposition
+
+- Canonical registry `bot_identities` now represents both `MASTER` and `OWN` identities.
+- OWN BOT ownership is enforced by a composite FK to `(bot_identities.id, bot_identities.owner_user_account_id)`; one OWN BOT per USER and one MASTER identity are enforced by unique indexes.
+- Auth-state and group-configuration rows reference canonical bot identity and cascade on canonical identity deletion.
+- Migration `0006_persistent_owned_bot_lifecycle.sql` removes durable `DISCONNECTED`; transport interruption is retained only as runtime state. Existing disconnected rows with a verified phone number are preserved as connected logical sessions; incomplete pairing attempts are removed.
+- Migration `0007_owned_bot_provider_identity_guard.sql` validates existing provider identity tuples before adding an all-or-none Baileys identity check. Invalid historical data causes migration failure for explicit reconciliation rather than silent mutation.
+- Drizzle declarations now include phone-number, non-negative lifecycle-version, and provider-identity checks, with schema and PostgreSQL integration tests.
+
+### Current gate disposition
+
+FND-03 is **IMPLEMENTED AT SOURCE / PENDING VERIFICATION**, not closed. The remaining blockers are clean and upgrade-path PostgreSQL execution, read-only inspection of the actual non-production database, complete dependency inventory for REVOKED, and OWNER acceptance. The earlier recommendation to stop before source schema changes is superseded by the final Owner Decisions and the explicit handover authorization.
+
+Do not interpret source-level migrations or CI as evidence that they have been applied to Neon. No production database was modified.
