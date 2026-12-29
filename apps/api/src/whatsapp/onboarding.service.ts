@@ -336,7 +336,7 @@ export class WhatsAppOnboardingService {
         this.imageToolSessions.set(sender.value, session);
         await this.promptForImageToolInput(sender.value, session, interaction.locale);
       } else if (input === 'image-tools:cancel') {
-        await this.sendMainMenu(sender.value, interaction.locale, interaction.role === 'OWNER');
+        await this.sendMainMenu(sender.value, interaction.locale, false);
       }
       return;
     }
