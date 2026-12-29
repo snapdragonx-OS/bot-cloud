@@ -40,7 +40,8 @@ export class OwnedBotRuntimeService {
     ) => Promise<void>,
     private readonly pairingCallbacks: {
       readonly onQr?: (userAccountId: string, botId: string, qr: string) => Promise<void>;
-      readonly onPairingCode?: (userAccountId: string, botId: string, code: string) => Promise<void>;\n      readonly onRevoked?: (botId: string) => void;
+      readonly onPairingCode?: (userAccountId: string, botId: string, code: string) => Promise<void>;
+      readonly onRevoked?: (botId: string) => void;
     } = {},
     private readonly onOperationalError: (error: Error, context: string) => void = () => undefined,
     private readonly isApiProcessReady: () => boolean = () => true,
