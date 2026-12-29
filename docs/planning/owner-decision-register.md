@@ -107,7 +107,11 @@ Of 19 decision topics:
   - Never automatically generate, rotate, or install a replacement encryption key after a key-access or decryption failure.
   - Preserve encrypted authentication records unchanged until the correct key is made available and decryption can be safely resumed.
   - Do not silently replace this decision with per-environment keys.
-  - Key rotation and revocation policies remain undecided and require separate explicit Owner approval.
+  - `BOT_AUTH_ENCRYPTION_KEY` rotation is an internal Developer-operated procedure and must be performed manually; the system must never rotate or replace it automatically.
+  - Before a planned key rotation, Developers must communicate the required recovery instructions to affected users. Users must revoke the old Bot Cloud-linked WhatsApp sessions/devices as instructed and complete a fresh pairing flow.
+  - A key rotation that replaces the key makes authentication state encrypted with the previous key unusable unless it has been safely migrated before replacement. Do not assume old auth state can be decrypted with the new key.
+  - This recovery path is operationally similar to OD-009 database-loss recovery: affected users must establish fresh WhatsApp authentication through pairing again. It does not authorize database backup, restoration, or hidden recovery storage.
+  - Document and verify the manual rotation runbook before executing a rotation. Preserve the fail-closed rule and never delete or overwrite encrypted auth state merely because the key is unavailable or decryption fails.
 
 ### D. INFRASTRUCTURE AND DATABASE
 
@@ -232,10 +236,12 @@ The following must not be treated as approved specifications:
 2. Paid-resource metering, limits, allowances, top-ups, spending caps, reset behavior, and billing rules are deferred until production readiness under OD-014; no current engineering phase should be blocked by these commercial decisions.
 3. Exact Alibaba model/product and API configuration is an engineering selection per capability, not an unresolved Owner provider decision; escalate only if the selection changes approved product, cost, or data policy.
 4. Implement the Owner-approved terminal handling of failed or UNKNOWN outbound messages; no automatic retry or manual resend is permitted.
-5. Encryption key rotation and revocation.
-6. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+5. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
+
 
 OD-009 is no longer pending. Backup/PITR is intentionally disabled for the current phase; catastrophic database loss is handled by provisioning a fresh database and requiring user re-registration/reconnection, with permanent loss of old database contents accepted by the OWNER.
+
+`BOT_AUTH_ENCRYPTION_KEY` manual rotation follows the recovery principle described above: users are notified and instructed to revoke the previous WhatsApp-linked session and pair again. Database loss and key rotation are distinct events, but both can require fresh WhatsApp pairing because the previous authentication state cannot be reused.
 
 The active-session lifetime is no longer an outstanding Owner decision: OD-003 now specifies manual deactivation/revocation with no automatic inactivity expiry. The technical method for restoring session operation after process restart, without persisting prohibited message content, remains an engineering requirement.
 
