@@ -21,10 +21,27 @@ export interface WhatsAppButton {
   readonly label: string;
 }
 
+export interface WhatsAppListRow {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+}
+
+export interface WhatsAppListSection {
+  readonly title: string;
+  readonly rows: readonly WhatsAppListRow[];
+}
+
+export interface WhatsAppList {
+  readonly buttonText: string;
+  readonly sections: readonly WhatsAppListSection[];
+}
+
 export interface BotOutboundSender {
   readonly botId: string;
   sendText(to: string, text: string): Promise<void>;
   sendButtons(to: string, text: string, buttons: readonly WhatsAppButton[]): Promise<void>;
+  sendList(to: string, text: string, list: WhatsAppList): Promise<void>;
   sendImage(to: string, image: Buffer, mimeType: string, caption?: string): Promise<void>;
   sendDocument(to: string, document: Buffer, fileName: string, mimeType: string, caption?: string): Promise<void>;
 }
