@@ -42,9 +42,7 @@ function cleanupDefinition(
 }
 
 describe('RegisteredJobRegistry', () => {
-  it(
-    'executes only a registered job with a validated payload and stable idempotency key',
-    async () => {
+  it('executes only a registered job with a validated payload and stable idempotency key', async () => {
       const registry = new RegisteredJobRegistry();
       const definition = cleanupDefinition();
       registry.register(definition);
@@ -64,9 +62,7 @@ describe('RegisteredJobRegistry', () => {
     const registry = new RegisteredJobRegistry();
     registry.register(cleanupDefinition());
 
-    expect(() => registry.register(cleanupDefinition())).toThrow(
-      'already registered',
-    );
+    expect(() => registry.register(cleanupDefinition())).toThrow('already registered');
   });
 
   it('rejects unknown jobs as unrecoverable', async () => {
@@ -105,9 +101,7 @@ describe('RegisteredJobRegistry', () => {
     ).rejects.toBeInstanceOf(UnrecoverableJobError);
 
     const emptyKeyRegistry = new RegisteredJobRegistry();
-    emptyKeyRegistry.register(
-      cleanupDefinition({ idempotencyKey: () => '   ' }),
-    );
+    emptyKeyRegistry.register(cleanupDefinition({ idempotencyKey: () => '   ' }));
     await expect(
       emptyKeyRegistry.execute({
         name: 'metadata.cleanup',
@@ -178,9 +172,7 @@ describe('RegisteredJobRegistry', () => {
     expect(receivedSignal?.aborted).toBe(true);
   });
 
-  it(
-    'keeps an idempotency key locked after timeout until the original handler settles',
-    async () => {
+  it('keeps an idempotency key locked after timeout until the original handler settles', async () => {
       const registry = new RegisteredJobRegistry();
       let calls = 0;
       let releaseFirst: (() => void) | undefined;
