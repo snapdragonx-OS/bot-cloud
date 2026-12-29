@@ -131,3 +131,10 @@ Before approving a specification or implementation change, check:
 |---|---|---|
 | No backup/PITR in current phase | Do not provision scheduled PostgreSQL backups, PITR, independent backup storage, or hidden substitute recovery copies. OWNER accepts permanent loss of the old database contents. | Verify the service can be configured against a newly provisioned PostgreSQL database, apply the authoritative schema/migrations, and pass readiness checks. |
 | Catastrophic database loss | Treat the prior database contents as unrecoverable. Users must register again and reconnect/re-authenticate their bot sessions as required. | Document the operational runbook and verify fresh database bootstrap and user re-onboarding. Reconnection must not be represented as automatic restoration of old account/configuration data. |
+
+## OD-019 — canonical bot identity and irreversible OWN BOT revocation
+
+| Owner decision | Canonical record | Engineering requirements | Verification / remaining work |
+|---|---|---|---|
+| Master Bot and every OWN BOT have unique canonical bot identities; USER WhatsApp identity and OWN BOT WhatsApp identity are distinct; explicit `user_id → own_bot_id` ownership | Owner Decision Register, OD-019 | FND-03 / G0-13 | Prepare physical ERD, ownership/type constraints, forward-only migration, unique/reference integrity tests, and live non-production schema reconciliation. |
+| `REVOKED` means permanent deletion of all OWN BOT-scoped data and runtime artifacts; USER account and separate USER identity remain unless separately deleted | Owner Decision Register, OD-019 | FND-03 / OD-016 | Inventory every database, auth, group-config, runtime, cache, queue, and temporary-artifact reference; implement idempotent fail-closed deletion; prove no bot-scoped residue remains. |
