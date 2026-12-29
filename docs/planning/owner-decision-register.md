@@ -96,13 +96,18 @@ Of 19 decision topics:
 
 #### OD-007 — Encryption Key Strategy
 - **Owner decision:** A — One encryption key across environments.
-- **Status:** APPROVED.
+- **Failure handling decision:** APPROVED — FINAL (2026-12-29). If the encryption key is unavailable, incorrect, or corrupt, the system must fail closed. It must preserve the existing encrypted WhatsApp authentication state and must not automatically generate or install a replacement key.
+- **Status:** APPROVED — SHARED-KEY STRATEGY AND KEY-FAILURE HANDLING FINAL.
 - **Implementation boundaries:**
   - Preserve the Owner's selected shared-key strategy.
   - Access to the key must still be controlled through secret management.
   - Document the increased blast radius if the shared key is compromised.
-  - Key rotation and revocation policies have not yet been decided.
+  - If the key is unavailable, incorrect, or corrupt, block operations that require decryption and fail closed.
+  - Never delete, overwrite, reset, or invalidate existing encrypted authentication state merely because decryption failed.
+  - Never automatically generate, rotate, or install a replacement encryption key after a key-access or decryption failure.
+  - Preserve encrypted authentication records unchanged until the correct key is made available and decryption can be safely resumed.
   - Do not silently replace this decision with per-environment keys.
+  - Key rotation and revocation policies remain undecided and require separate explicit Owner approval.
 
 ### D. INFRASTRUCTURE AND DATABASE
 
