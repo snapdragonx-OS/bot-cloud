@@ -331,14 +331,17 @@ export function startBaileysTransport(
             host_storage: '2',
             privacy_mode_ts: String(Math.floor(Date.now() / 1000) - 77_980_457),
           },
-          content: [{
-            tag: 'interactive',
-            attrs: { type: 'native_flow', v: '1' },
-            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
-          }, {
-            tag: 'quality_control',
-            attrs: { source_type: 'third_party' },
-          }],
+          content: [
+            {
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+            },
+            {
+              tag: 'quality_control',
+              attrs: { source_type: 'third_party' },
+            },
+          ],
         },
       ];
       const messageId = generated.key.id;

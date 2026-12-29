@@ -54,12 +54,12 @@ function readText(message: proto.IMessage): string {
   return (
     message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson
       ? extractNativeFlowResponseId(message)
-      : message.conversation ??
+      : (message.conversation ??
         message.extendedTextMessage?.text ??
         message.buttonsResponseMessage?.selectedButtonId ??
         message.templateButtonReplyMessage?.selectedId ??
         message.listResponseMessage?.singleSelectReply?.selectedRowId ??
-        ''
+        '')
   ).trim();
 }
 
@@ -255,13 +255,15 @@ export class WhatsAppOnboardingService {
       if (!locale) {
         await this.messenger.sendList(sender.value, 'Pilih bahasa / Choose your language', {
           buttonText: 'Pilih Bahasa / Choose Language',
-          sections: [{
-            title: 'LANGUAGE / BAHASA',
-            rows: [
-              { id: 'locale:id', title: 'Bahasa Indonesia', description: 'Gunakan Bahasa Indonesia' },
-              { id: 'locale:en', title: 'English', description: 'Use English' },
-            ],
-          }],
+          sections: [
+            {
+              title: 'LANGUAGE / BAHASA',
+              rows: [
+                { id: 'locale:id', title: 'Bahasa Indonesia', description: 'Gunakan Bahasa Indonesia' },
+                { id: 'locale:en', title: 'English', description: 'Use English' },
+              ],
+            },
+          ],
         });
         return;
       }
@@ -345,17 +347,19 @@ export class WhatsAppOnboardingService {
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
         await this.messenger.sendList(sender.value, 'OWN BOT — pilih tindakan:', {
           buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
-          sections: [{
-            title: 'OWN BOT',
-            rows: [
-              { id: 'own-bot:status', title: 'Status', description: 'Lihat status OWN BOT' },
-              { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
-              { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
-              { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
-              { id: 'own-bot:disconnect', title: 'Disconnect', description: 'Putuskan OWN BOT' },
-              { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
-            ],
-          }],
+          sections: [
+            {
+              title: 'OWN BOT',
+              rows: [
+                { id: 'own-bot:status', title: 'Status', description: 'Lihat status OWN BOT' },
+                { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
+                { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
+                { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
+                { id: 'own-bot:disconnect', title: 'Disconnect', description: 'Putuskan OWN BOT' },
+                { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
+              ],
+            },
+          ],
         });
         return;
       }
@@ -396,26 +400,28 @@ export class WhatsAppOnboardingService {
 
     await this.messenger.sendList(to, text, {
       buttonText: locale === 'id' ? 'Pilih Menu' : 'Choose Menu',
-      sections: [{
-        title: locale === 'id' ? 'MENU UTAMA' : 'MAIN MENU',
-        rows: [
-          {
-            id: 'option:BOT_PRIVATE',
-            title: 'BOT PRIVATE',
-            description: locale === 'id' ? 'Asisten dan fitur pribadi' : 'Private features and tools',
-          },
-          {
-            id: 'option:BOT_GRUP',
-            title: 'BOT GRUP',
-            description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
-          },
-          {
-            id: 'option:OWN_BOT',
-            title: 'OWN BOT',
-            description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
-          },
-        ],
-      }],
+      sections: [
+        {
+          title: locale === 'id' ? 'MENU UTAMA' : 'MAIN MENU',
+          rows: [
+            {
+              id: 'option:BOT_PRIVATE',
+              title: 'BOT PRIVATE',
+              description: locale === 'id' ? 'Asisten dan fitur pribadi' : 'Private features and tools',
+            },
+            {
+              id: 'option:BOT_GRUP',
+              title: 'BOT GRUP',
+              description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
+            },
+            {
+              id: 'option:OWN_BOT',
+              title: 'OWN BOT',
+              description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
+            },
+          ],
+        },
+      ],
     });
   }
 
@@ -476,12 +482,10 @@ export class WhatsAppOnboardingService {
   }
 
   private async sendImageToolsMenu(to: string, locale: SupportedLocale): Promise<void> {
-    await this.messenger.sendList(
-      to,
-      locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool',
-      {
-        buttonText: locale === 'id' ? 'Pilih Image Tools' : 'Choose Image Tool',
-        sections: [{
+    await this.messenger.sendList(to, locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool', {
+      buttonText: locale === 'id' ? 'Pilih Image Tools' : 'Choose Image Tool',
+      sections: [
+        {
           title: 'IMAGE TOOLS',
           rows: [
             ...LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({
@@ -495,9 +499,9 @@ export class WhatsAppOnboardingService {
               description: locale === 'id' ? 'Kembali ke menu utama' : 'Return to main menu',
             },
           ],
-        }],
-      },
-    );
+        },
+      ],
+    });
   }
 
   private async promptForImageToolInput(
@@ -556,13 +560,15 @@ export class WhatsAppOnboardingService {
           if (session.snapshot().imageCount < 4) {
             await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
               buttonText: 'Pilih Aksi',
-              sections: [{
-                title: 'IMAGE TOOLS',
-                rows: [
-                  { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
-                  { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
-                ],
-              }],
+              sections: [
+                {
+                  title: 'IMAGE TOOLS',
+                  rows: [
+                    { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
+                    { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
+                  ],
+                },
+              ],
             });
             return;
           }

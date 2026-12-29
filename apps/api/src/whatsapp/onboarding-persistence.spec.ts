@@ -100,7 +100,9 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } },
+      },
       receivedAt: new Date(),
     });
 
@@ -112,11 +114,19 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) } } },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) },
+        },
+      },
       receivedAt: new Date(),
     });
 
-    expect(messenger2.sendList).toHaveBeenCalledWith(sender.value, 'Pilih Image Tools', expect.objectContaining({ buttonText: 'Pilih Image Tools' }));
+    expect(messenger2.sendList).toHaveBeenCalledWith(
+      sender.value,
+      'Pilih Image Tools',
+      expect.objectContaining({ buttonText: 'Pilih Image Tools' }),
+    );
   });
 
   it('routes a recognized OWNER directly to a click-first interactive main menu after locale selection', async () => {
@@ -130,7 +140,9 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: owner.value,
       isGroup: false,
       sender: owner,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } },
+      },
       receivedAt: new Date(),
     });
 
@@ -139,13 +151,15 @@ describe('Phase 2 Persistence Enforcement', () => {
       expect.stringContaining('BOT CLOUD — OWNER'),
       expect.objectContaining({
         buttonText: 'Pilih Menu',
-        sections: [expect.objectContaining({
-          rows: expect.arrayContaining([
-            expect.objectContaining({ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE' }),
-            expect.objectContaining({ id: 'option:BOT_GRUP', title: 'BOT GRUP' }),
-            expect.objectContaining({ id: 'option:OWN_BOT', title: 'OWN BOT' }),
-          ]),
-        })],
+        sections: [
+          expect.objectContaining({
+            rows: expect.arrayContaining([
+              expect.objectContaining({ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE' }),
+              expect.objectContaining({ id: 'option:BOT_GRUP', title: 'BOT GRUP' }),
+              expect.objectContaining({ id: 'option:OWN_BOT', title: 'OWN BOT' }),
+            ]),
+          }),
+        ],
       }),
     );
     expect(messenger.sendText).not.toHaveBeenCalled();
@@ -163,7 +177,9 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: owner.value,
       isGroup: false,
       sender: owner,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } },
+      },
       receivedAt: new Date(),
     });
     await service.handle({
@@ -172,7 +188,11 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: owner.value,
       isGroup: false,
       sender: owner,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) } } },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) },
+        },
+      },
       receivedAt: new Date(),
     });
 
@@ -266,7 +286,9 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } },
+      },
       receivedAt: new Date(),
     });
     await service.handle({
@@ -275,10 +297,18 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) } } },
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) },
+        },
+      },
       receivedAt: new Date(),
     });
 
-    expect(messenger.sendList).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.objectContaining({ buttonText: 'Pilih Menu' }));
+    expect(messenger.sendList).toHaveBeenCalledWith(
+      sender.value,
+      'Hi, mau di mulai dimana ?',
+      expect.objectContaining({ buttonText: 'Pilih Menu' }),
+    );
   });
 });
