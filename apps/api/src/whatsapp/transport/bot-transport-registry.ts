@@ -28,8 +28,10 @@ export class BotTransportRegistry {
   stop(botId: string): void {
     const transport = this.transports.get(botId);
     if (!transport) return;
-    transport.close();
+    // Remove the route before closing so a close failure cannot leave a usable
+    // transport registered for a bot whose lifecycle is being disposed.
     this.transports.delete(botId);
+    transport.close();
   }
 
   stopAll(): void {

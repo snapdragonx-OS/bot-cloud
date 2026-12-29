@@ -39,6 +39,19 @@ describe('Phase 4 BotTransportRegistry & EncryptedBotAuthStore', () => {
     expect(registry.listBotIds()).toEqual(['master-bot']);
   });
 
+  it('unregisters a transport even when closing its socket throws', () => {
+    const registry = new BotTransportRegistry();
+    const broken = makeTransport('own-broken');
+    broken.close = vi.fn(() => {
+      throw new Error('socket close failed');
+    });
+    registry.register('own-broken', broken);
+
+    expect(() => registry.stop('own-broken')).toThrow(/socket close failed/);
+    expect(registry.get('own-broken')).toBeUndefined();
+    expect(registry.listBotIds()).toEqual([]);
+  });
+
   it('encrypts, loads, and revokes per-botId auth state without plaintext storage', async () => {
     const rows = new Map<
       string,

@@ -77,3 +77,9 @@ export type MetadataJob = z.infer<typeof metadataJobSchema>;
 export function parseMetadataJob(input: unknown): MetadataJob {
   return metadataJobSchema.parse(input);
 }
+
+export const retentionCleanupJobSchema = z.strictObject({
+  scheduleId: z.literal('retention-cleanup-hourly'),
+});
+
+export type RetentionCleanupJob = z.infer<typeof retentionCleanupJobSchema>;

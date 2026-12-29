@@ -47,6 +47,38 @@ describe('Master Bot encrypted auth-state migration', () => {
     return { store, records };
   }
 
+  it('rejects encrypted records whose key ID differs from the configured shared key ID', async () => {
+    const { store, records } = createStore();
+    await store.save('own-bot-key-id', {
+      credsJson: JSON.stringify({ fixture: 'credentials' }),
+      keysJson: JSON.stringify({ fixture: 'keys' }),
+    });
+
+    const record = records.get('own-bot-key-id');
+    if (!record) throw new Error('Expected encrypted auth-state record.');
+    const envelope = JSON.parse(record.encryptedCreds) as { keyId: string };
+    records.set('own-bot-key-id', {
+      ...record,
+      encryptedCreds: JSON.stringify({ ...envelope, keyId: 'unexpected-key-id' }),
+    });
+
+    await expect(store.load('own-bot-key-id')).rejects.toThrow('key ID does not match');
+  });
+
+  it('rejects encrypted records whose key version differs from the configured key version', async () => {
+    const { store, records } = createStore();
+    await store.save('own-bot-key-version', {
+      credsJson: JSON.stringify({ fixture: 'credentials' }),
+      keysJson: JSON.stringify({ fixture: 'keys' }),
+    });
+
+    const record = records.get('own-bot-key-version');
+    if (!record) throw new Error('Expected encrypted auth-state record.');
+    records.set('own-bot-key-version', { ...record, keyVersion: 2 });
+
+    await expect(store.load('own-bot-key-version')).rejects.toThrow('key version does not match');
+  });
+
   it('migrates credentials and Signal keys before deleting the plaintext legacy directory', async () => {
     directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
     const creds = initAuthCreds();

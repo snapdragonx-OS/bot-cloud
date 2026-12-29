@@ -96,6 +96,58 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     expect(manager.getSession('own-2')?.status).toBe('AUTH_FAILED');
   });
 
+  it('preserves the pairing expiry timer while reconnecting a transport', async () => {
+    vi.useFakeTimers();
+    try {
+      const manager = new OwnedBotSessionManager(makeAdapter());
+      await manager.startPairing({
+        botId: 'own-reconnect-pairing',
+        userAccountId: 'u1',
+        method: 'QR_CODE',
+        expiresAt: new Date(Date.now() + 20),
+      });
+      await manager.startSession('own-reconnect-pairing');
+      await manager.reconnectSession('own-reconnect-pairing');
+
+      await vi.advanceTimersByTimeAsync(21);
+      expect(manager.getPairing('own-reconnect-pairing')?.status).toBe('EXPIRED');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('disposes session, pairing, expiry, and adapter generation state permanently', async () => {
+    const adapter = makeAdapter();
+    adapter.disposeSession = vi.fn().mockResolvedValue(undefined);
+    const manager = new OwnedBotSessionManager(adapter);
+    const future = new Date(Date.now() + 60_000);
+
+    await manager.startPairing({ botId: 'own-dispose', userAccountId: 'u1', method: 'QR_CODE', expiresAt: future });
+    await manager.startSession('own-dispose');
+    await manager.disposeSession('own-dispose');
+
+    expect(adapter.disposeSession).toHaveBeenCalledWith('own-dispose');
+    expect(manager.getSession('own-dispose')).toBeUndefined();
+    expect(manager.getPairing('own-dispose')).toBeUndefined();
+  });
+
+  it('clears session and pairing caches even when adapter disposal fails', async () => {
+    const adapter = makeAdapter();
+    adapter.disposeSession = vi.fn().mockRejectedValue(new Error('socket close failed'));
+    const manager = new OwnedBotSessionManager(adapter);
+    await manager.startPairing({
+      botId: 'own-dispose-failure',
+      userAccountId: 'u1',
+      method: 'QR_CODE',
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    await manager.startSession('own-dispose-failure');
+
+    await expect(manager.disposeSession('own-dispose-failure')).rejects.toThrow(/socket close failed/);
+    expect(manager.getSession('own-dispose-failure')).toBeUndefined();
+    expect(manager.getPairing('own-dispose-failure')).toBeUndefined();
+  });
+
   it('rejects a slow pairing start when expiry or cancellation wins the race', async () => {
     let releaseStart: (() => void) | undefined;
     const adapter = makeAdapter();

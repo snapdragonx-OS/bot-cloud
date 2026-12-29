@@ -1,9 +1,10 @@
 /**
- * ADR-025 provider timestamp check. Missing or ambiguous timestamps fail closed.
+ * ADR-025 provider timestamp check. Missing, ambiguous, or future timestamps fail closed.
  */
 export function isFreshInboundEvent(
   providerTimestampMs: number | undefined,
   readyBoundaryMs: number | undefined,
+  nowMs: number = Date.now(),
 ): boolean {
   return (
     providerTimestampMs !== undefined &&
@@ -11,6 +12,8 @@ export function isFreshInboundEvent(
     providerTimestampMs > 0 &&
     readyBoundaryMs !== undefined &&
     Number.isFinite(readyBoundaryMs) &&
-    providerTimestampMs > readyBoundaryMs
+    Number.isSafeInteger(nowMs) &&
+    providerTimestampMs > readyBoundaryMs &&
+    providerTimestampMs <= nowMs
   );
 }

@@ -2,7 +2,7 @@
 
 **Register role:** Current list of approved product decisions  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-29  
 **History:** [Decision Log](../planning/decision-log.md)
 
 This document lists product decisions that have been explicitly established so far. Anything not listed as approved must not be treated as a final decision. The PD identifiers here are canonical and must be reused in the Decision Log and related documents.
@@ -31,7 +31,7 @@ This document lists product decisions that have been explicitly established so f
 | PD-018 | Paid plans, subscriptions, payment gateway, automated billing, quotas/usage charging, and in-platform monetization are excluded from the current implementation scope. The OWNER will handle any commercial discussion, agreements, and payment manually/off-platform, including face-to-face with users. This does not establish that Bot Cloud is free or set any pricing/free tier. | Approved — current scope boundary |
 | PD-019 | A sender without a saved locale must choose Bahasa Indonesia (ID) or English (EN) before entering the role-specific OWNER or USER interaction flow. Save the preference and use it for subsequent Bot Cloud interactions. | Approved |
 | PD-020 | Use Baileys as the primary WhatsApp linked-device transport. Keep the Master Bot WhatsApp Business app on an OWNER-controlled primary phone, link the Bot Cloud runtime as a companion device, and pin @whiskeysockets/baileys@7.2.4 as the initial implementation baseline. Baileys is unofficial; implementation proceeds and transport selection is closed. Production use remains subject to applicable platform terms, legal obligations, and security/technical readiness. | Approved — OWNER-confirmed; implementation proceeds |
-| PD-021 | Bot Cloud offers BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE/GRUP continue to use the platform Master Bot number. OWN BOT uses one WhatsApp number owned by each USER, connected through a separate authorized linked-device session; the USER may disconnect it at any time. Its shared capability architecture supports SHARED PRIVATE and SHARED GRUP, with SHARED GRUP enabled initially and SHARED PRIVATE modeled but disabled until separately approved. | Approved — initial product direction |
+| PD-021 | Bot Cloud offers BOT PRIVATE, BOT GRUP, and OWN BOT. BOT PRIVATE/GRUP continue to use the platform Master Bot number. OWN BOT uses one WhatsApp number owned by each USER, connected through a separate authorized linked-device session; the logical OWN BOT session persists through temporary transport interruptions and server restarts; REVOKED is the only terminal lifecycle action. Its shared capability architecture supports SHARED PRIVATE and SHARED GRUP, with SHARED GRUP enabled initially and SHARED PRIVATE modeled but disabled until separately approved. | Approved — product direction; lifecycle governed by OD-019 through OD-021 |
 
 ## Constraints and interpretation
 
@@ -55,7 +55,7 @@ This document lists product decisions that have been explicitly established so f
 - Whether and how a sender can change their saved locale later; final English onboarding wording and localized descriptions for BOT Private/BOT Grup.
 - USER account state lifecycle after automatic first-contact enrollment (for example blocked/suspended/deleted states), beyond the approved initial enrollment rule.
 - Account recovery, identity replacement, and phone-number change procedures.
-- Exact OWN BOT pairing UX, session recovery/revocation, and reconnect policy; see PD-021 and ADR-024.
+- Detailed OWN BOT session lifecycle, canonical identity, ownership, recovery and revocation implementation; see OD-019 through OD-021 and ADR-024.
 - BOT Private feature catalogue and priorities.
 - Detailed BOT Private onboarding and interaction flow after initial entry.
 - Detailed BOT Grup flow and validation of Baileys group receive/send behavior and required group capabilities.

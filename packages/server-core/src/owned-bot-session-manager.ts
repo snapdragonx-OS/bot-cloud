@@ -22,6 +22,8 @@ export interface ManagedBotSession {
 export interface BotSessionAdapter {
   startSession(botId: string): Promise<BotOutboundSender>;
   stopSession(botId: string): Promise<void>;
+  /** Permanently clears adapter-owned generation/cache state for a deleted bot identity. */
+  disposeSession?(botId: string): Promise<void>;
   startPairing(botId: string, method: PairingMethod, phoneNumber?: string): Promise<void>;
   cancelPairing(botId: string): Promise<void>;
 }
@@ -95,7 +97,6 @@ export class OwnedBotSessionManager {
     try {
       await this.adapter.stopSession(botId);
       this.sessions.set(botId, { botId, status: 'STOPPED' });
-      this.clearExpiry(botId);
     } finally {
       this.pendingOperations.delete(botId);
     }
@@ -104,6 +105,27 @@ export class OwnedBotSessionManager {
   async reconnectSession(botId: string): Promise<BotOutboundSender> {
     await this.stopSession(botId);
     return this.startSession(botId);
+  }
+
+  /** Permanently disposes in-memory session/pairing state after revocation or abandoned pairing. */
+  async disposeSession(botId: string): Promise<void> {
+    if (this.pendingOperations.has(botId)) {
+      throw new Error(`Session operation already in progress for bot "${botId}".`);
+    }
+    this.pendingOperations.add(botId);
+    try {
+      try {
+        if (this.adapter.disposeSession) await this.adapter.disposeSession(botId);
+        else await this.adapter.stopSession(botId);
+      } finally {
+        this.sessions.delete(botId);
+        this.pairings.delete(botId);
+        this.clearExpiry(botId);
+        this.pairingGenerations.delete(botId);
+      }
+    } finally {
+      this.pendingOperations.delete(botId);
+    }
   }
 
   async handleAuthFailure(botId: string): Promise<void> {
@@ -156,6 +178,7 @@ export class OwnedBotSessionManager {
           if (current?.status !== 'PENDING') return;
           const expired = { ...current, status: 'EXPIRED' as const };
           this.pairings.set(input.botId, expired);
+          this.clearExpiry(input.botId);
           void this.adapter.cancelPairing(input.botId).catch((error) => this.pairingHooks.onError?.(error, expired));
           const expiryOperation = this.pairingHooks.onExpired?.(expired);
           if (expiryOperation) void expiryOperation.catch((error) => this.pairingHooks.onError?.(error, expired));
@@ -193,6 +216,7 @@ export class OwnedBotSessionManager {
     }
     const completed: PairingSessionRecord = { ...existing, status: 'COMPLETED' };
     this.pairings.set(botId, completed);
+    this.clearExpiry(botId);
     return completed;
   }
 

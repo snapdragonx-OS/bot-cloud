@@ -9,9 +9,7 @@ class InMemoryOwnedBotRepository implements OwnedBotRepository {
   }
 
   async findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined> {
-    return [...this.records.values()].find(
-      (record) => record.phoneNumber === phoneNumber && record.status !== 'DISCONNECTED',
-    );
+    return [...this.records.values()].find((record) => record.phoneNumber === phoneNumber);
   }
 
   async insert(record: OwnedBotRecord): Promise<void> {
@@ -20,6 +18,10 @@ class InMemoryOwnedBotRepository implements OwnedBotRepository {
 
   async update(record: OwnedBotRecord): Promise<void> {
     this.records.set(record.id, record);
+  }
+
+  async deleteByBotId(botId: string): Promise<void> {
+    this.records.delete(botId);
   }
 }
 
@@ -59,7 +61,7 @@ describe('OWN BOT lifecycle', () => {
     await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
 
     await expect(service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281111111111' })).rejects.toThrow(
-      'only one OWN BOT number',
+      'already has an OWN BOT',
     );
   });
 
@@ -72,19 +74,25 @@ describe('OWN BOT lifecycle', () => {
     );
   });
 
-  it('allows the user to disconnect their OWN BOT at any time', async () => {
-    const { service } = createService();
-    await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
+  it('keeps the logical lifecycle connected and revokes the complete OWN BOT identity', async () => {
+    const { service, repository } = createService();
+    const pairing = await service.requestPairing({ userAccountId: 'user-1', phoneNumber: '+6281234567890' });
     await service.markConnected({
       userAccountId: 'user-1',
       providerIdentity: identity,
       verifiedPhoneNumber: '+6281234567890',
     });
 
-    const disconnected = await service.disconnect({ userAccountId: 'user-1' });
-    expect(disconnected.status).toBe('DISCONNECTED');
-    expect(disconnected.providerIdentity).toBeUndefined();
-    expect(disconnected.disconnectedAt).toBeInstanceOf(Date);
+    await service.revoke({ userAccountId: 'user-1', botId: pairing.id });
+    expect(await repository.findByUserAccountId('user-1')).toBeUndefined();
+    await expect(service.revoke({ userAccountId: 'user-1', botId: pairing.id })).resolves.toBeUndefined();
+  });
+
+  it('abandons only unpaired provisioning records', async () => {
+    const { service, repository } = createService();
+    const pairing = await service.requestPairing({ userAccountId: 'user-1' });
+    await service.abandonPairing({ userAccountId: 'user-1', botId: pairing.id });
+    expect(await repository.findByUserAccountId('user-1')).toBeUndefined();
   });
 
   it('requires provider-confirmed pairing before marking a bot connected', async () => {

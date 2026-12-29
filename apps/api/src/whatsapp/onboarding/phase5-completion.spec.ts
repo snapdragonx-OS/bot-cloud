@@ -34,13 +34,21 @@ function makeUserRepo(sender: ProviderIdentity): OnboardingUserAccountRepository
 }
 
 describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
-  it('routes option:OWN_BOT through QR_CODE, PAIRING_CODE, cancel, and disconnect', async () => {
+  it('offers pairing only for a new bot and requires confirmation before permanent revocation', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
+    const connectedBot = { id: 'own-1', userAccountId: 'user-1', status: 'CONNECTED' as const };
+    const pairingBot = { id: 'own-1', userAccountId: 'user-1', status: 'PAIRING' as const };
     const requestDualPairing = vi.fn().mockResolvedValue({ botId: 'own-1', expiresAt: new Date() });
-    const findByUserAccountId = vi.fn().mockResolvedValue({ id: 'own-1', userAccountId: 'user-1' });
+    const findByUserAccountId = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(connectedBot)
+      .mockResolvedValueOnce(pairingBot)
+      .mockResolvedValueOnce(connectedBot)
+      .mockResolvedValueOnce(connectedBot);
     const cancelPairing = vi.fn().mockResolvedValue(undefined);
-    const disconnectBot = vi.fn().mockResolvedValue(undefined);
+    const revokeBot = vi.fn().mockResolvedValue(undefined);
     const getBotStatus = vi.fn().mockResolvedValue({
       recordStatus: 'CONNECTED',
       sessionStatus: 'CONNECTED',
@@ -52,106 +60,75 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       requestDualPairing,
       findByUserAccountId,
       cancelPairing,
-      disconnectBot,
+      revokeBot,
       getBotStatus,
       recoverBot,
     } as unknown as OwnedBotRuntimeService;
 
     const service = new WhatsAppOnboardingService('+628999999999', messenger, makeUserRepo(sender), ownBotRuntime);
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm1',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: {
-          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:OWN_BOT' }) },
+    const send = async (id: string, providerMessageId: string): Promise<void> => {
+      await service.handle({
+        botId: 'master-bot',
+        providerMessageId,
+        chatJid: sender.value,
+        isGroup: false,
+        sender,
+        content: {
+          interactiveResponseMessage: {
+            nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id }) },
+          },
         },
-      },
-      receivedAt: new Date(),
-    });
+        receivedAt: new Date(),
+      });
+    };
+
+    await send('option:OWN_BOT', 'm-menu');
     expect(messenger.sendList).toHaveBeenCalledWith(
       sender.value,
-      'OWN BOT — pilih tindakan:',
-      expect.objectContaining({ buttonText: 'Choose Action' }),
+      'OWN BOT — choose an action:',
+      expect.objectContaining({
+        buttonText: 'Choose Action',
+        sections: [
+          expect.objectContaining({
+            rows: expect.arrayContaining([
+              expect.objectContaining({ id: 'own-bot:qr' }),
+              expect.objectContaining({ id: 'own-bot:pairing-code' }),
+            ]),
+          }),
+        ],
+      }),
     );
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm-status',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: {
-          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:status' }) },
-        },
-      },
-      receivedAt: new Date(),
-    });
+    await send('own-bot:status', 'm-status');
     expect(getBotStatus).toHaveBeenCalledWith('user-1', 'own-1');
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm2',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:qr' }) } },
-      },
-      receivedAt: new Date(),
-    });
-    expect(requestDualPairing).toHaveBeenCalledWith({
-      userAccountId: 'user-1',
-      method: 'QR_CODE',
-    });
+    await send('own-bot:qr', 'm-qr');
+    expect(requestDualPairing).toHaveBeenCalledWith({ userAccountId: 'user-1', method: 'QR_CODE' });
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm4',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: {
-          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:cancel' }) },
-        },
-      },
-      receivedAt: new Date(),
-    });
+    await send('own-bot:cancel', 'm-cancel');
     expect(cancelPairing).toHaveBeenCalledWith('user-1', 'own-1');
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm5',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: {
-          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:disconnect' }) },
-        },
-      },
-      receivedAt: new Date(),
-    });
-    expect(disconnectBot).toHaveBeenCalledWith('user-1', 'own-1');
-
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'm-recovery',
-      chatJid: sender.value,
-      isGroup: false,
-      sender,
-      content: {
-        interactiveResponseMessage: {
-          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:recovery' }) },
-        },
-      },
-      receivedAt: new Date(),
-    });
+    await send('own-bot:recovery', 'm-recovery');
     expect(recoverBot).toHaveBeenCalledWith('user-1', 'own-1');
+
+    await send('own-bot:revoke', 'm-revoke');
+    expect(messenger.sendList).toHaveBeenLastCalledWith(
+      sender.value,
+      expect.stringContaining('REVOKED is permanent'),
+      expect.objectContaining({
+        sections: [
+          expect.objectContaining({
+            rows: expect.arrayContaining([
+              expect.objectContaining({ id: 'own-bot:revoke:confirm' }),
+              expect.objectContaining({ id: 'own-bot:revoke:cancel' }),
+            ]),
+          }),
+        ],
+      }),
+    );
+
+    await send('own-bot:revoke:confirm', 'm-revoke-confirm');
+    expect(revokeBot).toHaveBeenCalledWith('user-1', 'own-1');
   });
 });

@@ -5,12 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   botAuthStates,
+  botIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
   DrizzleUserAccountRepository,
   groupConfigs,
   ownedBotConnection,
+  ownedBotConnectionStatus,
   userAccounts,
   userIdentities,
   type DatabaseClient,
@@ -24,12 +26,34 @@ describe('Phase 1 Database Schemas & Migration', () => {
     const groupIndexes = getTableConfig(groupConfigs).indexes.map((i) => i.config.name);
     expect(groupIndexes).toContain('group_configs_bot_id_group_jid_uq');
 
+    const ownedBotChecks = getTableConfig(ownedBotConnection).checks.map((c) => c.name);
+    expect(ownedBotChecks).toEqual(
+      expect.arrayContaining([
+        'owned_bot_connections_phone_number_e164_ck',
+        'owned_bot_connections_lifecycle_version_ck',
+        'owned_bot_connections_provider_identity_ck',
+      ]),
+    );
+
     const ownedBotIndexes = getTableConfig(ownedBotConnection).indexes.map((i) => i.config.name);
     expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
     expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
 
+    expect(getTableConfig(botIdentities).name).toBe('bot_identities');
+    expect(getTableConfig(botIdentities).indexes.map((i) => i.config.name)).toEqual(
+      expect.arrayContaining(['bot_identities_owner_uq', 'bot_identities_master_singleton_uq']),
+    );
+    expect(getTableConfig(ownedBotConnection).foreignKeys.map((fk) => fk.getName())).toContain(
+      'owned_bot_connections_identity_owner_fk',
+    );
     expect(getTableConfig(userAccounts).name).toBe('user_accounts');
     expect(getTableConfig(botAuthStates).name).toBe('bot_auth_states');
+    expect(getTableConfig(botAuthStates).foreignKeys.map((fk) => fk.getName())).toContain(
+      'bot_auth_states_bot_identity_fk',
+    );
+    expect(getTableConfig(groupConfigs).foreignKeys.map((fk) => fk.getName())).toContain(
+      'group_configs_bot_identity_fk',
+    );
   });
 
   it('includes an idempotent versioned SQL migration for Phase 1 tables', () => {
@@ -66,6 +90,51 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(statusGuard).toContain('"phone_number" IS NULL AND "status" = \'PAIRING\'');
   });
 
+  it('registers the canonical bot identity migration and its cascade references', () => {
+    const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0005_canonical_bot_identity.sql');
+    const migration = readFileSync(migrationPath, 'utf8');
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
+    expect(migration).toContain('CREATE TABLE "bot_identities"');
+    expect(migration).toContain('owned_bot_connections_identity_owner_fk');
+    expect(migration).toContain('bot_auth_states_bot_identity_fk');
+    expect(migration).toContain('group_configs_bot_identity_fk');
+    expect(migration).toContain('RAISE EXCEPTION');
+    expect(journal).toContain('0005_canonical_bot_identity');
+  });
+
+  it('keeps DISCONNECTED out of the durable OWN BOT lifecycle', () => {
+    expect(ownedBotConnectionStatus.enumValues).toEqual(['PAIRING', 'CONNECTED']);
+    const migration = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', '0006_persistent_owned_bot_lifecycle.sql'),
+      'utf8',
+    );
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
+    expect(migration).toContain("WHEN \"status\"::text = 'DISCONNECTED' THEN 'CONNECTED'");
+    expect(migration).toContain('DROP COLUMN IF EXISTS "disconnected_at"');
+    expect(migration).toContain('DELETE FROM "bot_identities" bi');
+    expect(journal).toContain('0006_persistent_owned_bot_lifecycle');
+  });
+
+  it('registers the provider identity consistency migration', () => {
+    const migration = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', '0007_owned_bot_provider_identity_guard.sql'),
+      'utf8',
+    );
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
+    expect(migration).toContain('owned_bot_connections_provider_identity_ck');
+    expect(migration).toContain('RAISE EXCEPTION');
+    expect(journal).toContain('0007_owned_bot_provider_identity_guard');
+  });
+
   it('constructs Drizzle repositories and delegates queries cleanly', async () => {
     const limit = vi.fn().mockResolvedValue([]);
     const where = vi.fn().mockReturnValue({ limit });
@@ -86,6 +155,19 @@ describe('Phase 1 Database Schemas & Migration', () => {
 
     const ownedBotRepo = new DrizzleOwnedBotRepository(mockDb);
     expect(await ownedBotRepo.findByUserAccountId('u1')).toBeUndefined();
+
+    const now = new Date();
+    await ownedBotRepo.insert({
+      id: 'own-1',
+      userAccountId: 'u1',
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(2);
+    await ownedBotRepo.deleteByBotId('own-1');
+    expect(del).toHaveBeenCalled();
 
     const userRepo = new DrizzleUserAccountRepository(mockDb);
     expect(await userRepo.findByIdentity({ provider: 'baileys', kind: 'lid', value: '123@lid' })).toBeUndefined();

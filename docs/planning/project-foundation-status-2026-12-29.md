@@ -3,7 +3,7 @@
 **Document ID:** STATUS-FOUNDATION-2026-12-29  
 **Snapshot date:** 2026-12-29  
 **Repository:** snapdragonx-OS/bot-cloud  
-**Working branch:** sanjidewe/continue-development  
+**Working branch:** sanjidewe/foundation-remediation  
 **Decision authority:** OWNER  
 **Status:** FOUNDATION IMPLEMENTATION IN PROGRESS — FOUNDATION READINESS GATE NOT PASSED  
 **Supersedes:** Project Status Report — 2026-11-27 as the current status snapshot. The older report remains historical and must not be used as the current baseline.
@@ -177,3 +177,34 @@ No broad product feature development should start before this gate is passed. A 
 - [Data Inventory and Retention Proposal](data-inventory-and-retention-proposal.md)
 - [Traceability Matrix](traceability-matrix.md)
 - [Real WhatsApp Trial Runbook](real-whatsapp-trial-runbook.md)
+
+## 11. Database integrity review update
+
+A source-level physical schema review is recorded in [Physical Schema Integrity Review — 2026-12-29](physical-schema-integrity-review-2026-12-29.md). It confirms the missing OWN BOT account FK, the polymorphic Master/OWN BOT ID model for group configuration and encrypted auth state, and gaps between legacy SQL constraints and the active Drizzle migration chain. This is engineering evidence, not a completed physical ERD or live Neon verification. FND-03 remains BLOCKING; no FK, cascade, or deletion behavior has been changed pending OWNER review.
+
+## 12. Foundation remediation progress update
+
+The latest branch-only work and approval holds are tracked in [Foundation Remediation Progress — 2026-12-29](foundation-remediation-progress-2026-12-29.md). The latest OWNER handover defines FND-01 as OWN BOT Lifecycle and Canonical Identity Remediation; the older ready-only inbound tracking label is now tracked under FR-015/ADR-025. Canonical identity, forward-only migrations 0005–0007, persistent OWN BOT lifecycle, startup pairing cleanup, revocation, and same-number reuse are implemented and CI-verified on `sanjidewe/foundation-remediation`. CI run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) passed. OWNER local verification and live non-production Neon reconciliation remain pending. Worker registered consumers, retention implementation, and other product/security gaps remain open. Foundation Readiness Gate remains NOT PASSED.
+
+
+## 13. OWNER decision update — database loss recovery (OD-009, 2026-12-29)
+
+The OWNER has approved no scheduled PostgreSQL backup, PITR, or independent backup storage for the current phase due to resource and cost considerations, and explicitly accepts permanent loss of the previous database contents if the primary database is lost, dropped, or unusable. The approved recovery model is a fresh PostgreSQL database initialized from repository schema/migrations, followed by application reconfiguration/readiness validation and mandatory user re-registration/reconnection and bot re-authentication as required. Reconnection does not recreate prior account or configuration data automatically. G2-02 is therefore no longer a backup/restore-policy decision blocker; the OWNER reports repeated successful tests of fresh-database bootstrap, schema/migration initialization, and application reconfiguration. This is recorded as OWNER-REPORTED / OWNER-VERIFIED; this remediation branch does not claim an independent rerun. The remaining operational documentation must reflect permanent data loss and user re-onboarding. This does not change the Foundation Readiness Gate status, which remains NOT PASSED.
+
+
+### OD-009 verification clarification — OWNER report (2026-12-29)
+
+The OWNER confirms that fresh PostgreSQL bootstrap from an empty/new database, schema/migration initialization, and application configuration against the new database have been tested repeatedly. These prior tests are the basis for declining backup/PITR. Status: OWNER-REPORTED / OWNER-VERIFIED. The remediation branch records the OWNER's verification and does not claim an independent re-execution. Do not keep bootstrap/schema/configuration retesting as an open blocker. The accepted limitation remains permanent loss of the previous database contents and user re-registration/reconnection.
+
+
+## 14. Current handover verification update — 2026-12-29
+
+**Working branch:** `sanjidewe/foundation-remediation`  
+**Verified HEAD:** `a98b93a706add88724d1e7d30c9650c10a2c5760`  
+**CI:** [Run 52561822610 — SUCCESS](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610)
+
+The current FND-01 OWN BOT lifecycle/canonical identity slice is implemented and CI-verified. It includes canonical MASTER/OWN identity, owner and child-record integrity, migrations 0005–0007, persistent session reconnect, encrypted auth preservation, stale pairing cleanup, permanent revocation, runtime/transport cache cleanup, and same-number reuse with a new bot ID.
+
+OWNER pull/build/test, fresh database bootstrap on the OWNER machine, read-only non-production Neon schema/row reconciliation, and runtime verification remain pending. No production migration, deployment, merge, main-branch change, or real WhatsApp E2E was performed.
+
+The Foundation Readiness Gate remains **NOT PASSED**. FND-02 Worker registry, OD-022 retention implementation, consent/anti-spam, outbound delivery semantics, and complete Private/Group Bot functionality remain in the engineering backlog.

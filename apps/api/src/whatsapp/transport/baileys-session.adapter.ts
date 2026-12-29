@@ -73,6 +73,14 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
     this.registry.stop(botId);
   }
 
+  async disposeSession(botId: string): Promise<void> {
+    try {
+      this.registry.stop(botId);
+    } finally {
+      this.generations.delete(botId);
+    }
+  }
+
   async startPairing(botId: string, method: PairingMethod, phoneNumber?: string): Promise<void> {
     const transport = (await this.startSession(botId)) as BaileysTransport;
     if (method === 'PAIRING_CODE') {
