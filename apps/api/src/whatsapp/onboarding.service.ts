@@ -463,11 +463,27 @@ export class WhatsAppOnboardingService {
   }
 
   private async sendImageToolsMenu(to: string, locale: SupportedLocale): Promise<void> {
-    const suffix = locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool';
-    await this.messenger.sendButtons(
+    await this.messenger.sendList(
       to,
-      suffix + '. Kirim \"batal\" kapan saja untuk membatalkan.',
-      LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({ id: 'image-tool:' + tool.id, label: tool.label })),
+      locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool',
+      {
+        buttonText: locale === 'id' ? 'Pilih Image Tools' : 'Choose Image Tool',
+        sections: [{
+          title: 'IMAGE TOOLS',
+          rows: [
+            ...LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({
+              id: 'image-tool:' + tool.id,
+              title: tool.label,
+              description: locale === 'id' ? 'Pilih alat ini' : 'Select this tool',
+            })),
+            {
+              id: 'image-tools:cancel',
+              title: locale === 'id' ? 'Batalkan' : 'Cancel',
+              description: locale === 'id' ? 'Kembali ke menu utama' : 'Return to main menu',
+            },
+          ],
+        }],
+      },
     );
   }
 
