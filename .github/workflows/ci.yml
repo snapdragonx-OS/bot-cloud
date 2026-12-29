@@ -22,7 +22,7 @@ on:
       - 'sanjidewe/foundation-remediation'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -54,18 +54,6 @@ jobs:
           node-version: 26
           cache: npm
 
-      - name: Update worker queue dependency lockfile
-        if: github.ref_name == 'sanjidewe/foundation-remediation'
-        run: |
-          npm install --package-lock-only --ignore-scripts
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "chore: lock worker PostgreSQL queue dependencies"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-
       - name: Install dependencies
         run: npm ci
 
@@ -85,15 +73,14 @@ jobs:
       - name: Lint
         run: npm run lint
 
-
-
-
-
       - name: Formatting
         run: npm run format:check
 
       - name: Build applications
         run: npm run build:apps
+
+      - name: Install BullMQ PostgreSQL smoke-test dependencies
+        run: npm install --ignore-scripts --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
 
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs
