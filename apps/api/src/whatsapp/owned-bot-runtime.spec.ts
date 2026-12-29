@@ -316,6 +316,18 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     ).rejects.toThrow(/could not be persisted/);
     expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
     expect(sessionManager.getSession(pairing.botId)?.status).toBe('STOPPED');
+    await expect(
+      runtime.handleInboundMessage({
+        botId: pairing.botId,
+        socketGeneration: generations.get(pairing.botId)!,
+        providerMessageId: 'msg-after-failed-open',
+        chatJid: '62899@s.whatsapp.net',
+        isGroup: false,
+        sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+        content: { conversation: 'must not run' },
+        receivedAt: new Date(),
+      }),
+    ).rejects.toThrow(/not READY/);
 
     const second = setup();
     const connectedPairing = await second.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
