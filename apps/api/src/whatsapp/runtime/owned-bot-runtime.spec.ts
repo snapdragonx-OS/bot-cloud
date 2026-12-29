@@ -235,6 +235,33 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     expect(revokedBots).toEqual([pairing.botId]);
   });
 
+  it('allows the same WhatsApp number after REVOKED with a new bot identity and fresh auth state', async () => {
+    const { runtime, records, authRows, sessionManager } = setup();
+    const phoneNumber = '+628111111111';
+    const first = await runtime.requestDualPairing({ userAccountId: 'u1', phoneNumber, method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    await runtime.handleConnection(first.botId, 1, 'open', identity);
+
+    const now = new Date();
+    authRows.set(first.botId, {
+      botId: first.botId,
+      encryptedCreds: 'old-encrypted-creds',
+      encryptedKeys: 'old-encrypted-keys',
+      keyVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await runtime.revokeBot('u1', first.botId);
+    expect(authRows.has(first.botId)).toBe(false);
+    expect(sessionManager.getSession(first.botId)).toBeUndefined();
+
+    const second = await runtime.requestDualPairing({ userAccountId: 'u1', phoneNumber, method: 'QR_CODE' });
+    expect(second.botId).not.toBe(first.botId);
+    expect(records.get(second.botId)?.phoneNumber).toBe(phoneNumber);
+    expect(records.has(first.botId)).toBe(false);
+  });
+
   it('rejects cross-user revocation without stopping or deleting another USER bot', async () => {
     const { runtime, records, sockets } = setup();
     const first = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
