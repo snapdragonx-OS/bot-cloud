@@ -82,7 +82,14 @@ export class OwnedBotRuntimeService {
     const pairing = this.sessionManager.getPairing(botId);
     return {
       recordStatus: record.status,
-      sessionStatus: session?.status ?? 'NOT_RUNNING',
+      sessionStatus:
+        session?.status === 'DISCONNECTED'
+          ? 'RECONNECTING'
+          : session?.status === 'AUTH_FAILED'
+            ? 'RECOVERY_REQUIRED'
+            : session?.status === 'STOPPED'
+              ? 'NOT_RUNNING'
+              : session?.status ?? 'NOT_RUNNING',
       ...(pairing ? { pairingStatus: pairing.status } : {}),
     };
   }
