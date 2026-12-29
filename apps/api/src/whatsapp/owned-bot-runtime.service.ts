@@ -11,6 +11,7 @@ import type { InboundWhatsAppMessage } from './baileys.transport.js';
 import type { EncryptedBotAuthStore } from './bot-auth-store.js';
 import type { BotTransportRegistry } from './bot-transport-registry.js';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
+import { isFreshInboundEvent } from './inbound-freshness.js';
 
 const MAX_RECONNECT_ATTEMPTS = 3;
 const DEFAULT_PAIRING_TTL_MS = 120_000;
@@ -19,6 +20,7 @@ export class OwnedBotRuntimeService {
   private readonly reconnectAttempts = new Map<string, number>();
   private readonly activeGenerations = new Map<string, number>();
   private readonly readyGenerations = new Map<string, number>();
+  private readonly readyBoundariesMs = new Map<string, number>();
   private readonly generationVersions = new Map<string, Map<number, number>>();
   /** Serialisasi ini berlaku per proses; deployment multi-instance memerlukan distributed lock/lease. */
   private readonly lifecycleQueues = new Map<string, Promise<unknown>>();
@@ -46,6 +48,7 @@ export class OwnedBotRuntimeService {
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
     this.activeGenerations.set(botId, generation);
     this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
     try {
       const lifecycleVersion = await this.ownedBotRepository.claimLifecycleVersion(botId);
       const versions = new Map<number, number>();
@@ -218,6 +221,9 @@ export class OwnedBotRuntimeService {
     if (this.readyGenerations.get(message.botId) !== generation) {
       throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
     }
+    if (!isFreshInboundEvent(message.providerTimestampMs, this.readyBoundariesMs.get(message.botId))) {
+      throw new Error(`OWN BOT "${message.botId}" inbound event is stale or its provider timestamp is unavailable; message rejected.`);
+    }
     const session = this.sessionManager.getSession(message.botId);
     if (session?.status !== 'CONNECTED') {
       throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
@@ -263,6 +269,9 @@ export class OwnedBotRuntimeService {
     identity?: ProviderIdentity,
   ): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
+    // Revoke inbound eligibility synchronously; do not wait behind lifecycle/database work.
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
     await this.enqueueLifecycle(botId, () => this.handleConnectionNow(botId, generation, state, identity));
   }
 
@@ -275,6 +284,7 @@ export class OwnedBotRuntimeService {
     if (!this.isActiveGeneration(botId, generation)) return;
     // READY is granted only after the open transition has been persisted successfully.
     this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
     const pairing = this.sessionManager.getPairing(botId);
     const lifecycleVersion = this.generationVersions.get(botId)?.get(generation);
     const record = await this.findRecordByBotId(botId);
@@ -323,6 +333,7 @@ export class OwnedBotRuntimeService {
           expectedLifecycleVersion: lifecycleVersion,
         });
         if (!this.isActiveGeneration(botId, generation)) return;
+        this.readyBoundariesMs.set(botId, Date.now());
         this.readyGenerations.set(botId, generation);
         this.reconnectAttempts.delete(botId);
       } catch (error) {
@@ -446,6 +457,9 @@ export class OwnedBotRuntimeService {
   }
 
   async shutdown(): Promise<void> {
+    this.readyGenerations.clear();
+    this.readyBoundariesMs.clear();
+    this.activeGenerations.clear();
     this.registry.stopAll();
   }
 }
