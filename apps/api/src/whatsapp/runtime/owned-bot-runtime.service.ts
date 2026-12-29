@@ -137,7 +137,7 @@ export class OwnedBotRuntimeService {
       );
     } catch (error) {
       try {
-        await this.sessionManager.disposeSession(record.id);
+        await this.disposeSessionSafely(record.id, 'pairing-start-cleanup');
         await this.ownedBotService.abandonPairing({ userAccountId: input.userAccountId, botId: record.id });
       } catch {
         this.onOperationalError(new Error(`OWN BOT pairing cleanup failed for ${record.id}.`), 'pairing-start-cleanup');
@@ -169,7 +169,7 @@ export class OwnedBotRuntimeService {
       this.readyBoundariesMs.delete(botId);
       this.generationVersions.delete(botId);
       this.reconnectAttempts.delete(botId);
-      await this.sessionManager.disposeSession(botId);
+      await this.disposeSessionSafely(botId, 'pairing-cancel-cleanup');
       await this.ownedBotService.abandonPairing({ userAccountId, botId });
     });
   }
@@ -195,8 +195,8 @@ export class OwnedBotRuntimeService {
         throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       }
 
-      // If the transport cannot be stopped, retain persisted data and fail closed.
-      await this.sessionManager.disposeSession(botId);
+      // Runtime routes and caches are removed even if the underlying socket close throws.
+      await this.disposeSessionSafely(botId, 'revocation-transport-close');
       await this.ownedBotService.revoke({ userAccountId, botId });
       this.pairingCallbacks.onRevoked?.(botId);
     });
@@ -225,7 +225,7 @@ export class OwnedBotRuntimeService {
           this.readyBoundariesMs.delete(bot.id);
           this.generationVersions.delete(bot.id);
           this.reconnectAttempts.delete(bot.id);
-          await this.sessionManager.disposeSession(bot.id);
+          await this.disposeSessionSafely(bot.id, 'startup-pairing-cleanup');
           await this.ownedBotService.abandonPairing({ userAccountId: bot.userAccountId, botId: bot.id });
           abandoned.push(bot.id);
         });
@@ -257,7 +257,7 @@ export class OwnedBotRuntimeService {
           'startup-restoration',
         );
         try {
-          await this.sessionManager.disposeSession(bot.id);
+          await this.disposeSessionSafely(bot.id, 'startup-restoration-cleanup');
         } catch (cleanupError) {
           this.onOperationalError(
             cleanupError instanceof Error
@@ -406,7 +406,7 @@ export class OwnedBotRuntimeService {
         if (!this.isActiveGeneration(botId, generation)) return;
         if (record.status === 'PAIRING') {
           try {
-            await this.sessionManager.disposeSession(botId);
+            await this.disposeSessionSafely(botId, 'open-without-identity-cleanup');
             await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
           } catch {
             this.onOperationalError(
@@ -452,7 +452,7 @@ export class OwnedBotRuntimeService {
         if (!this.isActiveGeneration(botId, generation)) return;
         if (record.status === 'PAIRING') {
           try {
-            await this.sessionManager.disposeSession(botId);
+            await this.disposeSessionSafely(botId, 'connection-cleanup');
             await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
           } catch {
             this.onOperationalError(
@@ -475,7 +475,7 @@ export class OwnedBotRuntimeService {
       if (outcome === 'MAX_RETRIES_EXCEEDED') {
         this.onOperationalError(new Error(`OWN BOT reconnect attempts exhausted for ${botId}.`), 'reconnect-exhausted');
         if (record.status === 'PAIRING') {
-          await this.sessionManager.disposeSession(botId);
+          await this.disposeSessionSafely(botId, 'reconnect-pairing-cleanup');
           await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
         }
       }
@@ -483,9 +483,13 @@ export class OwnedBotRuntimeService {
     if (state === 'auth_failed') {
       if (!this.isActiveGeneration(botId, generation)) return;
       this.activeGenerations.delete(botId);
-      await this.sessionManager.handleAuthFailure(botId);
+      try {
+        await this.sessionManager.handleAuthFailure(botId);
+      } catch {
+        await this.disposeSessionSafely(botId, 'auth-failure-cleanup');
+      }
       if (record.status === 'PAIRING') {
-        await this.sessionManager.disposeSession(botId);
+        await this.disposeSessionSafely(botId, 'auth-failed-pairing-cleanup');
         await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
       }
     }
@@ -498,8 +502,8 @@ export class OwnedBotRuntimeService {
   }): Promise<void> {
     await this.enqueueLifecycle(pairing.botId, async () => {
       const record = await this.ownedBotRepository.findByUserAccountId(pairing.userAccountId);
-      if (record?.id !== pairing.botId) return;
-      await this.sessionManager.disposeSession(pairing.botId);
+      if (record?.id !== pairing.botId || record.status !== 'PAIRING') return;
+      await this.disposeSessionSafely(pairing.botId, 'pairing-expiry-cleanup');
       await this.ownedBotService.abandonPairing({ userAccountId: pairing.userAccountId, botId: pairing.botId });
     });
   }
