@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
 
 import type { BaileysTransport } from './baileys.transport.js';
-import { EncryptedBotAuthStore } from './bot-auth-store.js';
+import { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from './bot-transport-registry.js';
 
 function makeTransport(botId: string): BaileysTransport {
