@@ -208,6 +208,47 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
   });
 
+  it('cascades all bot-scoped records when a canonical OWN BOT identity is deleted', async () => {
+    const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
+    const authRepo = new DrizzleBotAuthStateRepository(handle.db);
+    const groupRepo = new DrizzleGroupConfigRepository(handle.db);
+    const botId = `bot-revoke-${randomUUID()}`;
+    const userId = `u-revoke-${randomUUID()}`;
+    const groupJid = `${randomUUID()}@g.us`;
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'CONNECTED', createdAt: now, updatedAt: now });
+    await authRepo.upsertEncrypted({
+      botId,
+      encryptedCreds: 'encrypted-creds-test',
+      encryptedKeys: 'encrypted-keys-test',
+      keyVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await groupRepo.upsert({
+      id: `gc-${randomUUID()}`,
+      botId,
+      groupJid,
+      enabled: true,
+      settings: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+
+    const connection = await handle.pool.query('SELECT id FROM owned_bot_connections WHERE id = $1', [botId]);
+    const authState = await authRepo.findByBotId(botId);
+    const groupConfig = await groupRepo.findByBotAndGroup(botId, groupJid);
+    const owner = await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userId));
+    expect(connection.rowCount).toBe(0);
+    expect(authState).toBeUndefined();
+    expect(groupConfig).toBeUndefined();
+    expect(owner).toHaveLength(1);
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
+  });
+
   it('rolls back transactions on error', async () => {
     const userId = `u-rollback-${randomUUID()}`;
     await expect(
