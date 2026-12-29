@@ -139,7 +139,10 @@ export class RegisteredJobRegistry {
         signal: controller.signal,
       }),
     );
-    execution.finally(() => this.activeIdempotencyKeys.delete(activeKey));
+    void execution.then(
+      () => this.activeIdempotencyKeys.delete(activeKey),
+      () => this.activeIdempotencyKeys.delete(activeKey),
+    );
 
     try {
       const timedOut = new Promise<never>((_, reject) => {
