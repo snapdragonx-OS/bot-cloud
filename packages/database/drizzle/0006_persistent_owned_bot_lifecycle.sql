@@ -13,7 +13,7 @@ WHERE bi."id" = c."id"
     OR (c."status" = 'DISCONNECTED' AND c."phone_number" IS NULL)
   );
 --> statement-breakpoint
-DO $
+DO $body$
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -24,7 +24,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Cannot remove DISCONNECTED lifecycle: duplicate OWN BOT phone numbers require explicit reconciliation.';
   END IF;
-END $;
+END $body$;
 --> statement-breakpoint
 DROP INDEX IF EXISTS "owned_bot_connections_active_phone_number_uq";
 --> statement-breakpoint
