@@ -191,6 +191,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
   it('persists owned_bot_connections and bot_auth_states atomically', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
     const authRepo = new DrizzleBotAuthStateRepository(handle.db);
+    const groupRepo = new DrizzleGroupConfigRepository(handle.db);
     const botId = `bot-${randomUUID()}`;
     const userId = `u-${randomUUID()}`;
     const now = new Date();
@@ -218,7 +219,23 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       updatedAt: now,
     });
     expect((await authRepo.findByBotId(botId))?.encryptedCreds).toBe(fakeCipher);
+
+    const groupJid = `${randomUUID()}@g.us`;
+    await groupRepo.upsert({
+      id: `gc-${randomUUID()}`,
+      botId,
+      groupJid,
+      enabled: true,
+      settings: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(await groupRepo.findByBotAndGroup(botId, groupJid)).toBeDefined();
+
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+    expect(await ownedRepo.findByUserAccountId(userId)).toBeUndefined();
+    expect(await authRepo.findByBotId(botId)).toBeUndefined();
+    expect(await groupRepo.findByBotAndGroup(botId, groupJid)).toBeUndefined();
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
 
