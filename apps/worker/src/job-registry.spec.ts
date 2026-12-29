@@ -114,6 +114,44 @@ describe('RegisteredJobRegistry', () => {
     ).rejects.toBeInstanceOf(UnrecoverableJobError);
   });
 
+  it('rejects attempts beyond the registered retry policy', async () => {
+    const registry = new RegisteredJobRegistry();
+    registry.register(cleanupDefinition());
+
+    await expect(
+      registry.execute({
+        name: 'metadata.cleanup',
+        data: { cutoff: '2026-12-01T00:00:00.000Z' },
+        attempt: 4,
+      }),
+    ).rejects.toBeInstanceOf(UnrecoverableJobError);
+  });
+
+  it('rejects concurrent executions with the same idempotency key', async () => {
+    const registry = new RegisteredJobRegistry();
+    let release: (() => void) | undefined;
+    registry.register(
+      cleanupDefinition({
+        handler: async () =>
+          new Promise<string>((resolve) => {
+            release = () => resolve('cleaned');
+          }),
+      }),
+    );
+
+    const job = {
+      name: 'metadata.cleanup',
+      data: { cutoff: '2026-12-01T00:00:00.000Z' },
+      attempt: 1,
+    };
+    const first = registry.execute(job);
+    await Promise.resolve();
+
+    await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
+    release?.();
+    await expect(first).resolves.toBe('cleaned');
+  });
+
   it('enforces each registered job execution timeout and aborts its signal', async () => {
     const registry = new RegisteredJobRegistry();
     let receivedSignal: AbortSignal | undefined;
