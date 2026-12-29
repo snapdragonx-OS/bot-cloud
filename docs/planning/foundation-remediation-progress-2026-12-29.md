@@ -3,14 +3,14 @@
 **Status:** IN PROGRESS — branch-only engineering work  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/foundation-remediation`  
-**Verified HEAD at this update:** `4ef9708229aba7abc33f3045df36a8416f4b19f6`  
+**Verified HEAD at this update:** `a98b93a706add88724d1e7d30c9650c10a2c5760`  
 **Baseline:** `256c6d6ed18f280b5ab4559d9a97753c356cf708`  
 **Decision authority:** OWNER  
 **Merge status:** NOT MERGED; no merge or deployment has been performed.
 
 ## 1. Work completed in this pass
 
-### FND-01 — Ready-only inbound freshness hardening
+### FR-015 (legacy FND-01 tracking label) — Ready-only inbound freshness hardening
 
 - The shared freshness predicate now rejects a provider timestamp later than the current receipt-time clock, in addition to missing/invalid timestamps and timestamps at or before the READY boundary.
 - Master Bot and OWN BOT use the shared predicate, so the future-timestamp rejection applies to both inbound paths.
@@ -97,7 +97,7 @@ The OWNER explicitly approved operating without scheduled PostgreSQL backups, PI
 ## 7. Engineering addendum — FND-01 canonical identity and lifecycle remediation
 
 **Updated:** 2026-12-29 16:07 UTC  
-**Verified branch HEAD at this addendum:** `4df2cce6e5d6ab7d6f4b0defa61377e228bed76a`
+**Verified branch HEAD at this addendum:** `a98b93a706add88724d1e7d30c9650c10a2c5760`
 
 The OWNER's final OD-019 through OD-023 and the engineering handover supersede the earlier statements in Sections 3 and 4 that treated canonical identity, retention durations, and lifecycle implementation as undecided. Engineering is authorized to implement those approved decisions on the working branch.
 
@@ -128,15 +128,47 @@ The OWNER's final OD-019 through OD-023 and the engineering handover supersede t
 ### Verification status
 
 - Source files and migration journal were fetched again from the working branch after push.
-- GitHub Actions run [52559848721](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52559848721) was **IN PROGRESS** when this addendum was written; do not treat this batch as CI-passed until the run completes successfully.
-- PostgreSQL integration tests are prepared but have not been independently run in this chat environment. OWNER local verification remains pending.
+- GitHub Actions run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) completed **SUCCESS** on commit `a98b93a706add88724d1e7d30c9650c10a2c5760`.
+- Fresh PostgreSQL 18 migration and integration tests executed in CI and passed. OWNER local verification and read-only inspection of the actual non-production Neon database remain pending.
 - No real WhatsApp E2E, production operation, merge, or deployment was performed.
 
 ### Remaining FND-03 acceptance work
 
-- Verify `0005`–`0007` on a clean PostgreSQL bootstrap and a representative prior schema in non-production.
+- CI has verified `0005`–`0007` on a clean PostgreSQL bootstrap. Verify the upgrade path from a representative prior schema and inspect the actual non-production Neon database read-only before applying migrations.
 - Confirm actual deployed Neon schema and existing-row compatibility using read-only inspection before applying migrations.
-- Prove cascade deletion across every bot-scoped table/job/cache/artifact, including same-number re-registration with a fresh bot ID.
+- CI now verifies canonical identity, auth-state and group-config cascade deletion, runtime/cache disposal, idempotent revocation, transport-close failure handling, and same-number re-registration with a fresh bot ID. Inventory any future Worker job/artifact stores before enabling them.
 - Update ERD/data dictionary and close the physical-schema gate only after test evidence and OWNER acceptance.
 
 Foundation Readiness Gate remains **NOT PASSED**.
+
+## 8. Current OWNER handover status — FND-01 lifecycle and canonical identity
+
+**Updated:** 2026-12-29  
+**Verified branch HEAD:** `a98b93a706add88724d1e7d30c9650c10a2c5760`
+
+The latest OWNER handover defines FND-01 as OWN BOT Lifecycle and Canonical Identity Remediation. The earlier FND-01 label in Section 1 is retained only as historical tracking for FR-015 ready-only inbound work; it is not the current FND-01 definition.
+
+### Implemented and CI-verified
+
+- Canonical `bot_identities` for MASTER and OWN, explicit owner FK, one-MASTER and one-OWN-per-USER uniqueness, and composite owner matching.
+- Canonical references from auth state and group configuration, with cascade deletion.
+- Forward-only migrations `0005`, `0006`, and `0007`; no applied migration was rewritten.
+- No durable `DISCONNECTED` lifecycle state; transport interruption remains internal runtime state.
+- Existing connected OWN BOT sessions preserve encrypted auth state and reconnect using the same canonical bot ID after restart.
+- Incomplete PAIRING records are cleaned on startup; stale pairing can also be cancelled after its in-memory state is lost.
+- REVOKED disposes runtime state and permanently deletes canonical bot data; transport-close errors cannot leave registry/session caches available.
+- Same-number re-registration creates a different bot ID and fresh auth lifecycle.
+- User-facing OWN BOT menu offers pairing only when no bot exists, cancel only for an incomplete pairing, and recovery/revocation for an established bot.
+
+### CI evidence
+
+Run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) passed: shared package builds, package/application type-checks, unit and PostgreSQL integration tests, ESLint, Prettier, application builds, and BullMQ PostgreSQL smoke test.
+
+### Still pending
+
+- OWNER pull/build/test/fresh-database/runtime verification.
+- Read-only schema and existing-row reconciliation against the actual non-production Neon database before applying migrations there.
+- Complete operational dependency inventory for future Worker jobs and temporary artifacts.
+- ERD/data dictionary acceptance and Foundation Readiness Gate approval.
+
+No real WhatsApp E2E, production database migration, deployment, merge, or main-branch modification was performed.

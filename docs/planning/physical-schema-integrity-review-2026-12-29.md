@@ -179,3 +179,13 @@ The OWNER has now finalized OD-019 through OD-023 and the engineering handover e
 FND-03 is **IMPLEMENTED AT SOURCE / PENDING VERIFICATION**, not closed. The remaining blockers are clean and upgrade-path PostgreSQL execution, read-only inspection of the actual non-production database, complete dependency inventory for REVOKED, and OWNER acceptance. The earlier recommendation to stop before source schema changes is superseded by the final Owner Decisions and the explicit handover authorization.
 
 Do not interpret source-level migrations or CI as evidence that they have been applied to Neon. No production database was modified.
+
+## 11. Latest implementation and CI verification addendum — 2026-12-29
+
+The earlier review sections are a point-in-time source/schema assessment. Subsequent final OD-019 through OD-023 and the explicit OWNER handover authorize implementation on `sanjidewe/foundation-remediation`; earlier "implementation pending" and "no schema mutation authorized" wording is superseded for branch engineering.
+
+Source implementation now includes canonical identity migration `0005`, persistent lifecycle migration `0006`, and provider-identity guard migration `0007`. Drizzle declarations and PostgreSQL tests cover the matching owner/type/phone/provider/lifecycle constraints. Runtime tests cover persistent reconnect, stale pairing cleanup, idempotent revocation, transport-close failure cleanup, and same-number reuse with a new bot ID.
+
+CI run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) passed, including fresh PostgreSQL migration/integration tests. This verifies the repository migrations on CI's clean PostgreSQL database only. It does not prove that migrations were applied to Neon or any OWNER database.
+
+**Current disposition:** source implementation and CI verification are present; live non-production schema reconciliation, representative upgrade-path verification, full ERD/data dictionary, OWNER local verification, and Foundation Readiness Gate acceptance remain pending. No production database was modified.

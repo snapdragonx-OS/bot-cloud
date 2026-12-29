@@ -119,8 +119,8 @@ Before approving a specification or implementation change, check:
 
 | Requirement / blocker | Implementation evidence | Automated verification | Remaining gate evidence |
 |---|---|---|---|
-| FND-01 / FR-015 / NFR-006 — ready-only inbound | Shared freshness check rejects future timestamps; Master Bot and OWN BOT use the shared gate. Baileys transport rejects append and requestId upserts. | Future timestamp tests added for the shared predicate, Master Bot handler, and OWN BOT runtime. CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Pinned Baileys history-sync/reconnect fixtures and controlled real WhatsApp test still required. |
-| FND-03 / G0-13 — physical schema | [Physical Schema Integrity Review](physical-schema-integrity-review-2026-12-29.md) records missing relationships and active/legacy migration differences. | Source-level review only. | OWNER deletion semantics, canonical bot identity design, existing-row inspection, live Neon schema reconciliation, forward-only migration and PostgreSQL negative tests. |
+| FR-015 / NFR-006 — ready-only inbound | Shared freshness check rejects future timestamps; Master Bot and OWN BOT use the shared gate. Baileys transport rejects append and requestId upserts. | Future timestamp tests added for the shared predicate, Master Bot handler, and OWN BOT runtime. CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Pinned Baileys history-sync/reconnect fixtures and controlled real WhatsApp test still required. |
+| FND-01 (current handover) / OD-019 / OD-020 / OD-021 — OWN BOT lifecycle and canonical identity | Canonical `bot_identities`, explicit owner and composite identity FK, auth/group cascade references, persistent lifecycle, startup pairing cleanup, safe revocation, and same-number reuse are implemented on the working branch. | CI run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) passed fresh PostgreSQL migrations/integration tests and runtime/unit tests. | OWNER local verification; read-only non-production Neon schema/row reconciliation; complete future job/artifact dependency inventory; ERD/data dictionary and Foundation Readiness Gate acceptance. |
 | FND-04 / OD-007 — encrypted auth state | Auth-state load validates stored key ID and key version against configured values; shared key direction preserved. | Mismatch tests added; CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Key rotation/revocation/compromise recovery remain undecided by OWNER; deployment secret controls and operational runbook remain to be verified. |
 | FND-02 / OD-004 — Worker | No consumers or new queue job types introduced. | Existing CI BullMQ PostgreSQL smoke test passed; it is not an operational Worker test. | Concrete registered job contracts, execution limits, failure/retry/idempotency rules, and live Worker lifecycle tests. No inbound message or message-dependent work may enter the queue. |
 
@@ -136,15 +136,24 @@ Before approving a specification or implementation change, check:
 
 | Owner decision | Canonical record | Engineering requirements | Verification / remaining work |
 |---|---|---|---|
-| Master Bot and every OWN BOT have unique canonical bot identities; USER WhatsApp identity and OWN BOT WhatsApp identity are distinct; final 1:1 ownership cardinality (one USER to at most one OWN BOT); explicit `user_id → own_bot_id` ownership | Owner Decision Register, OD-019 | FND-03 / G0-13 | Prepare physical ERD, ownership/type constraints, forward-only migration, unique/reference integrity tests, and live non-production schema reconciliation. |
-| `REVOKED` means permanent deletion of all OWN BOT-scoped data and runtime artifacts; USER account and separate USER identity remain unless separately deleted | Owner Decision Register, OD-019 | FND-03 / OD-016 | Inventory every database, auth, group-config, runtime, cache, queue, and temporary-artifact reference; implement idempotent fail-closed deletion; prove no bot-scoped residue remains. |
+| Master Bot and every OWN BOT have unique canonical bot identities; USER WhatsApp identity and OWN BOT WhatsApp identity are distinct; final 1:1 ownership cardinality (one USER to at most one OWN BOT); explicit `user_id → own_bot_id` ownership | Owner Decision Register, OD-019 | FND-03 / G0-13 | Canonical registry, ownership/type constraints, and forward-only migrations 0005–0007 are implemented. CI verifies clean PostgreSQL migration and negative/positive integrity tests. Remaining: ERD/data dictionary, representative upgrade path, and read-only live non-production Neon reconciliation. |
+| `REVOKED` means permanent deletion of all OWN BOT-scoped data and runtime artifacts; USER account and separate USER identity remain unless separately deleted | Owner Decision Register, OD-019 | FND-03 / OD-016 | CI verifies deletion of canonical identity, connection, auth state, and group configuration; runtime/cache disposal, idempotency, and transport-close failure handling have tests. Inventory any future Worker job/artifact stores before enabling them and obtain OWNER local verification. |
 
+
+
+
+
+## OD-020 — persistent OWN BOT session and REVOKED-only termination
+
+| Owner decision | Canonical record | Engineering requirements | Verification / remaining work |
+|---|---|---|---|
+| Temporary transport interruption and server restart do not terminate the logical OWN BOT session; encrypted auth state is retained; reconnect reuses the same canonical bot identity; no user-facing DISCONNECTED state or ordinary disconnect action exists; REVOKED is the only terminal action | Owner Decision Register, OD-020; ADR-024 | FR-010; FND-01 / OD-019 | Runtime reconnect and auth-preservation tests, startup restoration, stale pairing cleanup, and revocation tests pass CI run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610). OWNER local runtime verification and non-production upgrade-path validation remain pending. |
 
 ## OD-021 — same-number reuse after permanent revocation
 
 | Owner decision | Canonical record | Engineering requirements | Verification / remaining work |
 |---|---|---|---|
-| A WhatsApp number previously used by a REVOKED OWN BOT may be registered again only through fresh pairing as a new bot lifecycle; no old bot data may be restored or reused | Owner Decision Register, OD-021 | FND-03 / G0-13; OD-019 / OD-020 | Forward-only schema design must allow number reuse after permanent deletion and allocate a new canonical bot ID. Test full old-record/runtime/cache absence, fresh auth state, different canonical ID, and rejection of stale old-generation events/jobs. |
+| A WhatsApp number previously used by a REVOKED OWN BOT may be registered again only through fresh pairing as a new bot lifecycle; no old bot data may be restored or reused | Owner Decision Register, OD-021 | FND-03 / G0-13; OD-019 / OD-020 | Migration 0006 removes the old lifecycle state and active phone-number uniqueness applies only to existing bot rows; revocation cascades remove the old assignment. CI runtime tests verify the same number can be paired again under a different bot ID with no old auth state. OWNER local verification and future job/cache inventory remain pending. |
 
 
 ## OD-022 — approved operational metadata retention traceability

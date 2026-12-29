@@ -1,6 +1,6 @@
 # ADR-024 — OWN BOT and Shared Capability Architecture
 
-**Status:** OWNER-approved product direction; technical implementation in progress  
+**Status:** OWNER-approved; OWN BOT lifecycle/canonical identity source implementation and CI verification complete; OWNER local and non-production verification pending  
 **Date:** 2026-12-29  
 **Decision owners:** OWNER
 
@@ -44,3 +44,16 @@ The architecture must preserve the sender model of BOT PRIVATE and BOT GRUP, iso
 ## Implementation status
 
 This ADR records the approved target architecture. It does not claim that runtime persistence, reconnect, complete revocation, or production readiness is already verified.
+
+
+## Implementation verification update — 2026-12-29
+
+The OWN BOT lifecycle and canonical identity portion of this ADR is implemented on `sanjidewe/foundation-remediation`:
+
+- Canonical MASTER/OWN identity and explicit ownership constraints are enforced in PostgreSQL.
+- Auth-state and group-config records reference the canonical identity and cascade on permanent deletion.
+- OWN BOT logical sessions survive temporary transport loss and API restart; reconnect uses the same bot ID and encrypted auth state.
+- No durable DISCONNECTED state or ordinary disconnect action remains. Incomplete pairing attempts are provisional and are removed on startup if not completed.
+- REVOKED deletes the canonical identity and bot-scoped data, clears runtime/transport references, and is idempotent. Same-number reuse creates a new bot ID.
+
+CI run [52561822610](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52561822610) passed build, type-check, unit/integration tests, PostgreSQL migrations, lint, formatting, and BullMQ PostgreSQL smoke test. OWNER local verification and read-only non-production database reconciliation remain pending. This status does not imply BOT PRIVATE, BOT GRUP, Worker registry, retention, or all shared capability implementation is complete.
