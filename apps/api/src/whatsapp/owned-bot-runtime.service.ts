@@ -209,6 +209,14 @@ export class OwnedBotRuntimeService {
     if (message.botId === 'master-bot') {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
     }
+    const generation = message.socketGeneration;
+    if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) {
+      throw new Error(`OWN BOT "${message.botId}" inbound event belongs to an inactive socket generation.`);
+    }
+    const session = this.sessionManager.getSession(message.botId);
+    if (session?.status !== 'CONNECTED') {
+      throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
+    }
     const sender = this.registry.get(message.botId);
     if (!sender) {
       throw new Error(`No active transport registered for OWN BOT "${message.botId}".`);
