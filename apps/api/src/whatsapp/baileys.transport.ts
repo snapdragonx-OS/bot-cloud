@@ -142,10 +142,11 @@ export function startBaileysTransport(
 
   socket.ev.on('connection.update', (update) => {
     if (update.qr) callbacks.onQr?.(update.qr);
-    if (update.connection) {
-      const identity = update.connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
+    const connection = update.connection;
+    if (connection) {
+      const identity = connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
       const phoneNumber =
-        update.connection === 'open'
+        connection === 'open'
           ? (extractPhoneNumberFromBaileysIdentity(socket.user?.phoneNumber) ??
             extractPhoneNumberFromBaileysIdentity(socket.user?.id))
           : undefined;
@@ -158,7 +159,7 @@ export function startBaileysTransport(
           callbacks.onConnection?.(
             reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
               ? 'auth_failed'
-              : update.connection,
+              : connection,
             identity,
             phoneNumber,
           ),
@@ -193,7 +194,7 @@ export function startBaileysTransport(
         receivedAt: new Date(),
         downloadImage: async () => {
           if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
-          const stream = downloadContentFromMessage(message.message.imageMessage, 'image');
+          const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
           return collectMediaWithinLimit(stream);
         },
       };
