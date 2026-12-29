@@ -283,11 +283,6 @@ export class WhatsAppOnboardingService {
       return;
     }
 
-    if (interaction.next === 'OWNER_FLOW') {
-      await this.sendMainMenu(sender.value, interaction.locale, true);
-      return;
-    }
-
     if (interaction.next === 'USER_FIRST_CONTACT') {
       const existing = await this.userAccountRepository.findByIdentity(sender);
       if (existing) await this.userAccountRepository.markEnrolled(existing.id);
@@ -379,6 +374,11 @@ export class WhatsAppOnboardingService {
       session.selectTool(selectedImageTool);
       this.imageToolSessions.set(sender.value, session);
       await this.promptForImageToolInput(sender.value, session, interaction.locale);
+      return;
+    }
+
+    if (interaction.next === 'OWNER_FLOW') {
+      await this.sendMainMenu(sender.value, interaction.locale, true);
       return;
     }
 
