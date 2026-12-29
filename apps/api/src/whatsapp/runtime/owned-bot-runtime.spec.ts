@@ -159,6 +159,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
 
     return {
       records,
+      authRows,
       registry,
       sockets,
       pairingCodes,
@@ -173,6 +174,26 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       processReady,
     };
   }
+
+  it('fails closed on corrupt persisted auth state without deleting the logical bot or encrypted row', async () => {
+    const { runtime, records, authRows, sessionManager, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const now = new Date();
+    authRows.set(pairing.botId, {
+      botId: pairing.botId,
+      encryptedCreds: 'corrupt-ciphertext',
+      encryptedKeys: 'corrupt-ciphertext',
+      keyVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'close');
+
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+    expect(authRows.has(pairing.botId)).toBe(true);
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('AUTH_FAILED');
+  });
 
   it('permanently revokes the canonical bot, closes runtime state, and is idempotent', async () => {
     const { runtime, records, sockets, sessionManager, registry, revokedBots } = setup();
