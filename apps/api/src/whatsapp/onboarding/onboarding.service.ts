@@ -443,7 +443,7 @@ Welcome back. Choose a menu to continue.'
         this.pendingOwnBotRevocation.delete(sender.value);
         this.pendingOwnBotMethod.delete(sender.value);
         this.pairingRecipients.delete(account.id);
-        await this.messenger.sendText(sender.value, 'OWN BOT has been permanently revoked and its bot data deleted.');
+        await this.messenger.sendText(\n          sender.value,\n          account.locale === 'id'\n            ? 'OWN BOT telah dicabut permanen dan seluruh data bot telah dihapus.'\n            : 'OWN BOT has been permanently revoked and its bot data deleted.',\n        );
       } catch (error) {
         await this.messenger.sendText(
           sender.value,
@@ -478,15 +478,15 @@ Welcome back. Choose a menu to continue.'
       this.pendingOwnBotRevocation.set(sender.value, { userAccountId: account.id, botId: ownBot.id });
       await this.messenger.sendList(
         sender.value,
-        'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
+        account.locale === 'id'\n          ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'\n          : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
         {
-          buttonText: 'Confirm Revocation',
+          buttonText: account.locale === 'id' ? 'Konfirmasi Pencabutan' : 'Confirm Revocation',
           sections: [
             {
-              title: 'Permanent deletion',
+              title: account.locale === 'id' ? 'Penghapusan permanen' : 'Permanent deletion',
               rows: [
-                { id: 'own-bot:revoke:confirm', title: 'Revoke permanently', description: 'Delete all OWN BOT data' },
-                { id: 'own-bot:revoke:cancel', title: 'Cancel', description: 'Keep the OWN BOT session' },
+                { id: 'own-bot:revoke:confirm', title: account.locale === 'id' ? 'Cabut permanen' : 'Revoke permanently', description: account.locale === 'id' ? 'Hapus seluruh data OWN BOT' : 'Delete all OWN BOT data' },
+                { id: 'own-bot:revoke:cancel', title: account.locale === 'id' ? 'Batal' : 'Cancel', description: account.locale === 'id' ? 'Pertahankan sesi OWN BOT' : 'Keep the OWN BOT session' },
               ],
             },
           ],
