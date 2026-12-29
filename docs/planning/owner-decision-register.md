@@ -141,7 +141,7 @@ Of 19 decision topics:
   - Historical OD-010 allowance for event receipts is superseded for inbound WhatsApp messages by OD-018 / ADR-025. Do not retain inbound message IDs or receipts; only bounded in-memory duplicate suppression while READY is permitted.
   - Do not store message payloads permanently without a defined need.
   - Cleanup must account for active processes and data dependencies.
-  - Exact retention durations for each data category remain unspecified.
+  - Exact operational metadata retention durations are approved in OD-022: application logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts 7 days. Implementation and verification remain outstanding.
 
 ### E. AI PROVIDER AND OPERATIONS
 
