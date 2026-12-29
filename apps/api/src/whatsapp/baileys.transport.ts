@@ -19,6 +19,8 @@ import type {
 
 export interface InboundWhatsAppMessage {
   readonly botId: string;
+  /** Socket generation that emitted this event; required by OWN BOT readiness checks. */
+  readonly socketGeneration?: number;
   readonly providerMessageId: string;
   readonly chatJid: string;
   readonly isGroup: boolean;
