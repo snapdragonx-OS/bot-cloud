@@ -42,23 +42,20 @@ function cleanupDefinition(
 }
 
 describe('RegisteredJobRegistry', () => {
-  it(
-    'executes only a registered job with a validated payload and stable idempotency key',
-    async () => {
-      const registry = new RegisteredJobRegistry();
-      const definition = cleanupDefinition();
-      registry.register(definition);
+  it('executes only a registered job with a validated payload and stable idempotency key', async () => {
+    const registry = new RegisteredJobRegistry();
+    const definition = cleanupDefinition();
+    registry.register(definition);
 
-      await expect(
-        registry.execute({
-          name: 'metadata.cleanup',
-          data: { cutoff: '2026-12-01T00:00:00.000Z' },
-          attempt: 1,
-        }),
-      ).resolves.toBe('cleaned');
-      expect(definition.handler).toHaveBeenCalledOnce();
-    },
-  );
+    await expect(
+      registry.execute({
+        name: 'metadata.cleanup',
+        data: { cutoff: '2026-12-01T00:00:00.000Z' },
+        attempt: 1,
+      }),
+    ).resolves.toBe('cleaned');
+    expect(definition.handler).toHaveBeenCalledOnce();
+  });
 
   it('rejects duplicate job registrations', () => {
     const registry = new RegisteredJobRegistry();
@@ -70,9 +67,9 @@ describe('RegisteredJobRegistry', () => {
   it('rejects unknown jobs as unrecoverable', async () => {
     const registry = new RegisteredJobRegistry();
 
-    await expect(
-      registry.execute({ name: 'unregistered.job', data: {}, attempt: 1 }),
-    ).rejects.toBeInstanceOf(UnrecoverableJobError);
+    await expect(registry.execute({ name: 'unregistered.job', data: {}, attempt: 1 })).rejects.toBeInstanceOf(
+      UnrecoverableJobError,
+    );
   });
 
   it('rejects invalid payloads without invoking the handler', async () => {
@@ -174,42 +171,39 @@ describe('RegisteredJobRegistry', () => {
     expect(receivedSignal?.aborted).toBe(true);
   });
 
-  it(
-    'keeps an idempotency key locked after timeout until the original handler settles',
-    async () => {
-      const registry = new RegisteredJobRegistry();
-      let calls = 0;
-      let releaseFirst: (() => void) | undefined;
-      registry.register(
-        cleanupDefinition({
-          timeoutMs: 5,
-          handler: async () => {
-            calls += 1;
-            if (calls === 1) {
-              return new Promise<string>((resolve) => {
-                releaseFirst = () => resolve('first');
-              });
-            }
-            return 'second';
-          },
-        }),
-      );
-      const job = {
-        name: 'metadata.cleanup',
-        data: { cutoff: '2026-12-01T00:00:00.000Z' },
-        attempt: 1,
-      };
+  it('keeps an idempotency key locked after timeout until the original handler settles', async () => {
+    const registry = new RegisteredJobRegistry();
+    let calls = 0;
+    let releaseFirst: (() => void) | undefined;
+    registry.register(
+      cleanupDefinition({
+        timeoutMs: 5,
+        handler: async () => {
+          calls += 1;
+          if (calls === 1) {
+            return new Promise<string>((resolve) => {
+              releaseFirst = () => resolve('first');
+            });
+          }
+          return 'second';
+        },
+      }),
+    );
+    const job = {
+      name: 'metadata.cleanup',
+      data: { cutoff: '2026-12-01T00:00:00.000Z' },
+      attempt: 1,
+    };
 
-      const first = registry.execute(job);
-      await expect(first).rejects.toBeInstanceOf(JobExecutionTimeoutError);
-      await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
+    const first = registry.execute(job);
+    await expect(first).rejects.toBeInstanceOf(JobExecutionTimeoutError);
+    await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
 
-      releaseFirst?.();
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await expect(registry.execute(job)).resolves.toBe('second');
-      expect(calls).toBe(2);
-    },
-  );
+    releaseFirst?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(registry.execute(job)).resolves.toBe('second');
+    expect(calls).toBe(2);
+  });
 
   it('exposes the approved per-job retry policy to the queue adapter', () => {
     const registry = new RegisteredJobRegistry();
@@ -241,9 +235,7 @@ describe('RegisteredJobRegistry', () => {
   it('validates retry and timeout limits when registering a job', () => {
     const registry = new RegisteredJobRegistry();
 
-    expect(() => registry.register(cleanupDefinition({ timeoutMs: 0 }))).toThrow(
-      'positive integer timeoutMs',
-    );
+    expect(() => registry.register(cleanupDefinition({ timeoutMs: 0 }))).toThrow('positive integer timeoutMs');
     expect(() =>
       registry.register(
         cleanupDefinition({

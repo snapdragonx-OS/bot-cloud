@@ -9,16 +9,12 @@ describe('createWorkerPostgresConnection', () => {
 
   it('rejects malformed and non-PostgreSQL URLs', () => {
     expect(() => createWorkerPostgresConnection('not-a-url')).toThrow('valid PostgreSQL URL');
-    expect(() => createWorkerPostgresConnection('redis://localhost:6379/0')).toThrow(
-      'PostgreSQL protocol',
-    );
+    expect(() => createWorkerPostgresConnection('redis://localhost:6379/0')).toThrow('PostgreSQL protocol');
   });
 
   it('rejects the Neon pooled endpoint', () => {
     expect(() =>
-      createWorkerPostgresConnection(
-        'postgresql://worker:secret@ep-example-pooler.us-east-2.aws.neon.tech/botcloud',
-      ),
+      createWorkerPostgresConnection('postgresql://worker:secret@ep-example-pooler.us-east-2.aws.neon.tech/botcloud'),
     ).toThrow('direct Neon endpoint');
   });
 

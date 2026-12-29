@@ -4,11 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import type { Job, Queue } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  RETENTION_CLEANUP_JOB_NAME,
-  RETENTION_QUEUE_NAME,
-  RETENTION_SCHEDULER_ID,
-} from './worker.constants.js';
+import { RETENTION_CLEANUP_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_SCHEDULER_ID } from './worker.constants.js';
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const workerIntegration = testDatabaseUrl ? describe : describe.skip;
@@ -90,10 +86,14 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
   it('fails unknown jobs without retrying them', async () => {
     if (!queue) throw new Error('Worker queue was not initialized.');
 
-    const job = await queue.add('unregistered.integration', {}, {
-      attempts: 3,
-      removeOnFail: false,
-    });
+    const job = await queue.add(
+      'unregistered.integration',
+      {},
+      {
+        attempts: 3,
+        removeOnFail: false,
+      },
+    );
     await waitForJobState(job, 'failed');
 
     const failed = await queue.getJob(requireJobId(job));

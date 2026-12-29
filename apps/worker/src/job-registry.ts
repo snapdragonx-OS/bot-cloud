@@ -63,9 +63,7 @@ export class RegisteredJobRegistry {
   private readonly definitions = new Map<string, RegisteredJobDefinition>();
   private readonly activeIdempotencyKeys = new Set<string>();
 
-  register<TPayload, TResult>(
-    definition: RegisteredJobDefinition<TPayload, TResult>,
-  ): void {
+  register<TPayload, TResult>(definition: RegisteredJobDefinition<TPayload, TResult>): void {
     assertDefinition(definition);
 
     if (this.definitions.has(definition.name)) {
