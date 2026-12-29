@@ -220,15 +220,23 @@ export class OwnedBotRuntimeService {
       return 'SKIPPED';
     }
 
-    const attempts = this.reconnectAttempts.get(botId) ?? 0;
-    if (attempts >= MAX_RECONNECT_ATTEMPTS) {
-      await this.sessionManager.handleAuthFailure(botId);
-      return 'MAX_RETRIES_EXCEEDED';
+    let attempts = this.reconnectAttempts.get(botId) ?? 0;
+    while (attempts < MAX_RECONNECT_ATTEMPTS) {
+      attempts += 1;
+      this.reconnectAttempts.set(botId, attempts);
+      try {
+        await this.sessionManager.reconnectSession(botId);
+        return 'RECONNECTED';
+      } catch (error) {
+        this.onOperationalError(
+          error instanceof Error ? error : new Error('Unknown OWN BOT reconnect failure.'),
+          'reconnect-attempt',
+        );
+      }
     }
 
-    this.reconnectAttempts.set(botId, attempts + 1);
-    await this.sessionManager.reconnectSession(botId);
-    return 'RECONNECTED';
+    await this.sessionManager.handleAuthFailure(botId);
+    return 'MAX_RETRIES_EXCEEDED';
   }
 
   async handleInboundMessage(message: InboundWhatsAppMessage): Promise<void> {
@@ -385,8 +393,9 @@ export class OwnedBotRuntimeService {
     if (state === 'close') {
       if (!this.isActiveGeneration(botId, generation)) return;
       if (this.sessionManager.getSession(botId)?.status === 'STOPPED') return;
+      // Old socket callbacks become stale before reconnect can create a new generation.
+      this.activeGenerations.delete(botId);
       this.sessionManager.markDisconnected(botId);
-      if (!this.isActiveGeneration(botId, generation)) return;
       const outcome = await this.handleDisconnectNow(botId);
       if (outcome === 'MAX_RETRIES_EXCEEDED') {
         this.onOperationalError(new Error(`OWN BOT reconnect attempts exhausted for ${botId}.`), 'reconnect-exhausted');
@@ -398,6 +407,7 @@ export class OwnedBotRuntimeService {
     }
     if (state === 'auth_failed') {
       if (!this.isActiveGeneration(botId, generation)) return;
+      this.activeGenerations.delete(botId);
       await this.sessionManager.handleAuthFailure(botId);
       if (record.status === 'PAIRING') {
         await this.sessionManager.disposeSession(botId);
