@@ -19,7 +19,7 @@ import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import type { HealthRuntimeState } from '../health/health-runtime.state.js';
-import { isFreshInboundEvent } from './inbound-freshness.js';
+import { createMasterInboundHandler } from './master-inbound-handler.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
@@ -212,24 +212,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.transport = startBaileysTransport(
         masterAuthState.state,
         {
-          onInboundMessage: (message) => {
-            if (
-              message.socketGeneration !== generation ||
-              !this.healthState.isProcessReady() ||
-              !this.healthState.isMasterBotReady() ||
-              !isFreshInboundEvent(
-                message.providerTimestampMs,
-                this.masterReadyBoundaryMs === undefined || this.healthState.getProcessReadyBoundaryMs() === undefined
-                  ? undefined
-                  : Math.max(this.masterReadyBoundaryMs, this.healthState.getProcessReadyBoundaryMs()!),
-              )
-            ) {
-              throw new Error(
-                'Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.',
-              );
-            }
-            return onboarding.handle(message);
-          },
+          onInboundMessage: createMasterInboundHandler({
+            expectedSocketGeneration: generation,
+            isProcessReady: () => this.healthState.isProcessReady(),
+            isBotReady: () => this.healthState.isMasterBotReady(),
+            getProcessReadyBoundaryMs: () => this.healthState.getProcessReadyBoundaryMs(),
+            getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
+            onAccepted: (message) => onboarding.handle(message),
+          }),
           onInboundProcessingError: ({ botId, providerMessageId, error }) =>
             this.logger.error(
               `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
