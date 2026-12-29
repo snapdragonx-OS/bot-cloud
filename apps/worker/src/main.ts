@@ -10,9 +10,7 @@ async function main(): Promise<void> {
   app.enableShutdownHooks();
 
   const registry = app.get(RegisteredJobRegistry);
-  process.stdout.write(
-    `Worker started; registered job definitions: ${registry.size}.\n`,
-  );
+  process.stdout.write(`Worker started; registered job definitions: ${registry.size}.\n`);
 }
 
 main().catch(() => {
