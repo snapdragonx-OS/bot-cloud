@@ -10,6 +10,7 @@ function makeSender(): BotOutboundSender {
     botId: 'master-bot',
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
   };
