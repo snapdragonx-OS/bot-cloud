@@ -272,7 +272,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.3  
+**Version:** 1.4  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
@@ -288,7 +288,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - No inbound receipt retention period is needed or approved because durable inbound receipts are not authorized.
 - **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-008, ADR-012, ADR-018, ADR-022, OD-010, or planning documents.
 
-## OD-019 — Canonical bot identity and irreversible OWN BOT revocation
+## OD-019 — Canonical bot identity, 1:1 USER–OWN BOT cardinality, and irreversible OWN BOT revocation
 - **Owner decision:** APPROVED — FINAL (2026-12-29).
 - **Canonical identity model:**
   - Master Bot and every OWN BOT must each have one unique canonical bot identity in the database.
