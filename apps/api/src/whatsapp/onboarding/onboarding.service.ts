@@ -323,21 +323,54 @@ export class WhatsAppOnboardingService {
         return;
       }
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
-        await this.messenger.sendList(sender.value, 'OWN BOT — pilih tindakan:', {
+        const account = await this.userAccountRepository.findByIdentity(sender);
+        const ownBot = account ? await this.ownedBotRuntime.findByUserAccountId(account.id) : undefined;
+        const rows = !ownBot
+          ? [
+              {
+                id: 'own-bot:qr',
+                title: interaction.locale === 'id' ? 'QR Code' : 'QR Code',
+                description: interaction.locale === 'id' ? 'Hubungkan nomor WhatsApp' : 'Link a WhatsApp number',
+              },
+              {
+                id: 'own-bot:pairing-code',
+                title: 'Pairing Code',
+                description: interaction.locale === 'id' ? 'Hubungkan dengan kode' : 'Link with a pairing code',
+              },
+            ]
+          : ownBot.status === 'PAIRING'
+            ? [
+                {
+                  id: 'own-bot:status',
+                  title: interaction.locale === 'id' ? 'Status' : 'Status',
+                  description: interaction.locale === 'id' ? 'Lihat status pairing' : 'View pairing status',
+                },
+                {
+                  id: 'own-bot:cancel',
+                  title: interaction.locale === 'id' ? 'Batalkan Pairing' : 'Cancel Pairing',
+                  description: interaction.locale === 'id' ? 'Hapus proses pairing yang belum selesai' : 'Delete the incomplete pairing attempt',
+                },
+              ]
+            : [
+                {
+                  id: 'own-bot:status',
+                  title: interaction.locale === 'id' ? 'Status' : 'Status',
+                  description: interaction.locale === 'id' ? 'Lihat status OWN BOT' : 'View OWN BOT status',
+                },
+                {
+                  id: 'own-bot:recovery',
+                  title: interaction.locale === 'id' ? 'Pulihkan Koneksi' : 'Recover Connection',
+                  description: interaction.locale === 'id' ? 'Pulihkan sesi yang sama' : 'Restore the existing session',
+                },
+                {
+                  id: 'own-bot:revoke',
+                  title: interaction.locale === 'id' ? 'Cabut OWN BOT' : 'Revoke OWN BOT',
+                  description: interaction.locale === 'id' ? 'Hapus seluruh data bot secara permanen' : 'Permanently delete all bot data',
+                },
+              ];
+        await this.messenger.sendList(sender.value, interaction.locale === 'id' ? 'OWN BOT — pilih tindakan:' : 'OWN BOT — choose an action:', {
           buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
-          sections: [
-            {
-              title: 'OWN BOT',
-              rows: [
-                { id: 'own-bot:status', title: 'Status', description: 'Lihat status OWN BOT' },
-                { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
-                { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
-                { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
-                { id: 'own-bot:revoke', title: 'Revoke OWN BOT', description: 'Hapus OWN BOT secara permanen' },
-                { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
-              ],
-            },
-          ],
+          sections: [{ title: 'OWN BOT', rows }],
         });
         return;
       }
