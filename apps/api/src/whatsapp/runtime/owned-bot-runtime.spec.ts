@@ -178,6 +178,8 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   it('fails closed on corrupt persisted auth state without deleting the logical bot or encrypted row', async () => {
     const { runtime, records, authRows, sessionManager, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity);
     const now = new Date();
     authRows.set(pairing.botId, {
       botId: pairing.botId,
