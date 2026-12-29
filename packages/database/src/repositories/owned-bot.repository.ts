@@ -1,15 +1,15 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { ProviderIdentityKind } from '@bot-cloud/contracts';
 
-import { ownedBotConnection } from '../schema/owned-bot.js';
 import { botIdentities } from '../schema/bot-identity.js';
+import { ownedBotConnection } from '../schema/owned-bot.js';
 import type { DatabaseClient } from './types.js';
 
 export interface OwnedBotRow {
   readonly id: string;
   readonly userAccountId: string;
   readonly phoneNumber?: string;
-  readonly status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED';
+  readonly status: 'PAIRING' | 'CONNECTED';
   readonly lifecycleVersion?: number;
   readonly providerIdentity?: {
     readonly provider: 'baileys';
@@ -18,7 +18,6 @@ export interface OwnedBotRow {
   };
   readonly createdAt: Date;
   readonly updatedAt: Date;
-  readonly disconnectedAt?: Date;
 }
 
 export type OwnedBotLifecycleConflictReason = 'VERSION_MISMATCH' | 'STATUS_MISMATCH' | 'NOT_FOUND';
@@ -55,7 +54,6 @@ function toRecord(row: typeof ownedBotConnection.$inferSelect): OwnedBotRow {
       : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    ...(row.disconnectedAt ? { disconnectedAt: row.disconnectedAt } : {}),
   };
 }
 
@@ -75,12 +73,12 @@ export class DrizzleOwnedBotRepository {
     const rows = await this.db
       .select()
       .from(ownedBotConnection)
-      .where(and(eq(ownedBotConnection.phoneNumber, phoneNumber), ne(ownedBotConnection.status, 'DISCONNECTED')))
+      .where(eq(ownedBotConnection.phoneNumber, phoneNumber))
       .limit(1);
     return rows[0] ? toRecord(rows[0]) : undefined;
   }
 
-  async listByStatus(status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED'): Promise<readonly OwnedBotRow[]> {
+  async listByStatus(status: 'PAIRING' | 'CONNECTED'): Promise<readonly OwnedBotRow[]> {
     const rows = await this.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.status, status));
     return rows.map(toRecord);
   }
@@ -115,9 +113,13 @@ export class DrizzleOwnedBotRepository {
         providerIdentityValue: record.providerIdentity?.value ?? null,
         createdAt: record.createdAt,
         updatedAt: record.updatedAt,
-        disconnectedAt: record.disconnectedAt ?? null,
       });
     });
+  }
+
+  /** Deleting the canonical parent cascades every bot-scoped database record. */
+  async deleteByBotId(botId: string): Promise<void> {
+    await this.db.delete(botIdentities).where(eq(botIdentities.id, botId));
   }
 
   async update(
@@ -135,7 +137,6 @@ export class DrizzleOwnedBotRepository {
         providerIdentityKind: record.providerIdentity?.kind ?? null,
         providerIdentityValue: record.providerIdentity?.value ?? null,
         updatedAt: record.updatedAt,
-        disconnectedAt: record.disconnectedAt ?? null,
       })
       .where(
         and(
