@@ -12,6 +12,7 @@ on:
       - main
       - 'dev/**'
       - 'fix/**'
+      - 'sanjidewe/continue-development'
 
 permissions:
   contents: read
