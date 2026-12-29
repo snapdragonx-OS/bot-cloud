@@ -76,6 +76,11 @@ jobs:
 
 
 
+      - name: Diagnose database integration spec formatting
+        run: |
+          npm exec prettier -- --write packages/database/src/database.integration.spec.ts
+          git diff --no-ext-diff --unified=3 -- packages/database/src/database.integration.spec.ts
+
       - name: Formatting
         run: npm run format:check
 
