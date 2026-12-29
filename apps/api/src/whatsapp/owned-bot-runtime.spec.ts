@@ -24,6 +24,8 @@ function makeFakeTransportFactory(
       requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
       sendText: vi.fn().mockResolvedValue(undefined),
       sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
+      sendList: vi.fn().mockResolvedValue(undefined),
       sendImage: vi.fn().mockResolvedValue(undefined),
       sendDocument: vi.fn().mockResolvedValue(undefined),
       getGroupParticipants: vi.fn().mockResolvedValue([]),
