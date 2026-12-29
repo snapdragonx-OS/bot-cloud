@@ -4,7 +4,8 @@ import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  botAuthStates,\n  botIdentities,
+  botAuthStates,
+  botIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
@@ -28,7 +29,14 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
     expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
 
-    expect(getTableConfig(botIdentities).name).toBe('bot_identities');\n    expect(getTableConfig(botIdentities).indexes.map((i) => i.config.name)).toEqual(\n      expect.arrayContaining(['bot_identities_owner_uq', 'bot_identities_master_singleton_uq']),\n    );\n    expect(getTableConfig(ownedBotConnection).foreignKeys.map((fk) => fk.getName())).toContain(\n      'owned_bot_connections_identity_owner_fk',\n    );\n    expect(getTableConfig(userAccounts).name).toBe('user_accounts');
+    expect(getTableConfig(botIdentities).name).toBe('bot_identities');
+    expect(getTableConfig(botIdentities).indexes.map((i) => i.config.name)).toEqual(
+      expect.arrayContaining(['bot_identities_owner_uq', 'bot_identities_master_singleton_uq']),
+    );
+    expect(getTableConfig(ownedBotConnection).foreignKeys.map((fk) => fk.getName())).toContain(
+      'owned_bot_connections_identity_owner_fk',
+    );
+    expect(getTableConfig(userAccounts).name).toBe('user_accounts');
     expect(getTableConfig(botAuthStates).name).toBe('bot_auth_states');
   });
 
@@ -66,7 +74,19 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(statusGuard).toContain('"phone_number" IS NULL AND "status" = \'PAIRING\'');
   });
 
-  it('registers the canonical bot identity migration and its cascade references', () => {\n    const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0005_canonical_bot_identity.sql');\n    const migration = readFileSync(migrationPath, 'utf8');\n    const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');\n    expect(migration).toContain('CREATE TABLE "bot_identities"');\n    expect(migration).toContain('owned_bot_connections_identity_owner_fk');\n    expect(migration).toContain('bot_auth_states_bot_identity_fk');\n    expect(migration).toContain('group_configs_bot_identity_fk');\n    expect(migration).toContain('RAISE EXCEPTION');\n    expect(journal).toContain('0005_canonical_bot_identity');\n  });\n\n  it('constructs Drizzle repositories and delegates queries cleanly', async () => {
+  it('registers the canonical bot identity migration and its cascade references', () => {
+    const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0005_canonical_bot_identity.sql');
+    const migration = readFileSync(migrationPath, 'utf8');
+    const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');
+    expect(migration).toContain('CREATE TABLE "bot_identities"');
+    expect(migration).toContain('owned_bot_connections_identity_owner_fk');
+    expect(migration).toContain('bot_auth_states_bot_identity_fk');
+    expect(migration).toContain('group_configs_bot_identity_fk');
+    expect(migration).toContain('RAISE EXCEPTION');
+    expect(journal).toContain('0005_canonical_bot_identity');
+  });
+
+  it('constructs Drizzle repositories and delegates queries cleanly', async () => {
     const limit = vi.fn().mockResolvedValue([]);
     const where = vi.fn().mockReturnValue({ limit });
     const innerJoin = vi.fn().mockReturnValue({ where });
