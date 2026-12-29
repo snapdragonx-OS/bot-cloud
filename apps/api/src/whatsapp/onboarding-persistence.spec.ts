@@ -141,6 +141,7 @@ describe('Phase 2 Persistence Enforcement', () => {
 
   it('accepts only prefixed group administration commands', async () => {
     const store = makePersistentStore();
+    const findByIdentity = vi.spyOn(store, 'findByIdentity');
     const messenger = makeSender();
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333@s.whatsapp.net' };
     const groupJid = '120363000@g.us';
@@ -166,6 +167,8 @@ describe('Phase 2 Persistence Enforcement', () => {
       content: { conversation: 'gc close' },
       receivedAt: new Date(),
     });
+    expect(findByIdentity).not.toHaveBeenCalled();
+
     await service.handle({
       botId: 'master-bot',
       providerMessageId: 'group-valid',
