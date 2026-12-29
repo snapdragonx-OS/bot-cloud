@@ -201,7 +201,9 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
-        providerTimestampMs: toProviderTimestampMs(message.messageTimestamp),
+        ...(toProviderTimestampMs(message.messageTimestamp) !== undefined
+          ? { providerTimestampMs: toProviderTimestampMs(message.messageTimestamp)! }
+          : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
         downloadImage: async () => {
