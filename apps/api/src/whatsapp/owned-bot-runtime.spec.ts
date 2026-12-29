@@ -125,7 +125,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
         onPairingCode: (_botId, _generation, code) => pairingCodes.push(code),
         onConnection: (botId, generation, state, identity) =>
           runtimeRef.current!.handleConnection(botId, generation, state, identity),
-        onInboundMessage: async () => undefined,
+        onInboundMessage: async (message) => runtimeRef.current!.handleInboundMessage(message),
       },
       makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
     );
@@ -154,7 +154,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   }
 
   it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
-    const { runtime, pairingCodes, sockets, inboundSpy } = setup();
+    const { runtime, pairingCodes, sockets, inboundSpy, generations } = setup();
 
     const p1 = await runtime.requestDualPairing({
       userAccountId: 'u1',
@@ -174,21 +174,39 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     // Cross-user cancel rejected
     await expect(runtime.cancelPairing('u2', 'own-1')).rejects.toThrow(/Unauthorized/);
 
-    // Inbound message on own-1 uses own-1 sender, never master-bot
-    await runtime.handleInboundMessage({
+    // A registered socket is not READY: reject before executing any inbound work.
+    const generation = generations.get(p1.botId)!;
+    const inbound = {
       botId: 'own-1',
+      socketGeneration: generation,
       providerMessageId: 'msg-1',
       chatJid: '120363@g.us',
       isGroup: true,
-      sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
-      participantIdentity: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+      sender: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
+      participantIdentity: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
       content: { conversation: 'hi' },
       receivedAt: new Date(),
+    };
+    await expect(runtime.handleInboundMessage(inbound)).rejects.toThrow(/not READY/);
+    expect(inboundSpy).not.toHaveBeenCalled();
+
+    // After the active socket reaches OPEN/CONNECTED, inbound may proceed.
+    await runtime.handleConnection(p1.botId, generation, 'open', {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '628111111111@s.whatsapp.net',
     });
+    await socketCallbacks.get(p1.botId)!.onInboundMessage({ ...inbound, socketGeneration: undefined });
 
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
     expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
+
+    // Events from a different socket generation are rejected even while the current one is READY.
+    await expect(runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 })).rejects.toThrow(
+      /inactive socket generation/,
+    );
+    expect(inboundSpy).toHaveBeenCalledTimes(1);
 
     // Rejects master-bot routing through OWN BOT runtime
     await expect(
@@ -298,6 +316,18 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     ).rejects.toThrow(/could not be persisted/);
     expect(records.get(pairing.botId)?.status).toBe('DISCONNECTED');
     expect(sessionManager.getSession(pairing.botId)?.status).toBe('STOPPED');
+    await expect(
+      runtime.handleInboundMessage({
+        botId: pairing.botId,
+        socketGeneration: generations.get(pairing.botId)!,
+        providerMessageId: 'msg-after-failed-open',
+        chatJid: '62899@s.whatsapp.net',
+        isGroup: false,
+        sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+        content: { conversation: 'must not run' },
+        receivedAt: new Date(),
+      }),
+    ).rejects.toThrow(/not READY/);
 
     const second = setup();
     const connectedPairing = await second.runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
