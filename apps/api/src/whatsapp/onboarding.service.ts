@@ -174,6 +174,10 @@ export class WhatsAppOnboardingService {
   }
 
   async handle(message: InboundWhatsAppMessage): Promise<void> {
+    // Drop ordinary group chatter before creating execution context or entering
+    // the inbound pipeline, which performs persistent identity lookups.
+    if (message.isGroup && !readText(message.content).startsWith('.')) return;
+
     createBotExecutionContext({
       botId: message.botId,
       botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
