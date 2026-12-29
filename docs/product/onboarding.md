@@ -90,6 +90,8 @@ Approved:
 - A sender without a saved locale must select ID or EN before entering the role-specific interaction path.
 - The selected locale is saved and used for subsequent Bot Cloud interactions.
 - First-time USERs receive the onboarding prompt and the three initial choices after language selection.
+- The OWNER and USER main-menu navigation uses a WhatsApp Interactive List with **BOT PRIVATE** as the first choice, followed by BOT GRUP and OWN BOT. OWNER enters a dedicated OWNER path through this click-first menu.
+- Normal Master Bot navigation MUST minimize manual typing; free-form input is reserved for a future explicit AI Assistance mode, with feature-specific data entry permitted only when a click-based option is unsuitable.
 - The ID onboarding prompt retains the exact approved wording shown above.
 - The initial USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT.
 
@@ -108,6 +110,6 @@ Use the Baileys linked-device transport defined in ADR-018. Enforce ADR-025 onli
 
 ## 9. Approval and implementation
 
-- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and three initial choices.
+- **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, click-first OWNER/USER main-menu navigation, and the three initial choices with BOT PRIVATE first.
 - **Remaining scope:** OWNER actions and detailed subsequent USER flows, language-change behavior, final English copy, and menu state lifecycle.
-- **Implementation status:** IN PROGRESS — OWN BOT domain foundation started; interactive onboarding remains pending
+- **Implementation status:** IN PROGRESS — click-first Interactive List transport and onboarding integration implemented on a dedicated feature branch; local verification and real WhatsApp test remain pending.
