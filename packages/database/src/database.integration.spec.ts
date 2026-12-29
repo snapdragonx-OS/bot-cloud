@@ -199,7 +199,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const latestConcurrentVersion = Math.max(concurrentVersionA, concurrentVersionB);
     await expect(
       ownedRepo.update(
-        { ...activeRecord, status: 'DISCONNECTED', lifecycleVersion: generationTwoVersion },
+        { ...activeRecord, status: 'PAIRING', lifecycleVersion: generationTwoVersion },
         generationTwoVersion,
         'CONNECTED',
       ),
