@@ -174,6 +174,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
         onPairingCode: (userAccountId, botId, code) =>
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+        onRevoked: (botId) => ownBotOnboarding.delete(botId),
       },
       (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}).`, error.message),
       () => this.healthState.isProcessReady(),
