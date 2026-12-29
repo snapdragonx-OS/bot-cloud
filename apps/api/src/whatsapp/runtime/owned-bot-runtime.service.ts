@@ -154,7 +154,21 @@ export class OwnedBotRuntimeService {
       if (!record || record.id !== botId) {
         throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       }
-      await this.sessionManager.cancelPairing(botId);
+      if (record.status !== 'PAIRING') {
+        throw new Error('Only an incomplete pairing can be cancelled. Revoke a connected OWN BOT instead.');
+      }
+
+      // A pairing may outlive the process that created its in-memory timer/session.
+      // Cancel it when present; otherwise dispose any stale adapter state and delete
+      // the incomplete canonical identity so the USER can start a fresh pairing.
+      if (this.sessionManager.getPairing(botId)?.status === 'PENDING') {
+        await this.sessionManager.cancelPairing(botId);
+      }
+      this.activeGenerations.delete(botId);
+      this.readyGenerations.delete(botId);
+      this.readyBoundariesMs.delete(botId);
+      this.generationVersions.delete(botId);
+      this.reconnectAttempts.delete(botId);
       await this.sessionManager.disposeSession(botId);
       await this.ownedBotService.abandonPairing({ userAccountId, botId });
     });
@@ -190,11 +204,42 @@ export class OwnedBotRuntimeService {
 
   async restoreConnectedSessions(): Promise<{
     readonly restored: readonly string[];
+    readonly abandoned: readonly string[];
     readonly failed: readonly string[];
   }> {
+    const pendingPairings = await this.ownedBotRepository.listByStatus('PAIRING');
+    const abandoned: string[] = [];
+    const failed: string[] = [];
+
+    // Pairing is provisional, not an established logical session. It cannot be
+    // resumed after a process restart, so remove its canonical identity and auth
+    // state before accepting new pairing requests.
+    for (const bot of pendingPairings) {
+      try {
+        await this.enqueueLifecycle(bot.id, async () => {
+          const current = await this.ownedBotRepository.findByUserAccountId(bot.userAccountId);
+          if (!current || current.id !== bot.id || current.status !== 'PAIRING') return;
+
+          this.activeGenerations.delete(bot.id);
+          this.readyGenerations.delete(bot.id);
+          this.readyBoundariesMs.delete(bot.id);
+          this.generationVersions.delete(bot.id);
+          this.reconnectAttempts.delete(bot.id);
+          await this.sessionManager.disposeSession(bot.id);
+          await this.ownedBotService.abandonPairing({ userAccountId: bot.userAccountId, botId: bot.id });
+          abandoned.push(bot.id);
+        });
+      } catch (error) {
+        failed.push(bot.id);
+        this.onOperationalError(
+          error instanceof Error ? error : new Error(`OWN BOT pending pairing cleanup failed for ${bot.id}.`),
+          'startup-pairing-cleanup',
+        );
+      }
+    }
+
     const connected = await this.ownedBotRepository.listByStatus('CONNECTED');
     const restored: string[] = [];
-    const failed: string[] = [];
 
     for (const bot of connected) {
       try {
@@ -224,7 +269,7 @@ export class OwnedBotRuntimeService {
       }
     }
 
-    return { restored, failed };
+    return { restored, abandoned, failed };
   }
 
   async handleDisconnect(botId: string): Promise<'RECONNECTED' | 'SKIPPED' | 'MAX_RETRIES_EXCEEDED'> {
