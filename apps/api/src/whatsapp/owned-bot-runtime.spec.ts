@@ -185,6 +185,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       sender: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
       participantIdentity: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
       content: { conversation: 'hi' },
+      providerTimestampMs: Date.now() + 60_000,
       receivedAt: new Date(),
     };
     await expect(runtime.handleInboundMessage(inbound)).rejects.toThrow(/not READY/);
@@ -198,6 +199,13 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     });
     await socketCallbacks.get(p1.botId)!.onInboundMessage({ ...inbound, socketGeneration: undefined });
 
+    expect(inboundSpy).toHaveBeenCalledTimes(1);
+    await expect(
+      runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() - 60_000 }),
+    ).rejects.toThrow(/stale or its provider timestamp is unavailable/);
+    await expect(
+      runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined }),
+    ).rejects.toThrow(/stale or its provider timestamp is unavailable/);
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
     expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
