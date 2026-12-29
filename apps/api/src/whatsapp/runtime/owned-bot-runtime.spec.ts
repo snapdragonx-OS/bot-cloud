@@ -173,90 +173,90 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     try {
       const { runtime, pairingCodes, sockets, inboundSpy, socketCallbacks, generations } = setup();
 
-    const p1 = await runtime.requestDualPairing({
-      userAccountId: 'u1',
-      phoneNumber: '+628111111111',
-      method: 'QR_CODE',
-    });
-    const p2 = await runtime.requestDualPairing({
-      userAccountId: 'u2',
-      phoneNumber: '+628222222222',
-      method: 'PAIRING_CODE',
-    });
+      const p1 = await runtime.requestDualPairing({
+        userAccountId: 'u1',
+        phoneNumber: '+628111111111',
+        method: 'QR_CODE',
+      });
+      const p2 = await runtime.requestDualPairing({
+        userAccountId: 'u2',
+        phoneNumber: '+628222222222',
+        method: 'PAIRING_CODE',
+      });
 
-    expect(p1.botId).toBe('own-1');
-    expect(p2.botId).toBe('own-2');
-    expect(pairingCodes).toEqual(['ABCD-1234']);
+      expect(p1.botId).toBe('own-1');
+      expect(p2.botId).toBe('own-2');
+      expect(pairingCodes).toEqual(['ABCD-1234']);
 
-    // Cross-user cancel rejected
-    await expect(runtime.cancelPairing('u2', 'own-1')).rejects.toThrow(/Unauthorized/);
+      // Cross-user cancel rejected
+      await expect(runtime.cancelPairing('u2', 'own-1')).rejects.toThrow(/Unauthorized/);
 
-    // A registered socket is not READY: silently drop before executing any inbound work.
-    const generation = generations.get(p1.botId)!;
-    const inbound = {
-      botId: 'own-1',
-      socketGeneration: generation,
-      providerMessageId: 'msg-1',
-      chatJid: '120363@g.us',
-      isGroup: true,
-      sender: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
-      participantIdentity: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
-      content: { conversation: 'hi' },
-      providerTimestampMs: Date.now() + 60_000,
-      receivedAt: new Date(),
-    };
-    await expect(runtime.handleInboundMessage(inbound)).resolves.toBeUndefined();
-    expect(inboundSpy).not.toHaveBeenCalled();
-
-    // After the active socket reaches OPEN/CONNECTED, inbound may proceed.
-    await runtime.handleConnection(p1.botId, generation, 'open', {
-      provider: 'baileys',
-      kind: 'jid',
-      value: '628111111111@s.whatsapp.net',
-    });
-    await vi.advanceTimersByTimeAsync(1_100);
-    const freshProviderTimestampMs = Date.now();
-    await socketCallbacks.get(p1.botId)!.onInboundMessage({
-      ...inbound,
-      providerTimestampMs: freshProviderTimestampMs,
-      receivedAt: new Date(),
-      socketGeneration: undefined,
-    });
-
-    expect(inboundSpy).toHaveBeenCalledTimes(1);
-    await expect(
-      runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() - 60_000 }),
-    ).resolves.toBeUndefined();
-    await expect(
-      runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() + 60_000 }),
-    ).resolves.toBeUndefined();
-    await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).resolves.toBeUndefined();
-    expect(inboundSpy).toHaveBeenCalledTimes(1);
-    expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
-    expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
-
-    // Events from a different socket generation are silently dropped even while the current one is READY.
-    await expect(
-      runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 }),
-    ).resolves.toBeUndefined();
-    expect(inboundSpy).toHaveBeenCalledTimes(1);
-
-    // Rejects master-bot routing through OWN BOT runtime
-    await expect(
-      runtime.handleInboundMessage({
-        botId: 'master-bot',
-        providerMessageId: 'msg-2',
-        chatJid: '62899@s.whatsapp.net',
-        isGroup: false,
-        sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+      // A registered socket is not READY: silently drop before executing any inbound work.
+      const generation = generations.get(p1.botId)!;
+      const inbound = {
+        botId: 'own-1',
+        socketGeneration: generation,
+        providerMessageId: 'msg-1',
+        chatJid: '120363@g.us',
+        isGroup: true,
+        sender: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
+        participantIdentity: { provider: 'baileys' as const, kind: 'jid' as const, value: '62899@s.whatsapp.net' },
         content: { conversation: 'hi' },
+        providerTimestampMs: Date.now() + 60_000,
         receivedAt: new Date(),
-      }),
-    ).rejects.toThrow(/cannot process master-bot/);
+      };
+      await expect(runtime.handleInboundMessage(inbound)).resolves.toBeUndefined();
+      expect(inboundSpy).not.toHaveBeenCalled();
 
-    await runtime.shutdown();
-    expect(sockets.get('own-1')!.close).toHaveBeenCalledTimes(1);
-    expect(sockets.get('own-2')!.close).toHaveBeenCalledTimes(1);
+      // After the active socket reaches OPEN/CONNECTED, inbound may proceed.
+      await runtime.handleConnection(p1.botId, generation, 'open', {
+        provider: 'baileys',
+        kind: 'jid',
+        value: '628111111111@s.whatsapp.net',
+      });
+      await vi.advanceTimersByTimeAsync(1_100);
+      const freshProviderTimestampMs = Date.now();
+      await socketCallbacks.get(p1.botId)!.onInboundMessage({
+        ...inbound,
+        providerTimestampMs: freshProviderTimestampMs,
+        receivedAt: new Date(),
+        socketGeneration: undefined,
+      });
+
+      expect(inboundSpy).toHaveBeenCalledTimes(1);
+      await expect(
+        runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() - 60_000 }),
+      ).resolves.toBeUndefined();
+      await expect(
+        runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() + 60_000 }),
+      ).resolves.toBeUndefined();
+      await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).resolves.toBeUndefined();
+      expect(inboundSpy).toHaveBeenCalledTimes(1);
+      expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
+      expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
+
+      // Events from a different socket generation are silently dropped even while the current one is READY.
+      await expect(
+        runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 }),
+      ).resolves.toBeUndefined();
+      expect(inboundSpy).toHaveBeenCalledTimes(1);
+
+      // Rejects master-bot routing through OWN BOT runtime
+      await expect(
+        runtime.handleInboundMessage({
+          botId: 'master-bot',
+          providerMessageId: 'msg-2',
+          chatJid: '62899@s.whatsapp.net',
+          isGroup: false,
+          sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+          content: { conversation: 'hi' },
+          receivedAt: new Date(),
+        }),
+      ).rejects.toThrow(/cannot process master-bot/);
+
+      await runtime.shutdown();
+      expect(sockets.get('own-1')!.close).toHaveBeenCalledTimes(1);
+      expect(sockets.get('own-2')!.close).toHaveBeenCalledTimes(1);
     } finally {
       vi.clearAllTimers();
       vi.useRealTimers();
