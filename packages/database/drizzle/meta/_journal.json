@@ -36,6 +36,13 @@
       "when": 1798545600000,
       "tag": "0005_canonical_bot_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798545900000,
+      "tag": "0006_persistent_owned_bot_lifecycle",
+      "breakpoints": true
     }
   ]
 }
