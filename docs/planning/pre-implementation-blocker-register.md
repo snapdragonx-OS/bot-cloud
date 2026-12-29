@@ -99,7 +99,7 @@ G3 items concern legal/commercial readiness or product behavior that is intentio
 | ID | Area | Unresolved item | Required output | Resolution type |
 |---|---|---|---|---|
 | G2-01 | Neon environments | Development/test/production project or branch structure, database roles, connection limits, pool sizes, and migration permissions are not finalized. | Environment topology and least-privilege connection matrix; repeatable creation/reset process for test environments. | OWNER decision + engineering |
-| G2-02 | Backup and recovery | DEFERRED by OWNER on 2026-12-26. No RPO, RTO, PITR window, backup frequency, or retention period is approved. This remains a G2 readiness blocker; no proposed value is a commitment. | Evaluate Neon plan capabilities, independent backup options, costs, restore requirements, and present a decision with a successful restore test. | OWNER deferred; decision required before G2 acceptance |
+| G2-02 | Database loss and fresh-start recovery | RESOLVED BY OWNER (OD-009, 2026-12-29): no scheduled backup, PITR, or independent backup storage in the current phase. If the primary DB is lost, provision a new PostgreSQL DB, initialize from authoritative schema/migrations, and require users to re-register/reconnect; old DB contents are permanently lost. | Verify fresh-database bootstrap, DB reconfiguration, schema/migration readiness, and document user re-onboarding. No restore test is required because data restoration is explicitly out of scope. | OWNER decision approved; engineering verification pending |
 | G2-03 | Hostless deployment topology | Exact app/worker/site resources, region, instance sizing, scaling, health-check paths, domains, deployment commands, and rollback behavior are not selected. | Deployment diagram, resource sizing, configuration map, and non-production deployment evidence. | OWNER decision after technical evaluation |
 | G2-04 | CI and deployment authority | RESOLVED: GitHub Actions is the CI authority; Hostless is the CD/deployment authority. The configured GitHub Actions CI is green per OWNER confirmation on 2026-12-29. It includes pull-request and push triggers for the configured branches and cancels superseded runs for the same branch. Hostless CD and repository branch-protection rules are not verified. | Configure required status checks, Hostless deployment triggers, and rollback behavior; verify there is one deployment authority. | CI implemented and verified; CD/branch protection evidence pending |
 | G2-05 | Public website scope | RESOLVED by PD-017 / ADR-015: the website is informational only, static, and has no backend, dashboard, account, login, or private data. The NestJS backend remains part of the WhatsApp platform, not the website. | Validate static export and Hostless Sites deployment. Define approved public pages, copy, SEO, contact link, language, and legal content before public release. | Product scope approved; website content and deployment test pending |
@@ -142,7 +142,7 @@ These topics should not block the initial foundation bootstrap unless the OWNER 
 
 ### Historical recommendation for H — CI/CD and database recovery
 
-The CI/CD portion below has been superseded by the OWNER-approved decision in ADR-022. The backup/recovery portion was explicitly deferred on 2026-12-26 and remains open under G2-02. The numeric recovery targets below are historical proposals only; they are not approved and must not be implemented as service commitments.
+The CI/CD portion below has been superseded by the OWNER-approved decision in ADR-022. The backup/recovery recommendation below is superseded by final OWNER decision OD-009 (2026-12-29): no database backup/PITR for the current phase. The numeric recovery targets below are historical proposals only; they are not approved and must not be implemented.
 
 **CI/CD recommendation**
 
@@ -159,7 +159,7 @@ The CI/CD portion below has been superseded by the OWNER-approved decision in AD
 - Proposed initial service objectives for OWNER review: **RPO <= 24 hours** and **RTO <= 4 hours**. These are recommendations, not approved service commitments; adjust after a restore test and cost review.
 - Exclude message bodies, complete provider event payloads, AI prompts/responses, and conversation history from all backups because they must never be stored in the platform database under ADR-012/ADR-016.
 
-The CI/CD responsibility split is approved by ADR-022. Backup/recovery remains deferred and requires a separate OWNER decision before G2 closure.
+The CI/CD responsibility split is approved by ADR-022. Database backup/PITR is declined for the current phase under OD-009. G2-02 now tracks fresh-database bootstrap and user re-onboarding verification, not a restore test.
 
 ## 9. Recommended execution order
 
@@ -211,7 +211,7 @@ The following decisions are authoritative and must be applied across implementat
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is metadata-only.
 - Metadata retention must follow a minimization-first recommendation, but proposed periods require separate OWNER approval.
 - WhatsApp integration testing uses a separate test number/account and isolated auth state.
-- Backup/recovery design is deferred; G2-02 remains open.
+- OD-009 is APPROVED: no database backup/PITR in the current phase; catastrophic database loss uses fresh-database bootstrap and user re-onboarding. G2-02 remains open only for engineering verification of that approved fresh-start procedure.
 - GitHub Actions owns CI; Hostless owns CD; preview deployments are conditional on platform support.
 - Repository/workspace layout follows ADR-021. No unapproved workspace members, duplicate package responsibilities, or miscellaneous root-level documents.
 
