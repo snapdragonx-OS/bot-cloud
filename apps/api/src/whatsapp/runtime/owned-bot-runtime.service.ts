@@ -235,6 +235,10 @@ export class OwnedBotRuntimeService {
       }
     }
 
+    this.activeGenerations.delete(botId);
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
+    this.generationVersions.delete(botId);
     await this.sessionManager.handleAuthFailure(botId);
     return 'MAX_RETRIES_EXCEEDED';
   }
