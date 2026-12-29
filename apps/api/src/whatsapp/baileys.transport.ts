@@ -93,6 +93,8 @@ export interface BaileysTransportCallbacks {
     readonly providerMessageId: string;
     readonly error: unknown;
   }) => void;
+  /** Called when an asynchronous connection lifecycle callback rejects. */
+  readonly onConnectionProcessingError?: () => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
 }
@@ -131,13 +133,19 @@ export function startBaileysTransport(
         update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
           ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
           : undefined;
-      void callbacks.onConnection?.(
-        reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
-          ? 'auth_failed'
-          : update.connection,
-        identity,
-        phoneNumber,
-      );
+      void Promise.resolve()
+        .then(() =>
+          callbacks.onConnection?.(
+            reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
+              ? 'auth_failed'
+              : update.connection,
+            identity,
+            phoneNumber,
+          ),
+        )
+        .catch(() => {
+          callbacks.onConnectionProcessingError?.();
+        });
     }
   });
 
