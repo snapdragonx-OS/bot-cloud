@@ -98,6 +98,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         botId,
         sendText: (to, text) => getTransport().sendText(to, text),
         sendButtons: (to, text, buttons) => getTransport().sendButtons(to, text, buttons),
+        sendList: (to, text, list) => getTransport().sendList(to, text, list),
         sendImage: (to, image, mimeType, caption) => getTransport().sendImage(to, image, mimeType, caption),
         sendDocument: (to, document, fileName, mimeType, caption) =>
           getTransport().sendDocument(to, document, fileName, mimeType, caption),
@@ -199,6 +200,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         sendButtons: async (to, text, buttons) => {
           if (!this.transport) throw new Error('WhatsApp transport is not ready.');
           await this.transport.sendButtons(to, text, buttons);
+        },
+        sendList: async (to, text, list) => {
+          if (!this.transport) throw new Error('WhatsApp transport is not ready.');
+          await this.transport.sendList(to, text, list);
         },
         sendImage: async (to, image, mimeType, caption) => {
           if (!this.transport) throw new Error('WhatsApp transport is not ready.');
