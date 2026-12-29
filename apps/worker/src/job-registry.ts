@@ -71,7 +71,7 @@ export class RegisteredJobRegistry {
       throw new Error(`Job "${definition.name}" is already registered.`);
     }
 
-    this.definitions.set(definition.name, definition as RegisteredJobDefinition);
+    this.definitions.set(definition.name, definition as unknown as RegisteredJobDefinition);
   }
 
   has(name: string): boolean {
