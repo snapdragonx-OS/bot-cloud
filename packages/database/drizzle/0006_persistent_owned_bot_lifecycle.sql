@@ -1,6 +1,6 @@
 -- Remove DISCONNECTED from the durable OWN BOT lifecycle.
--- Existing DISCONNECTED rows are preserved as CONNECTED logical sessions. The
--- runtime socket state remains transient and is not represented in PostgreSQL.
+-- DISCONNECTED rows with a phone number are preserved as CONNECTED logical sessions.
+-- Incomplete PAIRING attempts are deleted; runtime socket state is never persisted.
 
 -- Pending PAIRING records are not established logical sessions. They cannot
 -- survive a process restart and must begin again with a new canonical identity.
