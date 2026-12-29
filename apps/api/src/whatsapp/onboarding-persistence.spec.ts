@@ -187,4 +187,32 @@ describe('Phase 2 Persistence Enforcement', () => {
       'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
     );
   });
+  it('processes a newly received OWN BOT message through the onboarding flow', async () => {
+    const store = makePersistentStore();
+    const messenger = makeSender();
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628444@s.whatsapp.net' };
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, store);
+
+    await service.handle({
+      botId: 'own-bot-1',
+      providerMessageId: 'own-locale',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'locale:id' },
+      receivedAt: new Date(),
+    });
+    await service.handle({
+      botId: 'own-bot-1',
+      providerMessageId: 'own-menu',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: { conversation: 'halo' },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
+  });
+
 });

@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
+import type { BotOutboundSender } from '@bot-cloud/contracts';
 import { join } from 'node:path';
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -78,6 +79,32 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const ownBotRegistry = new BotTransportRegistry();
     const onboardingRef: { current?: WhatsAppOnboardingService } = {};
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
+    const ownBotOnboarding = new Map<string, WhatsAppOnboardingService>();
+    const getOwnBotOnboarding = (botId: string): WhatsAppOnboardingService => {
+      const existing = ownBotOnboarding.get(botId);
+      if (existing) return existing;
+
+      const getTransport = () => {
+        const transport = ownBotRegistry.get(botId);
+        if (!transport) throw new Error(`OWN BOT transport for "${botId}" is not ready.`);
+        return transport;
+      };
+      const messenger: BotOutboundSender = {
+        sendText: (to, text) => getTransport().sendText(to, text),
+        sendButtons: (to, text, buttons) => getTransport().sendButtons(to, text, buttons),
+        sendImage: (to, image, mimeType, caption) => getTransport().sendImage(to, image, mimeType, caption),
+        sendDocument: (to, document, fileName, mimeType, caption) =>
+          getTransport().sendDocument(to, document, fileName, mimeType, caption),
+      };
+      const onboarding = new WhatsAppOnboardingService(
+        this.environment.OWNER_WHATSAPP_NUMBER,
+        messenger,
+        userAccountRepository,
+        runtimeRef.current,
+      );
+      ownBotOnboarding.set(botId, onboarding);
+      return onboarding;
+    };
     const masterGroupAdministration = new GroupAdministrationService(
       {
         getGroupParticipants: async (botId, groupJid) => {
@@ -124,10 +151,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       ownBotSessionManager,
       ownBotRegistry,
       authStore,
-      async () => {
-        throw new Error(
-          'OWN BOT inbound execution is not configured; no approved execution tools are registered. Refusing to silently discard the message.',
-        );
+      async (_context, message) => {
+        await getOwnBotOnboarding(message.botId).handle(message);
       },
       {
         onQr: (userAccountId, botId, qr) =>
