@@ -106,6 +106,22 @@ export class OwnedBotSessionManager {
     return this.startSession(botId);
   }
 
+  /** Permanently disposes in-memory session/pairing state after revocation or abandoned pairing. */
+  async disposeSession(botId: string): Promise<void> {
+    if (this.pendingOperations.has(botId)) {
+      throw new Error(`Session operation already in progress for bot "${botId}".`);
+    }
+    this.pendingOperations.add(botId);
+    try {
+      await this.adapter.stopSession(botId);
+      this.sessions.delete(botId);
+      this.pairings.delete(botId);
+      this.clearExpiry(botId);
+    } finally {
+      this.pendingOperations.delete(botId);
+    }
+  }
+
   async handleAuthFailure(botId: string): Promise<void> {
     if (this.pendingOperations.has(botId)) {
       throw new Error(`Session operation already in progress for bot "${botId}".`);
