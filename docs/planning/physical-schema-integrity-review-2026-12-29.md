@@ -1,7 +1,7 @@
 # Physical Schema Integrity Review — 2026-12-29
 
 **Document ID:** DB-REVIEW-001  
-**Status:** ENGINEERING REVIEW — OWNER decisions and live database verification remain open  
+**Status:** ENGINEERING REVIEW — canonical identity and OWN BOT revocation decisions approved; live database verification and implementation remain open  
 **Version:** 0.1  
 **Reviewed ref:** `sanjidewe/foundation-remediation`  
 **Reviewed commit:** `256c6d6ed18f280b5ab4559d9a97753c356cf708`  
@@ -14,7 +14,7 @@ This review reconciles the checked-in Drizzle schema, the active Drizzle migrati
 
 It is a source-level review only. It does not inspect a live Neon database, query production/test rows, execute migrations, prove that deployed databases have the same schema, or authorize a migration. The reviewed source ref is recorded above so later verification can be tied to an exact baseline.
 
-No foreign key, cascade rule, deletion policy, retention period, or backup behavior is changed by this document.
+No foreign key, cascade rule, retention period, or backup behavior is changed by this document. OWNER decisions for canonical bot identity and irreversible OWN BOT revocation are recorded in OD-019; their implementation is still pending.
 
 ## 2. Physical table inventory
 
@@ -59,7 +59,7 @@ The question marks are intentionally unresolved relationships, not implied refer
 - Unique index `owned_bot_connections_user_account_id_uq` limits each account to one connection but does not prove that the account exists.
 - Result: the database can accept an OWN BOT connection whose `user_account_id` has no corresponding `user_accounts` row.
 
-**Required resolution:** add referential integrity only after the OWNER approves account-deletion semantics and engineering verifies existing rows. The deletion sequence must safely stop the runtime and remove encrypted auth state before account/connection cleanup. Do not choose CASCADE, RESTRICT, or SET NULL by inference.
+**OWNER decision recorded (OD-019):** OWN BOT revocation is permanent deletion of all bot-scoped data, including canonical bot identity, bot-number identity, connection, encrypted auth state/keys, group configuration, other bot-scoped records, runtime state, caches, and pending bot-scoped metadata jobs. The USER account and separate USER WhatsApp identity remain unless separately deleted. Engineering must map all dependencies and prove complete deletion before selecting exact FK actions.
 
 ### DB-02 — Bot IDs are polymorphic but have no canonical parent table
 
@@ -68,7 +68,7 @@ The question marks are intentionally unresolved relationships, not implied refer
 - The only bot table is `owned_bot_connections`, which cannot represent the Master Bot row without changing its meaning and constraints.
 - A direct FK from either field to `owned_bot_connections.id` would therefore fail to model the Master Bot and could incorrectly constrain valid records.
 
-**Required resolution:** engineering should present a canonical bot-identity/connection registry design that can represent Master Bot and OWN BOT uniformly, with ownership/type constraints. OWNER review is required before changing the data model or migration history. Do not add a misleading FK to the OWN BOT table.
+**OWNER decision recorded (OD-019):** Master Bot and every OWN BOT must have one unique canonical bot identity. Each USER WhatsApp number has a separate user identity; each USER-owned bot WhatsApp number has a separate bot identity, with an explicit `user_id → own_bot_id` ownership relationship. Bot configuration and auth-state records must reference the canonical bot identity. Engineering must now prepare the ERD, ownership/type constraints, and forward-only migration plan. Do not add a misleading FK to the OWN BOT connection table.
 
 ### DB-03 — Legacy migration constraints are not fully represented in the active migration chain
 
@@ -107,19 +107,19 @@ The source currently establishes the following controls:
 
 These controls do not close the missing relationships or migration drift above.
 
-## 5. OWNER decisions required before schema mutation
+## 5. OWNER decisions and remaining engineering work before schema mutation
 
 | Decision | Why it is required | Safe engineering preparation |
 |---|---|---|
-| Account deletion behavior for OWN BOT | A foreign key needs a deletion action; deleting an account while a socket or encrypted auth state is active must not orphan a running session. | Propose a controlled lifecycle: stop/close runtime, remove session state, then delete dependent rows and account. Ask OWNER to approve the exact FK action and failure behavior. |
-| Canonical bot identity model | Master Bot and OWN BOT share the `bot_id` namespace in group configuration and auth-state storage, but only OWN BOT has a parent table. | Prepare a small ERD and migration proposal for a common bot registry with explicit bot type and optional owner account. |
+| OWN BOT revocation behavior | OD-019 is final: REVOKED means irreversible deletion of every bot-scoped record and runtime artifact; the USER account remains. | Map all DB, auth, runtime, cache, queue, and temporary-artifact dependencies; design an idempotent fail-closed deletion workflow and tests. |
+| Canonical bot identity model | OD-019 is final: Master Bot and every OWN BOT have unique canonical identities; USER number and bot number identities remain distinct, linked by explicit ownership. | Prepare the ERD, type/ownership constraints, and forward-only migration proposal for a common bot registry. |
 | Historical invalid-row handling | New check constraints may fail if existing rows violate them. | Provide read-only validation queries and a remediation plan before migration. |
 | Retention and cleanup | Auth-state, disconnected connection, and configuration cleanup are tied to account lifecycle and retention decisions. | Keep the current draft inventory; do not set numeric durations or automatic deletion schedules. |
 
 ## 6. Recommended implementation sequence after approval
 
 1. Capture a read-only schema snapshot and row-integrity report from the non-production Neon database.
-2. Finalize the canonical bot registry and account deletion behavior with the OWNER.
+2. Implement the OD-019 canonical bot registry and OWN BOT revocation contract; separately preserve the account-deletion boundary.
 3. Add forward-only migrations; do not edit applied migration files.
 4. Align Drizzle declarations with the resulting physical constraints.
 5. Add migration tests that start from both a clean database and a representative prior schema.
@@ -131,4 +131,4 @@ These controls do not close the missing relationships or migration drift above.
 
 **FND-03 remains BLOCKING.** This review narrows the database work and records concrete source-level gaps, but does not claim the physical ERD is accepted, Neon is reconciled, tenant isolation is proven, or the OWNER has approved deletion semantics.
 
-**No database migration or application schema change is authorized by this review.** Proceed with source-level engineering preparation and independent foundation work; stop before any schema change that requires the decisions listed above.
+**No database migration or application schema change is authorized by this review.** The required Owner decisions are now recorded in OD-019. Proceed with source-level engineering preparation; stop before schema mutation until the ERD, existing-row impact, migration plan, and verification strategy are reviewed and the applicable foundation gate authorizes execution.
