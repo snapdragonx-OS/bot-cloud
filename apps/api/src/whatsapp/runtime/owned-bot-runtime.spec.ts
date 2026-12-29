@@ -388,7 +388,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity),
     ).rejects.toThrow(/could not be persisted/);
     expect(records.has(pairing.botId)).toBe(false);
-    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STOPPED');
+    expect(sessionManager.getSession(pairing.botId)).toBeUndefined();
     await expect(
       runtime.handleInboundMessage({
         botId: pairing.botId,
