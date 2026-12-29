@@ -56,6 +56,65 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, u1));
   });
 
+  it('enforces canonical bot kind, one OWN BOT per USER, and bot-scoped foreign keys', async () => {
+    const ownerId = `u-canonical-${randomUUID()}`;
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+
+    await handle.db.insert(botIdentities).values({
+      id: `own-canonical-${randomUUID()}`,
+      kind: 'OWN',
+      ownerUserAccountId: ownerId,
+      createdAt: now,
+    });
+    const ownBot = (await handle.db.select().from(botIdentities).where(eq(botIdentities.ownerUserAccountId, ownerId)))[0]!;
+
+    await expect(
+      handle.db.insert(botIdentities).values({
+        id: `own-duplicate-${randomUUID()}`,
+        kind: 'OWN',
+        ownerUserAccountId: ownerId,
+        createdAt: now,
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      handle.db.insert(botIdentities).values({
+        id: `master-invalid-${randomUUID()}`,
+        kind: 'MASTER',
+        ownerUserAccountId: ownerId,
+        createdAt: now,
+      }),
+    ).rejects.toThrow();
+
+    const authRepo = new DrizzleBotAuthStateRepository(handle.db);
+    const groupRepo = new DrizzleGroupConfigRepository(handle.db);
+    await expect(
+      authRepo.upsertEncrypted({
+        botId: `missing-${randomUUID()}`,
+        encryptedCreds: 'cipher',
+        encryptedKeys: 'cipher',
+        keyVersion: 1,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      groupRepo.upsert({
+        id: `gc-missing-${randomUUID()}`,
+        botId: `missing-${randomUUID()}`,
+        groupJid: `${randomUUID()}@g.us`,
+        enabled: true,
+        settings: {},
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
+
+    await handle.db.delete(botIdentities).where(eq(botIdentities.id, ownBot.id));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));
+  });
+
   it('isolates group_configs by (botId, groupJid)', async () => {
     const repo = new DrizzleGroupConfigRepository(handle.db);
     const groupJid = `${randomUUID()}@g.us`;
