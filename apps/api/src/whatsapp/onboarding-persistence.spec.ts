@@ -266,7 +266,7 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'locale:id' },
+      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
       receivedAt: new Date(),
     });
     await service.handle({
@@ -275,7 +275,7 @@ describe('Phase 2 Persistence Enforcement', () => {
       chatJid: sender.value,
       isGroup: false,
       sender,
-      content: { conversation: 'halo' },
+      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) } } },
       receivedAt: new Date(),
     });
 
