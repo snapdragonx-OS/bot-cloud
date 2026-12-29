@@ -1,6 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractInboundIdentity, extractPhoneNumberFromBaileysIdentity } from './baileys.transport.js';
+import {
+  collectMediaWithinLimit,
+  extractInboundIdentity,
+  extractPhoneNumberFromBaileysIdentity,
+} from './baileys.transport.js';
+
+describe('Baileys inbound media size boundary', () => {
+  it('accepts a streamed image within the configured byte limit', async () => {
+    async function* chunks(): AsyncGenerator<Uint8Array> {
+      yield Buffer.from([1, 2]);
+      yield Buffer.from([3, 4]);
+    }
+
+    await expect(collectMediaWithinLimit(chunks(), 4)).resolves.toEqual(Buffer.from([1, 2, 3, 4]));
+  });
+
+  it('rejects an oversized streamed image before buffering the complete payload', async () => {
+    async function* chunks(): AsyncGenerator<Uint8Array> {
+      yield Buffer.from([1, 2, 3]);
+      yield Buffer.from([4, 5, 6]);
+    }
+
+    await expect(collectMediaWithinLimit(chunks(), 5)).rejects.toThrow(
+      'Inbound image exceeds the maximum allowed size.',
+    );
+  });
+});
 
 describe('Phase 2 Baileys Inbound Identity Extraction', () => {
   it('extracts private JID and LID messages without group participant', () => {

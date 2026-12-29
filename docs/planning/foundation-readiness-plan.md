@@ -1,10 +1,10 @@
 # Foundation Engineering and Readiness Plan
 
 **Document ID:** PLAN-FOUNDATION-001  
-**Status:** IN PROGRESS — conditional foundation bootstrap authorization recorded; G0 closure required before source bootstrap  
-**Version:** 0.2  
+**Status:** IN PROGRESS — foundation implementation exists; Foundation Readiness Gate remains OPEN  
+**Version:** 0.3  
 **Decision owner:** OWNER  
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-29  
 **Related decisions:** ADR-001 through ADR-022; ADR-014 and ADR-017 are superseded historical records  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
@@ -230,11 +230,12 @@ The following foundational items still need resolution or verification:
 
 - **Sequencing principle:** Foundation-first; defer BOT Private, BOT Grup, and other product feature implementation until the Foundation Readiness Gate passes.
 - **Foundation checklist:** Engineering execution baseline; technical evidence pending and OWNER acceptance required at the gate.
-- **Implementation status:** CONDITIONALLY AUTHORIZED; source implementation must not start until documentation reconciliation and all G0 blockers are closed.
+- **Implementation status (2026-12-29):** foundation source implementation is in progress and is present in the repository. This is not a declaration that every historical G0 pre-bootstrap condition was formally closed before implementation began. Any historical sequencing discrepancy must be recorded and resolved transparently; it must not be retroactively treated as an approval.
 - **Authorization date:** 2026-12-26.
 - **Authorized scope:** repository/workspace bootstrap, application shells, shared packages, foundational security, integration test harnesses, and technical verification only.
 - **Excluded scope:** BOT Private, BOT Grup, production WhatsApp rollout, automated monetization, and all other deferred product features.
 - **Approved workspace:** ADR-021. **Approved runtime constraints:** ADR-022.
+- **Current gate decision:** NOT PASSED. Product-feature development remains on hold until mandatory foundation work is complete and the OWNER explicitly accepts the gate.
 
 
 ## 8. OWNER-approved execution decisions
@@ -258,3 +259,18 @@ The detailed technical proposal for G0-05 through G0-18 is maintained in [Founda
 ## Final OWNER inbound availability decision (ADR-025)
 
 The server and bot share one availability boundary: server down means bot down. Only new inbound events received after full runtime readiness may be processed. No message received during downtime or reconnection may be processed after recovery. This applies to Master Bot and all OWN BOTs; implementation evidence is still required before the readiness gate can close.
+
+## 10. Current status snapshot — 2026-12-29
+
+The repository now contains the foundation implementation described in the [Project Foundation Status — 2026-12-29](project-foundation-status-2026-12-29.md). The required follow-up work, environment ownership, and closure criteria are tracked in the [Pre-Feature Foundation Completion Report — 2026-12-29](pre-feature-foundation-completion-2026-12-29.md).
+
+These reports are the current status baseline. This plan remains the normative foundation scope and gate definition.
+
+Important distinctions:
+
+- CI green verifies only the configured automated checks.
+- The worker application shell is not a completed application queue consumer.
+- Baileys connection readiness alone does not close ADR-025 freshness requirements.
+- Source code for a database schema, adapter, provider, or security primitive does not prove live integration or operational readiness.
+- OWNER decisions, environment setup, implementation, and test evidence are tracked separately.
+- No broad product-feature development may begin while the Foundation Readiness Gate is open.

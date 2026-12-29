@@ -19,6 +19,7 @@ import { BotTransportRegistry } from './bot-transport-registry.js';
 import { WhatsAppOnboardingService } from './onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import type { HealthRuntimeState } from '../health/health-runtime.state.js';
+import { isFreshInboundEvent } from './inbound-freshness.js';
 
 const MASTER_BOT_ID = 'master-bot';
 
@@ -31,6 +32,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private masterStopRequested = false;
   private masterIdentityMismatch = false;
+  private masterSocketGeneration = 0;
+  private masterReadyBoundaryMs: number | undefined;
 
   constructor(
     private readonly environment: RuntimeEnvironment,
@@ -192,6 +195,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
     const connectMasterBot = async (): Promise<void> => {
       if (this.masterStopRequested) return;
+      const generation = ++this.masterSocketGeneration;
+      this.masterReadyBoundaryMs = undefined;
+      this.healthState.setReady(false);
       if (!masterAuthState.state.creds.me) {
         this.logger.error('Master Bot auth-state has no linked-device identity. Pair the testing account again.');
         return;
@@ -200,15 +206,30 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.transport = startBaileysTransport(
         masterAuthState.state,
         {
-          onInboundMessage: (message) => onboarding.handle(message),
+          onInboundMessage: (message) => {
+            if (
+              message.socketGeneration !== generation ||
+              !this.healthState.isReady() ||
+              !isFreshInboundEvent(message.providerTimestampMs, this.masterReadyBoundaryMs)
+            ) {
+              throw new Error('Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.');
+            }
+            return onboarding.handle(message);
+          },
           onInboundProcessingError: ({ botId, providerMessageId, error }) =>
             this.logger.error(
               `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
                 error instanceof Error ? error.message : 'Unknown error'
               }`,
             ),
+          onConnectionProcessingError: () => this.logger.error('WhatsApp connection lifecycle callback failed.'),
           onCredentialsUpdated: masterAuthState.saveState,
           onConnection: (connection, _identity, phoneNumber) => {
+            if (generation !== this.masterSocketGeneration) return;
+            if (connection !== 'open') {
+              this.masterReadyBoundaryMs = undefined;
+              this.healthState.setReady(false);
+            }
             if (connection === 'open') {
               if (phoneNumber !== this.environment.MASTER_BOT_WHATSAPP_NUMBER) {
                 this.masterIdentityMismatch = true;
@@ -220,6 +241,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                 this.transport?.close();
                 return;
               }
+              this.masterReadyBoundaryMs = Date.now();
               this.healthState.setReady(true);
               this.logger.log('Master Bot WhatsApp transport connected; configured test identity verified.');
             }
@@ -237,6 +259,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           },
         },
         MASTER_BOT_ID,
+        generation,
       );
       this.logger.log('Using encrypted Master Bot auth-state storage.');
     };
@@ -247,6 +270,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.masterStopRequested = true;
+    this.masterSocketGeneration += 1;
+    this.masterReadyBoundaryMs = undefined;
     this.healthState.setReady(false);
     if (this.masterReconnectTimer) clearTimeout(this.masterReconnectTimer);
     this.masterReconnectTimer = undefined;

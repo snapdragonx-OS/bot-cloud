@@ -1,11 +1,10 @@
 import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
-  downloadMediaMessage,
+  downloadContentFromMessage,
   jidNormalizedUser,
   type AuthenticationState,
   type proto,
-  type WAMessage,
 } from '@whiskeysockets/baileys';
 
 import type {
@@ -16,17 +15,49 @@ import type {
   GroupMessagingMode,
   ProviderIdentity,
 } from '@bot-cloud/contracts';
+import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
+
+export async function collectMediaWithinLimit(
+  stream: AsyncIterable<Uint8Array> & { destroy?: () => unknown },
+  maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of stream) {
+    const buffer = Buffer.from(chunk);
+    totalBytes += buffer.length;
+    if (totalBytes > maxBytes) {
+      stream.destroy?.();
+      throw new Error('Inbound image exceeds the maximum allowed size.');
+    }
+    chunks.push(buffer);
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
 
 export interface InboundWhatsAppMessage {
   readonly botId: string;
+  /** Socket generation that emitted this event; required by OWN BOT readiness checks. */
+  readonly socketGeneration?: number;
   readonly providerMessageId: string;
   readonly chatJid: string;
   readonly isGroup: boolean;
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
+  readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+}
+
+/** Convert Baileys' provider message timestamp (Unix seconds) to milliseconds. */
+export function toProviderTimestampMs(value: unknown): number | undefined {
+  const seconds = Number(value);
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return undefined;
+  return seconds * 1_000;
 }
 
 export function toProviderIdentity(jid: string): ProviderIdentity {
@@ -91,6 +122,8 @@ export interface BaileysTransportCallbacks {
     readonly providerMessageId: string;
     readonly error: unknown;
   }) => void;
+  /** Called when an asynchronous connection lifecycle callback rejects. */
+  readonly onConnectionProcessingError?: () => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
 }
@@ -108,6 +141,7 @@ export function startBaileysTransport(
   auth: AuthenticationState,
   callbacks: BaileysTransportCallbacks,
   botId = 'master-bot',
+  socketGeneration?: number,
 ): BaileysTransport {
   const socket = makeWASocket({
     auth,
@@ -118,10 +152,11 @@ export function startBaileysTransport(
 
   socket.ev.on('connection.update', (update) => {
     if (update.qr) callbacks.onQr?.(update.qr);
-    if (update.connection) {
-      const identity = update.connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
+    const connection = update.connection;
+    if (connection) {
+      const identity = connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
       const phoneNumber =
-        update.connection === 'open'
+        connection === 'open'
           ? (extractPhoneNumberFromBaileysIdentity(socket.user?.phoneNumber) ??
             extractPhoneNumberFromBaileysIdentity(socket.user?.id))
           : undefined;
@@ -129,13 +164,19 @@ export function startBaileysTransport(
         update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
           ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
           : undefined;
-      void callbacks.onConnection?.(
-        reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
-          ? 'auth_failed'
-          : update.connection,
-        identity,
-        phoneNumber,
-      );
+      void Promise.resolve()
+        .then(() =>
+          callbacks.onConnection?.(
+            reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
+              ? 'auth_failed'
+              : connection,
+            identity,
+            phoneNumber,
+          ),
+        )
+        .catch(() => {
+          callbacks.onConnectionProcessingError?.();
+        });
     }
   });
 
@@ -160,10 +201,15 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
+        ...(toProviderTimestampMs(message.messageTimestamp) !== undefined
+          ? { providerTimestampMs: toProviderTimestampMs(message.messageTimestamp)! }
+          : {}),
+        ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
         downloadImage: async () => {
           if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
-          return Buffer.from(await downloadMediaMessage(message as WAMessage, 'buffer', {}));
+          const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
+          return collectMediaWithinLimit(stream);
         },
       };
 

@@ -12,17 +12,19 @@ This directory contains the maintained product, planning, requirements, architec
 6. [OWN BOT Specification](product/owned-bot.md) — USER-owned WhatsApp number, independent session, and shared capability rollout.
 7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
 8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
-9. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
-10. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the proposed readiness gate before product feature development.
-11. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-12. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
-13. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
-14. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
-15. [Decision Log](planning/decision-log.md) — chronological product decision history.
-16. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — current engineering condition, progress estimate, and urgent next work.
-17. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
-18. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
-19. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
+9. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — authoritative snapshot separating implemented foundation, readiness, verification, and OWNER decisions.
+10. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
+11. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
+12. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
+13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+14. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
+15. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
+16. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
+17. [Decision Log](planning/decision-log.md) — chronological product decision history.
+18. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — historical snapshot only; superseded as the current status by the 2026-12-29 Project Foundation Status.
+19. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
+20. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
+21. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
 
 ## Product specifications
 
