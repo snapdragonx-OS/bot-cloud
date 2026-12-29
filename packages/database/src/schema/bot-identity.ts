@@ -10,9 +10,7 @@ export const botIdentities = pgTable(
   {
     id: text('id').primaryKey(),
     kind: botIdentityKind('kind').notNull(),
-    ownerUserAccountId: text('owner_user_account_id').references(() => userAccounts.id, {
-      onDelete: 'cascade',
-    }),
+    ownerUserAccountId: text('owner_user_account_id'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
   },
   (table) => [
@@ -21,8 +19,17 @@ export const botIdentities = pgTable(
       sql`(${table.kind} = 'MASTER' AND ${table.ownerUserAccountId} IS NULL) OR
           (${table.kind} = 'OWN' AND ${table.ownerUserAccountId} IS NOT NULL)`,
     ),
-    foreignKey({\n      name: 'bot_identities_owner_user_account_fk',\n      columns: [table.ownerUserAccountId],\n      foreignColumns: [userAccounts.id],\n    }).onDelete('cascade'),\n    uniqueIndex('bot_identities_id_owner_uq').on(table.id, table.ownerUserAccountId),
-    uniqueIndex('bot_identities_master_singleton_uq').on(table.kind).where(sql`${table.kind} = 'MASTER'`),
-    uniqueIndex('bot_identities_owner_uq').on(table.ownerUserAccountId).where(sql`${table.kind} = 'OWN'`),
+    foreignKey({
+      name: 'bot_identities_owner_user_account_fk',
+      columns: [table.ownerUserAccountId],
+      foreignColumns: [userAccounts.id],
+    }).onDelete('cascade'),
+    uniqueIndex('bot_identities_id_owner_uq').on(table.id, table.ownerUserAccountId),
+    uniqueIndex('bot_identities_master_singleton_uq')
+      .on(table.kind)
+      .where(sql`${table.kind} = 'MASTER'`),
+    uniqueIndex('bot_identities_owner_uq')
+      .on(table.ownerUserAccountId)
+      .where(sql`${table.kind} = 'OWN'`),
   ],
 );
