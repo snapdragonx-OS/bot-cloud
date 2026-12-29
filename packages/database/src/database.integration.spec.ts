@@ -287,10 +287,10 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     });
 
     await expect(
-      handle.pool.query(
-        'UPDATE owned_bot_connections SET provider_identity_provider = $2 WHERE id = $1',
-        [botId, 'baileys'],
-      ),
+      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_provider = $2 WHERE id = $1', [
+        botId,
+        'baileys',
+      ]),
     ).rejects.toThrow();
     await expect(
       handle.pool.query(
@@ -304,10 +304,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       [botId, 'baileys', 'jid', '628123456789@s.whatsapp.net'],
     );
     await expect(
-      handle.pool.query(
-        'UPDATE owned_bot_connections SET provider_identity_value = NULL WHERE id = $1',
-        [botId],
-      ),
+      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_value = NULL WHERE id = $1', [botId]),
     ).rejects.toThrow();
     await expect(
       handle.pool.query('UPDATE owned_bot_connections SET lifecycle_version = -1 WHERE id = $1', [botId]),
