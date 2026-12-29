@@ -116,7 +116,7 @@ describe('Phase 2 Persistence Enforcement', () => {
       receivedAt: new Date(),
     });
 
-    expect(messenger2.sendList).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.objectContaining({ buttonText: 'Pilih Menu' }));
+    expect(messenger2.sendList).toHaveBeenCalledWith(sender.value, 'Pilih Image Tools', expect.objectContaining({ buttonText: 'Pilih Image Tools' }));
   });
 
   it('routes a recognized OWNER directly to a click-first interactive main menu after locale selection', async () => {
