@@ -33,7 +33,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterStopRequested = false;
   private masterIdentityMismatch = false;
   private masterSocketGeneration = 0;
-  private masterReadyBoundaryMs?: number;
+  private masterReadyBoundaryMs: number | undefined;
 
   constructor(
     private readonly environment: RuntimeEnvironment,
