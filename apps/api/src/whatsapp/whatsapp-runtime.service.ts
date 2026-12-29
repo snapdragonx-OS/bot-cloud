@@ -57,6 +57,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     }
 
     this.database = createDatabaseClient(databaseUrl);
+    this.database.pool.on('error', () => {
+      // A lost database dependency invalidates API readiness for both Master and OWN BOT inbound.
+      this.healthState.setProcessReady(false);
+      this.logger.error('Database connection pool error; API process readiness revoked.');
+    });
     try {
       await this.database.pool.query('SELECT 1');
     } catch (error) {
