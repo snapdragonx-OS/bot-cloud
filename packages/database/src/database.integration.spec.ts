@@ -87,6 +87,32 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       }),
     ).rejects.toThrow();
 
+    await expect(
+      handle.db.insert(botIdentities).values({
+        id: `own-null-owner-${randomUUID()}`,
+        kind: 'OWN',
+        ownerUserAccountId: null,
+        createdAt: now,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      handle.db.insert(botIdentities).values({
+        id: `master-duplicate-${randomUUID()}`,
+        kind: 'MASTER',
+        ownerUserAccountId: null,
+        createdAt: now,
+      }),
+    ).rejects.toThrow();
+
+    const otherOwnerId = `u-other-${randomUUID()}`;
+    await handle.db.insert(userAccounts).values({ id: otherOwnerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await expect(
+      handle.pool.query(
+        'INSERT INTO owned_bot_connections (id, user_account_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)',
+        [ownBot.id, otherOwnerId, 'PAIRING', now],
+      ),
+    ).rejects.toThrow();
+
     const authRepo = new DrizzleBotAuthStateRepository(handle.db);
     const groupRepo = new DrizzleGroupConfigRepository(handle.db);
     await expect(
@@ -112,7 +138,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     ).rejects.toThrow();
 
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, ownBot.id));
-    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));\n    await handle.db.delete(userAccounts).where(eq(userAccounts.id, otherOwnerId));
   });
 
   it('isolates group_configs by (botId, groupJid)', async () => {
