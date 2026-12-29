@@ -169,7 +169,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   }
 
   it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
-    const { runtime, pairingCodes, sockets, inboundSpy, socketCallbacks, generations } = setup();
+    vi.useFakeTimers({ now: Date.now() });
+    try {
+      const { runtime, pairingCodes, sockets, inboundSpy, socketCallbacks, generations } = setup();
 
     const p1 = await runtime.requestDualPairing({
       userAccountId: 'u1',
@@ -212,11 +214,21 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       kind: 'jid',
       value: '628111111111@s.whatsapp.net',
     });
-    await socketCallbacks.get(p1.botId)!.onInboundMessage({ ...inbound, socketGeneration: undefined });
+    await vi.advanceTimersByTimeAsync(1_100);
+    const freshProviderTimestampMs = Date.now();
+    await socketCallbacks.get(p1.botId)!.onInboundMessage({
+      ...inbound,
+      providerTimestampMs: freshProviderTimestampMs,
+      receivedAt: new Date(),
+      socketGeneration: undefined,
+    });
 
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     await expect(
       runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() - 60_000 }),
+    ).resolves.toBeUndefined();
+    await expect(
+      runtime.handleInboundMessage({ ...inbound, providerTimestampMs: Date.now() + 60_000 }),
     ).resolves.toBeUndefined();
     await expect(runtime.handleInboundMessage({ ...inbound, providerTimestampMs: undefined })).resolves.toBeUndefined();
     expect(inboundSpy).toHaveBeenCalledTimes(1);
@@ -245,6 +257,10 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     await runtime.shutdown();
     expect(sockets.get('own-1')!.close).toHaveBeenCalledTimes(1);
     expect(sockets.get('own-2')!.close).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 
   it('restores CONNECTED sessions on startup and bounds reconnect attempts', async () => {
