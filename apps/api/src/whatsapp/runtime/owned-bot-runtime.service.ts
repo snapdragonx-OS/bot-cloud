@@ -452,7 +452,6 @@ export class OwnedBotRuntimeService {
         if (!this.isActiveGeneration(botId, generation)) return;
         this.sessionManager.failPairing(botId);
         await this.stopForLifecycleFailure(botId, generation, `OWN BOT connection cleanup failed for ${botId}.`);
-        if (!this.isActiveGeneration(botId, generation)) return;
         if (record.status === 'PAIRING') {
           try {
             await this.disposeSessionSafely(botId, 'connection-cleanup');
