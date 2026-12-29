@@ -200,7 +200,12 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.transport = startBaileysTransport(
         masterAuthState.state,
         {
-          onInboundMessage: (message) => onboarding.handle(message),
+          onInboundMessage: (message) => {
+            if (!this.healthState.isReady()) {
+              throw new Error('Master Bot is not READY; inbound message rejected.');
+            }
+            return onboarding.handle(message);
+          },
           onInboundProcessingError: ({ botId, providerMessageId, error }) =>
             this.logger.error(
               `WhatsApp inbound processing failed for bot ${botId}, message ${providerMessageId}: ${
