@@ -150,9 +150,9 @@ Before G0-14 or G0-13 can close, collect evidence for:
 
 - Engineering inventory: **DRAFT — prepared for review**.
 - Security/privacy review: **PENDING**.
-- OWNER retention schedule: **PENDING**.
-- Production retention implementation: **NOT AUTHORIZED BY THIS DOCUMENT**.
-- Numeric retention periods: **NONE APPROVED**.
+- OWNER retention schedule: **APPROVED — OD-022 (2026-12-29)**.
+- Production retention implementation: **NOT YET IMPLEMENTED OR VERIFIED**; approval of durations does not itself authorize production rollout.
+- Approved durations: logs 7 days; security events 7 days; completed BullMQ jobs 24 hours; failed BullMQ jobs 7 days; outbound delivery receipts 7 days.
 
 Approval of this inventory does not approve new product features, message-content storage, backup/recovery, automatic outbound retries, or a change to any existing Owner decision.
 
