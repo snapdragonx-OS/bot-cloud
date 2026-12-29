@@ -99,20 +99,14 @@ function describeInboundMessageType(message: proto.IMessage): string {
 
 function parseLocale(input: string): SupportedLocale | undefined {
   const value = input.trim().toLowerCase();
-  if (value === 'locale:id' || value === 'id' || value === '1' || value === 'bahasa indonesia') {
-    return 'id';
-  }
-  if (value === 'locale:en' || value === 'en' || value === '2' || value === 'english') {
-    return 'en';
-  }
+  if (value === 'locale:id') return 'id';
+  if (value === 'locale:en') return 'en';
   return undefined;
 }
 
 function parseOption(input: string): string | undefined {
-  const value = input.trim().toUpperCase();
-  const match = value.match(/^(?:OPTION:)?(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
-  if (match) return match[1];
-  return ['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT'].includes(value) ? value : undefined;
+  const match = input.trim().toUpperCase().match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+  return match?.[1];
 }
 
 /**
