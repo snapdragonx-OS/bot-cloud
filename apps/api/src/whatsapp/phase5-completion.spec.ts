@@ -68,7 +68,7 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:OWN_BOT' }) } } },
       receivedAt: new Date(),
     });
-    expect(messenger.sendList).toHaveBeenCalledWith(sender.value, 'OWN BOT — pilih tindakan:', expect.objectContaining({ buttonText: 'Pilih Tindakan' }));
+    expect(messenger.sendList).toHaveBeenCalledWith(sender.value, 'OWN BOT — pilih tindakan:', expect.objectContaining({ buttonText: 'Choose Action' }));
 
     await service.handle({
       botId: 'master-bot',
