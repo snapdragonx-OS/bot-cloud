@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  createDatabaseClient,\n  botIdentities,
+  createDatabaseClient,
+  botIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
@@ -57,7 +58,11 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
   it('isolates group_configs by (botId, groupJid)', async () => {
     const repo = new DrizzleGroupConfigRepository(handle.db);
-    const groupJid = `${randomUUID()}@g.us`;\n    const now = new Date();\n    const ownerId = `u-${randomUUID()}`;\n    await handle.db.insert(userAccounts).values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });\n    await handle.db.insert(botIdentities).values({ id: 'own-bot-1', kind: 'OWN', ownerUserAccountId: ownerId, createdAt: now });
+    const groupJid = `${randomUUID()}@g.us`;
+    const now = new Date();
+    const ownerId = `u-${randomUUID()}`;
+    await handle.db.insert(userAccounts).values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db.insert(botIdentities).values({ id: 'own-bot-1', kind: 'OWN', ownerUserAccountId: ownerId, createdAt: now });
 
     await repo.upsert({
       id: `gc-${randomUUID()}`,
@@ -82,7 +87,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const masterCfg = await repo.findByBotAndGroup('master-bot', groupJid);
     const ownCfg = await repo.findByBotAndGroup('own-bot-1', groupJid);
     expect(masterCfg?.enabled).toBe(true);
-    expect(ownCfg?.enabled).toBe(false);\n    await handle.db.delete(botIdentities).where(eq(botIdentities.id, 'own-bot-1'));\n    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));
+    expect(ownCfg?.enabled).toBe(false);
+    await handle.db.delete(botIdentities).where(eq(botIdentities.id, 'own-bot-1'));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));
   });
 
   it('persists owned_bot_connections and bot_auth_states atomically', async () => {
@@ -90,7 +97,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const authRepo = new DrizzleBotAuthStateRepository(handle.db);
     const botId = `bot-${randomUUID()}`;
     const userId = `u-${randomUUID()}`;
-    const now = new Date();\n    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
 
     await ownedRepo.insert({
       id: botId,
@@ -119,20 +127,27 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
     const botId = `bot-qr-${randomUUID()}`;
     const userId = `u-qr-${randomUUID()}`;
-    const now = new Date();\n    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
     expect((await ownedRepo.findByUserAccountId(userId))?.phoneNumber).toBeUndefined();
 
     await expect(handle.pool.query('UPDATE owned_bot_connections SET phone_number = $2 WHERE id = $1', [botId, '08123456789'])).rejects.toThrow();
 
-    for (const status of ['CONNECTED', 'DISCONNECTED', 'STOPPED', 'AUTH_FAILED']) {\n      await expect(handle.pool.query('UPDATE owned_bot_connections SET status = $2 WHERE id = $1', [botId, status])).rejects.toThrow();\n    }\n\n    await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));\n    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
+    for (const status of ['CONNECTED', 'DISCONNECTED', 'STOPPED', 'AUTH_FAILED']) {
+      await expect(handle.pool.query('UPDATE owned_bot_connections SET status = $2 WHERE id = $1', [botId, status])).rejects.toThrow();
+    }
+
+    await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
 
   it('rejects stale lifecycle writes with PostgreSQL compare-and-swap semantics', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
     const botId = `bot-cas-${randomUUID()}`;
     const userId = `u-cas-${randomUUID()}`;
-    const now = new Date();\n    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
 
     const generationOneVersion = await ownedRepo.claimLifecycleVersion(botId);
