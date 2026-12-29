@@ -68,7 +68,7 @@ The question marks are intentionally unresolved relationships, not implied refer
 - The only bot table is `owned_bot_connections`, which cannot represent the Master Bot row without changing its meaning and constraints.
 - A direct FK from either field to `owned_bot_connections.id` would therefore fail to model the Master Bot and could incorrectly constrain valid records.
 
-**OWNER decision recorded (OD-019):** Master Bot and every OWN BOT must have one unique canonical bot identity. Each USER WhatsApp number has a separate user identity; each USER-owned bot WhatsApp number has a separate bot identity, with an explicit `user_id → own_bot_id` ownership relationship. Bot configuration and auth-state records must reference the canonical bot identity. Engineering must now prepare the ERD, ownership/type constraints, and forward-only migration plan. Do not add a misleading FK to the OWN BOT connection table.
+**OWNER decision recorded (OD-019):** Master Bot and every OWN BOT must have one unique canonical bot identity. Each USER WhatsApp number has a separate user identity; each USER-owned bot WhatsApp number has a separate bot identity, with an explicit `user_id → own_bot_id` ownership relationship and final current-phase 1:1 cardinality (one USER owns at most one OWN BOT; each OWN BOT has exactly one USER owner). Bot configuration and auth-state records must reference the canonical bot identity. Engineering must now prepare the ERD, ownership/type constraints, and forward-only migration plan. Do not add a misleading FK to the OWN BOT connection table.
 
 ### DB-03 — Legacy migration constraints are not fully represented in the active migration chain
 
@@ -112,7 +112,7 @@ These controls do not close the missing relationships or migration drift above.
 | Decision | Why it is required | Safe engineering preparation |
 |---|---|---|
 | OWN BOT revocation behavior | OD-019 is final: REVOKED means irreversible deletion of every bot-scoped record and runtime artifact; the USER account remains. | Map all DB, auth, runtime, cache, queue, and temporary-artifact dependencies; design an idempotent fail-closed deletion workflow and tests. |
-| Canonical bot identity model | OD-019 is final: Master Bot and every OWN BOT have unique canonical identities; USER number and bot number identities remain distinct, linked by explicit ownership. | Prepare the ERD, type/ownership constraints, and forward-only migration proposal for a common bot registry. |
+| Canonical bot identity model | OD-019 is final: Master Bot and every OWN BOT have unique canonical identities; USER number and bot number identities remain distinct, linked by explicit 1:1 ownership (one USER to at most one OWN BOT, each OWN BOT to exactly one USER). | Prepare the ERD, type/ownership constraints, and forward-only migration proposal for a common bot registry. |
 | Historical invalid-row handling | New check constraints may fail if existing rows violate them. | Provide read-only validation queries and a remediation plan before migration. |
 | Retention and cleanup | Auth-state, disconnected connection, and configuration cleanup are tied to account lifecycle and retention decisions. | Keep the current draft inventory; do not set numeric durations or automatic deletion schedules. |
 
