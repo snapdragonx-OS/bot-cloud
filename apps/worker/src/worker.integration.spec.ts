@@ -19,6 +19,11 @@ const originalEnvironment = {
   MASTER_BOT_WHATSAPP_NUMBER: process.env.MASTER_BOT_WHATSAPP_NUMBER,
 };
 
+function requireJobId(job: Job): string {
+  if (!job.id) throw new Error('BullMQ did not assign a job ID.');
+  return job.id;
+}
+
 async function waitForJobState(job: Job, expected: 'completed' | 'failed'): Promise<void> {
   const deadline = Date.now() + 15_000;
 
@@ -75,7 +80,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     );
     await waitForJobState(job, 'completed');
 
-    const completed = await queue.getJob(job.id);
+    const completed = await queue.getJob(requireJobId(job));
     expect(completed?.returnvalue).toEqual({
       completedJobsRemoved: expect.any(Number),
       failedJobsRemoved: expect.any(Number),
@@ -91,7 +96,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     });
     await waitForJobState(job, 'failed');
 
-    const failed = await queue.getJob(job.id);
+    const failed = await queue.getJob(requireJobId(job));
     expect(failed?.attemptsMade).toBe(1);
   });
 
@@ -105,7 +110,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     );
     await waitForJobState(job, 'failed');
 
-    const failed = await queue.getJob(job.id);
+    const failed = await queue.getJob(requireJobId(job));
     expect(failed?.attemptsMade).toBe(1);
   });
 });
