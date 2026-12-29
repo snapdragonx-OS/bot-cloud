@@ -67,5 +67,12 @@ describe('Master Bot ready-only inbound handler', () => {
     await handler(message);
     expect(onAccepted).toHaveBeenCalledTimes(1);
     expect(onAccepted).toHaveBeenCalledWith(message);
+
+    await handler({
+      ...message,
+      providerMessageId: 'future-dated-message',
+      providerTimestampMs: Date.now() + 60_000,
+    });
+    expect(onAccepted).toHaveBeenCalledTimes(1);
   });
 });
