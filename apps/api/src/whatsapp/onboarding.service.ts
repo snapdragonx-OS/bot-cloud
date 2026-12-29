@@ -6,20 +6,16 @@ import type { UserAccountRecord } from '@bot-cloud/database';
 import {
   createBotExecutionContext,
   IdentityResolutionService,
-  LOCAL_IMAGE_TOOLS_MENU,
-  DEFAULT_IMAGE_MAX_FILE_BYTES,
-  ImageToolProcessor,
-  ImageToolsSession,
   WhatsAppInboundPipeline,
   resolveInitialInteraction,
-  type ImageToolId,
-  type GroupAdministrationService,
   type InitialInteraction,
   type UserIdentityRepository,
 } from '@bot-cloud/server-core';
 
 import type { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import type { InboundWhatsAppMessage } from './baileys.transport.js';
+import { OnboardingPrivateService } from './onboarding.private-service.js';
+import { OnboardingGroupService, parseGroupAdministrationCommand } from './onboarding.group-service.js';
 
 export type OnboardingMessenger = BotOutboundSender;
 
@@ -119,39 +115,17 @@ function parseOption(input: string): string | undefined {
   return ['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT'].includes(value) ? value : undefined;
 }
 
-function parseImageTool(input: string): ImageToolId | undefined {
-  const value = input.trim().toLowerCase();
-  if (!value.startsWith('image-tool:')) return undefined;
-  const selected = value.slice('image-tool:'.length);
-  return LOCAL_IMAGE_TOOLS_MENU.some((tool) => tool.id === selected) ? (selected as ImageToolId) : undefined;
-}
-
-function isCancel(input: string): boolean {
-  return ['cancel', 'batal', 'image-tools:cancel'].includes(input.trim().toLowerCase());
-}
-
-function isDone(input: string): boolean {
-  return ['done', 'selesai', 'image-tools:done'].includes(input.trim().toLowerCase());
-}
-
-function parseGroupAdministrationCommand(input: string): 'OPEN' | 'CLOSED' | undefined {
-  const value = input.trim().toLowerCase();
-  if (value === '.gc open') return 'OPEN';
-  if (value === '.gc close') return 'CLOSED';
-  return undefined;
-}
-
 /**
  * Live onboarding orchestration backed by persistent PostgreSQL user_accounts / user_identities.
  */
 export class WhatsAppOnboardingService {
   private readonly ownerIdentities: readonly ProviderIdentity[];
   private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
-  private readonly imageToolSessions = new Map<string, ImageToolsSession>();
-  private readonly imageToolProcessor = new ImageToolProcessor();
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
   private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
   private readonly pairingRecipients = new Map<string, string>();
+  private readonly privateService: OnboardingPrivateService;
+  private readonly groupService: OnboardingGroupService;
   private readonly identityResolution: IdentityResolutionService;
 
   constructor(
@@ -159,7 +133,7 @@ export class WhatsAppOnboardingService {
     private readonly messenger: OnboardingMessenger,
     private readonly userAccountRepository: OnboardingUserAccountRepository,
     private readonly ownedBotRuntime?: OwnedBotRuntimeService,
-    private readonly groupAdministration?: GroupAdministrationService,
+    groupAdministration?: import('@bot-cloud/server-core').GroupAdministrationService,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -167,6 +141,8 @@ export class WhatsAppOnboardingService {
     const normalizedNumber = ownerPhoneNumber.replace(/\D/g, '');
     this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
+    this.privateService = new OnboardingPrivateService(this.messenger);
+    this.groupService = new OnboardingGroupService(this.messenger, groupAdministration);
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
@@ -229,20 +205,16 @@ export class WhatsAppOnboardingService {
   ): Promise<void> {
     const input = readText(content);
     const groupMode = parseGroupAdministrationCommand(input);
+    const locale = 'locale' in interaction ? interaction.locale : undefined;
     if (isGroup) {
-      if (groupMode) {
-        const locale = 'locale' in interaction ? interaction.locale : undefined;
-        await this.handleGroupAdministrationCommand(sender, groupMode, chatJid, true, locale);
-      }
+      if (groupMode) await this.groupService.handleCommand(sender, groupMode, chatJid, true, locale);
       return;
     }
-    const activeImageSession = this.imageToolSessions.get(sender.value);
-
-    if (activeImageSession) {
-      await this.dispatchImageTool(sender.value, content, input, activeImageSession, providerMessageId);
+    if (input.toLowerCase().startsWith('.gc')) {
+      await this.groupService.handleCommand(sender, groupMode ?? 'CLOSED', undefined, false, locale);
       return;
     }
-
+    if (await this.privateService.handleInput(sender.value, content, input, providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined)) return;
     if (!hasSupportedTextInteraction(content)) {
       const messageType = describeInboundMessageType(content);
       const locale = 'locale' in interaction ? interaction.locale : undefined;
@@ -325,23 +297,17 @@ export class WhatsAppOnboardingService {
       return;
     }
 
-    if (input.startsWith('image-tool:') || input === 'image-tools:cancel' || input === 'image-tools:done') {
-      const selectedImageTool = parseImageTool(input);
-      if (selectedImageTool) {
-        const session = new ImageToolsSession();
-        session.selectTool(selectedImageTool);
-        this.imageToolSessions.set(sender.value, session);
-        await this.promptForImageToolInput(sender.value, session, interaction.locale);
-      } else if (input === 'image-tools:cancel') {
-        await this.sendMainMenu(sender.value, interaction.locale, false);
-      }
+    if (input.startsWith('image-tool:')) {
+      if (await this.privateService.startTool(sender.value, input, interaction.locale)) return;
+    }
+    if (input === 'image-tools:cancel') {
+      await this.sendMainMenu(sender.value, interaction.locale, false);
       return;
     }
-
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
-        await this.sendImageToolsMenu(sender.value, interaction.locale);
+        await this.privateService.showMenu(sender.value, interaction.locale);
         return;
       }
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
@@ -363,12 +329,7 @@ export class WhatsAppOnboardingService {
         });
         return;
       }
-      await this.messenger.sendText(
-        sender.value,
-        interaction.locale === 'id'
-          ? 'BOT GRUP dipilih. Alur fitur ini belum diaktifkan.'
-          : 'BOT GRUP selected. This feature flow is not enabled yet.',
-      );
+      await this.groupService.showMenu(sender.value, interaction.locale);
       return;
     }
 
@@ -427,186 +388,6 @@ export class WhatsAppOnboardingService {
 
   private async sendUserChoices(to: string, locale: SupportedLocale): Promise<void> {
     await this.sendMainMenu(to, locale);
-  }
-
-  private async handleGroupAdministrationCommand(
-    sender: ProviderIdentity,
-    mode: 'OPEN' | 'CLOSED',
-    chatJid: string | undefined,
-    isGroup: boolean | undefined,
-    locale: SupportedLocale | undefined,
-  ): Promise<void> {
-    const recipient = chatJid ?? sender.value;
-    if (!isGroup || !chatJid) {
-      await this.messenger.sendText(
-        recipient,
-        locale === 'id' ? 'Perintah ini hanya dapat digunakan di grup.' : 'This command can only be used in a group.',
-      );
-      return;
-    }
-    if (!this.groupAdministration) {
-      await this.messenger.sendText(recipient, 'Group administration is not enabled in this runtime.');
-      return;
-    }
-
-    try {
-      await this.groupAdministration.setMessagingMode(
-        createBotExecutionContext({
-          botId: 'master-bot',
-          botKind: 'MASTER_BOT',
-          chatJid,
-          isGroup: true,
-          sender,
-          participantIdentity: sender,
-          outboundSender: this.messenger,
-        }),
-        mode,
-      );
-      await this.messenger.sendText(
-        recipient,
-        mode === 'CLOSED'
-          ? locale === 'id'
-            ? 'Grup ditutup. Hanya admin yang dapat mengirim pesan.'
-            : locale === 'en'
-              ? 'Group closed. Only admins can send messages.'
-              : 'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.'
-          : locale === 'id'
-            ? 'Grup dibuka. Semua anggota dapat mengirim pesan.'
-            : locale === 'en'
-              ? 'Group opened. All members can send messages.'
-              : 'Grup dibuka / Group opened. Semua anggota dapat mengirim pesan / All members can send messages.',
-      );
-    } catch (error) {
-      await this.messenger.sendText(recipient, error instanceof Error ? error.message : 'Group administration failed.');
-    }
-  }
-
-  private async sendImageToolsMenu(to: string, locale: SupportedLocale): Promise<void> {
-    await this.messenger.sendList(to, locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool', {
-      buttonText: locale === 'id' ? 'Pilih Image Tools' : 'Choose Image Tool',
-      sections: [
-        {
-          title: 'IMAGE TOOLS',
-          rows: [
-            ...LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({
-              id: 'image-tool:' + tool.id,
-              title: tool.label,
-              description: locale === 'id' ? 'Pilih alat ini' : 'Select this tool',
-            })),
-            {
-              id: 'image-tools:cancel',
-              title: locale === 'id' ? 'Batalkan' : 'Cancel',
-              description: locale === 'id' ? 'Kembali ke menu utama' : 'Return to main menu',
-            },
-          ],
-        },
-      ],
-    });
-  }
-
-  private async promptForImageToolInput(
-    to: string,
-    session: ImageToolsSession,
-    locale: SupportedLocale,
-  ): Promise<void> {
-    const message =
-      session.snapshot().state === 'WAITING_FOR_PROMPT'
-        ? locale === 'id'
-          ? 'Kirim prompt gambar (3–1.000 karakter).'
-          : 'Send an image prompt (3–1,000 characters).'
-        : locale === 'id'
-          ? 'Kirim gambar yang ingin diproses.'
-          : 'Send the image you want to process.';
-    await this.messenger.sendText(to, message);
-  }
-
-  private async dispatchImageTool(
-    to: string,
-    content: proto.IMessage,
-    input: string,
-    session: ImageToolsSession,
-    providerMessageId?: string,
-  ): Promise<void> {
-    if (isCancel(input)) {
-      session.cancel();
-      this.imageToolSessions.delete(to);
-      await this.messenger.sendText(to, 'Image Tools dibatalkan.');
-      return;
-    }
-
-    try {
-      const snapshot = session.snapshot();
-      if (snapshot.state === 'WAITING_FOR_PROMPT') {
-        const prompt = session.acceptPrompt(input);
-        const result = await this.imageToolProcessor.process('generator', [], prompt);
-        await this.sendImageToolResult(to, result);
-        this.imageToolSessions.delete(to);
-        return;
-      }
-
-      if (snapshot.state === 'WAITING_FOR_IMAGE' && content.imageMessage) {
-        const reportedSize = Number(content.imageMessage.fileLength ?? 0);
-        if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
-          throw new Error('Image file exceeds the 10 MB maximum allowed size.');
-        }
-        const downloader = providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined;
-        if (!downloader) throw new Error('Image download is unavailable for this message.');
-        const image = await downloader();
-        session.addImage({
-          buffer: image,
-          mimeType: content.imageMessage.mimetype ?? 'application/octet-stream',
-        });
-        if (session.getSelectedTool() === 'collage') {
-          if (session.snapshot().imageCount < 4) {
-            await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
-              buttonText: 'Pilih Aksi',
-              sections: [
-                {
-                  title: 'IMAGE TOOLS',
-                  rows: [
-                    { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
-                    { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
-                  ],
-                },
-              ],
-            });
-            return;
-          }
-          session.completeCollageInput();
-        }
-        const result = await this.imageToolProcessor.process(session.getSelectedTool(), session.getInput());
-        await this.sendImageToolResult(to, result);
-        this.imageToolSessions.delete(to);
-        return;
-      }
-
-      if (snapshot.state === 'WAITING_FOR_IMAGE' && session.getSelectedTool() === 'collage' && isDone(input)) {
-        session.completeCollageInput();
-        const result = await this.imageToolProcessor.process(session.getSelectedTool(), session.getInput());
-        await this.sendImageToolResult(to, result);
-        this.imageToolSessions.delete(to);
-        return;
-      }
-
-      throw new Error(
-        snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.',
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Image processing failed.';
-      await this.messenger.sendText(to, 'Image Tools gagal: ' + message);
-      this.imageToolSessions.delete(to);
-    }
-  }
-
-  private async sendImageToolResult(
-    to: string,
-    result: { buffer: Buffer; mimeType: string; fileName: string },
-  ): Promise<void> {
-    if (result.mimeType === 'application/pdf') {
-      await this.messenger.sendDocument(to, result.buffer, result.fileName, result.mimeType, 'Image Tools result');
-      return;
-    }
-    await this.messenger.sendImage(to, result.buffer, result.mimeType, 'Image Tools result');
   }
 
   private async handleOwnBotAction(sender: ProviderIdentity, action: string): Promise<void> {
