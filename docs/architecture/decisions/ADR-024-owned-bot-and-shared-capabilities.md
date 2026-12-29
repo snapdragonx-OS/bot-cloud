@@ -1,46 +1,46 @@
 # ADR-024 — OWN BOT and Shared Capability Architecture
 
 **Status:** OWNER-approved product direction; technical implementation in progress  
-**Date:** 2026-12-26  
+**Date:** 2026-12-29  
 **Decision owners:** OWNER
 
 ## Context
 
-Bot Cloud currently uses one dedicated Master Bot WhatsApp Business number as the sender for BOT PRIVATE and BOT GRUP. The OWNER's personal WhatsApp identity is separate and is used to operate the Master Bot. The new OWN BOT option allows each USER to connect a WhatsApp number they own and use that number as an independent bot sender.
+Bot Cloud uses one dedicated Master Bot WhatsApp Business number as the sender for BOT PRIVATE and BOT GRUP. The OWNER's personal WhatsApp identity is separate and is used to operate the Master Bot. OWN BOT allows each USER to connect one WhatsApp number they own and use it as an independent bot sender.
 
-The architecture must not change the sender model of BOT PRIVATE or BOT GRUP. It must support multiple shared capability families while exposing only SHARED GRUP initially.
+The architecture must preserve the sender model of BOT PRIVATE and BOT GRUP, isolate every OWN BOT session, and enforce the final lifecycle and identity decisions in OD-019, OD-020, and OD-021.
 
 ## Decision
 
-1. Bot Cloud has three options: BOT PRIVATE, BOT GRUP, and OWN BOT.
-2. BOT PRIVATE and BOT GRUP continue to use the platform-owned Master Bot WhatsApp number.
-3. OWN BOT uses the USER's own WhatsApp number and an independent linked-device session.
-4. Initial capacity is one OWN BOT number per USER. The USER may disconnect it at any time.
-5. Pairing must be authorized by the actual owner of the WhatsApp number. A phone number supplied in a message is not proof of ownership.
-6. The shared capability architecture supports both SHARED PRIVATE and SHARED GRUP as distinct capability families.
-7. Initial release enables SHARED GRUP only. SHARED PRIVATE remains modeled but disabled until separately approved.
-8. Shared capability implementations remain platform-managed and are invoked through permission-checked interfaces; they are not copied into each OWN BOT.
-9. OWN BOT ownership, session state, provider identity, and lifecycle must be isolated per USER and must not share the Master Bot session.
+1. BOT PRIVATE and BOT GRUP continue to use the platform-owned Master Bot WhatsApp number.
+2. OWN BOT uses the USER's own WhatsApp number and an independent linked-device session.
+3. Each USER may own at most one OWN BOT in the current phase. Every OWN BOT has exactly one USER owner.
+4. Master Bot and every OWN BOT have one unique canonical identity in the database. USER WhatsApp identity and OWN BOT WhatsApp identity remain separate.
+5. bot_auth_states, group_configs, and all other bot-scoped records reference the canonical bot identity. OWN BOT connection metadata must reference the same canonical identity and matching USER owner.
+6. The logical OWN BOT session persists across temporary transport interruption and Bot Cloud server restart while valid encrypted authentication state remains available. Reconnect restores the existing canonical identity and must not create duplicate bot, connection, or auth-state records.
+7. There is no USER-facing DISCONNECTED lifecycle state or ordinary disconnect mechanism. A temporary socket loss is runtime/health information only. REVOKED is the only terminal lifecycle action.
+8. REVOKED permanently deletes the canonical OWN BOT identity, ownership, WhatsApp number mapping, connection metadata, encrypted auth state/keys, group configuration, bot-scoped records, runtime state, caches, pending bot-scoped metadata jobs, and temporary artifacts. Deletion is idempotent and fail closed. The USER account and separate USER WhatsApp identity remain.
+9. After REVOKED, the same WhatsApp number may begin a wholly new lifecycle only through fresh pairing, a new canonical bot ID, and new ownership/connection/auth-state records. No data from the revoked lifecycle may be reused.
+10. The shared capability architecture supports SHARED PRIVATE and SHARED GRUP as distinct capability families. SHARED GRUP is enabled initially; SHARED PRIVATE remains modeled but disabled until separately approved.
+11. Shared capability implementations remain platform-managed and are invoked through permission-checked interfaces; they are not copied into each OWN BOT.
+12. Pairing must be authorized by the actual owner of the WhatsApp number. A phone number supplied in a message is not proof of ownership.
 
 ## Consequences
 
-### Positive
-
 - Existing BOT PRIVATE and BOT GRUP sender behavior remains unchanged.
-- USERs can operate a bot from their own WhatsApp number.
-- Shared capability families can evolve independently from WhatsApp session lifecycle.
-- SHARED PRIVATE can be enabled later without replacing the OWN BOT transport/session model.
-- Ownership and session isolation become explicit architecture boundaries.
+- The canonical bot registry is the parent identity for Master Bot and OWN BOT references.
+- PostgreSQL enforces USER ownership, one OWN BOT per USER, bot identity references, and cascading deletion of bot-scoped records.
+- Runtime reconnect and lifecycle operations must coordinate a single active socket owner per canonical bot identity.
+- Auth-state preservation is mandatory across temporary socket loss and restart. Encryption-key failures remain fail closed and must never trigger auth-state deletion.
+- Baileys is unofficial; applicable platform terms, legal obligations, and production readiness remain operational requirements.
 
-### Trade-offs and obligations
+## Migration and verification
 
-- The WhatsApp transport must support multiple independent linked-device sessions, not only the Master Bot session.
-- The runtime needs per-session ownership, concurrency control, reconnect, disconnect, and recovery.
-- Per-OWN-BOT auth state requires isolated encrypted persistence and key-management policy.
-- Message routing must distinguish the Master Bot session from every OWN BOT session.
-- Baileys is unofficial; applicable platform terms, legal obligations, and technical/security readiness must be addressed before production.
-- The initial in-memory lifecycle implementation is not durable and must be replaced by an approved database repository before production use.
+- Existing applied migrations are immutable; all schema changes use forward-only migrations.
+- Migration must fail closed when existing bot-scoped records cannot be classified safely or existing OWN BOT ownership references are invalid.
+- Add positive and negative PostgreSQL tests for canonical identity types, owner cardinality, foreign keys, and cascade deletion.
+- Real WhatsApp E2E and production operations remain subject to the explicit OWNER authorization boundaries in the handover.
 
-## Implementation boundary
+## Implementation status
 
-This ADR authorizes development of the OWN BOT domain contract, shared capability catalog, tests, and later integration work. It does not claim that live multi-session pairing, persistence, production routing, or SHARED GRUP execution is complete.
+This ADR records the approved target architecture. It does not claim that runtime persistence, reconnect, complete revocation, or production readiness is already verified.
