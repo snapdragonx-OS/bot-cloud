@@ -18,6 +18,7 @@ const DEFAULT_PAIRING_TTL_MS = 120_000;
 export class OwnedBotRuntimeService {
   private readonly reconnectAttempts = new Map<string, number>();
   private readonly activeGenerations = new Map<string, number>();
+  private readonly readyGenerations = new Map<string, number>();
   private readonly generationVersions = new Map<string, Map<number, number>>();
   /** Serialisasi ini berlaku per proses; deployment multi-instance memerlukan distributed lock/lease. */
   private readonly lifecycleQueues = new Map<string, Promise<unknown>>();
@@ -44,6 +45,7 @@ export class OwnedBotRuntimeService {
 
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
     this.activeGenerations.set(botId, generation);
+    this.readyGenerations.delete(botId);
     try {
       const lifecycleVersion = await this.ownedBotRepository.claimLifecycleVersion(botId);
       const versions = new Map<number, number>();
@@ -210,8 +212,12 @@ export class OwnedBotRuntimeService {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
     }
     const generation = message.socketGeneration;
-    if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) {
-      throw new Error(`OWN BOT "${message.botId}" inbound event belongs to an inactive socket generation.`);
+    if (
+      generation === undefined ||
+      !this.isActiveGeneration(message.botId, generation) ||
+      this.readyGenerations.get(message.botId) !== generation
+    ) {
+      throw new Error(`OWN BOT "${message.botId}" inbound event belongs to an inactive or non-READY socket generation.`);
     }
     const session = this.sessionManager.getSession(message.botId);
     if (session?.status !== 'CONNECTED') {
@@ -268,6 +274,8 @@ export class OwnedBotRuntimeService {
     identity?: ProviderIdentity,
   ): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
+    // READY is granted only after the open transition has been persisted successfully.
+    this.readyGenerations.delete(botId);
     const pairing = this.sessionManager.getPairing(botId);
     const lifecycleVersion = this.generationVersions.get(botId)?.get(generation);
     const record = await this.findRecordByBotId(botId);
@@ -316,6 +324,7 @@ export class OwnedBotRuntimeService {
           expectedLifecycleVersion: lifecycleVersion,
         });
         if (!this.isActiveGeneration(botId, generation)) return;
+        this.readyGenerations.set(botId, generation);
         this.reconnectAttempts.delete(botId);
       } catch (error) {
         if (isOwnedBotLifecycleConflict(error)) {
