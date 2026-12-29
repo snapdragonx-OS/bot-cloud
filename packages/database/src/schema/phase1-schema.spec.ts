@@ -102,6 +102,7 @@ describe('Phase 1 Database Schemas & Migration', () => {
     const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');
     expect(migration).toContain("WHEN \"status\"::text = 'DISCONNECTED' THEN 'CONNECTED'");
     expect(migration).toContain('DROP COLUMN IF EXISTS "disconnected_at"');
+    expect(migration).toContain('DELETE FROM "bot_identities" bi');
     expect(journal).toContain('0006_persistent_owned_bot_lifecycle');
   });
 
