@@ -234,14 +234,9 @@ describe('Phase 2 Persistence Enforcement', () => {
     const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
     const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: true }]);
     const authorization = new GroupAuthorizationService({ getGroupParticipants });
-    const service = new WhatsAppOnboardingService(
-      '+628111111111',
-      messenger,
-      store,
-      undefined,
-      authorization,
-      { setGroupMessagingMode },
-    );
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, store, undefined, authorization, {
+      setGroupMessagingMode,
+    });
 
     const sendGroupMessage = (providerMessageId: string, text: string) =>
       service.handle({
@@ -285,14 +280,9 @@ describe('Phase 2 Persistence Enforcement', () => {
     const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: true }]);
     const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
     const authorization = new GroupAuthorizationService({ getGroupParticipants });
-    const service = new WhatsAppOnboardingService(
-      '+628111111111',
-      messenger,
-      store,
-      undefined,
-      authorization,
-      { setGroupMessagingMode },
-    );
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, store, undefined, authorization, {
+      setGroupMessagingMode,
+    });
 
     await service.handle({
       botId: 'own-bot-1',
@@ -318,14 +308,9 @@ describe('Phase 2 Persistence Enforcement', () => {
     const getGroupParticipants = vi.fn().mockResolvedValue([{ identity: sender, isAdmin: false }]);
     const setGroupMessagingMode = vi.fn().mockResolvedValue(undefined);
     const authorization = new GroupAuthorizationService({ getGroupParticipants });
-    const service = new WhatsAppOnboardingService(
-      '+628111111111',
-      messenger,
-      store,
-      undefined,
-      authorization,
-      { setGroupMessagingMode },
-    );
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, store, undefined, authorization, {
+      setGroupMessagingMode,
+    });
 
     await service.handle({
       botId: 'master-bot',

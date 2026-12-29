@@ -224,7 +224,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     expect(inboundSpy.mock.calls[0][0].outboundSender).toBe(sockets.get('own-1'));
 
     // Events from a different socket generation are silently dropped even while the current one is READY.
-    await expect(runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 })).resolves.toBeUndefined();
+    await expect(
+      runtime.handleInboundMessage({ ...inbound, socketGeneration: generation + 1 }),
+    ).resolves.toBeUndefined();
     expect(inboundSpy).toHaveBeenCalledTimes(1);
 
     // Rejects master-bot routing through OWN BOT runtime

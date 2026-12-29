@@ -37,21 +37,23 @@ export class OnboardingPrivateService {
   async showMenu(to: string, locale: SupportedLocale): Promise<void> {
     await this.messenger.sendList(to, locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool', {
       buttonText: locale === 'id' ? 'Pilih Image Tools' : 'Choose Image Tool',
-      sections: [{
-        title: 'IMAGE TOOLS',
-        rows: [
-          ...LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({
-            id: 'image-tool:' + tool.id,
-            title: tool.label,
-            description: locale === 'id' ? 'Pilih alat ini' : 'Select this tool',
-          })),
-          {
-            id: 'image-tools:cancel',
-            title: locale === 'id' ? 'Kembali ke Menu Utama' : 'Back to Main Menu',
-            description: locale === 'id' ? 'Kembali ke pilihan utama' : 'Return to the main menu',
-          },
-        ],
-      }],
+      sections: [
+        {
+          title: 'IMAGE TOOLS',
+          rows: [
+            ...LOCAL_IMAGE_TOOLS_MENU.map((tool) => ({
+              id: 'image-tool:' + tool.id,
+              title: tool.label,
+              description: locale === 'id' ? 'Pilih alat ini' : 'Select this tool',
+            })),
+            {
+              id: 'image-tools:cancel',
+              title: locale === 'id' ? 'Kembali ke Menu Utama' : 'Back to Main Menu',
+              description: locale === 'id' ? 'Kembali ke pilihan utama' : 'Return to the main menu',
+            },
+          ],
+        },
+      ],
     });
   }
 
@@ -110,13 +112,15 @@ export class OnboardingPrivateService {
           if (session.snapshot().imageCount < 4) {
             await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
               buttonText: 'Pilih Aksi',
-              sections: [{
-                title: 'IMAGE TOOLS',
-                rows: [
-                  { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
-                  { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
-                ],
-              }],
+              sections: [
+                {
+                  title: 'IMAGE TOOLS',
+                  rows: [
+                    { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
+                    { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
+                  ],
+                },
+              ],
             });
             return true;
           }
@@ -136,7 +140,9 @@ export class OnboardingPrivateService {
         return true;
       }
 
-      throw new Error(snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.');
+      throw new Error(
+        snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.',
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Image processing failed.';
       await this.messenger.sendText(to, 'Image Tools gagal: ' + message);
@@ -146,16 +152,18 @@ export class OnboardingPrivateService {
   }
 
   private async promptForInput(to: string, session: ImageToolsSession, locale: SupportedLocale): Promise<void> {
-    const message = session.snapshot().state === 'WAITING_FOR_PROMPT'
-      ? locale === 'id' ? 'Kirim prompt gambar (3–1.000 karakter).' : 'Send an image prompt (3–1,000 characters).'
-      : locale === 'id' ? 'Kirim gambar yang ingin diproses.' : 'Send the image you want to process.';
+    const message =
+      session.snapshot().state === 'WAITING_FOR_PROMPT'
+        ? locale === 'id'
+          ? 'Kirim prompt gambar (3–1.000 karakter).'
+          : 'Send an image prompt (3–1,000 characters).'
+        : locale === 'id'
+          ? 'Kirim gambar yang ingin diproses.'
+          : 'Send the image you want to process.';
     await this.messenger.sendText(to, message);
   }
 
-  private async sendResult(
-    to: string,
-    result: { buffer: Buffer; mimeType: string; fileName: string },
-  ): Promise<void> {
+  private async sendResult(to: string, result: { buffer: Buffer; mimeType: string; fileName: string }): Promise<void> {
     if (result.mimeType === 'application/pdf') {
       await this.messenger.sendDocument(to, result.buffer, result.fileName, result.mimeType, 'Image Tools result');
       return;

@@ -114,7 +114,10 @@ function parseLocale(input: string): SupportedLocale | undefined {
 }
 
 function parseOption(input: string): string | undefined {
-  const match = input.trim().toUpperCase().match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+  const match = input
+    .trim()
+    .toUpperCase()
+    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
   return match?.[1];
 }
 
@@ -221,7 +224,8 @@ export class WhatsAppOnboardingService {
         input,
         providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined,
       )
-    ) return;
+    )
+      return;
     if (!hasSupportedTextInteraction(content)) {
       const messageType = describeInboundMessageType(content);
       const locale = 'locale' in interaction ? interaction.locale : undefined;

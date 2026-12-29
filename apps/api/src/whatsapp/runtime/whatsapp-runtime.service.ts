@@ -263,9 +263,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           }),
           onInboundProcessingError: ({ error }) =>
             this.logger.error(
-              `Master Bot inbound processing failed: ${
-                error instanceof Error ? error.message : 'Unknown error'
-              }`,
+              `Master Bot inbound processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
             ),
           onConnectionProcessingError: () => this.logger.error('WhatsApp connection lifecycle callback failed.'),
           onCredentialsUpdated: masterAuthState.saveState,

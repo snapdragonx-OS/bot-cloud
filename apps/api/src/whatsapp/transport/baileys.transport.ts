@@ -128,10 +128,7 @@ export interface BaileysTransportCallbacks {
     phoneNumber?: string,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
-  readonly onInboundProcessingError?: (failure: {
-    readonly botId: string;
-    readonly error: unknown;
-  }) => void;
+  readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
   readonly onConnectionProcessingError?: () => void;
   readonly onCredentialsUpdated?: () => Promise<void>;

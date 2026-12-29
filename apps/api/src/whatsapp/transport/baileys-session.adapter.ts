@@ -19,10 +19,7 @@ export interface BaileysSessionAdapterCallbacks {
   ) => void | Promise<void>;
   readonly onCredentialsPersistenceError?: (botId: string) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
-  readonly onInboundProcessingError?: (failure: {
-    readonly botId: string;
-    readonly error: unknown;
-  }) => void;
+  readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
 }
 
 export type TransportFactory = (
