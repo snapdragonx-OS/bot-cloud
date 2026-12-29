@@ -1,4 +1,5 @@
-export { ownedBotConnection, ownedBotConnectionStatus } from './schema/owned-bot.js';\nexport { botIdentities, botIdentityKind } from './schema/bot-identity.js';
+export { ownedBotConnection, ownedBotConnectionStatus } from './schema/owned-bot.js';
+export { botIdentities, botIdentityKind } from './schema/bot-identity.js';
 export {
   providerIdentityKindEnum,
   supportedLocaleEnum,
