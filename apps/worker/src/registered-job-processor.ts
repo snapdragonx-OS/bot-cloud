@@ -1,6 +1,7 @@
+import { Inject } from '@nestjs/common';
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
-import type { Job } from 'bullmq';
 import { UnrecoverableError } from 'bullmq';
+import type { Job } from 'bullmq';
 
 import {
   RegisteredJobRegistry,
@@ -8,9 +9,11 @@ import {
 } from './job-registry.js';
 import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
-@Processor(RETENTION_QUEUE_NAME)
+@Processor({ name: RETENTION_QUEUE_NAME, concurrency: 1 })
 export class RegisteredJobProcessor extends WorkerHost {
-  constructor(private readonly registry: RegisteredJobRegistry) {
+  constructor(
+    @Inject(RegisteredJobRegistry) private readonly registry: RegisteredJobRegistry,
+  ) {
     super();
   }
 
@@ -30,9 +33,8 @@ export class RegisteredJobProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  onFailed(job: Job<unknown, unknown, string> | undefined, error: Error): void {
-    process.stderr.write(
-      `[WORKER JOB FAILED] name=${job?.name ?? 'unknown'} id=${job?.id ?? 'unknown'} error=${error.name}\n`,
-    );
+  onFailed(_job: Job<unknown, unknown, string> | undefined, error: Error): void {
+    const category = error instanceof UnrecoverableError ? 'unrecoverable' : 'retryable';
+    process.stderr.write(`[WORKER JOB FAILED] category=${category}\\n`);
   }
 }
