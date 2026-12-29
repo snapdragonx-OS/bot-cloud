@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import type makeWASocket, { AuthenticationState } from '@whiskeysockets/baileys';
+import type makeWASocket from '@whiskeysockets/baileys';
+import type { AuthenticationState } from '@whiskeysockets/baileys';
 import { describe, expect, it, vi } from 'vitest';
 
 import { isEligibleBaileysUpsert, startBaileysTransport, toProviderTimestampMs } from './baileys.transport.js';
