@@ -115,6 +115,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const registry = new BotTransportRegistry();
     const sockets = new Map<string, BaileysTransport>();
     const pairingCodes: string[] = [];
+    const revokedBots: string[] = [];
     const inboundSpy = vi.fn().mockResolvedValue(undefined);
     const socketCallbacks = new Map<string, Parameters<TransportFactory>[1]>();
     const generations = new Map<string, number>();
@@ -149,7 +150,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       registry,
       authStore,
       inboundSpy,
-      {},
+      { onRevoked: (botId) => revokedBots.push(botId) },
       () => undefined,
       () => processReady.value,
       () => processReady.boundaryMs,
@@ -161,6 +162,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       registry,
       sockets,
       pairingCodes,
+      revokedBots,
       inboundSpy,
       sessionManager,
       runtime,
@@ -171,6 +173,35 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       processReady,
     };
   }
+
+  it('permanently revokes the canonical bot, closes runtime state, and is idempotent', async () => {
+    const { runtime, records, sockets, sessionManager, registry, revokedBots } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const identity = { provider: 'baileys' as const, kind: 'jid' as const, value: '628111111111@s.whatsapp.net' };
+    await runtime.handleConnection(pairing.botId, 1, 'open', identity);
+
+    await runtime.revokeBot('u1', pairing.botId);
+
+    expect(records.has(pairing.botId)).toBe(false);
+    expect(sessionManager.getSession(pairing.botId)).toBeUndefined();
+    expect(registry.get(pairing.botId)).toBeUndefined();
+    expect(sockets.get(pairing.botId)?.close).toHaveBeenCalledTimes(1);
+    expect(revokedBots).toEqual([pairing.botId]);
+
+    await runtime.revokeBot('u1', pairing.botId);
+    expect(revokedBots).toEqual([pairing.botId]);
+  });
+
+  it('rejects cross-user revocation without stopping or deleting another USER bot', async () => {
+    const { runtime, records, sockets } = setup();
+    const first = await runtime.requestDualPairing({ userAccountId: 'u1', method: 'QR_CODE' });
+    const second = await runtime.requestDualPairing({ userAccountId: 'u2', method: 'QR_CODE' });
+
+    await expect(runtime.revokeBot('u2', first.botId)).rejects.toThrow(/Unauthorized/);
+    expect(records.has(first.botId)).toBe(true);
+    expect(sockets.get(first.botId)?.close).not.toHaveBeenCalled();
+    expect(records.has(second.botId)).toBe(true);
+  });
 
   it('supports dual pairing, ownership enforcement, inbound isolation, and clean shutdown', async () => {
     vi.useFakeTimers({ now: Date.now() });
