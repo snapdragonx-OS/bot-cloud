@@ -43,6 +43,7 @@ export class OwnedBotRuntimeService {
       readonly onPairingCode?: (userAccountId: string, botId: string, code: string) => Promise<void>;
     } = {},
     private readonly onOperationalError: (error: Error, context: string) => void = () => undefined,
+    private readonly isApiProcessReady: () => boolean = () => true,
   ) {}
 
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
@@ -213,6 +214,9 @@ export class OwnedBotRuntimeService {
   async handleInboundMessage(message: InboundWhatsAppMessage): Promise<void> {
     if (message.botId === 'master-bot') {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
+    }
+    if (!this.isApiProcessReady()) {
+      throw new Error('API process is not READY; OWN BOT inbound message rejected.');
     }
     const generation = message.socketGeneration;
     if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) {

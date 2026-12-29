@@ -113,6 +113,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const socketCallbacks = new Map<string, Parameters<TransportFactory>[1]>();
     const generations = new Map<string, number>();
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
+    const processReady = { value: true };
 
     const adapter = new BaileysBotSessionAdapter(
       registry,
@@ -135,7 +136,17 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     });
     let seq = 0;
     const ownedBotService = new OwnedBotService({ repository: repo, idGenerator: { generate: () => `own-${++seq}` } });
-    const runtime = new OwnedBotRuntimeService(ownedBotService, repo, sessionManager, registry, authStore, inboundSpy);
+    const runtime = new OwnedBotRuntimeService(
+      ownedBotService,
+      repo,
+      sessionManager,
+      registry,
+      authStore,
+      inboundSpy,
+      {},
+      () => undefined,
+      () => processReady.value,
+    );
     runtimeRef.current = runtime;
 
     return {
@@ -150,6 +161,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       failStatus,
       generations,
       listGate,
+      processReady,
     };
   }
 
@@ -514,5 +526,24 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       ),
     ).rejects.toThrow(/without provider identity/);
     expect(identitylessSetup.records.get(identityless.botId)?.status).toBe('DISCONNECTED');
+  });
+  it('rejects inbound before any OWN BOT execution when the API process is not READY', async () => {
+    const { runtime, processReady, inboundSpy } = setup();
+    processReady.value = false;
+
+    await expect(
+      runtime.handleInboundMessage({
+        botId: 'own-1',
+        socketGeneration: 1,
+        providerMessageId: 'not-ready',
+        chatJid: '62899@s.whatsapp.net',
+        isGroup: false,
+        sender: { provider: 'baileys', kind: 'jid', value: '62899@s.whatsapp.net' },
+        content: { conversation: 'must not run' },
+        providerTimestampMs: Date.now() + 60_000,
+        receivedAt: new Date(),
+      }),
+    ).rejects.toThrow(/API process is not READY/);
+    expect(inboundSpy).not.toHaveBeenCalled();
   });
 });

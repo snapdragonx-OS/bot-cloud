@@ -142,8 +142,9 @@ export function startBaileysTransport(
   callbacks: BaileysTransportCallbacks,
   botId = 'master-bot',
   socketGeneration?: number,
+  socketFactory: typeof makeWASocket = makeWASocket,
 ): BaileysTransport {
-  const socket = makeWASocket({
+  const socket = socketFactory({
     auth,
     logger: pino({ level: 'silent' }),
     syncFullHistory: false,

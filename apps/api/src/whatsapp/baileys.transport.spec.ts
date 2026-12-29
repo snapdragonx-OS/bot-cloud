@@ -16,3 +16,64 @@ describe('Baileys provider message timestamp', () => {
     expect(toProviderTimestampMs(Number.MAX_SAFE_INTEGER + 1)).toBeUndefined();
   });
 });
+
+describe('Baileys transport inbound lifecycle gates', () => {
+  function createTransport() {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onInboundMessage = vi.fn().mockResolvedValue(undefined);
+    const onConnection = vi.fn();
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      { onInboundMessage, onConnection },
+      'test-bot',
+      7,
+      () => socket,
+    );
+    return { ev, socket, transport, onInboundMessage, onConnection };
+  }
+
+  it('revokes readiness synchronously when a disconnect event is emitted', () => {
+    const { ev, onConnection } = createTransport();
+    let ready = true;
+    onConnection.mockImplementation(() => {
+      ready = false;
+    });
+
+    ev.emit('connection.update', { connection: 'close' });
+
+    expect(ready).toBe(false);
+    expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
+  });
+
+  it('does not dispatch offline append or phone-resend requestId events', () => {
+    const { ev, onInboundMessage } = createTransport();
+    ev.emit('messages.upsert', { type: 'append', messages: [] });
+    ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages: [] });
+    expect(onInboundMessage).not.toHaveBeenCalled();
+  });
+
+  it('dispatches an ordinary notify event and converts its provider timestamp once', async () => {
+    const { ev, onInboundMessage } = createTransport();
+    ev.emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        {
+          key: { id: 'new-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { conversation: 'new message' },
+          messageTimestamp: 1_800_000_000,
+        },
+      ],
+    });
+    expect(onInboundMessage).toHaveBeenCalledTimes(1);
+    expect(onInboundMessage.mock.calls[0]?.[0].providerTimestampMs).toBe(1_800_000_000_000);
+  });
+});
