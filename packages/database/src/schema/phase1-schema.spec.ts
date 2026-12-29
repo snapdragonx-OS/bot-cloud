@@ -38,6 +38,12 @@ describe('Phase 1 Database Schemas & Migration', () => {
     );
     expect(getTableConfig(userAccounts).name).toBe('user_accounts');
     expect(getTableConfig(botAuthStates).name).toBe('bot_auth_states');
+    expect(getTableConfig(botAuthStates).foreignKeys.map((fk) => fk.getName())).toContain(
+      'bot_auth_states_bot_identity_fk',
+    );
+    expect(getTableConfig(groupConfigs).foreignKeys.map((fk) => fk.getName())).toContain(
+      'group_configs_bot_identity_fk',
+    );
   });
 
   it('includes an idempotent versioned SQL migration for Phase 1 tables', () => {
