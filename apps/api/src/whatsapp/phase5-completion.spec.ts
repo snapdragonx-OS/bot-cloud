@@ -68,7 +68,7 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       content: { conversation: 'option:OWN_BOT' },
       receivedAt: new Date(),
     });
-    expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'OWN BOT — Choose an action:', expect.any(Array));
+    expect(messenger.sendList).toHaveBeenCalledWith(sender.value, 'OWN BOT — pilih tindakan:', expect.objectContaining({ buttonText: 'Pilih Tindakan' }));
 
     await service.handle({
       botId: 'master-bot',
