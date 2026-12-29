@@ -1,4 +1,6 @@
-import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';\n\nimport { botIdentities } from './bot-identity.js';
+import { boolean, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+
+import { botIdentities } from './bot-identity.js';
 
 export const groupConfigs = pgTable(
   'group_configs',
