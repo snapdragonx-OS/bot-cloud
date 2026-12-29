@@ -26,6 +26,15 @@ describe('Phase 1 Database Schemas & Migration', () => {
     const groupIndexes = getTableConfig(groupConfigs).indexes.map((i) => i.config.name);
     expect(groupIndexes).toContain('group_configs_bot_id_group_jid_uq');
 
+    const ownedBotChecks = getTableConfig(ownedBotConnection).checks.map((c) => c.name);
+    expect(ownedBotChecks).toEqual(
+      expect.arrayContaining([
+        'owned_bot_connections_phone_number_e164_ck',
+        'owned_bot_connections_lifecycle_version_ck',
+        'owned_bot_connections_provider_identity_ck',
+      ]),
+    );
+
     const ownedBotIndexes = getTableConfig(ownedBotConnection).indexes.map((i) => i.config.name);
     expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
     expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
@@ -110,6 +119,20 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(migration).toContain('DROP COLUMN IF EXISTS "disconnected_at"');
     expect(migration).toContain('DELETE FROM "bot_identities" bi');
     expect(journal).toContain('0006_persistent_owned_bot_lifecycle');
+  });
+
+  it('registers the provider identity consistency migration', () => {
+    const migration = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', '0007_owned_bot_provider_identity_guard.sql'),
+      'utf8',
+    );
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
+    expect(migration).toContain('owned_bot_connections_provider_identity_ck');
+    expect(migration).toContain('RAISE EXCEPTION');
+    expect(journal).toContain('0007_owned_bot_provider_identity_guard');
   });
 
   it('constructs Drizzle repositories and delegates queries cleanly', async () => {
