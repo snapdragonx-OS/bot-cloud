@@ -314,7 +314,14 @@ export function startBaileysTransport(
           },
         },
       };
-      const generated = generateWAMessageFromContent(to, content, { userJid: socket.user?.id || undefined });
+      const userJid = socket.user?.id;
+      if (!userJid) {
+        throw new Error('WhatsApp socket identity is not available.');
+      }
+      const generated = generateWAMessageFromContent(to, content, { userJid });
+      if (!generated.message) {
+        throw new Error('Failed to generate WhatsApp interactive list message.');
+      }
       const additionalNodes = [
         { tag: 'bot', attrs: { biz_bot: '1' } },
         {
