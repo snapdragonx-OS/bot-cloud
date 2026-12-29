@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
 import type { BotOutboundSender } from '@bot-cloud/contracts';
-import { join } from 'node:path';
+import { resolveMasterBotLegacyAuthDirectories } from './master-bot-auth-paths.js';
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
@@ -173,13 +173,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     runtimeRef.current = this.ownedBotRuntime;
     await this.ownedBotRuntime.restoreConnectedSessions();
 
-    // The pairing harness has historically been run from the repository root
-    // with its session stored under apps/api/auth-state. Also accept the
-    // root-level path for installations created by the newer CLI default.
-    const authCandidates = [
-      join(process.cwd(), 'apps', 'api', 'auth-state', 'master-bot'),
-      join(process.cwd(), 'auth-state', 'master-bot'),
-    ];
+    // npm workspace scripts run with apps/api as cwd, while the pairing CLI
+    // is commonly launched from the repository root. Resolve both layouts.
+    const authCandidates = resolveMasterBotLegacyAuthDirectories(process.cwd());
     const masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
 
     if (!masterAuthState) {
