@@ -121,6 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     });
     expect((await authRepo.findByBotId(botId))?.encryptedCreds).toBe(fakeCipher);
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
 
   it('permits QR NULL phone numbers and rejects invalid numbers or statuses', async () => {
@@ -206,6 +207,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     expect((await ownedRepo.findByUserAccountId(userId))?.lifecycleVersion).toBe(latestConcurrentVersion);
 
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
 
   it('cascades all bot-scoped records when a canonical OWN BOT identity is deleted', async () => {
