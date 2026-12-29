@@ -184,13 +184,14 @@ Of 19 decision topics:
 
 #### OD-014 — Usage and Cost Limits
 - **Owner decision:** No general usage limits for users. Restrictions apply only when a user consumes paid resources, such as AI services.
-- **Status:** POLICY APPROVED; PAID-RESOURCE METERING DETAILS PENDING.
+- **Status:** POLICY APPROVED; PAID-RESOURCE LIMITS AND BILLING DETAILS DEFERRED UNTIL PRODUCTION READINESS.
+- **Owner clarification:** The immediate priority is to make all project functionality work. Paid-resource usage limits and related commercial controls are intentionally deferred until the project is ready for production.
 - **Implementation boundaries:**
-  - Ordinary platform usage and core workflows must not be subject to daily usage caps.
-  - Usage controls, quotas, or spending limits may apply only to paid-resource consumption (for example, AI model or generation usage).
-  - Paid-resource consumption must be attributable to the relevant user for metering and billing.
-  - The specific paid-resource dimensions, included allowances, top-up rules, spending caps, reset periods, and behavior when an allowance is exhausted remain unspecified and require separate approval.
-  - Do not introduce limits on ordinary user activity or invent paid-resource quota amounts and billing rules.
+  - Ordinary platform usage and core workflows must not be subject to general daily usage caps.
+  - Do not block foundational functionality or engineering verification on paid-resource quota, allowance, top-up, spending-cap, or billing decisions.
+  - Paid-resource metering and commercial controls may be designed and finalized during production-readiness work.
+  - The specific paid-resource dimensions, included allowances, top-up rules, spending caps, reset periods, and behavior when an allowance is exhausted are deferred; do not invent or activate production billing rules before Owner approval.
+  - Revisit this topic at the production-readiness stage and obtain explicit Owner approval for the final commercial rules.
 
 ### F. TESTING AND PRODUCTION READINESS
 
@@ -228,7 +229,7 @@ Of 19 decision topics:
 The following must not be treated as approved specifications:
 
 1. Retention durations are approved under OD-022; engineering implementation and verification remain outstanding.
-2. Daily quota dimensions, amounts, and reset behavior per user.
+2. Paid-resource metering, limits, allowances, top-ups, spending caps, reset behavior, and billing rules are deferred until production readiness under OD-014; no current engineering phase should be blocked by these commercial decisions.
 3. Exact Alibaba model/product and API configuration is an engineering selection per capability, not an unresolved Owner provider decision; escalate only if the selection changes approved product, cost, or data policy.
 4. Implement the Owner-approved terminal handling of failed or UNKNOWN outbound messages; no automatic retry or manual resend is permitted.
 5. Encryption key rotation and revocation.
