@@ -58,10 +58,7 @@ export interface InboundWhatsAppMessage {
  * waited while offline. A requestId marks a phone-resend event, not a new
  * independently received message. Both cases fail closed for inbound execution.
  */
-export function isEligibleBaileysUpsert(
-  type: string,
-  requestId?: string,
-): boolean {
+export function isEligibleBaileysUpsert(type: string, requestId?: string): boolean {
   return type === 'notify' && requestId === undefined;
 }
 
@@ -181,9 +178,7 @@ export function startBaileysTransport(
         // Invoke the lifecycle callback in this event turn. Its synchronous prefix
         // revokes READY before any queued inbound callback can pass the gate.
         const result = callbacks.onConnection?.(
-          reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession
-            ? 'auth_failed'
-            : connection,
+          reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession ? 'auth_failed' : connection,
           identity,
           phoneNumber,
         );
