@@ -126,7 +126,7 @@ describe('Baileys native-flow interactive list transport', () => {
       }],
     });
 
-        expect(socket.relayMessage).toHaveBeenCalledTimes(1);
+    expect(socket.relayMessage).toHaveBeenCalledTimes(1);
     expect((socket.relayMessage as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[2]).toEqual(
       expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }),
     );
