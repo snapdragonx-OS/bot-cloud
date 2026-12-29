@@ -138,7 +138,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     ).rejects.toThrow();
 
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, ownBot.id));
-    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));\n    await handle.db.delete(userAccounts).where(eq(userAccounts.id, otherOwnerId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, ownerId));
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, otherOwnerId));
   });
 
   it('isolates group_configs by (botId, groupJid)', async () => {
