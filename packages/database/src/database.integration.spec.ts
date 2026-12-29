@@ -278,7 +278,13 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db
       .insert(userAccounts)
       .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
-    await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
+    await ownedRepo.insert({
+      id: botId,
+      userAccountId: userId,
+      status: 'PAIRING',
+      createdAt: now,
+      updatedAt: now,
+    });
 
     await expect(
       handle.pool.query(
@@ -298,7 +304,10 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       [botId, 'baileys', 'jid', '628123456789@s.whatsapp.net'],
     );
     await expect(
-      handle.pool.query('UPDATE owned_bot_connections SET provider_identity_value = NULL WHERE id = $1', [botId]),
+      handle.pool.query(
+        'UPDATE owned_bot_connections SET provider_identity_value = NULL WHERE id = $1',
+        [botId],
+      ),
     ).rejects.toThrow();
     await expect(
       handle.pool.query('UPDATE owned_bot_connections SET lifecycle_version = -1 WHERE id = $1', [botId]),
@@ -307,6 +316,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, userId));
   });
+
   it('rejects stale lifecycle writes with PostgreSQL compare-and-swap semantics', async () => {
     const ownedRepo = new DrizzleOwnedBotRepository(handle.db);
     const botId = `bot-cas-${randomUUID()}`;
