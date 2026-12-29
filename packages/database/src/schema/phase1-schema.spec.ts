@@ -11,7 +11,7 @@ import {
   DrizzleOwnedBotRepository,
   DrizzleUserAccountRepository,
   groupConfigs,
-  ownedBotConnection,
+  ownedBotConnection,\n  ownedBotConnectionStatus,
   userAccounts,
   userIdentities,
   type DatabaseClient,
@@ -90,6 +90,18 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(migration).toContain('group_configs_bot_identity_fk');
     expect(migration).toContain('RAISE EXCEPTION');
     expect(journal).toContain('0005_canonical_bot_identity');
+  });
+
+  it('keeps DISCONNECTED out of the durable OWN BOT lifecycle', () => {
+    expect(ownedBotConnectionStatus.enumValues).toEqual(['PAIRING', 'CONNECTED']);
+    const migration = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', '0006_persistent_owned_bot_lifecycle.sql'),
+      'utf8',
+    );
+    const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');
+    expect(migration).toContain("WHEN \"status\"::text = 'DISCONNECTED' THEN 'CONNECTED'");
+    expect(migration).toContain('DROP COLUMN IF EXISTS "disconnected_at"');
+    expect(journal).toContain('0006_persistent_owned_bot_lifecycle');
   });
 
   it('constructs Drizzle repositories and delegates queries cleanly', async () => {
