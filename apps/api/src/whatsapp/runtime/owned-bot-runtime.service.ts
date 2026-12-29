@@ -508,6 +508,17 @@ export class OwnedBotRuntimeService {
     });
   }
 
+  private async disposeSessionSafely(botId: string, operation: string): Promise<void> {
+    try {
+      await this.sessionManager.disposeSession(botId);
+    } catch {
+      this.onOperationalError(
+        new Error(`OWN BOT ${operation} could not close the transport for ${botId}; runtime references were cleared.`),
+        operation,
+      );
+    }
+  }
+
   private isActiveGeneration(botId: string, generation: number): boolean {
     return this.activeGenerations.get(botId) === generation;
   }
