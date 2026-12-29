@@ -9,7 +9,7 @@ import {
 } from './job-registry.js';
 import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
-@Processor({ name: RETENTION_QUEUE_NAME, concurrency: 1 })
+@Processor(RETENTION_QUEUE_NAME)
 export class RegisteredJobProcessor extends WorkerHost {
   constructor(
     @Inject(RegisteredJobRegistry) private readonly registry: RegisteredJobRegistry,
@@ -33,8 +33,10 @@ export class RegisteredJobProcessor extends WorkerHost {
   }
 
   @OnWorkerEvent('failed')
-  onFailed(_job: Job<unknown, unknown, string> | undefined, error: Error): void {
+  onFailed(job: Job<unknown, unknown, string> | undefined, error: Error): void {
     const category = error instanceof UnrecoverableError ? 'unrecoverable' : 'retryable';
-    process.stderr.write(`[WORKER JOB FAILED] category=${category}\n`);
+    process.stderr.write(
+      `[WORKER JOB FAILED] name=${job?.name ?? 'unknown'} id=${job?.id ?? 'unknown'} category=${category} error=${error.name}\\n`,
+    );
   }
 }
