@@ -443,7 +443,12 @@ Welcome back. Choose a menu to continue.'
         this.pendingOwnBotRevocation.delete(sender.value);
         this.pendingOwnBotMethod.delete(sender.value);
         this.pairingRecipients.delete(account.id);
-        await this.messenger.sendText(\n          sender.value,\n          account.locale === 'id'\n            ? 'OWN BOT telah dicabut permanen dan seluruh data bot telah dihapus.'\n            : 'OWN BOT has been permanently revoked and its bot data deleted.',\n        );
+        await this.messenger.sendText(
+          sender.value,
+          account.locale === 'id'
+            ? 'OWN BOT telah dicabut permanen dan seluruh data bot telah dihapus.'
+            : 'OWN BOT has been permanently revoked and its bot data deleted.',
+        );
       } catch (error) {
         await this.messenger.sendText(
           sender.value,
@@ -478,7 +483,9 @@ Welcome back. Choose a menu to continue.'
       this.pendingOwnBotRevocation.set(sender.value, { userAccountId: account.id, botId: ownBot.id });
       await this.messenger.sendList(
         sender.value,
-        account.locale === 'id'\n          ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'\n          : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
+        account.locale === 'id'
+          ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'
+          : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
         {
           buttonText: account.locale === 'id' ? 'Konfirmasi Pencabutan' : 'Confirm Revocation',
           sections: [
