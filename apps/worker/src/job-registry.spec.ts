@@ -204,7 +204,7 @@ describe('RegisteredJobRegistry', () => {
     await expect(registry.execute(job)).rejects.toBeInstanceOf(UnrecoverableJobError);
 
     releaseFirst?.();
-    await new Promise<void>((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(registry.execute(job)).resolves.toBe('second');
     expect(calls).toBe(2);
   });
