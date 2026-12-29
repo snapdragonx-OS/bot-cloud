@@ -115,7 +115,8 @@ export class OwnedBotSessionManager {
     }
     this.pendingOperations.add(botId);
     try {
-      await this.adapter.stopSession(botId);
+      if (this.adapter.disposeSession) await this.adapter.disposeSession(botId);
+      else await this.adapter.stopSession(botId);
       this.sessions.delete(botId);
       this.pairings.delete(botId);
       this.clearExpiry(botId);
