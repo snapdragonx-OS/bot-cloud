@@ -43,6 +43,13 @@
       "when": 1798545900000,
       "tag": "0006_persistent_owned_bot_lifecycle",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798560000000,
+      "tag": "0007_owned_bot_provider_identity_guard",
+      "breakpoints": true
     }
   ]
 }
