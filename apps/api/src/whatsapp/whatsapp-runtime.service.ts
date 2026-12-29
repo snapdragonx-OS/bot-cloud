@@ -137,6 +137,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}).`, error.message),
       () => this.healthState.isProcessReady(),
+      () => this.healthState.getProcessReadyBoundaryMs(),
     );
     runtimeRef.current = this.ownedBotRuntime;
     await this.ownedBotRuntime.restoreConnectedSessions();
@@ -216,7 +217,12 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               message.socketGeneration !== generation ||
               !this.healthState.isProcessReady() ||
               !this.healthState.isMasterBotReady() ||
-              !isFreshInboundEvent(message.providerTimestampMs, this.masterReadyBoundaryMs)
+              !isFreshInboundEvent(
+                message.providerTimestampMs,
+                this.masterReadyBoundaryMs === undefined || this.healthState.getProcessReadyBoundaryMs() === undefined
+                  ? undefined
+                  : Math.max(this.masterReadyBoundaryMs, this.healthState.getProcessReadyBoundaryMs()!),
+              )
             ) {
               throw new Error(
                 'Master Bot inbound event is stale, belongs to an inactive socket, or was received before READY; message rejected.',

@@ -44,6 +44,7 @@ export class OwnedBotRuntimeService {
     } = {},
     private readonly onOperationalError: (error: Error, context: string) => void = () => undefined,
     private readonly isApiProcessReady: () => boolean = () => true,
+    private readonly getApiProcessReadyBoundaryMs: () => number | undefined = () => 0,
   ) {}
 
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
@@ -225,7 +226,13 @@ export class OwnedBotRuntimeService {
     if (this.readyGenerations.get(message.botId) !== generation) {
       throw new Error(`OWN BOT "${message.botId}" is not READY; inbound message rejected.`);
     }
-    if (!isFreshInboundEvent(message.providerTimestampMs, this.readyBoundariesMs.get(message.botId))) {
+    const botReadyBoundaryMs = this.readyBoundariesMs.get(message.botId);
+    const processReadyBoundaryMs = this.getApiProcessReadyBoundaryMs();
+    const effectiveReadyBoundaryMs =
+      botReadyBoundaryMs === undefined || processReadyBoundaryMs === undefined
+        ? undefined
+        : Math.max(botReadyBoundaryMs, processReadyBoundaryMs);
+    if (!isFreshInboundEvent(message.providerTimestampMs, effectiveReadyBoundaryMs)) {
       throw new Error(
         `OWN BOT "${message.botId}" inbound event is stale or its provider timestamp is unavailable; message rejected.`,
       );

@@ -113,7 +113,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const socketCallbacks = new Map<string, Parameters<TransportFactory>[1]>();
     const generations = new Map<string, number>();
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
-    const processReady = { value: true };
+    const processReady = { value: true, boundaryMs: 0 };
 
     const adapter = new BaileysBotSessionAdapter(
       registry,
@@ -146,6 +146,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       {},
       () => undefined,
       () => processReady.value,
+      () => processReady.boundaryMs,
     );
     runtimeRef.current = runtime;
 
