@@ -59,7 +59,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
   it('enforces canonical bot kind, one OWN BOT per USER, and bot-scoped foreign keys', async () => {
     const ownerId = `u-canonical-${randomUUID()}`;
     const now = new Date();
-    await handle.db.insert(userAccounts).values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
 
     await handle.db.insert(botIdentities).values({
       id: `own-canonical-${randomUUID()}`,
@@ -67,7 +69,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       ownerUserAccountId: ownerId,
       createdAt: now,
     });
-    const ownBot = (await handle.db.select().from(botIdentities).where(eq(botIdentities.ownerUserAccountId, ownerId)))[0]!;
+    const ownBot = (
+      await handle.db.select().from(botIdentities).where(eq(botIdentities.ownerUserAccountId, ownerId))
+    )[0]!;
 
     await expect(
       handle.db.insert(botIdentities).values({
@@ -105,7 +109,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     ).rejects.toThrow();
 
     const otherOwnerId = `u-other-${randomUUID()}`;
-    await handle.db.insert(userAccounts).values({ id: otherOwnerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: otherOwnerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await expect(
       handle.pool.query(
         'INSERT INTO owned_bot_connections (id, user_account_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)',
@@ -147,8 +153,12 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const groupJid = `${randomUUID()}@g.us`;
     const now = new Date();
     const ownerId = `u-${randomUUID()}`;
-    await handle.db.insert(userAccounts).values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
-    await handle.db.insert(botIdentities).values({ id: 'own-bot-1', kind: 'OWN', ownerUserAccountId: ownerId, createdAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: ownerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(botIdentities)
+      .values({ id: 'own-bot-1', kind: 'OWN', ownerUserAccountId: ownerId, createdAt: now });
 
     await repo.upsert({
       id: `gc-${randomUUID()}`,
@@ -184,7 +194,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const botId = `bot-${randomUUID()}`;
     const userId = `u-${randomUUID()}`;
     const now = new Date();
-    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
 
     await ownedRepo.insert({
       id: botId,
@@ -215,14 +227,20 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const botId = `bot-qr-${randomUUID()}`;
     const userId = `u-qr-${randomUUID()}`;
     const now = new Date();
-    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
     expect((await ownedRepo.findByUserAccountId(userId))?.phoneNumber).toBeUndefined();
 
-    await expect(handle.pool.query('UPDATE owned_bot_connections SET phone_number = $2 WHERE id = $1', [botId, '08123456789'])).rejects.toThrow();
+    await expect(
+      handle.pool.query('UPDATE owned_bot_connections SET phone_number = $2 WHERE id = $1', [botId, '08123456789']),
+    ).rejects.toThrow();
 
     for (const status of ['CONNECTED', 'DISCONNECTED', 'STOPPED', 'AUTH_FAILED']) {
-      await expect(handle.pool.query('UPDATE owned_bot_connections SET status = $2 WHERE id = $1', [botId, status])).rejects.toThrow();
+      await expect(
+        handle.pool.query('UPDATE owned_bot_connections SET status = $2 WHERE id = $1', [botId, status]),
+      ).rejects.toThrow();
     }
 
     await handle.db.delete(botIdentities).where(eq(botIdentities.id, botId));
@@ -234,7 +252,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const botId = `bot-cas-${randomUUID()}`;
     const userId = `u-cas-${randomUUID()}`;
     const now = new Date();
-    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await ownedRepo.insert({ id: botId, userAccountId: userId, status: 'PAIRING', createdAt: now, updatedAt: now });
 
     const generationOneVersion = await ownedRepo.claimLifecycleVersion(botId);
@@ -304,8 +324,17 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     const userId = `u-revoke-${randomUUID()}`;
     const groupJid = `${randomUUID()}@g.us`;
     const now = new Date();
-    await handle.db.insert(userAccounts).values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
-    await ownedRepo.insert({ id: botId, userAccountId: userId, phoneNumber: '+6281234567890', status: 'CONNECTED', createdAt: now, updatedAt: now });
+    await handle.db
+      .insert(userAccounts)
+      .values({ id: userId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
+    await ownedRepo.insert({
+      id: botId,
+      userAccountId: userId,
+      phoneNumber: '+6281234567890',
+      status: 'CONNECTED',
+      createdAt: now,
+      updatedAt: now,
+    });
     await authRepo.upsertEncrypted({
       botId,
       encryptedCreds: 'encrypted-creds-test',

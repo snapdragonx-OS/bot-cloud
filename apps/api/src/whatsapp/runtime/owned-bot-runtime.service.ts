@@ -89,7 +89,7 @@ export class OwnedBotRuntimeService {
             ? 'RECOVERY_REQUIRED'
             : session?.status === 'STOPPED'
               ? 'NOT_RUNNING'
-              : session?.status ?? 'NOT_RUNNING',
+              : (session?.status ?? 'NOT_RUNNING'),
       ...(pairing ? { pairingStatus: pairing.status } : {}),
     };
   }
@@ -99,9 +99,13 @@ export class OwnedBotRuntimeService {
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       const stored = await this.authStore.load(botId);
-      if (!stored) throw new Error('OWN BOT authentication state is unavailable. Revoke this bot before starting a new pairing lifecycle.');
+      if (!stored)
+        throw new Error(
+          'OWN BOT authentication state is unavailable. Revoke this bot before starting a new pairing lifecycle.',
+        );
       const creds = JSON.parse(stored.credsJson) as { readonly registered?: boolean };
-      if (!creds.registered) throw new Error('OWN BOT credentials are not paired. Revoke this bot before starting a new pairing lifecycle.');
+      if (!creds.registered)
+        throw new Error('OWN BOT credentials are not paired. Revoke this bot before starting a new pairing lifecycle.');
       await this.sessionManager.startSession(botId);
     });
   }

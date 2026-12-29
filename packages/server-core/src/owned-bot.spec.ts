@@ -9,9 +9,7 @@ class InMemoryOwnedBotRepository implements OwnedBotRepository {
   }
 
   async findActiveByPhoneNumber(phoneNumber: string): Promise<OwnedBotRecord | undefined> {
-    return [...this.records.values()].find(
-      (record) => record.phoneNumber === phoneNumber,
-    );
+    return [...this.records.values()].find((record) => record.phoneNumber === phoneNumber);
   }
 
   async insert(record: OwnedBotRecord): Promise<void> {

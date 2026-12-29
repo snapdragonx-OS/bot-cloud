@@ -130,7 +130,10 @@ export class WhatsAppOnboardingService {
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
   private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
   private readonly pairingRecipients = new Map<string, string>();
-  private readonly pendingOwnBotRevocation = new Map<string, { readonly userAccountId: string; readonly botId: string }>();
+  private readonly pendingOwnBotRevocation = new Map<
+    string,
+    { readonly userAccountId: string; readonly botId: string }
+  >();
   private readonly privateService: OnboardingPrivateService;
   private readonly groupService: OnboardingGroupService;
   private readonly groupCommandRegistry = new GroupCommandRegistry();
@@ -348,7 +351,10 @@ export class WhatsAppOnboardingService {
                 {
                   id: 'own-bot:cancel',
                   title: interaction.locale === 'id' ? 'Batalkan Pairing' : 'Cancel Pairing',
-                  description: interaction.locale === 'id' ? 'Hapus proses pairing yang belum selesai' : 'Delete the incomplete pairing attempt',
+                  description:
+                    interaction.locale === 'id'
+                      ? 'Hapus proses pairing yang belum selesai'
+                      : 'Delete the incomplete pairing attempt',
                 },
               ]
             : [
@@ -365,13 +371,20 @@ export class WhatsAppOnboardingService {
                 {
                   id: 'own-bot:revoke',
                   title: interaction.locale === 'id' ? 'Cabut OWN BOT' : 'Revoke OWN BOT',
-                  description: interaction.locale === 'id' ? 'Hapus seluruh data bot secara permanen' : 'Permanently delete all bot data',
+                  description:
+                    interaction.locale === 'id'
+                      ? 'Hapus seluruh data bot secara permanen'
+                      : 'Permanently delete all bot data',
                 },
               ];
-        await this.messenger.sendList(sender.value, interaction.locale === 'id' ? 'OWN BOT — pilih tindakan:' : 'OWN BOT — choose an action:', {
-          buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
-          sections: [{ title: 'OWN BOT', rows }],
-        });
+        await this.messenger.sendList(
+          sender.value,
+          interaction.locale === 'id' ? 'OWN BOT — pilih tindakan:' : 'OWN BOT — choose an action:',
+          {
+            buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
+            sections: [{ title: 'OWN BOT', rows }],
+          },
+        );
         return;
       }
       await this.groupService.showMenu(sender.value, interaction.locale);
@@ -525,8 +538,16 @@ Welcome back. Choose a menu to continue.`
             {
               title: account.locale === 'id' ? 'Penghapusan permanen' : 'Permanent deletion',
               rows: [
-                { id: 'own-bot:revoke:confirm', title: account.locale === 'id' ? 'Cabut permanen' : 'Revoke permanently', description: account.locale === 'id' ? 'Hapus seluruh data OWN BOT' : 'Delete all OWN BOT data' },
-                { id: 'own-bot:revoke:cancel', title: account.locale === 'id' ? 'Batal' : 'Cancel', description: account.locale === 'id' ? 'Pertahankan sesi OWN BOT' : 'Keep the OWN BOT session' },
+                {
+                  id: 'own-bot:revoke:confirm',
+                  title: account.locale === 'id' ? 'Cabut permanen' : 'Revoke permanently',
+                  description: account.locale === 'id' ? 'Hapus seluruh data OWN BOT' : 'Delete all OWN BOT data',
+                },
+                {
+                  id: 'own-bot:revoke:cancel',
+                  title: account.locale === 'id' ? 'Batal' : 'Cancel',
+                  description: account.locale === 'id' ? 'Pertahankan sesi OWN BOT' : 'Keep the OWN BOT session',
+                },
               ],
             },
           ],

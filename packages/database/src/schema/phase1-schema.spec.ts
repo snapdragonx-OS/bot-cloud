@@ -84,7 +84,10 @@ describe('Phase 1 Database Schemas & Migration', () => {
   it('registers the canonical bot identity migration and its cascade references', () => {
     const migrationPath = join(process.cwd(), 'packages', 'database', 'drizzle', '0005_canonical_bot_identity.sql');
     const migration = readFileSync(migrationPath, 'utf8');
-    const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
     expect(migration).toContain('CREATE TABLE "bot_identities"');
     expect(migration).toContain('owned_bot_connections_identity_owner_fk');
     expect(migration).toContain('bot_auth_states_bot_identity_fk');
@@ -99,7 +102,10 @@ describe('Phase 1 Database Schemas & Migration', () => {
       join(process.cwd(), 'packages', 'database', 'drizzle', '0006_persistent_owned_bot_lifecycle.sql'),
       'utf8',
     );
-    const journal = readFileSync(join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'), 'utf8');
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
     expect(migration).toContain("WHEN \"status\"::text = 'DISCONNECTED' THEN 'CONNECTED'");
     expect(migration).toContain('DROP COLUMN IF EXISTS "disconnected_at"');
     expect(migration).toContain('DELETE FROM "bot_identities" bi');

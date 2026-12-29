@@ -90,9 +90,7 @@ export class OwnedBotService {
       throw new Error('This user already has an OWN BOT. Revoke it before creating a new lifecycle.');
     }
 
-    const numberOwner = phoneNumber
-      ? await this.options.repository.findActiveByPhoneNumber(phoneNumber)
-      : undefined;
+    const numberOwner = phoneNumber ? await this.options.repository.findActiveByPhoneNumber(phoneNumber) : undefined;
     if (numberOwner) throw new Error('This WhatsApp number is already assigned to another OWN BOT.');
 
     const now = input.now ?? new Date();
@@ -128,7 +126,8 @@ export class OwnedBotService {
         existing.providerIdentity?.kind === input.providerIdentity.kind &&
         existing.providerIdentity?.value === input.providerIdentity.value &&
         existing.phoneNumber === input.verifiedPhoneNumber
-      ) return existing;
+      )
+        return existing;
       throw new Error('OWN BOT is already connected to a different provider identity.');
     }
     if (existing.status !== 'PAIRING') {

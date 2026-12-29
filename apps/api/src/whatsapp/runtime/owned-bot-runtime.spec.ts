@@ -58,8 +58,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     } = {};
     const repo: OwnedBotRepository & { listByStatus: (s: OwnedBotRow['status']) => Promise<readonly OwnedBotRow[]> } = {
       findByUserAccountId: async (uid) => [...records.values()].find((r) => r.userAccountId === uid),
-      findActiveByPhoneNumber: async (phone) =>
-        [...records.values()].find((r) => r.phoneNumber === phone),
+      findActiveByPhoneNumber: async (phone) => [...records.values()].find((r) => r.phoneNumber === phone),
       insert: async (r) => {
         records.set(r.id, r);
       },
@@ -433,7 +432,11 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       'open',
       identity,
     );
-    await second.runtime.handleConnection(connectedPairing.botId, second.generations.get(connectedPairing.botId)!, 'close');
+    await second.runtime.handleConnection(
+      connectedPairing.botId,
+      second.generations.get(connectedPairing.botId)!,
+      'close',
+    );
     expect(second.records.get(connectedPairing.botId)?.status).toBe('CONNECTED');
     expect(second.sessionManager.getSession(connectedPairing.botId)?.status).toBe('STARTING');
   });
