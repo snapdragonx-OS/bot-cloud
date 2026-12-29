@@ -1,7 +1,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import type { ProviderIdentityKind } from '@bot-cloud/contracts';
 
-import { ownedBotConnection } from '../schema/owned-bot.js';
+import { ownedBotConnection } from '../schema/owned-bot.js';\nimport { botIdentities } from '../schema/bot-identity.js';
 import type { DatabaseClient } from './types.js';
 
 export interface OwnedBotRow {
@@ -96,18 +96,26 @@ export class DrizzleOwnedBotRepository {
   }
 
   async insert(record: OwnedBotRow): Promise<void> {
-    await this.db.insert(ownedBotConnection).values({
-      id: record.id,
-      userAccountId: record.userAccountId,
-      phoneNumber: record.phoneNumber ?? null,
-      status: record.status,
-      lifecycleVersion: record.lifecycleVersion ?? 0,
-      providerIdentityProvider: record.providerIdentity?.provider ?? null,
-      providerIdentityKind: record.providerIdentity?.kind ?? null,
-      providerIdentityValue: record.providerIdentity?.value ?? null,
-      createdAt: record.createdAt,
-      updatedAt: record.updatedAt,
-      disconnectedAt: record.disconnectedAt ?? null,
+    await this.db.transaction(async (tx) => {
+      await tx.insert(botIdentities).values({
+        id: record.id,
+        kind: 'OWN',
+        ownerUserAccountId: record.userAccountId,
+        createdAt: record.createdAt,
+      });
+      await tx.insert(ownedBotConnection).values({
+        id: record.id,
+        userAccountId: record.userAccountId,
+        phoneNumber: record.phoneNumber ?? null,
+        status: record.status,
+        lifecycleVersion: record.lifecycleVersion ?? 0,
+        providerIdentityProvider: record.providerIdentity?.provider ?? null,
+        providerIdentityKind: record.providerIdentity?.kind ?? null,
+        providerIdentityValue: record.providerIdentity?.value ?? null,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+        disconnectedAt: record.disconnectedAt ?? null,
+      });
     });
   }
 
