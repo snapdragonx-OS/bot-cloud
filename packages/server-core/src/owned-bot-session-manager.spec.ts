@@ -96,6 +96,21 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     expect(manager.getSession('own-2')?.status).toBe('AUTH_FAILED');
   });
 
+  it('disposes session, pairing, expiry, and adapter generation state permanently', async () => {
+    const adapter = makeAdapter();
+    adapter.disposeSession = vi.fn().mockResolvedValue(undefined);
+    const manager = new OwnedBotSessionManager(adapter);
+    const future = new Date(Date.now() + 60_000);
+
+    await manager.startPairing({ botId: 'own-dispose', userAccountId: 'u1', method: 'QR_CODE', expiresAt: future });
+    await manager.startSession('own-dispose');
+    await manager.disposeSession('own-dispose');
+
+    expect(adapter.disposeSession).toHaveBeenCalledWith('own-dispose');
+    expect(manager.getSession('own-dispose')).toBeUndefined();
+    expect(manager.getPairing('own-dispose')).toBeUndefined();
+  });
+
   it('rejects a slow pairing start when expiry or cancellation wins the race', async () => {
     let releaseStart: (() => void) | undefined;
     const adapter = makeAdapter();
