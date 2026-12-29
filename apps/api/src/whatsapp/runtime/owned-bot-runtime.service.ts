@@ -220,6 +220,11 @@ export class OwnedBotRuntimeService {
       return 'SKIPPED';
     }
 
+    this.activeGenerations.delete(botId);
+    this.readyGenerations.delete(botId);
+    this.readyBoundariesMs.delete(botId);
+    this.generationVersions.delete(botId);
+
     let attempts = this.reconnectAttempts.get(botId) ?? 0;
     while (attempts < MAX_RECONNECT_ATTEMPTS) {
       attempts += 1;
