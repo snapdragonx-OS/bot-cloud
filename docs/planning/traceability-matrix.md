@@ -108,3 +108,9 @@ Before approving a specification or implementation change, check:
 | Master Bot pairing and identity check | npm run pair:whatsapp -w @bot-cloud/api -- --mode qr | FR-013, INT-001 | Harness masks the configured test number and refuses mismatched/unverifiable connected identities; OWNER performs pairing. |
 | Encrypted auth-state migration and API readiness | Real WhatsApp Integration Test Runbook | FR-013, SEC-004 | OWNER verifies encrypted migration, ready/not-ready, restart, and reconnect behavior. |
 | Unsupported inbound message outcomes | WhatsAppOnboardingService and OWNER-run message-type matrix | FR-014 | CI tests explicit unsupported-media response; OWNER validates actual WhatsApp event types. |
+
+## Physical database schema review traceability
+
+| Work item | Canonical review | Blocker | Evidence / disposition |
+|---|---|---|---|
+| Physical schema and migration reconciliation | [Physical Schema Integrity Review — 2026-12-29](physical-schema-integrity-review-2026-12-29.md) | FND-03 / G0-13 | Source-level inventory and confirmed relationship/migration gaps recorded. Live Neon schema inspection, OWNER-approved deletion semantics, canonical bot identity model, forward-only migrations, and PostgreSQL negative tests remain open. |
