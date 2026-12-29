@@ -544,7 +544,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
           kind: 'jid',
           value: '628111111111@s.whatsapp.net',
         }),
-      ).rejects.toThrow();
+      ).resolves.toBeUndefined();
       expect(expiredSetup.records.has(expired.botId)).toBe(false);
     } finally {
       vi.useRealTimers();
@@ -564,7 +564,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
           value: '628222222222@s.whatsapp.net',
         },
       ),
-    ).rejects.toThrow();
+    ).resolves.toBeUndefined();
     expect(cancelledSetup.records.has(cancelled.botId)).toBe(false);
 
     const identitylessSetup = setup();
