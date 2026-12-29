@@ -61,6 +61,7 @@ function assertDefinition(definition: RegisteredJobDefinition): void {
 
 export class RegisteredJobRegistry {
   private readonly definitions = new Map<string, RegisteredJobDefinition>();
+  private readonly activeIdempotencyKeys = new Set<string>();
 
   register<TPayload, TResult>(
     definition: RegisteredJobDefinition<TPayload, TResult>,
@@ -100,6 +101,10 @@ export class RegisteredJobRegistry {
       throw new UnrecoverableJobError('Job attempt must be a positive integer.');
     }
 
+    if (job.attempt > definition.retry.attempts) {
+      throw new UnrecoverableJobError(`Job "${job.name}" exceeded its registered attempt limit.`);
+    }
+
     let payload: unknown;
     try {
       payload = definition.validate(job.data);
@@ -117,6 +122,12 @@ export class RegisteredJobRegistry {
     if (typeof key !== 'string' || key.trim().length === 0) {
       throw new UnrecoverableJobError(`Job "${job.name}" produced an empty idempotency key.`);
     }
+
+    const activeKey = `${job.name}:${key}`;
+    if (this.activeIdempotencyKeys.has(activeKey)) {
+      throw new UnrecoverableJobError(`Job "${job.name}" is already executing with this idempotency key.`);
+    }
+    this.activeIdempotencyKeys.add(activeKey);
 
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -139,6 +150,7 @@ export class RegisteredJobRegistry {
       ])) as TResult;
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
+      this.activeIdempotencyKeys.delete(activeKey);
     }
   }
 }
