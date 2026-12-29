@@ -1,11 +1,11 @@
 # Onboarding Specification
 
 **Document ID:** FLOW-001  
-**Status:** IN REVIEW — language selection and initial routing recorded; later paths remain open  
-**Version:** 0.4  
+**Status:** IN REVIEW — click-first main navigation approved; detailed feature flows remain open  
+**Version:** 0.5  
 **Owner / approval authority:** OWNER  
 **Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-019, PD-021  
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-29
 
 ## 1. Entry condition
 
@@ -33,13 +33,9 @@ On an inbound interaction:
 
 A sender with a saved locale preference proceeds in that locale and is not asked to select a language again on every interaction.
 
-### Pre-locale language selector UI copy
+### Pre-locale language selector UI
 
-This is an intentional bilingual user-facing string, not repository documentation. It is shown before a locale has been selected so the sender can understand the language choice:
-
-> Pilih bahasa / Choose your language
-
-The choices are presented as clickable options, not as a request for the sender to type `ID` or `EN`.
+Before a locale has been selected, show the bilingual prompt **Pilih bahasa / Choose your language** with clickable Bahasa Indonesia and English options in a WhatsApp Interactive List. Do not ask the sender to type `ID`, `EN`, or a language name.
 
 ## 3. Initial USER response
 
@@ -63,11 +59,23 @@ The initial choices are presented as clickable options:
 
 BOT PRIVATE and BOT GRUP retain the existing Master Bot sender. OWN BOT starts a separate, owner-authorized WhatsApp pairing flow and uses a separate linked-device session. The USER may disconnect OWN BOT at any time. See [OWN BOT Specification](owned-bot.md) and [ADR-024](../architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md).
 
-## 5. Guided interaction behavior
+## 5. Master Bot click-first interaction
 
-The onboarding experience is click-first. Present available choices as interactive menus, buttons, or selection lists wherever possible. Do not expect users to know or memorize commands.
+The Master Bot chat experience is navigation-first, not a free-form chat interface. Its normal interaction model MUST minimize manual typing. Users should navigate by clicking WhatsApp Interactive Lists and other suitable interactive controls; do not require users to type menu names, option numbers, or commands to move through the product.
 
-Request typed input only when the information genuinely cannot be selected from available options. When text input is required, provide a clear instruction, an example format, validation feedback, and an obvious next step.
+After locale selection, both the recognized OWNER and a USER enter the appropriate role-specific path through an Interactive List. The initial main menu uses the **Pilih Menu** action and presents choices in this order:
+
+1. **BOT PRIVATE** — first choice and Click First entry.
+2. **BOT GRUP**.
+3. **OWN BOT**.
+
+The OWNER receives a dedicated OWNER experience, but uses the same click-first menu entry pattern. OWNER identity must never be routed through the normal USER onboarding path.
+
+Use native-flow single-select list rows with stable action IDs for navigation. Handle the selected row ID directly from the provider's interactive response; do not depend on a translated label or manually typed equivalent. Continue to prefer clickable lists/buttons for submenus, confirmation, cancellation, and back/navigation actions.
+
+Free-form manual typing is reserved for a future, explicit AI Assistance mode. A feature may request a narrowly scoped value only when that value cannot reasonably be selected or supplied by a supported interactive control; explain why it is needed, constrain its format, and validate it. Such input is not a substitute for menu navigation.
+
+Do not ask users to memorize or type command syntax for ordinary Master Bot feature navigation. Operational group commands remain a separate, explicitly documented control surface and continue to obey ADR-025 readiness/freshness requirements.
 
 ## 6. AI behavior boundary
 
@@ -86,11 +94,11 @@ Approved:
 - The initial USER choices are BOT PRIVATE, BOT GRUP, and OWN BOT.
 
 Still unspecified:
-- Exact OWNER menu, commands, permissions, and localized copy.
+- Detailed OWNER actions, permissions, confirmation rules, and localized copy beyond the approved click-first main-menu entry.
 - Whether and how a sender can change their saved locale later.
 - Final approval of the English onboarding prompt and localized descriptions for the three choices.
 - USER returning-user behavior beyond using the saved locale.
-- Selection handling, invalid input, cancel/back/restart, timeout, and account lifecycle.
+- General menu state handling, invalid selections, back/restart, timeout, and account lifecycle.
 - Detailed BOT PRIVATE, BOT GRUP, and OWN BOT user flows.
 - Account recovery, identity change, block/suspend, and deletion.
 
@@ -101,5 +109,5 @@ Use the Baileys linked-device transport defined in ADR-018. Enforce ADR-025 onli
 ## 9. Approval and implementation
 
 - **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, and three initial choices.
-- **Remaining scope:** OWNER commands and detailed subsequent USER flows, language-change behavior, and final English copy.
+- **Remaining scope:** OWNER actions and detailed subsequent USER flows, language-change behavior, final English copy, and menu state lifecycle.
 - **Implementation status:** IN PROGRESS — OWN BOT domain foundation started; interactive onboarding remains pending
