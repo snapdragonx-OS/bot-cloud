@@ -12,6 +12,7 @@ function makeSender(botId = 'master-bot'): BotOutboundSender {
     botId,
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
   };
@@ -115,7 +116,72 @@ describe('Phase 2 Persistence Enforcement', () => {
       receivedAt: new Date(),
     });
 
-    expect(messenger2.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
+    expect(messenger2.sendList).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.objectContaining({ buttonText: 'Pilih Menu' }));
+  });
+
+  it('routes a recognized OWNER directly to a click-first interactive main menu after locale selection', async () => {
+    const messenger = makeSender();
+    const owner: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628111111111@s.whatsapp.net' };
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, makePersistentStore());
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'owner-locale',
+      chatJid: owner.value,
+      isGroup: false,
+      sender: owner,
+      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendList).toHaveBeenCalledWith(
+      owner.value,
+      expect.stringContaining('BOT CLOUD — OWNER'),
+      expect.objectContaining({
+        buttonText: 'Pilih Menu',
+        sections: [expect.objectContaining({
+          rows: expect.arrayContaining([
+            expect.objectContaining({ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE' }),
+            expect.objectContaining({ id: 'option:BOT_GRUP', title: 'BOT GRUP' }),
+            expect.objectContaining({ id: 'option:OWN_BOT', title: 'OWN BOT' }),
+          ]),
+        })],
+      }),
+    );
+    expect(messenger.sendText).not.toHaveBeenCalled();
+  });
+
+  it('routes a native-flow BOT PRIVATE selection without requiring typed command text', async () => {
+    const messenger = makeSender();
+    const owner: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628111111111@s.whatsapp.net' };
+    const store = makePersistentStore();
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, store);
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'owner-locale',
+      chatJid: owner.value,
+      isGroup: false,
+      sender: owner,
+      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } } },
+      receivedAt: new Date(),
+    });
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'owner-private',
+      chatJid: owner.value,
+      isGroup: false,
+      sender: owner,
+      content: { interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) } } },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendList).toHaveBeenCalledTimes(2);
+    expect(messenger.sendList).toHaveBeenLastCalledWith(
+      owner.value,
+      'Pilih Image Tools',
+      expect.objectContaining({ buttonText: 'Pilih Image Tools' }),
+    );
   });
 
   it('returns an explicit outcome for an inbound media type outside the current processing scope', async () => {
@@ -213,6 +279,6 @@ describe('Phase 2 Persistence Enforcement', () => {
       receivedAt: new Date(),
     });
 
-    expect(messenger.sendButtons).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.any(Array));
+    expect(messenger.sendList).toHaveBeenCalledWith(sender.value, 'Hi, mau di mulai dimana ?', expect.objectContaining({ buttonText: 'Pilih Menu' }));
   });
 });
