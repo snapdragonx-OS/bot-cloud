@@ -287,3 +287,26 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - Applies to Master Bot and every OWN BOT, without exception.
   - No inbound receipt retention period is needed or approved because durable inbound receipts are not authorized.
 - **Authority:** ADR-025. This supersedes any conflicting inbound receipt/idempotency proposal in ADR-008, ADR-012, ADR-018, ADR-022, OD-010, or planning documents.
+
+## OD-019 — Canonical bot identity and irreversible OWN BOT revocation
+- **Owner decision:** APPROVED — FINAL (2026-12-29).
+- **Canonical identity model:**
+  - Master Bot and every OWN BOT must each have one unique canonical bot identity in the database.
+  - The canonical identity model must represent both Master Bot and OWN BOT without requiring configuration/authentication tables to point polymorphically at the OWN BOT connection table.
+  - Every USER WhatsApp number has its own user identity. Every USER-owned bot WhatsApp number has its own distinct bot identity. A USER identity and its OWN BOT identity are separate identities and must never be conflated.
+  - The ownership relationship must be explicit and enforceable: `user_id → own_bot_id`. A USER may own the corresponding OWN BOT identity; the database must enforce uniqueness and valid ownership according to the approved product cardinality.
+  - Bot configuration and authentication records must reference the canonical bot identity.
+- **Revocation rule — final, non-negotiable:**
+  - `REVOKED` means permanent deletion of all data belonging to that OWN BOT. It is not a soft-disable, disconnected state, archive, or recoverable status.
+  - Delete the bot's canonical identity/ownership record, WhatsApp number identity for that bot, connection record, encrypted authentication state and keys, group configurations, and every other bot-scoped persisted record.
+  - Remove bot-specific runtime sessions, in-memory state, caches, pending bot-scoped jobs/metadata, and any bot-owned temporary artifacts so no residual bot data remains in the active system.
+  - Stop and close the bot runtime and invalidate its authentication before/while performing deletion; a revoked bot must not reconnect or resume.
+  - Deletion must be idempotent and fail closed: do not report revocation complete while any bot-scoped data or active runtime remains.
+  - Revoking an OWN BOT does not by itself delete the USER's separate account or USER WhatsApp identity; those are governed by account deletion. This does not weaken the requirement to remove every record belonging to the revoked bot.
+  - Do not silently reinterpret `DISCONNECTED` as `REVOKED`; ordinary disconnection and permanent revocation are distinct lifecycle states.
+- **Engineering boundaries:**
+  - Prepare a canonical bot registry/identity ERD and forward-only migration plan.
+  - Do not rewrite applied migrations.
+  - Verify all referencing tables, queues, caches, runtime maps, and cleanup paths before implementing revocation.
+  - Add PostgreSQL positive/negative tests for unique identities, valid ownership, invalid bot references, and complete deletion.
+  - No schema migration or destructive production operation is authorized by recording this decision alone; implementation and testing remain subject to the foundation gates and existing authorization boundaries.
