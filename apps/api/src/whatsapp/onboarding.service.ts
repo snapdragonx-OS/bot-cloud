@@ -541,7 +541,16 @@ export class WhatsAppOnboardingService {
         });
         if (session.getSelectedTool() === 'collage') {
           if (session.snapshot().imageCount < 4) {
-            await this.messenger.sendText(to, 'Kirim gambar berikutnya atau ketik \"selesai\".');
+            await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
+              buttonText: 'Pilih Aksi',
+              sections: [{
+                title: 'IMAGE TOOLS',
+                rows: [
+                  { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
+                  { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
+                ],
+              }],
+            });
             return;
           }
           session.completeCollageInput();
