@@ -233,6 +233,10 @@ export class OwnedBotRuntimeService {
         await this.sessionManager.reconnectSession(botId);
         return 'RECONNECTED';
       } catch (error) {
+        this.activeGenerations.delete(botId);
+        this.readyGenerations.delete(botId);
+        this.readyBoundariesMs.delete(botId);
+        this.generationVersions.delete(botId);
         this.onOperationalError(
           error instanceof Error ? error : new Error('Unknown OWN BOT reconnect failure.'),
           'reconnect-attempt',
