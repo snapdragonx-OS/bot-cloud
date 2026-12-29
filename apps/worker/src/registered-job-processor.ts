@@ -3,10 +3,7 @@ import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { UnrecoverableError } from 'bullmq';
 import type { Job } from 'bullmq';
 
-import {
-  RegisteredJobRegistry,
-  UnrecoverableJobError,
-} from './job-registry.js';
+import { RegisteredJobRegistry, UnrecoverableJobError } from './job-registry.js';
 import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
 @Processor(RETENTION_QUEUE_NAME)
