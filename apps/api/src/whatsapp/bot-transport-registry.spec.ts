@@ -12,6 +12,7 @@ function makeTransport(botId: string): BaileysTransport {
     requestPairingCode: vi.fn().mockResolvedValue('1234-5678'),
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
+    sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
     getGroupParticipants: vi.fn().mockResolvedValue([]),
