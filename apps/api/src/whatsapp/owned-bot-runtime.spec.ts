@@ -125,7 +125,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
         onPairingCode: (_botId, _generation, code) => pairingCodes.push(code),
         onConnection: (botId, generation, state, identity) =>
           runtimeRef.current!.handleConnection(botId, generation, state, identity),
-        onInboundMessage: async () => undefined,
+        onInboundMessage: async (message) => runtimeRef.current!.handleInboundMessage(message),
       },
       makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
     );
@@ -196,7 +196,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       kind: 'jid',
       value: '628111111111@s.whatsapp.net',
     });
-    await runtime.handleInboundMessage(inbound);
+    await socketCallbacks.get(p1.botId)!.onInboundMessage({ ...inbound, socketGeneration: undefined });
 
     expect(inboundSpy).toHaveBeenCalledTimes(1);
     expect(inboundSpy.mock.calls[0][0].botId).toBe('own-1');
