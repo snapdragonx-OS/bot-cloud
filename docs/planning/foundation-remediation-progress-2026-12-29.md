@@ -93,3 +93,50 @@ Until those decisions/contracts are available, engineering will keep the affecte
 ## 6. OWNER decision update — OD-009 (2026-12-29)
 
 The OWNER explicitly approved operating without scheduled PostgreSQL backups, PITR, or independent backup storage for the current phase to avoid additional resource consumption and cost. If the primary database is lost, dropped, or unusable, its contents are treated as permanently lost. Engineering must verify a fresh PostgreSQL bootstrap from repository schema/migrations, application reconfiguration and readiness, and document user re-registration/reconnection and bot re-authentication. Do not imply reconnecting restores prior account/configuration data. No backup or restore mechanism is authorized unless the OWNER later changes this decision.
+
+## 7. Engineering addendum — FND-01 canonical identity and lifecycle remediation
+
+**Updated:** 2026-12-29 16:07 UTC  
+**Verified branch HEAD at this addendum:** `4df2cce6e5d6ab7d6f4b0defa61377e228bed76a`
+
+The OWNER's final OD-019 through OD-023 and the engineering handover supersede the earlier statements in Sections 3 and 4 that treated canonical identity, retention durations, and lifecycle implementation as undecided. Engineering is authorized to implement those approved decisions on the working branch.
+
+### Source implementation now present
+
+- `bot_identities` is the canonical parent for `MASTER` and `OWN` bot identities.
+- OWN BOT identity ownership is enforced through the composite identity/owner foreign key; one OWN BOT per USER and one Master Bot are enforced by unique indexes.
+- `bot_auth_states` and `group_configs` reference canonical bot identity with cascade deletion.
+- Forward-only migrations `0005_canonical_bot_identity.sql` and `0006_persistent_owned_bot_lifecycle.sql` establish the canonical identity model and remove `DISCONNECTED` from durable lifecycle state.
+- Runtime uses persistent `PAIRING` / `CONNECTED` logical lifecycle, transport-only disconnect state, bounded reconnect, encrypted auth-state preservation, and `revokeBot()`.
+- Revocation stops/disposes runtime before deleting the canonical identity; database cascades remove bot-scoped auth/configuration rows. Tests cover idempotency and transport-close failure.
+
+### Additional schema integrity remediation in this batch
+
+- Drizzle OWN BOT schema now declares the phone-number E.164/pairing guard and non-negative lifecycle-version check already present in migration history.
+- Added `owned_bot_connections_provider_identity_ck`, requiring either an entirely absent provider identity tuple or a complete valid Baileys JID/LID identity.
+- Added forward-only migration `0007_owned_bot_provider_identity_guard.sql`; it checks historical rows first and aborts rather than silently rewriting invalid data.
+- Updated the Drizzle journal and schema tests.
+- Added PostgreSQL integration coverage for partial/invalid provider identity tuples and negative lifecycle versions.
+
+### Commits in this remediation batch
+
+- `78ab97a12614dc04e3b14b2f46cf6d9e0fbb99d5` — corrected OWN BOT Drizzle check declarations.
+- `5d7910adcb2371c3a2f06423e9dab0d763e2a318` — added provider identity consistency migration.
+- `41ca9d48d39077b613286e85800f8556cb0be1cd` — registered migration `0007`.
+- `4df2cce6e5d6ab7d6f4b0defa61377e228bed76a` — added PostgreSQL integration coverage.
+
+### Verification status
+
+- Source files and migration journal were fetched again from the working branch after push.
+- GitHub Actions run [52559848721](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52559848721) was **IN PROGRESS** when this addendum was written; do not treat this batch as CI-passed until the run completes successfully.
+- PostgreSQL integration tests are prepared but have not been independently run in this chat environment. OWNER local verification remains pending.
+- No real WhatsApp E2E, production operation, merge, or deployment was performed.
+
+### Remaining FND-03 acceptance work
+
+- Verify `0005`–`0007` on a clean PostgreSQL bootstrap and a representative prior schema in non-production.
+- Confirm actual deployed Neon schema and existing-row compatibility using read-only inspection before applying migrations.
+- Prove cascade deletion across every bot-scoped table/job/cache/artifact, including same-number re-registration with a fresh bot ID.
+- Update ERD/data dictionary and close the physical-schema gate only after test evidence and OWNER acceptance.
+
+Foundation Readiness Gate remains **NOT PASSED**.
