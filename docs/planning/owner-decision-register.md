@@ -11,8 +11,8 @@
 
 ## 1. Decision Summary
 
-Of 18 decision topics:
-- All 18 have an Owner response, including the clarified active-session lifecycle, the final inbound availability rule, and the decision to operate without database backup/PITR for the current phase.
+Of 19 decision topics:
+- All 19 have an Owner response, including the clarified active-session lifecycle, the final inbound availability rule, and the decision to operate without database backup/PITR for the current phase.
 - Some approved directions still require technical detail before implementation.
 
 **Governance rule:** A technical recommendation is not an Owner decision until explicitly approved. No approved policy may be changed without Owner approval.
@@ -221,7 +221,7 @@ Of 18 decision topics:
 
 The following must not be treated as approved specifications:
 
-1. Exact retention duration for each data category.
+1. Retention durations are approved under OD-022; engineering implementation and verification remain outstanding.
 2. Daily quota dimensions, amounts, and reset behavior per user.
 3. Exact Alibaba model/product and API configuration is an engineering selection per capability, not an unresolved Owner provider decision; escalate only if the selection changes approved product, cost, or data policy.
 4. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
@@ -348,3 +348,25 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - Ensure stale runtime events, delayed jobs, caches, and old auth material cannot attach to or affect the newly created bot identity.
 - **Relationship to OD-019 / OD-020:** OD-019's complete irreversible deletion and OD-020's persistent auth-state behavior remain unchanged. OD-021 clarifies only that the same WhatsApp number may begin a wholly new bot lifecycle after revocation.
 - **Authority:** This is an Owner-approved lifecycle rule. It does not authorize schema mutation, production pairing, revocation, or live WhatsApp operations outside existing foundation gates.
+
+
+## OD-022 — Operational metadata retention schedule
+- **Owner decision:** APPROVED — FINAL (2026-12-29).
+- **Approved retention schedule:**
+  | Data category | Retention |
+  |---|---:|
+  | Application Logs | 7 days |
+  | Security Events | 7 days |
+  | Completed BullMQ Jobs | 24 hours |
+  | Failed BullMQ Jobs | 7 days |
+  | Outbound Delivery Receipts | 7 days |
+- **Zero-retention interpretation:** A duration of `0` means the record is not retained after the event/operation completes and its immediate operational use ends. It does not mean suppress required live processing or diagnostics while an operation is in progress.
+- **Implementation boundaries:**
+  - Apply bounded automatic cleanup using the approved durations; retention age is measured from the relevant event/completion timestamp, with the precise timestamp field documented per store.
+  - Do not retain inbound WhatsApp message IDs/receipts or message payloads. OD-018 / ADR-025 remains controlling; this schedule applies only to outbound delivery receipts.
+  - BullMQ jobs remain metadata-only and must never contain inbound message bodies, media, or message-dependent work for later execution.
+  - Retention limits do not override OD-019/OD-020: on OWN BOT REVOKED, delete every bot-scoped record and runtime artifact immediately as part of revocation, regardless of the normal retention window.
+  - Account and bot deletion must remove eligible dependent records; applicable legal retention obligations and specifically documented lawful holds remain governed by OD-016. Do not create broad or indefinite exceptions by default.
+  - Logs and security events must remain content-minimized and must not include secrets, auth state, message bodies, or unnecessary full phone/JID/LID identifiers.
+  - Cleanup must be safe, idempotent, observable without leaking deleted data, and must not delete active jobs or records before their approved retention window.
+- **Authority:** This decision closes the exact duration selections under OD-010. It does not authorize production rollout, new data collection, inbound receipt persistence, backup/PITR, or changes to other Owner decisions.
