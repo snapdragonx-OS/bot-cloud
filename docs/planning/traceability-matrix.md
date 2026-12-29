@@ -138,3 +138,10 @@ Before approving a specification or implementation change, check:
 |---|---|---|---|
 | Master Bot and every OWN BOT have unique canonical bot identities; USER WhatsApp identity and OWN BOT WhatsApp identity are distinct; final 1:1 ownership cardinality (one USER to at most one OWN BOT); explicit `user_id → own_bot_id` ownership | Owner Decision Register, OD-019 | FND-03 / G0-13 | Prepare physical ERD, ownership/type constraints, forward-only migration, unique/reference integrity tests, and live non-production schema reconciliation. |
 | `REVOKED` means permanent deletion of all OWN BOT-scoped data and runtime artifacts; USER account and separate USER identity remain unless separately deleted | Owner Decision Register, OD-019 | FND-03 / OD-016 | Inventory every database, auth, group-config, runtime, cache, queue, and temporary-artifact reference; implement idempotent fail-closed deletion; prove no bot-scoped residue remains. |
+
+
+## OD-021 — same-number reuse after permanent revocation
+
+| Owner decision | Canonical record | Engineering requirements | Verification / remaining work |
+|---|---|---|---|
+| A WhatsApp number previously used by a REVOKED OWN BOT may be registered again only through fresh pairing as a new bot lifecycle; no old bot data may be restored or reused | Owner Decision Register, OD-021 | FND-03 / G0-13; OD-019 / OD-020 | Forward-only schema design must allow number reuse after permanent deletion and allocate a new canonical bot ID. Test full old-record/runtime/cache absence, fresh auth state, different canonical ID, and rejection of stale old-generation events/jobs. |
