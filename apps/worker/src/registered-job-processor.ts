@@ -35,8 +35,7 @@ export class RegisteredJobProcessor extends WorkerHost {
   @OnWorkerEvent('failed')
   onFailed(job: Job<unknown, unknown, string> | undefined, error: Error): void {
     const category = error instanceof UnrecoverableError ? 'unrecoverable' : 'retryable';
-    process.stderr.write(
-      `[WORKER JOB FAILED] name=${job?.name ?? 'unknown'} id=${job?.id ?? 'unknown'} category=${category} error=${error.name}\\n`,
-    );
+    const registered = job ? this.registry.has(job.name) : false;
+    process.stderr.write(`[WORKER JOB FAILED] registered=${registered} category=${category}\n`);
   }
 }
