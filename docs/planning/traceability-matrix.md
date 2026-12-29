@@ -82,7 +82,7 @@ Before approving a specification or implementation change, check:
 | Connected Master Bot identity gate | ADR-018; G1-02; G1-06 | FR-013, FR-001 | Connected number matches MASTER_BOT_WHATSAPP_NUMBER before readiness; OWNER confirms in live pairing |
 | Unsupported inbound message outcome | OD-002; G1-10 | FR-014 | Automated unsupported-media test and OWNER-run WhatsApp message-type matrix |
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
-| Backup/recovery deferred | Blocker G2-02 | — | OWNER decision and successful restore test required before G2 closure |
+| OD-009 — No database backup/PITR for current phase; catastrophic loss is handled by fresh PostgreSQL bootstrap and user re-registration/reconnection | Owner Decision Register, OD-009 | G2-02 | Verify fresh-database schema/migration bootstrap, application DB reconfiguration, readiness checks, and documented user re-onboarding. No restore test is applicable because restoration is intentionally out of scope. |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
 
 
@@ -123,3 +123,11 @@ Before approving a specification or implementation change, check:
 | FND-03 / G0-13 — physical schema | [Physical Schema Integrity Review](physical-schema-integrity-review-2026-12-29.md) records missing relationships and active/legacy migration differences. | Source-level review only. | OWNER deletion semantics, canonical bot identity design, existing-row inspection, live Neon schema reconciliation, forward-only migration and PostgreSQL negative tests. |
 | FND-04 / OD-007 — encrypted auth state | Auth-state load validates stored key ID and key version against configured values; shared key direction preserved. | Mismatch tests added; CI run [52517056130](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52517056130) passed. | Key rotation/revocation/compromise recovery remain undecided by OWNER; deployment secret controls and operational runbook remain to be verified. |
 | FND-02 / OD-004 — Worker | No consumers or new queue job types introduced. | Existing CI BullMQ PostgreSQL smoke test passed; it is not an operational Worker test. | Concrete registered job contracts, execution limits, failure/retry/idempotency rules, and live Worker lifecycle tests. No inbound message or message-dependent work may enter the queue. |
+
+
+## OD-009 — database loss and fresh-start recovery decision (2026-12-29)
+
+| Decision | Owner-approved behavior | Engineering verification |
+|---|---|---|
+| No backup/PITR in current phase | Do not provision scheduled PostgreSQL backups, PITR, independent backup storage, or hidden substitute recovery copies. OWNER accepts permanent loss of the old database contents. | Verify the service can be configured against a newly provisioned PostgreSQL database, apply the authoritative schema/migrations, and pass readiness checks. |
+| Catastrophic database loss | Treat the prior database contents as unrecoverable. Users must register again and reconnect/re-authenticate their bot sessions as required. | Document the operational runbook and verify fresh database bootstrap and user re-onboarding. Reconnection must not be represented as automatic restoration of old account/configuration data. |
