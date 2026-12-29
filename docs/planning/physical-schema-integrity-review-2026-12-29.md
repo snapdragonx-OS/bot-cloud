@@ -146,3 +146,17 @@ OD-020 is final and changes the approved OWN BOT lifecycle model:
 The existing PostgreSQL enum `PAIRING | CONNECTED | DISCONNECTED` therefore requires an engineering compatibility assessment. Determine whether `PAIRING` and `CONNECTED` remain useful provisioning/runtime concepts and move transient transport status to runtime health state if appropriate. Prepare a forward-only migration and data-impact report; do not rewrite applied migrations or mutate schema before the foundation gate authorizes it.
 
 OD-009 remains unchanged: without backup/PITR, catastrophic database loss means auth state is lost and re-authentication is required after fresh-database bootstrap.
+
+
+## 9. OD-021 same-number re-registration impact
+
+A number previously used by a revoked OWN BOT may be paired again as a wholly new bot lifecycle. The schema and migration design must therefore:
+- Permit reuse of the phone number after the old bot's canonical identity and all bot-scoped records have been permanently deleted.
+- Generate a new canonical bot ID; never recycle the old ID or reattach old child rows.
+- Enforce uniqueness only for currently provisioned bot-number assignments, using a safe transactional registration/pairing flow.
+- Prevent stale runtime generations, old auth-state rows, pending metadata jobs, or cache entries from binding to the new bot.
+- Avoid a permanent phone-number tombstone/blacklist or retained bot data solely to prevent reuse; that would conflict with OD-019 revocation and OD-021.
+
+Required tests: revoke bot A; assert all bot A rows and runtime/cache state are absent; register the same number as bot B; assert bot B has a different canonical ID and fresh auth state; assert no bot A configuration or auth material is visible to bot B; replay/stale-generation attempts from bot A fail closed.
+
+OD-021 does not authorize production pairing or schema mutation. Include this case in the forward-only migration and PostgreSQL/runtime verification plan.
