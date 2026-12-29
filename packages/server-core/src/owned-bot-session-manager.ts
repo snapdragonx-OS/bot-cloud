@@ -120,6 +120,7 @@ export class OwnedBotSessionManager {
       this.sessions.delete(botId);
       this.pairings.delete(botId);
       this.clearExpiry(botId);
+      this.pairingGenerations.delete(botId);
     } finally {
       this.pendingOperations.delete(botId);
     }
