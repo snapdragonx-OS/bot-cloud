@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
+import makeWASocket, { type AuthenticationState } from '@whiskeysockets/baileys';
+import { describe, expect, it, vi } from 'vitest';
 
-import { toProviderTimestampMs } from './baileys.transport.js';
+import { isEligibleBaileysUpsert, startBaileysTransport, toProviderTimestampMs } from './baileys.transport.js';
 
 describe('Baileys provider message timestamp', () => {
   it('converts valid Unix-second timestamps to milliseconds', () => {
@@ -56,8 +58,15 @@ describe('Baileys transport inbound lifecycle gates', () => {
 
   it('does not dispatch offline append or phone-resend requestId events', () => {
     const { ev, onInboundMessage } = createTransport();
-    ev.emit('messages.upsert', { type: 'append', messages: [] });
-    ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages: [] });
+    const messages = [
+      {
+        key: { id: 'old-or-resend', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+        message: { conversation: 'must not dispatch' },
+        messageTimestamp: 1_800_000_000,
+      },
+    ];
+    ev.emit('messages.upsert', { type: 'append', messages });
+    ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages });
     expect(onInboundMessage).not.toHaveBeenCalled();
   });
 
@@ -75,5 +84,15 @@ describe('Baileys transport inbound lifecycle gates', () => {
     });
     expect(onInboundMessage).toHaveBeenCalledTimes(1);
     expect(onInboundMessage.mock.calls[0]?.[0].providerTimestampMs).toBe(1_800_000_000_000);
+  });
+});
+
+describe('Baileys upsert classification', () => {
+  it('accepts only ordinary online notify events without a request ID', () => {
+    expect(isEligibleBaileysUpsert('notify')).toBe(true);
+    expect(isEligibleBaileysUpsert('append')).toBe(false);
+    expect(isEligibleBaileysUpsert('notify', 'resend-1')).toBe(false);
+    expect(isEligibleBaileysUpsert('notify', '')).toBe(false);
+    expect(isEligibleBaileysUpsert('unknown')).toBe(false);
   });
 });
