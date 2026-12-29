@@ -164,3 +164,15 @@ Under OD-020, OWN BOT has no user-facing `DISCONNECTED` lifecycle state or ordin
 The same WhatsApp number must resolve to the existing canonical bot identity and records. Reconnect/restart must reconcile existing records idempotently rather than create duplicates or accumulate stale connection/auth rows.
 
 `REVOKED` is the only terminal bot lifecycle action and deletes the canonical identity, ownership link, number mapping, connection metadata, encrypted credentials and keys, configurations, and all other bot-scoped state. This lifecycle rule does not change OD-009: loss of the database without backup/PITR still requires fresh registration and re-authentication.
+
+
+## 11. OD-021 — same-number registration after REVOKED
+
+A WhatsApp number whose previous OWN BOT was permanently revoked may be used again, but only as a new bot lifecycle:
+- Require a fresh WhatsApp pairing/authentication flow.
+- Allocate a new canonical bot identity and new bot-scoped records.
+- Never restore or reuse the previous bot's identity, configuration, group settings, auth credentials/keys, runtime state, caches, or metadata.
+- Ensure the old bot's runtime generation/session cannot affect the new bot, even when the phone number is identical.
+- Current-number uniqueness applies to active/provisioned bot records; it must not become a permanent number blacklist after all old bot records have been deleted.
+
+This is not a retention exception or a recovery mechanism. The old bot remains permanently deleted. No old bot data may be retained solely to make same-number re-registration possible.
