@@ -146,15 +146,17 @@ Of 18 decision topics:
 ### E. AI PROVIDER AND OPERATIONS
 
 #### OD-011 — AI Provider and Region
-- **Owner direction:** Alibaba.
-- **Requested region:** Singapore.
-- **Status:** APPROVED AS DIRECTION; technical verification required.
+- **Owner decision:** Alibaba is the selected AI service provider and AI infrastructure provider for all AI-model capabilities used by the platform, including LLMs, image models, and other model-related services.
+- **Requested region:** Singapore, subject to the selected Alibaba service's actual regional availability and verification.
+- **Status:** APPROVED — PROVIDER DIRECTION FINAL; per-capability model/service selection is an engineering implementation detail.
+- **Owner architectural principle:** AI is an optional accessory capability, not the platform's core dependency. The platform's primary value and core workflows must be based on tools that can operate without AI. AI capabilities must be detachable/disableable and removable from features without breaking their non-AI core functionality.
 - **Implementation boundaries:**
-  - Alibaba is the provider direction selected by the Owner.
-  - Singapore is the requested processing region.
-  - The exact Alibaba product/model and API are not selected by this decision.
-  - Verify model availability, API support, regional processing, and applicable data-processing terms before integration.
-  - Preserve provider adapters so the architecture is not permanently locked to one provider.
+  - Use Alibaba as the provider/infrastructure direction for AI model services, including LLM, image generation/understanding, and other applicable model capabilities.
+  - Select the specific Alibaba product, model, API, and service per capability during engineering based on functionality, availability, cost, and verified regional/data-processing constraints; do not treat each model choice as a separate pending Owner decision unless it changes an approved product, cost, or data policy.
+  - Keep AI integration behind replaceable provider adapters/capability boundaries.
+  - Features and tools must remain useful without an AI provider connection; AI failure, disablement, or removal must not disable their non-AI functionality.
+  - Do not make AI inference a mandatory dependency for core tool execution, authorization, validation, scheduling, or deterministic business rules.
+  - Verify service availability, API support, regional processing, and applicable data-processing terms before integrating a specific Alibaba capability.
 
 #### OD-012 — Observability
 - **Owner decision:** A — Application logs only.
@@ -221,7 +223,7 @@ The following must not be treated as approved specifications:
 
 1. Exact retention duration for each data category.
 2. Daily quota dimensions, amounts, and reset behavior per user.
-3. Exact Alibaba model/product and API configuration.
+3. Exact Alibaba model/product and API configuration is an engineering selection per capability, not an unresolved Owner provider decision; escalate only if the selection changes approved product, cost, or data policy.
 4. Manual handling and resend procedure for failed or UNKNOWN outbound messages.
 5. Encryption key rotation and revocation.
 6. Exact Click First interaction contract, if not already specified in the Private Bot documentation.
@@ -270,7 +272,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.2  
+**Version:** 1.3  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
