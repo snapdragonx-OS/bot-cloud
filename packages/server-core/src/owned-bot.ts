@@ -81,7 +81,7 @@ export class OwnedBotService {
     if (!userAccountId) throw new Error('User account ID is required.');
 
     const phoneNumber = input.phoneNumber?.trim();
-    if (phoneNumber !== undefined && !/^\\+[1-9]\\d{7,14}$/.test(phoneNumber)) {
+    if (phoneNumber !== undefined && !/^\+[1-9]\d{7,14}$/.test(phoneNumber)) {
       throw new Error('Phone number must use E.164 format.');
     }
 
