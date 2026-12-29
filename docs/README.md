@@ -67,6 +67,7 @@ This directory contains the maintained product, planning, requirements, architec
 25. [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](architecture/decisions/ADR-025-inbound-ready-runtime-only.md) — final OWNER decision: downtime messages are invalid permanently; no inbound receipt persistence, queueing, replay, catch-up, or delayed replies.
 
 26. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
+27. [Master Bot Auth-State Migration and Persistence Verification — 2026-12-29](operations/master-bot-auth-state-migration-verification-2026-12-29.md) — test-identity migration, encrypted database persistence, legacy-directory cleanup, restart restoration, local checks, and CI evidence; real-account verification remains pending.
 
 ## OWN BOT implementation
 
