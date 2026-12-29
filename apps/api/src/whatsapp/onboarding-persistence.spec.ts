@@ -7,9 +7,9 @@ import { WhatsAppRuntimeService } from './whatsapp-runtime.service.js';
 import { HealthRuntimeState } from '../health/health-runtime.state.js';
 import { GroupAdministrationService } from '@bot-cloud/server-core';
 
-function makeSender(): BotOutboundSender {
+function makeSender(botId = 'master-bot'): BotOutboundSender {
   return {
-    botId: 'master-bot',
+    botId,
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
@@ -189,7 +189,7 @@ describe('Phase 2 Persistence Enforcement', () => {
   });
   it('processes a newly received OWN BOT message through the onboarding flow', async () => {
     const store = makePersistentStore();
-    const messenger = makeSender();
+    const messenger = makeSender('own-bot-1');
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628444@s.whatsapp.net' };
     const service = new WhatsAppOnboardingService('+628111111111', messenger, store);
 
