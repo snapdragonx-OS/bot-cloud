@@ -13,13 +13,11 @@ on:
       - 'dev/**'
       - 'fix/**'
       - 'sanjidewe/continue-development'
+  # Push CI is reserved for the integration target. Feature/development
+  # branches are verified by pull_request to avoid duplicate runs per commit.
   push:
     branches:
       - main
-      - 'dev/**'
-      - 'fix/**'
-      - 'sanjidewe/continue-development'
-      - 'sanjidewe/foundation-remediation'
 
 permissions:
   contents: read
