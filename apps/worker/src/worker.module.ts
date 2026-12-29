@@ -4,6 +4,7 @@ import { loadRuntimeEnvironment } from '@bot-cloud/config';
 import { retentionCleanupJobSchema } from '@bot-cloud/contracts';
 import { createPostgresBackend, type Queue } from 'bullmq';
 
+import { createWorkerPostgresConnection } from './database-connection.js';
 import { RegisteredJobRegistry } from './job-registry.js';
 import { RegisteredJobProcessor } from './registered-job-processor.js';
 import { RetentionQueueScheduler } from './retention.scheduler.js';
@@ -16,18 +17,13 @@ import {
 } from './worker.constants.js';
 
 const environment = loadRuntimeEnvironment();
-if (!environment.DATABASE_DIRECT_URL) {
-  throw new Error('DATABASE_DIRECT_URL is required by the Worker PostgreSQL queue backend.');
-}
+const connection = createWorkerPostgresConnection(environment.DATABASE_DIRECT_URL);
 
 @Module({
   imports: [
     BullModule.forRoot({
       backendFactory: createPostgresBackend,
-      connection: {
-        connectionString: environment.DATABASE_DIRECT_URL,
-        migrate: true,
-      },
+      connection,
     }),
     BullModule.registerQueue({
       name: RETENTION_QUEUE_NAME,

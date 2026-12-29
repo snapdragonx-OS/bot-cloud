@@ -1,6 +1,6 @@
 # Worker Registered Job Registry — 2026-12-29
 
-**Status:** PARTIALLY IMPLEMENTED — registry core only; no queue consumer enabled  
+**Status:** IN PROGRESS — registry, BullMQ consumer, and BullMQ retention cleanup implemented; acceptance verification remains open  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/foundation-remediation`  
 **Decision authority:** OWNER  
@@ -11,78 +11,69 @@
 OD-004 selects a Registered Job Registry:
 
 - Workers may process registered jobs only.
-- Every job must declare an input contract and validate its input.
+- Every job must declare and validate its input contract.
 - Every job must declare an execution limit and explicit failure behavior.
 - Idempotency must be considered to prevent duplicate processing.
 - Unknown or unregistered jobs must never execute.
 
-ADR-008 selects BullMQ 6.x with its PostgreSQL backend, using a direct (non-pooled) Neon connection. It allows scheduled platform maintenance, metadata-only reconciliation, and delayed tasks only where the work can be reconstructed from approved identifiers and configuration. It prohibits message-dependent deferred work.
+ADR-008 selects BullMQ 6.x with its PostgreSQL backend, using a direct, non-pooled Neon connection. It allows scheduled platform maintenance, metadata-only reconciliation, and delayed tasks only where the work can be reconstructed from approved identifiers and configuration. It prohibits message-dependent deferred work.
 
 OD-018 / ADR-025 remain controlling for inbound events: no inbound WhatsApp message, command, provider event, message body, media, or inbound receipt may be persisted or queued for replay/deferred processing.
 
-## 2. Registry core implemented
+## 2. Implemented
 
-The Worker now contains `apps/worker/src/job-registry.ts`:
+### Registered job registry
 
-- Explicit registration by stable lowercase job name.
-- Duplicate registration rejection.
-- Unknown job rejection through `UnrecoverableJobError`.
-- Per-job payload validation before handler invocation.
-- Per-job positive execution timeout and AbortSignal cancellation request.
-- Per-job retry/backoff contract exposed to the queue adapter.
-- Required non-empty stable idempotency key.
-- Invalid payload, attempt, and idempotency metadata are classified as unrecoverable.
-- Handler failures propagate unchanged so the queue adapter can apply the registered retry policy.
-- The registry does not auto-register jobs or accept arbitrary job names.
+`apps/worker/src/job-registry.ts` provides:
 
-Tests in `apps/worker/src/job-registry.spec.ts` cover successful execution, duplicate/unknown registration, invalid payloads, invalid attempt/idempotency metadata, timeout cancellation, retry-policy exposure, handler failures, and invalid execution limits.
+- Explicit registration by stable lowercase job name; duplicate names are rejected.
+- Unknown jobs, invalid payloads, invalid attempts, and empty idempotency keys are classified as unrecoverable.
+- Strict per-job payload validation before handler invocation.
+- Per-job execution timeout with AbortSignal cancellation.
+- Per-job retry/backoff policy exposed to the BullMQ scheduler/processor.
+- Stable idempotency keys and in-process duplicate-execution suppression. A timed-out handler retains its active key until its underlying promise settles, preventing overlapping retry execution.
+- Handler failures propagate to BullMQ for retry classification.
 
-The Worker entry point initializes an empty registry and explicitly reports that no queue adapter or production job handlers are enabled. No unapproved business job has been invented.
+The BullMQ processor maps registry validation/registration failures to BullMQ's unrecoverable error type, so unknown jobs are not repeatedly retried.
 
-## 3. Not yet implemented
+### BullMQ PostgreSQL worker
 
-The following remain part of FND-02 and must not be represented as complete:
+- Worker dependencies are pinned in `apps/worker/package.json` and the root `package-lock.json`: BullMQ 6.9.3, `@nestjs/bullmq` 12.1.0, `pg` 8.16.3, and aligned NestJS 12.7.6 packages.
+- The Worker uses BullMQ's PostgreSQL backend and a dedicated `DATABASE_DIRECT_URL`; it does not fall back to the pooled application URL.
+- `createWorkerPostgresConnection` rejects missing, malformed, non-PostgreSQL, and Neon `-pooler` endpoints. Each backend pool is capped at one connection. BullMQ manages its own internal schema.
+- Nest application-context startup waits for the queue scheduler and Worker providers. Shutdown hooks are enabled.
+- Failure logs expose only whether the job name was registered and whether the failure is retryable/unrecoverable; job payloads are not logged.
 
-1. BullMQ Worker/Queue adapter using ADR-008's PostgreSQL backend.
-2. Pinned runtime dependencies and matching `package-lock.json` entries for BullMQ and its direct PostgreSQL connection path.
-3. Direct Neon connection configuration, bounded pool/listener capacity, and startup validation.
-4. Concrete production job definitions with approved purpose, payload schema, timeout, concurrency, retry/backoff, failure classification, and idempotency semantics.
-5. Integration tests proving only registered jobs execute through BullMQ and that persisted job data contains only allowlisted operational metadata.
-6. Graceful queue startup/shutdown and bounded in-flight work handling.
-7. Queue operational visibility and recovery verification.
+### Only approved production job currently registered
 
-The current Worker remains a lifecycle shell. The registry core is not a functioning queue consumer and does not claim that it is.
+`retention.cleanup` is scheduled platform maintenance, not deferred message processing. Its strict payload contains only the fixed scheduler ID. It cleans:
 
-## 4. Retention boundary
-
-OD-022 has approved these durations:
-
-| BullMQ record | Retention |
+| BullMQ record | Approved retention |
 |---|---:|
 | Completed jobs | 24 hours |
 | Failed jobs | 7 days |
 
-The BullMQ adapter must apply these exact values and document the relevant completion/failure timestamps and cleanup semantics. Retention does not authorize storing inbound receipts or message content.
+The queue defaults apply BullMQ's age-based removal settings. A recurring scheduler also runs explicit cleanup in bounded batches. The cleanup operation is safe to repeat. No identity-sync, connection-health, message-processing, or other unapproved business job is registered.
 
-The other OD-022 categories are separate implementation work:
+## 3. Verification present
 
-| Data category | Retention |
-|---|---:|
-| Application logs | 7 days |
-| Security events | 7 days |
-| Outbound delivery receipts | 7 days |
+- Registry unit tests cover registration, unknown jobs, payload validation, attempt limits, retry policy, timeout cancellation, handler failure propagation, and concurrent idempotency-key suppression.
+- Database connection tests cover required direct URL, PostgreSQL protocol, rejection of the Neon pooled endpoint, and the one-connection pool cap.
+- CI runs workspace type-checking, tests, lint, formatting, application builds, and a PostgreSQL-backed BullMQ smoke test that verifies worker execution and scheduler persistence.
 
-Do not invent storage tables or begin collecting new data merely to implement retention. First inventory the actual approved stores and their timestamp fields. REVOKED bot data and account-deletion dependencies remain subject to their immediate deletion rules, regardless of ordinary retention windows.
+## 4. Remaining before FND-02 can close
 
-## 5. Required verification before FND-02 can close
+1. Add a full Nest WorkerModule/PostgreSQL integration test proving that the actual Worker process executes only registered jobs, maps unknown jobs to unrecoverable failures, performs the approved retention cleanup, and shuts down gracefully.
+2. Validate the total API/worker/queue/listener connection budget against the selected Neon compute limit in a non-production environment. A per-backend pool cap is not a substitute for the total deployment connection budget.
+3. Verify cleanup behavior under backlog and partial failure, including the bounded batch limit and recurring recovery.
+4. Implement OD-022 retention for application logs (7 days), security events (7 days), and outbound delivery receipts (7 days) only after inventorying their actual approved stores and timestamp fields. These are separate from BullMQ job retention.
+5. Define durable, operation-specific idempotency for any future business job. The registry's active-key set is process-local; it is not a cross-process durable idempotency store. The current cleanup operation is idempotent by nature.
+6. Complete queue backlog visibility, failure monitoring, recovery runbooks, and OWNER review.
 
-- Clean `npm ci`, worker build/type-check, and CI.
-- PostgreSQL-backed BullMQ integration tests on PostgreSQL 18 using the direct connection path.
-- Tests for unknown job rejection, strict payload rejection, timeout, retry/backoff, duplicate execution/idempotency, and graceful shutdown.
-- Canary assertions proving message bodies, media, full provider objects, secrets, and inbound IDs never enter BullMQ job data or logs.
-- Verification of OD-022 cleanup behavior for completed/failed BullMQ jobs.
-- OWNER review of the completed branch implementation; no merge/deployment is implied by this document.
+Do not invent storage tables or start collecting new data merely to implement retention. REVOKED bot data and account-deletion dependencies remain subject to their immediate deletion rules, regardless of ordinary retention windows.
 
-## 6. Branch and operational boundaries
+## 5. Operational boundaries
 
-All work remains on `sanjidewe/foundation-remediation`. No merge, production deployment, production database mutation, or live WhatsApp operation is authorized by this engineering note.
+All work remains on `sanjidewe/foundation-remediation`. The Worker has not been started against production, and no production database was migrated or mutated by this code change. No merge, production deployment, or live WhatsApp operation is implied.
+
+The CI workflow must remain read-only (`contents: read`); it must not auto-format, auto-commit, or push changes. Formatting is a developer/branch change, not a CI write operation.

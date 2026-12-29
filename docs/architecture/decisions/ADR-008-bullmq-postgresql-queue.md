@@ -98,4 +98,4 @@ Before production:
 ## Approval
 
 - **OWNER approval:** Approved in project discussion on 2026-12-25 in response to the explicit decision to adopt BullMQ 6.x + @nestjs/bullmq 12.x using Neon PostgreSQL as the initial queue backend.
-- **Implementation status:** NOT STARTED.
+- **Implementation status:** IN PROGRESS — registry, BullMQ PostgreSQL worker, and BullMQ job-retention cleanup are implemented; production connection-capacity and full worker integration verification remain pending.
