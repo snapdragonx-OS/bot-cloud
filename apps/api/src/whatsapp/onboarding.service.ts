@@ -113,7 +113,7 @@ function parseLocale(input: string): SupportedLocale | undefined {
 
 function parseOption(input: string): string | undefined {
   const value = input.trim().toUpperCase();
-  const match = value.match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+  const match = value.match(/^(?:OPTION:)?(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
   if (match) return match[1];
   return ['BOT_PRIVATE', 'BOT_GRUP', 'OWN_BOT'].includes(value) ? value : undefined;
 }
@@ -277,12 +277,7 @@ export class WhatsAppOnboardingService {
     }
 
     if (interaction.next === 'OWNER_FLOW') {
-      await this.messenger.sendText(
-        sender.value,
-        interaction.locale === 'id'
-          ? 'Identitas OWNER terverifikasi. Jalur OWNER Bot Cloud aktif.'
-          : 'OWNER identity verified. The Bot Cloud OWNER path is active.',
-      );
+      await this.sendMainMenu(sender.value, interaction.locale, true);
       return;
     }
 
@@ -329,34 +324,31 @@ export class WhatsAppOnboardingService {
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
-        if (isGroup) {
-          await this.messenger.sendText(
-            chatJid ?? sender.value,
-            interaction.locale === 'id'
-              ? 'BOT Private hanya tersedia melalui chat pribadi.'
-              : 'BOT Private is only available in a private chat.',
-          );
-          return;
-        }
         await this.sendImageToolsMenu(sender.value, interaction.locale);
         return;
       }
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
-        await this.messenger.sendButtons(sender.value, 'OWN BOT — Choose an action:', [
-          { id: 'own-bot:status', label: 'Status' },
-          { id: 'own-bot:qr', label: 'QR Code' },
-          { id: 'own-bot:pairing-code', label: 'Pairing Code' },
-          { id: 'own-bot:cancel', label: 'Cancel Pairing' },
-          { id: 'own-bot:disconnect', label: 'Disconnect' },
-          { id: 'own-bot:recovery', label: 'Recovery' },
-        ]);
+        await this.messenger.sendList(sender.value, 'OWN BOT — pilih tindakan:', {
+          buttonText: interaction.locale === 'id' ? 'Pilih Tindakan' : 'Choose Action',
+          sections: [{
+            title: 'OWN BOT',
+            rows: [
+              { id: 'own-bot:status', title: 'Status', description: 'Lihat status OWN BOT' },
+              { id: 'own-bot:qr', title: 'QR Code', description: 'Hubungkan nomor WhatsApp' },
+              { id: 'own-bot:pairing-code', title: 'Pairing Code', description: 'Hubungkan dengan kode' },
+              { id: 'own-bot:cancel', title: 'Cancel Pairing', description: 'Batalkan proses pairing' },
+              { id: 'own-bot:disconnect', title: 'Disconnect', description: 'Putuskan OWN BOT' },
+              { id: 'own-bot:recovery', title: 'Recovery', description: 'Pulihkan koneksi OWN BOT' },
+            ],
+          }],
+        });
         return;
       }
       await this.messenger.sendText(
         sender.value,
         interaction.locale === 'id'
-          ? `Pilihan ${selectedOption} diterima. Alur fitur ini belum diaktifkan.`
-          : `${selectedOption} selected. This feature flow is not enabled yet.`,
+          ? 'BOT GRUP dipilih. Alur fitur ini belum diaktifkan.'
+          : 'BOT GRUP selected. This feature flow is not enabled yet.',
       );
       return;
     }
@@ -373,16 +365,42 @@ export class WhatsAppOnboardingService {
     await this.sendUserChoices(sender.value, interaction.locale);
   }
 
+  private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
+    const text = isOwner
+      ? locale === 'id'
+        ? 'BOT CLOUD — OWNER\\n\\nSelamat datang kembali. Pilih menu untuk melanjutkan.'
+        : 'BOT CLOUD — OWNER\\n\\nWelcome back. Choose a menu to continue.'
+      : locale === 'id'
+        ? 'Hi, mau di mulai dimana ?'
+        : 'Hi, where would you like to start?';
+
+    await this.messenger.sendList(to, text, {
+      buttonText: locale === 'id' ? 'Pilih Menu' : 'Choose Menu',
+      sections: [{
+        title: locale === 'id' ? 'MENU UTAMA' : 'MAIN MENU',
+        rows: [
+          {
+            id: 'option:BOT_PRIVATE',
+            title: 'BOT PRIVATE',
+            description: locale === 'id' ? 'Asisten dan fitur pribadi' : 'Private features and tools',
+          },
+          {
+            id: 'option:BOT_GRUP',
+            title: 'BOT GRUP',
+            description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
+          },
+          {
+            id: 'option:OWN_BOT',
+            title: 'OWN BOT',
+            description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
+          },
+        ],
+      }],
+    });
+  }
+
   private async sendUserChoices(to: string, locale: SupportedLocale): Promise<void> {
-    await this.messenger.sendButtons(
-      to,
-      locale === 'id' ? 'Hi, mau di mulai dimana ?' : 'Hi, where would you like to start?',
-      [
-        { id: 'option:BOT_PRIVATE', label: 'BOT PRIVATE' },
-        { id: 'option:BOT_GRUP', label: 'BOT GRUP' },
-        { id: 'option:OWN_BOT', label: 'OWN BOT' },
-      ],
-    );
+    await this.sendMainMenu(to, locale);
   }
 
   private async handleGroupAdministrationCommand(
