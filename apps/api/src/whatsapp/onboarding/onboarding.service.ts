@@ -175,14 +175,14 @@ export class WhatsAppOnboardingService {
 
   async handle(message: InboundWhatsAppMessage, executionContext?: BotExecutionContext): Promise<void> {
     if (message.isGroup) {
-      const deduplicationKey = [
+      const deduplicationKey = JSON.stringify([
         message.botId,
         message.chatJid,
         message.sender.provider,
         message.sender.kind,
         message.sender.value,
         message.providerMessageId,
-      ].join(':');
+      ]);
       if (this.seenGroupMessageIds.has(deduplicationKey) || this.pendingGroupMessageIds.has(deduplicationKey)) return;
 
       this.pendingGroupMessageIds.add(deduplicationKey);
