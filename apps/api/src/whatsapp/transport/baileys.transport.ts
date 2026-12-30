@@ -135,6 +135,7 @@ export interface OutboundAttemptStarted {
 export interface OutboundAttemptUpdated {
   readonly attemptId: string;
   readonly providerMessageId?: string;
+  readonly outcomeAt?: Date;
   readonly failureCode?: string;
   readonly failureReason?: string;
 }
@@ -221,11 +222,19 @@ export function startBaileysTransport(
     }
     persistProviderStatus(status);
   };
-  const attachProviderMessageId = async (attemptId: string, providerMessageId: string): Promise<void> => {
+  const attachProviderMessageId = async (
+    attemptId: string,
+    providerMessageId: string,
+    outcomeAt?: Date,
+  ): Promise<void> => {
     const key = outboundKey(providerMessageId);
     trackedOutbound.set(key, attemptId);
     try {
-      await callbacks.onOutboundAttemptUpdated?.({ attemptId, providerMessageId });
+      await callbacks.onOutboundAttemptUpdated?.({
+        attemptId,
+        providerMessageId,
+        ...(outcomeAt ? { outcomeAt } : {}),
+      });
     } catch (error) {
       reportReceiptError(error);
     }
@@ -255,7 +264,16 @@ export function startBaileysTransport(
         (result && typeof result === 'object' && 'key' in result
           ? (result as { key?: { id?: string } }).key?.id
           : undefined);
-      if (providerMessageId && !providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageId);
+      const outcomeAt = new Date();
+      if (providerMessageId) {
+        await attachProviderMessageId(attemptId, providerMessageId, outcomeAt);
+      } else {
+        try {
+          await callbacks.onOutboundAttemptUpdated?.({ attemptId, outcomeAt });
+        } catch (error) {
+          reportReceiptError(error);
+        }
+      }
       return result;
     } catch (error) {
       try {
