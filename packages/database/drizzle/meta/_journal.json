@@ -50,6 +50,13 @@
       "when": 1798560000000,
       "tag": "0007_owned_bot_provider_identity_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798620000000,
+      "tag": "0008_active_sessions_and_outbound_receipts",
+      "breakpoints": true
     }
   ]
 }
