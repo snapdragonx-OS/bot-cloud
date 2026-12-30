@@ -303,8 +303,6 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           }
         },
         onRevoked: async (botId) => {
-          const revoked = await ownedBotRepository.findById(botId);
-          if (revoked) pairingReplyTargets.delete(revoked.userAccountId);
           await privateBotSessionRepository.deleteByBotId(botId);
           await pendingOwnBotInteractionRepository.deleteByBotId(botId);
           await outboundDeliveryReceiptRepository.deleteByBotId(botId);
