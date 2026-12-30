@@ -35,8 +35,16 @@ export class BotTransportRegistry {
   }
 
   stopAll(): void {
-    for (const botId of this.transports.keys()) {
-      this.stop(botId);
+    const failures: unknown[] = [];
+    for (const botId of [...this.transports.keys()]) {
+      try {
+        this.stop(botId);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) {
+      throw new AggregateError(failures, 'Failed to close one or more bot transports.');
     }
   }
 }
