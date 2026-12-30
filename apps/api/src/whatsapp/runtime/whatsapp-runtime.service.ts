@@ -3,7 +3,7 @@ import type { RuntimeEnvironment } from '@bot-cloud/config';
 import type { BotOutboundSender, GroupAdministration } from '@bot-cloud/contracts';
 import { resolveMasterBotLegacyAuthDirectories } from '../auth/master-bot-auth-paths.js';
 
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
   createDatabaseClient,
   DrizzleBotAuthStateRepository,
@@ -99,13 +99,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const userAccountRepository = new DrizzleUserAccountRepository(this.database.db);
     const ownedBotRepository = new DrizzleOwnedBotRepository(this.database.db);
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
-    const authKey = this.environment.BOT_AUTH_ENCRYPTION_KEY
-      ? Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex')
-      : this.environment.NODE_ENV === 'test'
-        ? randomBytes(32)
-        : (() => {
-            throw new Error('BOT_AUTH_ENCRYPTION_KEY is required outside test runtime.');
-          })();
+    const authKey = Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex');
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
     const onboardingRef: { current?: WhatsAppOnboardingService } = {};
