@@ -59,24 +59,16 @@ describe('OnboardingPrivateService operation responses', () => {
   });
 
 
-  it('keeps the active session when a prompt fails input validation', async () => {
+  it('does not expose Alibaba-only AI generation before its provider is configured', async () => {
     const process = vi.spyOn(ImageToolProcessor.prototype, 'process');
     const messenger = makeMessenger();
     const service = new OnboardingPrivateService(messenger);
     const recipient = '628111111111@s.whatsapp.net';
 
-    await service.startTool(recipient, 'image-tool:generator', 'en');
-    vi.mocked(messenger.sendText).mockClear();
+    await expect(service.startTool(recipient, 'image-tool:generator', 'en')).resolves.toBe(false);
 
-    await expect(service.handleInput(recipient, {} as proto.IMessage, 'x', undefined, 'en')).resolves.toBe(true);
-
-    expect(service.hasActiveSession(recipient)).toBe(true);
+    expect(service.hasActiveSession(recipient)).toBe(false);
     expect(process).not.toHaveBeenCalled();
-    expect(messenger.sendText).toHaveBeenCalledWith(
-      recipient,
-      'The prompt must contain 3 to 1,000 characters. Please try again.',
-    );
-    expect(messenger.sendText).toHaveBeenCalledWith(recipient, 'Send an image prompt (3–1,000 characters).');
   });
 
   it('keeps the active session when an unsupported image type is submitted', async () => {
