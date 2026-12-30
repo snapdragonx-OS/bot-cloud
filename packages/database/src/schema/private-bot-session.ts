@@ -1,0 +1,23 @@
+import { foreignKey, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+
+import { userAccounts } from './user-account.js';
+
+export const privateBotSessions = pgTable(
+  'private_bot_sessions',
+  {
+    botId: text('bot_id').notNull(),
+    userAccountId: text('user_account_id').notNull(),
+    selectedTool: text('selected_tool').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: 'private_bot_sessions_pk', columns: [table.botId, table.userAccountId] }),
+    foreignKey({
+      name: 'private_bot_sessions_user_account_fk',
+      columns: [table.userAccountId],
+      foreignColumns: [userAccounts.id],
+    }).onDelete('cascade'),
+    index('private_bot_sessions_user_account_idx').on(table.userAccountId),
+  ],
+);
