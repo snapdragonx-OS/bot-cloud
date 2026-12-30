@@ -30,7 +30,7 @@ function makeStoreHarness() {
 
 describe('EncryptedBotAuthStore integrity failures', () => {
   it('classifies a configured key-version mismatch as an auth-state integrity failure', async () => {
-    const { records, key, store } = makeStoreHarness();
+    const { records, store } = makeStoreHarness();
     await store.save('own-1', { credsJson: '{}', keysJson: '{}' });
     const record = records.get('own-1');
     if (!record) throw new Error('Expected encrypted auth-state record.');
