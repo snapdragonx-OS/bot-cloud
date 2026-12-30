@@ -89,6 +89,16 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onInboundMessage).not.toHaveBeenCalled();
   });
 
+
+  it('does not retry a failed outbound send', async () => {
+    const { socket, transport } = createTransport();
+    vi.mocked(socket.sendMessage).mockRejectedValueOnce(new Error('provider send failed'));
+
+    await expect(transport.sendText('628222222222@s.whatsapp.net', 'hello')).rejects.toThrow('provider send failed');
+
+    expect(socket.sendMessage).toHaveBeenCalledOnce();
+  });
+
   it('dispatches an ordinary notify event and converts its provider timestamp once', async () => {
     const { ev, onInboundMessage } = createTransport();
     ev.emit('messages.upsert', {
