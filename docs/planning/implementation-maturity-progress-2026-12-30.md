@@ -42,11 +42,14 @@
 - Keep authorization denials silent and prevent the protected operation from running.
 - Preserve metadata-provider/transport failures as operational errors with their original cause, so the inbound runtime can record actionable diagnostics without replying to the group.
 - Add API-level tests for authorized silent execution, unauthorized silent rejection, operational-error propagation, and no group reply.
+- Implement the Group Bot private-menu actions: explain the existing `.gc close` / `.gc open` commands and provide working back navigation instead of leaving inert menu rows.
 - Update server-core authorization tests to distinguish metadata outages from normal authorization denials.
 
 **Files changed:**
 - `apps/api/src/whatsapp/group/group.service.ts`
 - `apps/api/src/whatsapp/group/group.service.spec.ts`
+- `apps/api/src/whatsapp/onboarding/onboarding.service.ts`
+- `apps/api/src/whatsapp/onboarding/phase5-completion.spec.ts`
 - `packages/server-core/src/group-authorization.ts`
 - `packages/server-core/src/group-authorization.spec.ts`
 
