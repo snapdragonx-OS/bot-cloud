@@ -426,7 +426,7 @@ export class OwnedBotRuntimeService {
         throw new Error(`OWN BOT socket "${botId}" opened without provider identity.`);
       }
       const phone = verifiedPhoneNumber ?? extractPhoneNumberFromBaileysIdentity(identity.value);
-      if (!phone || !/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+      if (!phone || !/^\+[1-9]\d{7,14}$/.test(phone)) {
         this.sessionManager.failPairing(botId);
         await this.stopForLifecycleFailure(
           botId,
