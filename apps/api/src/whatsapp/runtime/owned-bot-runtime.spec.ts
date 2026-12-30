@@ -389,6 +389,39 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
 
 
 
+
+  it('does not report OWN BOT revocation complete when transport close fails', async () => {
+    const { runtime, records, registry, sessionManager, sockets, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'revoke-user', method: 'QR_CODE' });
+    await runtime.handleConnection(
+      pairing.botId,
+      generations.get(pairing.botId)!,
+      'open',
+      {
+        provider: 'baileys',
+        kind: 'jid',
+        value: '628111111111@s.whatsapp.net',
+      },
+    );
+    const socket = sockets.get(pairing.botId);
+    if (!socket) throw new Error('Expected active OWN BOT socket.');
+    vi.mocked(socket.close)
+      .mockImplementationOnce(() => {
+        throw new Error('socket close failed');
+      })
+      .mockImplementation(() => undefined);
+
+    await expect(runtime.revokeBot('revoke-user', pairing.botId)).rejects.toThrow('socket close failed');
+    expect(records.has(pairing.botId)).toBe(true);
+    expect(registry.get(pairing.botId)).toBe(socket);
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('CONNECTED');
+
+    await expect(runtime.revokeBot('revoke-user', pairing.botId)).resolves.toBeUndefined();
+    expect(records.has(pairing.botId)).toBe(false);
+    expect(registry.get(pairing.botId)).toBeUndefined();
+    expect(sessionManager.getSession(pairing.botId)).toBeUndefined();
+  });
+
   it('reports transient startup as reconnecting and auth failure as recovery required', async () => {
     const { runtime, records, sessionManager } = setup();
     const now = new Date();
