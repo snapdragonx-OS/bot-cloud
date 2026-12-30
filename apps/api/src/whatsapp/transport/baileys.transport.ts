@@ -128,6 +128,7 @@ export type OutboundReceiptMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' |
 export interface OutboundAttemptStarted {
   readonly attemptId: string;
   readonly botId: string;
+  readonly recipient: string;
   readonly messageType: OutboundReceiptMessageType;
 }
 
@@ -245,7 +246,7 @@ export function startBaileysTransport(
     providerMessageIdHint?: string,
   ): Promise<T> => {
     const attemptId = randomUUID();
-    await callbacks.onOutboundAttemptStarted?.({ attemptId, botId, messageType });
+    await callbacks.onOutboundAttemptStarted?.({ attemptId, botId, recipient: to, messageType });
     if (providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageIdHint);
     try {
       const result = await send();
