@@ -137,6 +137,7 @@
 - Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
 - Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, reconnect failures, and credential persistence failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted; original error causes are retained where available.
 - On credential persistence failure, synchronously revoke inbound READY eligibility, close the affected Baileys socket, and allow the normal reconnect lifecycle to recover only after durable auth storage is available.
+- Preserve the original persistence error cause in sanitized diagnostics.
 - Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
 - Add transport regression tests confirming a failed outbound send is attempted exactly once and asynchronous lifecycle callback failures reach diagnostics with their original error.
 
@@ -144,6 +145,7 @@
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.spec.ts`
 - `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `apps/api/src/whatsapp/transport/baileys.transport.ts`
 - `apps/api/src/whatsapp/transport/baileys.transport.spec.ts`
 
 ## 8. Completed code correction — OWN BOT auth integrity classification and QR recovery
@@ -187,8 +189,17 @@ Additional verification hardening: completed the Baileys transport test doubles 
 - `packages/server-core/src/whatsapp-inbound-pipeline.spec.ts`
 - `apps/api/src/whatsapp/onboarding/onboarding.service.ts`
 - `apps/api/src/whatsapp/onboarding/group-inbound-deduplication.spec.ts`
+- `apps/api/src/whatsapp/onboarding/phase5-completion.spec.ts`
 
-## 10. Verification status
+## 10. Additional worker diagnostics correction
+
+Worker failure logs now include a sanitized job name, registration state, retry category, and error type without logging job payloads or raw error messages. A regression test verifies that sensitive job data is excluded.
+
+**Files changed:**
+- `apps/worker/src/registered-job-processor.ts`
+- `apps/worker/src/registered-job-processor.spec.ts`
+
+## 11. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -200,7 +211,7 @@ Additional verification hardening: completed the Baileys transport test doubles 
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 11. Work deliberately held
+## 12. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -213,7 +224,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 12. Next verification sequence
+## 13. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -221,6 +232,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 13. Scope guard
+## 14. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
