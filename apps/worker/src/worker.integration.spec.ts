@@ -2,6 +2,8 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { getQueueToken } from '@nestjs/bullmq';
 import { NestFactory } from '@nestjs/core';
 import type { Job, Queue } from 'bullmq';
+import { randomUUID } from 'node:crypto';
+import { createDatabaseClient, DrizzleOutboundDeliveryReceiptRepository } from '@bot-cloud/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_CLEANUP_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_SCHEDULER_ID } from './worker.constants.js';
@@ -46,6 +48,8 @@ function restoreEnvironment(): void {
 workerIntegration('WorkerModule PostgreSQL integration', () => {
   let app: INestApplicationContext | undefined;
   let queue: Queue | undefined;
+  let receiptDatabase: ReturnType<typeof createDatabaseClient> | undefined;
+  let receiptRepository: DrizzleOutboundDeliveryReceiptRepository | undefined;
 
   beforeAll(async () => {
     if (!testDatabaseUrl) return;
@@ -58,11 +62,14 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     const { WorkerModule } = await import('./worker.module.js');
     app = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
     queue = app.get<Queue>(getQueueToken(RETENTION_QUEUE_NAME));
+    receiptDatabase = createDatabaseClient(testDatabaseUrl);
+    receiptRepository = new DrizzleOutboundDeliveryReceiptRepository(receiptDatabase.db);
   }, 30_000);
 
   afterAll(async () => {
     try {
       await app?.close();
+      await receiptDatabase?.close();
     } finally {
       restoreEnvironment();
     }
@@ -82,7 +89,40 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     expect(completed?.returnvalue).toEqual({
       completedJobsRemoved: expect.any(Number),
       failedJobsRemoved: expect.any(Number),
+      outboundReceiptsRemoved: expect.any(Number),
     });
+  });
+
+  it('removes outbound receipts older than seven days and retains newer receipts', async () => {
+    if (!queue || !receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
+    const now = new Date();
+    const oldId = randomUUID();
+    const recentId = randomUUID();
+    await receiptRepository.createUnknownAttempt({
+      id: oldId,
+      botId: 'retention-test',
+      recipient: '628111111111@s.whatsapp.net',
+      messageType: 'TEXT',
+      now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 - 1),
+    });
+    await receiptRepository.createUnknownAttempt({
+      id: recentId,
+      botId: 'retention-test',
+      recipient: '628111111112@s.whatsapp.net',
+      messageType: 'TEXT',
+      now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 + 60_000),
+    });
+
+    const job = await queue.add(
+      RETENTION_CLEANUP_JOB_NAME,
+      { scheduleId: RETENTION_SCHEDULER_ID },
+      { removeOnComplete: false },
+    );
+    await waitForJobState(job, 'completed');
+
+    const receipts = await receiptRepository.findRecent(500);
+    expect(receipts.some((receipt) => receipt.id === oldId)).toBe(false);
+    expect(receipts.some((receipt) => receipt.id === recentId)).toBe(true);
   });
 
   it('fails unknown jobs without retrying them', async () => {
