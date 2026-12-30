@@ -430,8 +430,9 @@ export function startBaileysTransport(
       return socket.requestPairingCode(normalized);
     },
     sendText: async (to, text) => {
+      const quoted = replyContext.getStore();
       await trackOutbound(to, 'TEXT', () =>
-        socket.sendMessage(to, { text }, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
+        socket.sendMessage(to, { text }, quoted ? { quoted } : undefined),
       );
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
@@ -461,6 +462,7 @@ export function startBaileysTransport(
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
+      const quoted = replyContext.getStore();
       const rows = list.sections.flatMap((section) => section.rows);
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
@@ -500,7 +502,7 @@ export function startBaileysTransport(
       }
       const generated = generateWAMessageFromContent(to, content, {
         userJid,
-        ...(replyContext.getStore() ? { quoted: replyContext.getStore() } : {}),
+        ...(quoted ? { quoted } : {}),
       });
       if (!generated.message) {
         throw new Error('Failed to generate WhatsApp interactive list message.');
@@ -539,6 +541,7 @@ export function startBaileysTransport(
       );
     },
     sendButtons: async (to, text, buttons) => {
+      const quoted = replyContext.getStore();
       const payload = {
         text,
         footer: 'BOT CLOUD',
@@ -550,26 +553,28 @@ export function startBaileysTransport(
         headerType: 1,
       };
       await trackOutbound(to, 'BUTTONS', () =>
-        socket.sendMessage(to, payload as never, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
+        socket.sendMessage(to, payload as never, quoted ? { quoted } : undefined),
       );
     },
     sendImage: async (to, image, mimeType, caption) => {
+      const quoted = replyContext.getStore();
       await trackOutbound(to, 'IMAGE', () =>
         socket.sendMessage(
           to,
           { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
-          replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined,
+          quoted ? { quoted } : undefined,
         ),
       );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
+      const quoted = replyContext.getStore();
       await trackOutbound(to, 'DOCUMENT', () =>
         socket.sendMessage(to, {
           document,
           fileName,
           mimetype: mimeType,
           ...(caption ? { caption } : {}),
-        }, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
+        }, quoted ? { quoted } : undefined),
       );
     },
     close: () => socket.end(undefined),
