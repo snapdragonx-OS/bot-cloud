@@ -19,7 +19,6 @@ import {
   DrizzlePendingOwnBotInteractionRepository,
   DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
-  runMigrations,
   userAccounts,
   type DatabaseHandle,
 } from './index.js';
@@ -30,7 +29,6 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
   let handle: DatabaseHandle;
 
   beforeAll(async () => {
-    await runMigrations(TEST_DATABASE_URL!);
     handle = createDatabaseClient(TEST_DATABASE_URL!, { max: 4 });
   });
 
