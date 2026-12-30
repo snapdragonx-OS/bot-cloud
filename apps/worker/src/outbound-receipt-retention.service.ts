@@ -4,9 +4,17 @@ import { createDatabaseClient, DrizzleOutboundDeliveryReceiptRepository } from '
 
 import { OUTBOUND_RECEIPT_RETENTION_SECONDS } from './worker.constants.js';
 
+function requireDatabaseDirectUrl(): string {
+  const databaseDirectUrl = loadRuntimeEnvironment().DATABASE_DIRECT_URL;
+  if (!databaseDirectUrl) {
+    throw new Error('DATABASE_DIRECT_URL is required for outbound receipt retention.');
+  }
+  return databaseDirectUrl;
+}
+
 @Injectable()
 export class OutboundReceiptRetentionService implements OnModuleDestroy {
-  private readonly database = createDatabaseClient(loadRuntimeEnvironment().DATABASE_DIRECT_URL);
+  private readonly database = createDatabaseClient(requireDatabaseDirectUrl());
   private readonly repository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
 
   async cleanupExpired(now: Date = new Date()): Promise<number> {
