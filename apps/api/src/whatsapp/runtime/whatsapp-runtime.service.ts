@@ -412,7 +412,13 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             isBotReady: () => this.healthState.isMasterBotReady(),
             getProcessReadyBoundaryMs: () => this.healthState.getProcessReadyBoundaryMs(),
             getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
+            onDiagnostic: (event, details) => {
+              this.logger.log(`WhatsApp diagnostic: event=${event} details=${JSON.stringify(details)}`);
+            },
             onAccepted: async (message) => {
+              this.logger.log(
+                `WhatsApp diagnostic: event=master_onboarding_dispatch_started isGroup=${message.isGroup} senderKind=${message.sender.kind}`,
+              );
               const transport = this.transport;
               if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
               const account = await userAccountRepository.findByIdentity(message.sender);
@@ -450,6 +456,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           }),
           onInboundProcessingError: ({ error }) =>
             this.logger.error(`Master Bot inbound processing failed: ${safeOperationalError(error)}`),
+          onDiagnostic: (event, details) => {
+            this.logger.log(`WhatsApp diagnostic: event=${event} details=${JSON.stringify(details)}`);
+          },
           onOutboundAttemptStarted,
           onOutboundAttemptUpdated,
           onOutboundProviderStatus,
