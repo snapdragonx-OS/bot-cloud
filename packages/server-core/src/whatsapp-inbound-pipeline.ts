@@ -59,6 +59,7 @@ export class WhatsAppInboundPipeline<TContent> {
       message.sender.provider,
       message.sender.kind,
       message.sender.value,
+      message.chatJid ?? '',
       message.providerMessageId,
     ]);
 
