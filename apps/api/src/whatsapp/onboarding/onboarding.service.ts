@@ -356,8 +356,8 @@ export class WhatsAppOnboardingService {
         const account = await this.userAccountRepository.findByIdentity(sender);
         const ownBot = account ? await this.ownedBotRuntime.findByUserAccountId(account.id) : undefined;
         const ownBotStatus =
-          ownBot?.status === 'CONNECTED'
-            ? await this.ownedBotRuntime.getBotStatus(account!.id, ownBot.id)
+          account && ownBot?.status === 'CONNECTED'
+            ? await this.ownedBotRuntime.getBotStatus(account.id, ownBot.id)
             : undefined;
         const rows = !ownBot
           ? [
