@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `7f293f8849317aae03a776668622693191fa9155`  
+**Recorded branch HEAD at this update:** `fb6edcece3c77f068af6cd54fbde39c25453ff47`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -28,7 +28,29 @@
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
 - `apps/api/src/whatsapp/transport/baileys.transport.spec.ts`
 
-## 2. Verification status
+## 2. Completed code correction — Group Bot silent behavior and diagnostics
+
+**Decision coverage:** OD-023.
+
+**Defects observed at source:**
+- Authorized Group Bot commands sent routine success confirmations into the group.
+- Unauthorized commands sent denial messages into the group.
+- Group metadata-provider failures were converted into authorization-denial errors, causing infrastructure failures to be silently swallowed instead of reaching the operational logger.
+
+**Corrections made:**
+- Remove user-facing success and authorization-denial replies from Group Bot command execution.
+- Keep authorization denials silent and prevent the protected operation from running.
+- Preserve metadata-provider/transport failures as operational errors with their original cause, so the inbound runtime can record actionable diagnostics without replying to the group.
+- Add API-level tests for authorized silent execution, unauthorized silent rejection, operational-error propagation, and no group reply.
+- Update server-core authorization tests to distinguish metadata outages from normal authorization denials.
+
+**Files changed:**
+- `apps/api/src/whatsapp/group/group.service.ts`
+- `apps/api/src/whatsapp/group/group.service.spec.ts`
+- `packages/server-core/src/group-authorization.ts`
+- `packages/server-core/src/group-authorization.spec.ts`
+
+## 3. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -40,7 +62,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 3. Work deliberately held
+## 4. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -52,7 +74,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 4. Next verification sequence
+## 5. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -60,6 +82,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 5. Scope guard
+## 6. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
