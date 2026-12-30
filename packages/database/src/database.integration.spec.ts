@@ -226,7 +226,6 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await repository.createUnknownAttempt({
       id,
       botId: 'master-bot',
-      recipient,
       messageType: 'TEXT',
     });
     await repository.attachProviderMessageId(id, 'provider-message-1');
