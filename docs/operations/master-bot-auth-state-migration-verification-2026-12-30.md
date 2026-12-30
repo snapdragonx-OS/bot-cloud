@@ -1,38 +1,125 @@
-# Master Bot Auth-State Migration Verification
+# Master Bot Pairing, Auth-State Migration, and API Restart Verification
 
-**Verification date:** 30/12/2026  
+**Verification record date:** 30/12/2026  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
-**Scope:** Local Baileys auth-state migration, encrypted PostgreSQL persistence, and runtime recovery after API restart.
+**Repository:** `snapdragonx-OS/bot-cloud`  
+**Scope:** Configured test WhatsApp identity pairing, local Baileys auth-state preparation, migration into encrypted PostgreSQL storage, local auth-state cleanup, and API restart recovery.
 
-## Outcome
+## Overall result
 
-**PASS — Master Bot auth-state persistence and restart recovery verified.**
+**PASS — Pairing, auth-state migration, encrypted database persistence, and API restart recovery.**
 
-The verification confirmed that the local auth-state directory was absent, an encrypted `master-bot` record was present in PostgreSQL, and the API restarted and reconnected the configured test WhatsApp identity without a new pairing operation.
+This record documents the full sequence from the successful pairing procedure through the migration and post-migration API restart. The pairing evidence was previously recorded in the OWNER-run verification dated 29/12/2026 and is included here as the prerequisite for the 30/12/2026 migration/restart verification. The 30/12/2026 steps were observed in the current verification session.
 
-This result verifies auth-state recovery and WhatsApp transport connection. It does **not** claim that end-to-end inbound and outbound message delivery was tested.
+The configured **test WhatsApp identity** was paired, its local linked-device auth-state was made available to the API migration flow, the encrypted database record was verified, the local legacy directory was confirmed absent, and the API was restarted. After restart, the API reported that encrypted Master Bot auth-state storage was in use and that the WhatsApp transport connected with the configured test identity verified.
 
-## Evidence
+This PASS applies to the configured test identity and the local development/runtime path described below. It does not claim production readiness or end-to-end inbound/outbound message delivery.
 
-### 1. Local auth-state directory
+## 1. Pairing the configured test WhatsApp identity
 
-After the migration/startup sequence, the following PowerShell check was run from `F:\\bot-cloud`:
+**Pairing evidence source:** OWNER-run pairing procedure recorded in the 29/12/2026 verification record; used as the prerequisite session for the 30/12/2026 migration/restart verification.
+
+The pairing CLI was run from the repository root with the QR method:
 
 ```powershell
-Test-Path .\\auth-state\\master-bot
+cd F:\bot-cloud
+node --env-file=.env .\apps\api\scripts\pair-whatsapp.mjs --mode qr --auth-dir auth-state/master-bot
 ```
 
-Observed result:
+The pairing script validates the connected WhatsApp identity against `MASTER_BOT_WHATSAPP_NUMBER`, waits for credential writes to finish, and checks that the linked-device identity was persisted locally before reporting success.
+
+The OWNER-run pairing result recorded:
+
+- Pairing completed and the linked device reconnected.
+- Master Bot reported ONLINE.
+- The connected account matched the configured test number.
+- Local credentials were saved and reported ready for API migration.
+- Pairing status was CONNECTED.
+
+The phone number is intentionally redacted. No QR code, pairing code, phone number, credential material, or encryption secret is included in this record.
+
+**Pairing result: PASS.**
+
+## 2. Prepare the local auth-state directory for migration
+
+On 30/12/2026, before the API migration run, the local auth-state directory was prepared at the repository root. The target `auth-state\master-bot` was checked to ensure it did not already exist before the local `new-master-bot` directory was renamed to `master-bot`.
+
+The operation used was:
+
+```powershell
+if (Test-Path .\auth-state\master-bot) {
+    throw "Target master-bot sudah ada. Jangan overwrite."
+}
+
+Rename-Item .\auth-state\new-master-bot master-bot
+npm run dev:api
+```
+
+The target-exists guard prevented overwriting an existing `master-bot` directory. The API was then started so the runtime migration flow could inspect the supported legacy auth-state path.
+
+## 3. First API startup and auth-state migration
+
+The API was started from the repository root:
+
+```powershell
+cd F:\bot-cloud
+npm run dev:api
+```
+
+The command built the shared packages and started the API workspace. The OWNER observed these runtime messages:
 
 ```text
-False
+[WhatsAppRuntimeService] Using encrypted Master Bot auth-state storage.
+[WhatsAppRuntimeService] Master Bot WhatsApp onboarding runtime started.
+[WhatsAppRuntimeService] Master Bot WhatsApp transport connected; configured test identity verified.
 ```
 
-The `auth-state` directory listing returned no child entries. The local `master-bot` auth-state directory was therefore absent at the time of verification.
+The runtime auth-state migration implementation loads or imports the legacy Baileys state into the encrypted auth-state store, verifies the saved state by loading/decrypting it, and only then removes the legacy directory. The observed successful startup and transport identity verification show that the runtime proceeded with encrypted Master Bot auth-state storage and connected the configured test identity.
 
-### 2. PostgreSQL encrypted auth-state record
+## 4. Verify local auth-state cleanup
 
-The following read-only SQL query was executed in the SQL Editor:
+With the API running, a separate PowerShell session was opened at `F:\bot-cloud`. The OWNER ran:
+
+```powershell
+Write-Host "`n=== LOCAL AUTH STATE ==="
+Test-Path .\auth-state\master-bot
+
+Write-Host "`n=== AUTH STATE DIRECTORY ==="
+if (Test-Path .\auth-state) {
+    Get-ChildItem .\auth-state -Force |
+        Select-Object Name, Mode, LastWriteTime
+}
+```
+
+Observed output:
+
+```text
+=== LOCAL AUTH STATE ===
+False
+
+=== AUTH STATE DIRECTORY ===
+```
+
+The local `auth-state\master-bot` directory was absent, and the `auth-state` directory listing contained no entries.
+
+**Local auth-state cleanup result: PASS.**
+
+## 5. Verify encrypted auth-state persistence in PostgreSQL
+
+The OWNER inspected the local schema definition at:
+
+`packages/database/src/schema/bot-auth-state.ts`
+
+The schema confirms table `bot_auth_states` and these columns:
+
+- `bot_id` — primary key
+- `encrypted_creds` — non-null text
+- `encrypted_keys` — non-null text
+- `key_version` — non-null integer, default 1
+- `created_at` — non-null timestamp with time zone
+- `updated_at` — non-null timestamp with time zone
+
+The following read-only query was run in the PostgreSQL SQL Editor connected to the database configured by the non-production runtime's `TEST_DATABASE_URL`:
 
 ```sql
 SELECT
@@ -67,63 +154,87 @@ Observed result:
 | `created_at` | `2026-12-30 14:19:04.537+00` |
 | `updated_at` | `2026-12-30 14:21:21.957+00` |
 
-Only presence checks and metadata were queried. Plaintext credentials, encryption keys, and ciphertext values were not displayed.
+Only record metadata and non-empty presence checks were queried. The query did not display plaintext credentials, encryption keys, or ciphertext values.
 
-### 3. API restart and runtime recovery
+**PostgreSQL encrypted record result: PASS.**
 
-On 30/12/2026, the API was restarted from `F:\\bot-cloud` using:
+## 6. Restart API and verify restoration from PostgreSQL
+
+After the database record and local directory state had been checked, the API was restarted. The OWNER ran:
 
 ```powershell
+cd F:\bot-cloud
 npm run dev:api
 ```
 
-The shared package builds completed successfully:
+All shared package builds completed successfully:
 
 - `@bot-cloud/contracts`
 - `@bot-cloud/config`
 - `@bot-cloud/database`
 - `@bot-cloud/server-core`
 
-The API startup logs included:
+The observed startup output included:
 
 ```text
 [NestFactory] Starting Nest application...
+[InstanceLoader] AppModule dependencies initialized
+[RoutesResolver] HealthController {/api/health}:
+[RouterExplorer] Mapped {/api/health/live, GET} route
+[RouterExplorer] Mapped {/api/health/ready, GET} route
 [WhatsAppRuntimeService] Using encrypted Master Bot auth-state storage.
 [WhatsAppRuntimeService] Master Bot WhatsApp onboarding runtime started.
 [NestApplication] Nest application successfully started
 [WhatsAppRuntimeService] Master Bot WhatsApp transport connected; configured test identity verified.
 ```
 
-The final transport log confirms that the configured test identity was verified after the restart. No new WhatsApp pairing was performed for this restart verification.
+The restart succeeded while the local `auth-state\master-bot` directory was absent and the encrypted `master-bot` database record was present. No new pairing operation was performed for this restart.
 
-### 4. Non-blocking warnings
+This is the key recovery evidence: the API loaded the encrypted Master Bot auth-state storage path and reconnected the configured test identity after restart without depending on the removed local legacy directory.
 
-The restart output also contained:
+**API restart and WhatsApp transport recovery result: PASS.**
 
-- A Node.js deprecation warning for `module.register()`.
-- A PostgreSQL SSL-mode compatibility/security warning concerning the current `pg-connection-string` behavior and future major-version semantics.
+## 7. Runtime warnings observed
 
-Neither warning prevented package builds, API startup, or the observed WhatsApp transport connection. They remain separate maintenance items and were not changed as part of this verification.
+The API startup emitted two warnings:
 
-## Verification summary
+1. Node.js `DEP0205` deprecation warning concerning `module.register()`.
+2. PostgreSQL SSL-mode compatibility/security warning concerning the current `pg-connection-string` behavior and future major-version semantics for `prefer`, `require`, and `verify-ca`.
 
-| Check | Result |
-|---|---|
-| Shared package build during API restart | PASS |
-| Local `auth-state\\master-bot` directory absent | PASS |
-| PostgreSQL `master-bot` row present | PASS |
-| Encrypted credentials non-empty | PASS |
-| Encrypted keys non-empty | PASS |
-| API reports encrypted auth-state storage | PASS |
-| API startup completed | PASS |
-| WhatsApp transport connected | PASS |
-| Configured test identity verified | PASS |
-| End-to-end inbound/outbound message delivery | NOT TESTED |
+Neither warning prevented shared package builds, API startup, or the observed WhatsApp transport connection. They remain separate maintenance items. No SSL policy or runtime code change was made as part of this verification.
 
-## Conclusion
+## Complete verification matrix
 
-As of **30/12/2026**, the Master Bot auth-state migration and restart-recovery verification passed based on the evidence above. The API recovered the configured test WhatsApp identity with the local auth-state directory absent and the encrypted auth-state record present in PostgreSQL.
+| Sequence | Verification | Result |
+|---:|---|---|
+| 1 | Pair configured test WhatsApp identity using QR pairing procedure | PASS |
+| 2 | Confirm linked device ONLINE and connected identity matches configured test number | PASS |
+| 3 | Confirm local linked-device credentials were persisted and ready for API migration | PASS |
+| 4 | Prepare local `auth-state\master-bot` path with target-exists guard | PASS |
+| 5 | Start API and observe encrypted Master Bot auth-state runtime initialization | PASS |
+| 6 | Observe WhatsApp transport connected and configured test identity verified | PASS |
+| 7 | Confirm local `auth-state\master-bot` directory absent and `auth-state` directory empty | PASS |
+| 8 | Confirm PostgreSQL `master-bot` row exists | PASS |
+| 9 | Confirm encrypted credentials and encrypted keys are non-empty | PASS |
+| 10 | Restart API with local legacy auth-state directory absent | PASS |
+| 11 | Confirm encrypted auth-state storage is used after restart | PASS |
+| 12 | Confirm WhatsApp transport reconnects and configured test identity is verified after restart | PASS |
+| 13 | End-to-end inbound and outbound WhatsApp message delivery | NOT TESTED — separate test scope |
 
-End-to-end WhatsApp message receipt and delivery remain a separate test and must not be inferred from transport connectivity alone.
+## Final conclusion
 
-No credentials, encryption keys, ciphertext payloads, or `.env` values are included in this record.
+As of **30/12/2026**, the full configured-test-identity pairing prerequisite, local auth-state migration, encrypted PostgreSQL persistence, local legacy directory cleanup, and API restart recovery sequence is **PASS**.
+
+The evidence establishes that:
+
+1. The configured test WhatsApp identity was successfully paired and its linked-device credentials were persisted locally.
+2. The API migration flow used encrypted Master Bot auth-state storage.
+3. The local legacy auth-state directory was absent after migration.
+4. PostgreSQL contained a non-empty encrypted credentials payload and encrypted keys payload for `master-bot`.
+5. The API restarted and reconnected the configured test identity with the local legacy directory still absent and without another pairing operation.
+
+The pairing, migration, database persistence, and restart-recovery checks documented in this scope are **not pending**. The only item explicitly outside this completed scope is end-to-end inbound/outbound WhatsApp message delivery. That separate test must not be confused with, or used to downgrade, the PASS result for pairing, auth-state migration, and restart recovery.
+
+This verification does not establish production readiness, real-account acceptance, multi-instance socket ownership, key rotation/revocation, backup recovery, or full message-processing behavior.
+
+No credentials, encryption keys, ciphertext payloads, QR/pairing codes, full phone numbers, or `.env` values are included in this record.
