@@ -18,7 +18,7 @@ export interface BaileysSessionAdapterCallbacks {
     identity?: { provider: 'baileys'; kind: 'jid' | 'lid'; value: string },
     verifiedPhoneNumber?: string,
   ) => void | Promise<void>;
-  readonly onCredentialsPersistenceError?: (botId: string) => void;
+  readonly onCredentialsPersistenceError?: (botId: string, error: unknown) => void;
   readonly onConnectionProcessingError?: (botId: string, error: unknown) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
@@ -62,7 +62,7 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
         onInboundMessage: (msg) => this.callbacks.onInboundMessage({ ...msg, socketGeneration: generation }),
         onInboundProcessingError: (failure) => this.callbacks.onInboundProcessingError?.(failure),
         onCredentialsUpdated: saveState,
-        onCredentialsPersistenceError: () => this.callbacks.onCredentialsPersistenceError?.(botId),
+        onCredentialsPersistenceError: (error) => this.callbacks.onCredentialsPersistenceError?.(botId, error),
         onConnectionProcessingError: (error) => this.callbacks.onConnectionProcessingError?.(botId, error),
       },
       botId,
