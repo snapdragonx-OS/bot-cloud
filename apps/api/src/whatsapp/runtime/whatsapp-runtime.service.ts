@@ -186,6 +186,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
     const onboardingRef: { current?: WhatsAppOnboardingService } = {};
+    const pairingReplyTargets = new Map<string, import('../transport/baileys.transport.js').InboundWhatsAppMessage['quotedMessage']>();
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
     const ownBotOnboarding = new Map<string, WhatsAppOnboardingService>();
     const getOwnBotOnboarding = (botId: string): WhatsAppOnboardingService => {
@@ -276,10 +277,28 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         await getOwnBotOnboarding(message.botId).handle(message, context);
       },
       {
-        onQr: (userAccountId, botId, qr) =>
-          onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
-        onPairingCode: (userAccountId, botId, code) =>
-          onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+        onQr: async (userAccountId, botId, qr) => {
+          const quote = pairingReplyTargets.get(userAccountId);
+          const transport = this.transport;
+          if (quote && transport) {
+            await transport.runWithQuotedMessage(quote, () =>
+              onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
+            );
+          } else {
+            await onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr);
+          }
+        },
+        onPairingCode: async (userAccountId, botId, code) => {
+          const quote = pairingReplyTargets.get(userAccountId);
+          const transport = this.transport;
+          if (quote && transport) {
+            await transport.runWithQuotedMessage(quote, () =>
+              onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+            );
+          } else {
+            await onboardingRef.current?.deliverPairingCode(userAccountId, botId, code);
+          }
+        },
         onRevoked: async (botId) => {
           await privateBotSessionRepository.deleteByBotId(botId);
           await pendingOwnBotInteractionRepository.deleteByBotId(botId);
@@ -388,10 +407,12 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             isBotReady: () => this.healthState.isMasterBotReady(),
             getProcessReadyBoundaryMs: () => this.healthState.getProcessReadyBoundaryMs(),
             getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
-            onAccepted: (message) => {
+            onAccepted: async (message) => {
               const transport = this.transport;
               if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
-              return transport.runWithQuotedMessage(message.quotedMessage, () => onboarding.handle(message));
+              const account = await userAccountRepository.findByIdentity(message.sender);
+              if (account) pairingReplyTargets.set(account.id, message.quotedMessage);
+              await transport.runWithQuotedMessage(message.quotedMessage, () => onboarding.handle(message));
             },
           }),
           onInboundProcessingError: ({ error }) =>
