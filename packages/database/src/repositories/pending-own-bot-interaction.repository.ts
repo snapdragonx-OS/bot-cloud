@@ -30,9 +30,16 @@ export class DrizzlePendingOwnBotInteractionRepository {
       .limit(1);
     const row = rows[0];
     if (!row) return undefined;
+    if (row.action !== 'PAIRING_CODE' && row.action !== 'REVOKE_CONFIRM') {
+      throw new Error('Pending OWN BOT interaction contains an unsupported action.');
+    }
     return {
-      ...row,
+      botId: row.botId,
+      userAccountId: row.userAccountId,
+      action: row.action,
       ...(row.targetBotId ? { targetBotId: row.targetBotId } : {}),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
     };
   }
 
