@@ -8,6 +8,8 @@ import {
   type ImageToolId,
 } from '@bot-cloud/server-core';
 
+const supportedImageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff']);
+
 function parseImageTool(input: string): ImageToolId | undefined {
   const value = input.trim().toLowerCase();
   if (!value.startsWith('image-tool:')) return undefined;
@@ -76,7 +78,7 @@ export class OnboardingPrivateService {
     content: proto.IMessage,
     input: string,
     downloadImage?: () => Promise<Buffer>,
-    locale?: SupportedLocale,
+    locale: SupportedLocale = 'id',
   ): Promise<boolean> {
     const session = this.sessions.get(to);
     if (!session) return false;
@@ -84,12 +86,83 @@ export class OnboardingPrivateService {
     if (isCancel(input)) {
       session.cancel();
       this.sessions.delete(to);
-      await this.messenger.sendText(to, 'Image Tools dibatalkan.');
+      await this.messenger.sendText(
+        to,
+        locale === 'en' ? 'Image Tools request cancelled.' : 'Image Tools dibatalkan.',
+      );
       return true;
     }
 
+    const snapshot = session.snapshot();
+
+    // Invalid user input is not a service failure. Keep the active click-first
+    // session so the user can correct the input without selecting the tool again.
+    if (snapshot.state === 'WAITING_FOR_PROMPT') {
+      const prompt = input.trim();
+      if (prompt.length < 3 || prompt.length > 1_000) {
+        await this.sendInputError(
+          to,
+          locale,
+          locale === 'en'
+            ? 'The prompt must contain 3 to 1,000 characters. Please try again.'
+            : 'Prompt harus berisi 3 sampai 1.000 karakter. Silakan coba lagi.',
+        );
+        return true;
+      }
+    } else if (snapshot.state === 'WAITING_FOR_IMAGE') {
+      if (session.getSelectedTool() === 'collage' && isDone(input)) {
+        if (snapshot.imageCount < 2) {
+          await this.sendInputError(
+            to,
+            locale,
+            locale === 'en'
+              ? 'Collage Maker needs at least two images. Send another image or cancel.'
+              : 'Collage Maker memerlukan minimal dua gambar. Kirim gambar lagi atau batalkan.',
+          );
+          return true;
+        }
+      } else if (!content.imageMessage) {
+        await this.sendInputError(
+          to,
+          locale,
+          locale === 'en' ? 'Please send a supported image file.' : 'Silakan kirim berkas gambar yang didukung.',
+        );
+        return true;
+      } else {
+        const reportedSize = Number(content.imageMessage.fileLength ?? 0);
+        const mimeType = content.imageMessage.mimetype ?? '';
+        if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
+          await this.sendInputError(
+            to,
+            locale,
+            locale === 'en'
+              ? 'The image exceeds the 10 MB size limit. Please send a smaller image.'
+              : 'Ukuran gambar melebihi batas 10 MB. Silakan kirim gambar yang lebih kecil.',
+          );
+          return true;
+        }
+        if (!supportedImageMimeTypes.has(mimeType)) {
+          await this.sendInputError(
+            to,
+            locale,
+            locale === 'en'
+              ? 'Unsupported image type. Use JPEG, PNG, WEBP, GIF, or TIFF.'
+              : 'Jenis gambar tidak didukung. Gunakan JPEG, PNG, WEBP, GIF, atau TIFF.',
+          );
+          return true;
+        }
+        if (!downloadImage) {
+          await this.sendInputError(
+            to,
+            locale,
+            locale === 'en' ? 'The image could not be downloaded. Please send it again.' : 'Gambar tidak dapat diunduh. Silakan kirim ulang.',
+          );
+          return true;
+        }
+      }
+    }
+
     try {
-      const snapshot = session.snapshot();
       if (snapshot.state === 'WAITING_FOR_PROMPT') {
         const prompt = session.acceptPrompt(input);
         await this.sendProcessing(to, locale);
@@ -99,20 +172,18 @@ export class OnboardingPrivateService {
         return true;
       }
 
-      if (snapshot.state === 'WAITING_FOR_IMAGE' && content.imageMessage) {
-        const reportedSize = Number(content.imageMessage.fileLength ?? 0);
-        if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
-          throw new Error('Image file exceeds the 10 MB maximum allowed size.');
-        }
-        if (!downloadImage) throw new Error('Image download is unavailable for this message.');
+      if (snapshot.state === 'WAITING_FOR_IMAGE' && content.imageMessage && downloadImage) {
         const isCollage = session.getSelectedTool() === 'collage';
         if (!isCollage) await this.sendProcessing(to, locale);
         const image = await downloadImage();
+        if (image.length > DEFAULT_IMAGE_MAX_FILE_BYTES) {
+          throw new Error('Downloaded image exceeds the maximum allowed size.');
+        }
         session.addImage({
           buffer: image,
           mimeType: content.imageMessage.mimetype ?? 'application/octet-stream',
         });
-        if (session.getSelectedTool() === 'collage') {
+        if (isCollage) {
           if (session.snapshot().imageCount < 4) {
             await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
               buttonText: 'Pilih Aksi',
@@ -146,9 +217,12 @@ export class OnboardingPrivateService {
         return true;
       }
 
-      throw new Error(
-        snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.',
+      await this.sendInputError(
+        to,
+        locale,
+        locale === 'en' ? 'Please follow the requested input for this tool.' : 'Silakan ikuti format input untuk alat ini.',
       );
+      return true;
     } catch (error) {
       this.sessions.delete(to);
       await this.messenger.sendText(
@@ -162,7 +236,13 @@ export class OnboardingPrivateService {
     }
   }
 
-  private async sendProcessing(to: string, locale?: SupportedLocale): Promise<void> {
+  private async sendInputError(to: string, locale: SupportedLocale, message: string): Promise<void> {
+    await this.messenger.sendText(to, message);
+    const session = this.sessions.get(to);
+    if (session) await this.promptForInput(to, session, locale);
+  }
+
+  private async sendProcessing(to: string, locale: SupportedLocale): Promise<void> {
     await this.messenger.sendText(
       to,
       locale === 'en' ? 'Your request is being processed. Please wait.' : 'Permintaan sedang diproses. Mohon tunggu.',
