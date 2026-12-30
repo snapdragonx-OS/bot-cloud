@@ -257,7 +257,9 @@ export class WhatsAppOnboardingService {
         sender.value,
         content,
         input,
-        providerMessageId ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId)) : undefined,
+        providerMessageId
+          ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId))
+          : undefined,
         locale,
       )
     )
@@ -607,9 +609,9 @@ Welcome back. Choose a menu to continue.`
         sender.value,
         account.locale === 'id'
           ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, ' +
-            'dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'
+              'dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'
           : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, ' +
-            'group configuration, and all bot-scoped data. The USER account remains.',
+              'group configuration, and all bot-scoped data. The USER account remains.',
         {
           buttonText: account.locale === 'id' ? 'Konfirmasi Pencabutan' : 'Confirm Revocation',
           sections: [
