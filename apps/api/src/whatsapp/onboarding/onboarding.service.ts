@@ -257,9 +257,7 @@ export class WhatsAppOnboardingService {
         sender.value,
         content,
         input,
-        providerMessageId
-          ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId))
-          : undefined,
+        providerMessageId ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId)) : undefined,
         locale,
       )
     )
