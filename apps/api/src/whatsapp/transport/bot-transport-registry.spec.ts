@@ -61,7 +61,6 @@ describe('Phase 4 BotTransportRegistry & EncryptedBotAuthStore', () => {
     expect(registry.listBotIds()).toEqual([]);
   });
 
-
   it('attempts to close every transport during shutdown and reports any failures', () => {
     const registry = new BotTransportRegistry();
     const broken = makeTransport('own-broken');
