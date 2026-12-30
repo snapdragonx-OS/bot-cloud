@@ -254,7 +254,27 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     record = (await repository.findRecent(500)).find((item) => item.id === id);
     expect(record?.status).toBe('DELIVERED');
 
+    const serverAckId = randomUUID();
+    await repository.createUnknownAttempt({
+      id: serverAckId,
+      botId: 'master-bot',
+      messageType: 'TEXT',
+    });
+    await repository.attachProviderMessageId(serverAckId, 'provider-message-server-ack');
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-server-ack',
+      status: 'SERVER_ACK',
+    });
+    await repository.recordAttemptFailure({
+      id: serverAckId,
+      failureReason: 'SocketClosedError',
+    });
+    const serverAckRecord = (await repository.findRecent(500)).find((item) => item.id === serverAckId);
+    expect(serverAckRecord?.status).toBe('SERVER_ACK');
+
     await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, id));
+    await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, serverAckId));
     expect((await repository.findRecent(500)).some((item) => item.id === id)).toBe(false);
   });
 
