@@ -44,7 +44,11 @@ export class WhatsAppInboundPipeline<TContent> {
   private readonly maxRememberedMessageIds: number;
 
   constructor(private readonly dependencies: InboundPipelineDependencies<TContent>) {
-    this.maxRememberedMessageIds = Math.max(1, dependencies.maxRememberedMessageIds ?? 10_000);
+    const maxRememberedMessageIds = dependencies.maxRememberedMessageIds ?? 10_000;
+    if (!Number.isSafeInteger(maxRememberedMessageIds) || maxRememberedMessageIds < 1) {
+      throw new Error('Maximum remembered inbound message IDs must be a positive safe integer.');
+    }
+    this.maxRememberedMessageIds = maxRememberedMessageIds;
   }
 
   async handle(message: InboundPipelineMessage<TContent>): Promise<{
