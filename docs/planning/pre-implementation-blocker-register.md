@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION (2026-12-30):** This register contains historical blocker wording. Read [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and the [OWNER Decision Register](owner-decision-register.md) first. OD-007 key strategy/rotation mode is settled; OD-009 explicitly rejects backup/PITR for the current phase (remove backup/restore as a blocker); OD-018/ADR-025 policy is settled; OD-022 numeric retention periods are approved. These are implementation/evidence tasks only, not pending Owner policy decisions. Any row that says otherwise is superseded. Do not use this historical register as the current blocker list until its rows are individually reconciled to the current branch HEAD.
+
 # Pre-Implementation Blocker Register
 
 **Document ID:** REG-PREIMPL-001  
