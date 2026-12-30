@@ -136,7 +136,27 @@
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.spec.ts`
 - `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
 
-## 8. Verification status
+## 8. Completed code correction — OWN BOT auth integrity classification and QR recovery
+
+**Decision coverage:** OD-007, OD-020.
+
+**Defects observed at source:**
+- Reconnect exhaustion treated all failures identically, so a transient transport failure and a persistent encrypted-auth integrity failure could not be handled differently.
+- OWN BOT manual recovery checked Baileys `creds.registered` as proof of pairing. Baileys QR-linked devices can legitimately have `registered=false`; the persisted linked-device identity `creds.me` is the appropriate signal.
+
+**Corrections made:**
+- Introduce a typed `AuthStateIntegrityError` for encrypted-record key-version/key-ID mismatch, malformed envelope, and decryption/integrity failures.
+- Preserve fail-closed behavior and encrypted ciphertext on integrity failure; do not schedule futile reconnect loops for a known-corrupt or wrong-key record.
+- Continue scheduled reconnect bursts for transient transport failures without changing the logical bot record or deleting encrypted auth state.
+- Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean.
+- Add regression coverage for QR-linked recovery and reconnect retry behavior.
+
+**Files changed:**
+- `apps/api/src/whatsapp/auth/bot-auth-store.ts`
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
+
+## 9. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -148,7 +168,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 9. Work deliberately held
+## 10. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -160,7 +180,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 10. Next verification sequence
+## 11. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -168,6 +188,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 11. Scope guard
+## 12. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
