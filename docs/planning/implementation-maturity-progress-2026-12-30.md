@@ -62,12 +62,14 @@
 - Preserve the existing behavior that a successfully validated encrypted record may be replaced by a newly paired local legacy session.
 - Add a regression test that simulates a key-version mismatch and verifies both encrypted record preservation and legacy-file preservation.
 - Require `BOT_AUTH_ENCRYPTION_KEY` in every runtime environment, including test and worker environments; remove the test-runtime random-key fallback. This preserves the OWNER-selected shared key policy and fails closed when the key is absent or invalid.
+- Master Bot reconnect now reloads the last durable encrypted auth state instead of reusing potentially unsaved in-memory credentials. Transient database failures retry; a typed auth-integrity failure stops automatic retries and preserves ciphertext.
 - Update the environment template and configuration tests so no runtime silently generates or replaces the key.
 
 **Files changed:**
 - `apps/api/src/whatsapp/auth/baileys-auth-state.ts`
 - `apps/api/src/whatsapp/auth/baileys-auth-state.spec.ts`
 - `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `apps/api/src/whatsapp/transport/baileys.transport.ts`
 - `packages/config/src/index.ts`
 - `packages/config/src/index.spec.ts`
 - `apps/api/src/ai/ai-runtime.service.spec.ts`
