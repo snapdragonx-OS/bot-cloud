@@ -34,7 +34,6 @@ function makeUserRepo(sender: ProviderIdentity): OnboardingUserAccountRepository
 }
 
 describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
-
   it('offers OWN BOT recovery only when the existing session requires recovery', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const ownBot = { id: 'own-1', userAccountId: 'user-1', status: 'CONNECTED' as const };
