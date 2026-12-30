@@ -152,7 +152,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     expect(await handle.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.id, botId))).toHaveLength(0);
     expect(await handle.db.select().from(botAuthStates).where(eq(botAuthStates.botId, botId))).toHaveLength(0);
     expect(await handle.db.select().from(groupConfigs).where(eq(groupConfigs.botId, botId))).toHaveLength(0);
-    expect(await handle.db.select().from(privateBotSessions).where(eq(privateBotSessions.userAccountId, userAccountId))).toHaveLength(0);
+    expect(
+      await handle.db.select().from(privateBotSessions).where(eq(privateBotSessions.userAccountId, userAccountId)),
+    ).toHaveLength(0);
     expect(
       await handle.db
         .select()
