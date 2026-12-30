@@ -13,6 +13,7 @@ const originalEnvironment = {
   DATABASE_DIRECT_URL: process.env.DATABASE_DIRECT_URL,
   OWNER_WHATSAPP_NUMBER: process.env.OWNER_WHATSAPP_NUMBER,
   MASTER_BOT_WHATSAPP_NUMBER: process.env.MASTER_BOT_WHATSAPP_NUMBER,
+  BOT_AUTH_ENCRYPTION_KEY: process.env.BOT_AUTH_ENCRYPTION_KEY,
 };
 
 function requireJobId(job: Job): string {
@@ -52,6 +53,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     process.env.DATABASE_DIRECT_URL = testDatabaseUrl;
     process.env.OWNER_WHATSAPP_NUMBER = '+12025550100';
     process.env.MASTER_BOT_WHATSAPP_NUMBER = '+12025550101';
+    process.env.BOT_AUTH_ENCRYPTION_KEY = 'a'.repeat(64);
 
     const { WorkerModule } = await import('./worker.module.js');
     app = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
