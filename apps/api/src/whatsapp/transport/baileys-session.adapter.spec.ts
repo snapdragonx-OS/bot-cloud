@@ -35,9 +35,10 @@ describe('BaileysBotSessionAdapter operational callbacks', () => {
     }, factory);
 
     await adapter.startSession('own-1');
-    transportCallbacks?.onConnectionProcessingError?.();
+    const failure = new Error('connection lifecycle persistence failed');
+    transportCallbacks?.onConnectionProcessingError?.(failure);
 
     expect(onConnectionProcessingError).toHaveBeenCalledOnce();
-    expect(onConnectionProcessingError).toHaveBeenCalledWith('own-1');
+    expect(onConnectionProcessingError).toHaveBeenCalledWith('own-1', failure);
   });
 });
