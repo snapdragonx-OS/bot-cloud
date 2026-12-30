@@ -101,14 +101,12 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     await receiptRepository.createUnknownAttempt({
       id: oldId,
       botId: 'retention-test',
-      recipient: '628111111111@s.whatsapp.net',
       messageType: 'TEXT',
       now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 - 1),
     });
     await receiptRepository.createUnknownAttempt({
       id: recentId,
       botId: 'retention-test',
-      recipient: '628111111112@s.whatsapp.net',
       messageType: 'TEXT',
       now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 + 60_000),
     });
