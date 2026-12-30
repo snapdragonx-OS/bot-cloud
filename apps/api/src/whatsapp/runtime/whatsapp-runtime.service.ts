@@ -259,7 +259,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       onOutboundReceiptProcessingError,
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
-      onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
+      onExpired: async (pairing) => {
+        pairingReplyTargets.delete(pairing.userAccountId);
+        await runtimeRef.current?.handlePairingExpired(pairing);
+      },
       onError: (error, pairing) =>
         this.logger.error(`OWN BOT pairing lifecycle failed for ${pairing.botId}: ${safeOperationalError(error)}`),
     });
@@ -300,6 +303,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           }
         },
         onRevoked: async (botId) => {
+          const revoked = await ownedBotRepository.findById(botId);
+          if (revoked) pairingReplyTargets.delete(revoked.userAccountId);
           await privateBotSessionRepository.deleteByBotId(botId);
           await pendingOwnBotInteractionRepository.deleteByBotId(botId);
           await outboundDeliveryReceiptRepository.deleteByBotId(botId);
@@ -412,7 +417,18 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
               const account = await userAccountRepository.findByIdentity(message.sender);
               if (account && !message.isGroup && message.chatJid === message.sender.value) {
-                pairingReplyTargets.set(account.id, message.quotedMessage);
+                const input = (
+                  message.content.conversation ??
+                  message.content.extendedTextMessage?.text ??
+                  message.content.buttonsResponseMessage?.selectedButtonId ??
+                  message.content.templateButtonReplyMessage?.selectedId ??
+                  message.content.listResponseMessage?.singleSelectReply?.selectedRowId ??
+                  ''
+                ).trim().toLowerCase();
+                const pending = await pendingOwnBotInteractionRepository.findPending(MASTER_BOT_ID, account.id);
+                if (input === 'own-bot:qr' || input === 'own-bot:pairing-code' || pending?.action === 'PAIRING_CODE') {
+                  pairingReplyTargets.set(account.id, message.quotedMessage);
+                }
               }
               await transport.runWithQuotedMessage(message.quotedMessage, () => onboarding.handle(message));
             },
