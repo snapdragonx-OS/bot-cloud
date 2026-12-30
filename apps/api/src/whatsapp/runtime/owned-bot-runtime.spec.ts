@@ -122,9 +122,8 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
     const processReady = { value: true, boundaryMs: 0 };
 
-    const baseTransportFactory = makeFakeTransportFactory(
-      sockets,
-      (botId, callbacks) => socketCallbacks.set(botId, callbacks),
+    const baseTransportFactory = makeFakeTransportFactory(sockets, (botId, callbacks) =>
+      socketCallbacks.set(botId, callbacks),
     );
     const transportFactory: TransportFactory = (auth, callbacks, botId, generation) => {
       if (transportStartFailures > 0) {
@@ -398,16 +397,11 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   it('does not report OWN BOT revocation complete when transport close fails', async () => {
     const { runtime, records, registry, sessionManager, sockets, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'revoke-user', method: 'QR_CODE' });
-    await runtime.handleConnection(
-      pairing.botId,
-      generations.get(pairing.botId)!,
-      'open',
-      {
-        provider: 'baileys',
-        kind: 'jid',
-        value: '628111111111@s.whatsapp.net',
-      },
-    );
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '628111111111@s.whatsapp.net',
+    });
     const socket = sockets.get(pairing.botId);
     if (!socket) throw new Error('Expected active OWN BOT socket.');
     vi.mocked(socket.close)
@@ -453,16 +447,11 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   it('treats recovery requests for an already connected session as an idempotent no-op', async () => {
     const { runtime, sessionManager, sockets, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'active-user', method: 'QR_CODE' });
-    await runtime.handleConnection(
-      pairing.botId,
-      generations.get(pairing.botId)!,
-      'open',
-      {
-        provider: 'baileys',
-        kind: 'jid',
-        value: '628111111111@s.whatsapp.net',
-      },
-    );
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', {
+      provider: 'baileys',
+      kind: 'jid',
+      value: '628111111111@s.whatsapp.net',
+    });
 
     await expect(runtime.recoverBot('active-user', pairing.botId)).resolves.toBeUndefined();
 
@@ -862,5 +851,4 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
 
     expect(records.has(pairing.botId)).toBe(false);
   });
-
 });
