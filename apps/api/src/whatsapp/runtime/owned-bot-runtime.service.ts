@@ -607,11 +607,14 @@ export class OwnedBotRuntimeService {
     this.reconnectAttempts.delete(botId);
     try {
       await this.sessionManager.disposeSession(botId);
-    } catch {
+    } catch (error) {
       this.onOperationalError(
-        new Error(`OWN BOT ${operation} transport disposal failed for ${botId}; continuing permanent cleanup.`),
+        new Error(`OWN BOT ${operation} transport disposal failed for ${botId}; cleanup remains incomplete.`, {
+          cause: error,
+        }),
         operation,
       );
+      throw error;
     }
   }
 
