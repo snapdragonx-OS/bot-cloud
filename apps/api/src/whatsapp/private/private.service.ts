@@ -250,7 +250,7 @@ export class OnboardingPrivateService {
         locale === 'en'
           ? 'A server or service error prevented this request from completing. Please submit a new request later.'
           : 'Terjadi kesalahan pada server atau layanan sehingga permintaan tidak dapat diselesaikan. ' +
-            'Silakan ajukan permintaan baru nanti.',
+              'Silakan ajukan permintaan baru nanti.',
       );
       // Preserve the failure for the inbound runtime's internal operational logger.
       throw error;
