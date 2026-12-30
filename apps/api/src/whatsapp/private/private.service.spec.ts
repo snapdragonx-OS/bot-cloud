@@ -152,8 +152,8 @@ describe('BOT PRIVATE active session restoration', () => {
     const recipient = '628111111111@s.whatsapp.net';
     const firstProcess = new OnboardingPrivateService(makeMessenger(), store);
 
-    await firstProcess.startTool(recipient, 'user-1', 'image-tool:generator', 'en');
-    expect(records.get(JSON.stringify(['owned-bot-1', 'user-1']))).toBe('generator');
+    await firstProcess.startTool(recipient, 'user-1', 'image-tool:compressor', 'en');
+    expect(records.get(JSON.stringify(['owned-bot-1', 'user-1']))).toBe('compressor');
 
     const process = vi.spyOn(ImageToolProcessor.prototype, 'process').mockResolvedValue({
       buffer: Buffer.from('new-result'),
@@ -163,15 +163,23 @@ describe('BOT PRIVATE active session restoration', () => {
     const restoredMessenger = makeMessenger();
     const restartedProcess = new OnboardingPrivateService(restoredMessenger, store);
 
+    const freshImage = Buffer.from('fresh-image');
     await expect(
-      restartedProcess.handleInput(recipient, 'user-1', { conversation: 'a fresh prompt' } as proto.IMessage, 'a fresh prompt', undefined, 'en'),
+      restartedProcess.handleInput(
+        recipient,
+        'user-1',
+        { imageMessage: { fileLength: freshImage.length, mimetype: 'image/png' } } as proto.IMessage,
+        '',
+        async () => freshImage,
+        'en',
+      ),
     ).resolves.toBe(true);
 
     expect(restoredMessenger.sendText).toHaveBeenCalledWith(
       recipient,
       'Your active Image Tools session was restored. Previously submitted prompts and images are not retained; this session is ready for new input.',
     );
-    expect(process).toHaveBeenCalledWith('generator', [], 'a fresh prompt');
+    expect(process).toHaveBeenCalledWith('compressor', [{ buffer: freshImage, mimeType: 'image/png' }]);
     expect(records.has(JSON.stringify(['owned-bot-1', 'user-1']))).toBe(false);
   });
 });
