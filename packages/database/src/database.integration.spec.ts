@@ -132,6 +132,14 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       createdAt: now,
       updatedAt: now,
     });
+    const receiptId = randomUUID();
+    await new DrizzleOutboundDeliveryReceiptRepository(handle.db).createUnknownAttempt({
+      id: receiptId,
+      botId: 'master-bot',
+      userAccountId,
+      messageType: 'TEXT',
+      now,
+    });
 
     const userAccountsRepository = new DrizzleUserAccountRepository(handle.db);
     await userAccountsRepository.deleteById(userAccountId);
@@ -150,6 +158,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
         .select()
         .from(pendingOwnBotInteractions)
         .where(eq(pendingOwnBotInteractions.userAccountId, userAccountId)),
+    ).toHaveLength(0);
+    expect(
+      await handle.db.select().from(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, receiptId)),
     ).toHaveLength(0);
   });
 
