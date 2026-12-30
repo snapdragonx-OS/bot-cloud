@@ -191,10 +191,12 @@ export class OwnedBotRuntimeService {
     });
 
     const expiresAt = new Date(now.getTime() + DEFAULT_PAIRING_TTL_MS);
+    let leaseAcquired = !this.runtimeLease;
     try {
       if (this.runtimeLease && !(await this.runtimeLease.acquire(record.id))) {
         throw new Error(`OWN BOT "${record.id}" is owned by another API instance.`);
       }
+      leaseAcquired = true;
       await this.enqueueLifecycle(record.id, () =>
         this.sessionManager.startPairing({
           botId: record.id,
@@ -206,13 +208,15 @@ export class OwnedBotRuntimeService {
         }),
       );
     } catch (error) {
-      try {
-        await this.disposeSessionSafely(record.id, 'pairing-start-cleanup');
-        await this.ownedBotService.abandonPairing({ userAccountId: input.userAccountId, botId: record.id });
-      } catch {
-        this.onOperationalError(new Error(`OWN BOT pairing cleanup failed for ${record.id}.`), 'pairing-start-cleanup');
-      } finally {
-        await this.runtimeLease?.release(record.id);
+      if (leaseAcquired) {
+        try {
+          await this.disposeSessionSafely(record.id, 'pairing-start-cleanup');
+          await this.ownedBotService.abandonPairing({ userAccountId: input.userAccountId, botId: record.id });
+        } catch {
+          this.onOperationalError(new Error(`OWN BOT pairing cleanup failed for ${record.id}.`), 'pairing-start-cleanup');
+        } finally {
+          await this.runtimeLease?.release(record.id);
+        }
       }
       throw error;
     }
@@ -265,7 +269,10 @@ export class OwnedBotRuntimeService {
     await this.enqueueLifecycle(botId, async () => {
       await this.requireRuntimeLease(botId);
       const current = await this.ownedBotRepository.findByUserAccountId(userAccountId);
-      if (!current) return;
+      if (!current) {
+        await this.runtimeLease?.release(botId);
+        return;
+      }
       if (current.id !== botId) {
         throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       }
@@ -295,7 +302,10 @@ export class OwnedBotRuntimeService {
         await this.enqueueLifecycle(bot.id, async () => {
           if (this.runtimeLease && !(await this.runtimeLease.acquire(bot.id))) return;
           const current = await this.ownedBotRepository.findByUserAccountId(bot.userAccountId);
-          if (!current || current.id !== bot.id || current.status !== 'PAIRING') return;
+          if (!current || current.id !== bot.id || current.status !== 'PAIRING') {
+            await this.runtimeLease?.release(bot.id);
+            return;
+          }
 
           this.activeGenerations.delete(bot.id);
           this.readyGenerations.delete(bot.id);

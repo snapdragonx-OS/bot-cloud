@@ -400,7 +400,7 @@ export class WhatsAppOnboardingService {
         await this.messenger.sendText(sender.value, 'AI workflow is unavailable for this account.');
         return;
       }
-      if (!/\\b(own\\s*bot|own-bot|status|cek status|statusnya)\\b/i.test(prompt)) {
+      if (!/\b(own\s*bot|own-bot|status|cek status|statusnya)\b/i.test(prompt)) {
         await this.messenger.sendText(
           sender.value,
           account.locale === 'id'
