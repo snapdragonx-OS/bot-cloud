@@ -7,11 +7,15 @@ import {
   botAuthStates,
   botIdentities,
   groupConfigs,
+  outboundDeliveryReceipts,
   ownedBotConnection,
+  privateBotSessions,
   userIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
+  DrizzleOutboundDeliveryReceiptRepository,
+  DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   runMigrations,
   userAccounts,
@@ -113,6 +117,13 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       createdAt: now,
       updatedAt: now,
     });
+    await handle.db.insert(privateBotSessions).values({
+      botId: 'master-bot',
+      userAccountId,
+      selectedTool: 'compressor',
+      createdAt: now,
+      updatedAt: now,
+    });
 
     const userAccountsRepository = new DrizzleUserAccountRepository(handle.db);
     await userAccountsRepository.deleteById(userAccountId);
@@ -125,6 +136,82 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     expect(await handle.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.id, botId))).toHaveLength(0);
     expect(await handle.db.select().from(botAuthStates).where(eq(botAuthStates.botId, botId))).toHaveLength(0);
     expect(await handle.db.select().from(groupConfigs).where(eq(groupConfigs.botId, botId))).toHaveLength(0);
+    expect(await handle.db.select().from(privateBotSessions).where(eq(privateBotSessions.userAccountId, userAccountId))).toHaveLength(0);
+  });
+
+  it('persists only active BOT PRIVATE tool metadata and restores it by bot and USER account', async () => {
+    const userAccountId = `u-session-${randomUUID()}`;
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({
+      id: userAccountId,
+      role: 'USER',
+      locale: 'en',
+      enrolledAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const repository = new DrizzlePrivateBotSessionRepository(handle.db);
+    await repository.upsertActive({ botId: 'master-bot', userAccountId, selectedTool: 'collage', now });
+    await repository.upsertActive({
+      botId: 'master-bot',
+      userAccountId,
+      selectedTool: 'compressor',
+      now: new Date(now.getTime() + 1),
+    });
+
+    expect(await repository.findActive('master-bot', userAccountId)).toMatchObject({
+      botId: 'master-bot',
+      userAccountId,
+      selectedTool: 'compressor',
+    });
+    expect(await repository.findActive('other-bot', userAccountId)).toBeUndefined();
+
+    await repository.deleteActive('master-bot', userAccountId);
+    expect(await repository.findActive('master-bot', userAccountId)).toBeUndefined();
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
+  });
+
+  it('records metadata-only outbound attempts and applies monotonic provider receipt states', async () => {
+    const repository = new DrizzleOutboundDeliveryReceiptRepository(handle.db);
+    const id = randomUUID();
+    const recipient = `628${randomUUID().replace(/-/g, '').slice(0, 9)}@s.whatsapp.net`;
+    await repository.createUnknownAttempt({
+      id,
+      botId: 'master-bot',
+      recipient,
+      messageType: 'TEXT',
+    });
+    await repository.attachProviderMessageId(id, 'provider-message-1');
+
+    let record = (await repository.findRecent(500)).find((item) => item.id === id);
+    expect(record?.status).toBe('UNKNOWN');
+    expect(record?.recipientHash).not.toBe(recipient);
+    expect(record?.providerMessageId).toBe('provider-message-1');
+
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-1',
+      status: 'DELIVERED',
+    });
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-1',
+      status: 'SERVER_ACK',
+    });
+    record = (await repository.findRecent(500)).find((item) => item.id === id);
+    expect(record?.status).toBe('DELIVERED');
+
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-1',
+      status: 'FAILED',
+      failureCode: '500',
+    });
+    record = (await repository.findRecent(500)).find((item) => item.id === id);
+    expect(record?.status).toBe('DELIVERED');
+
+    await repository.deleteByBotId('master-bot');
+    expect((await repository.findRecent(500)).some((item) => item.id === id)).toBe(false);
   });
 
   it('enforces canonical bot kind, one OWN BOT per USER, and bot-scoped foreign keys', async () => {
