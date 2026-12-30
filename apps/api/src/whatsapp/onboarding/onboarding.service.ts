@@ -177,6 +177,7 @@ export class WhatsAppOnboardingService {
     if (message.isGroup) {
       const deduplicationKey = [
         message.botId,
+        message.chatJid,
         message.sender.provider,
         message.sender.kind,
         message.sender.value,
