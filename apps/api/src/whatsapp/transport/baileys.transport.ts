@@ -132,7 +132,7 @@ export interface BaileysTransportCallbacks {
   /** Called when an asynchronous connection lifecycle callback rejects. */
   readonly onConnectionProcessingError?: (error: unknown) => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
-  readonly onCredentialsPersistenceError?: () => void;
+  readonly onCredentialsPersistenceError?: (error: unknown) => void;
 }
 
 export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
@@ -202,9 +202,10 @@ export function startBaileysTransport(
   });
 
   socket.ev.on('creds.update', () => {
-    void callbacks.onCredentialsUpdated?.().catch(() => {
-      // Jangan teruskan material credential; laporkan hanya sinyal operasional.
-      callbacks.onCredentialsPersistenceError?.();
+    void callbacks.onCredentialsUpdated?.().catch((error: unknown) => {
+      // Do not keep processing with credentials that were not durably persisted.
+      callbacks.onCredentialsPersistenceError?.(error);
+      socket.end(undefined);
     });
   });
 
