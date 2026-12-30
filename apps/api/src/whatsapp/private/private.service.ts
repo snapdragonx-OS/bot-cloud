@@ -155,7 +155,9 @@ export class OnboardingPrivateService {
           await this.sendInputError(
             to,
             locale,
-            locale === 'en' ? 'The image could not be downloaded. Please send it again.' : 'Gambar tidak dapat diunduh. Silakan kirim ulang.',
+            locale === 'en'
+              ? 'The image could not be downloaded. Please send it again.'
+              : 'Gambar tidak dapat diunduh. Silakan kirim ulang.',
           );
           return true;
         }
@@ -239,7 +241,9 @@ export class OnboardingPrivateService {
       await this.sendInputError(
         to,
         locale,
-        locale === 'en' ? 'Please follow the requested input for this tool.' : 'Silakan ikuti format input untuk alat ini.',
+        locale === 'en'
+          ? 'Please follow the requested input for this tool.'
+          : 'Silakan ikuti format input untuk alat ini.',
       );
       return true;
     } catch (error) {
@@ -248,7 +252,8 @@ export class OnboardingPrivateService {
         to,
         locale === 'en'
           ? 'A server or service error prevented this request from completing. Please submit a new request later.'
-          : 'Terjadi kesalahan pada server atau layanan sehingga permintaan tidak dapat diselesaikan. Silakan ajukan permintaan baru nanti.',
+          : 'Terjadi kesalahan pada server atau layanan sehingga permintaan tidak dapat diselesaikan. ' +
+            'Silakan ajukan permintaan baru nanti.',
       );
       // Preserve the failure for the inbound runtime's internal operational logger.
       throw error;
