@@ -338,6 +338,7 @@ export class WhatsAppOnboardingService {
           sender.value,
           `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
+        throw error;
       }
       return;
     }
@@ -547,6 +548,7 @@ Welcome back. Choose a menu to continue.`
           sender.value,
           `OWN BOT revocation failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
+        throw error;
       }
       return;
     }
@@ -611,6 +613,7 @@ Welcome back. Choose a menu to continue.`
           sender.value,
           `OWN BOT recovery failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
+        throw error;
       }
     }
   }
