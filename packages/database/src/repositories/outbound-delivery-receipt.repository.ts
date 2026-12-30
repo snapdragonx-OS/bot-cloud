@@ -1,0 +1,133 @@
+import { createHash } from 'node:crypto';
+import { and, eq, lt, sql } from 'drizzle-orm';
+
+import { outboundDeliveryReceipts } from '../schema/outbound-delivery-receipt.js';
+import type { DatabaseClient } from './types.js';
+
+export type OutboundMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' | 'DOCUMENT';
+export type OutboundDeliveryStatus = 'UNKNOWN' | 'SERVER_ACK' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED';
+
+export interface OutboundDeliveryReceiptRecord {
+  readonly id: string;
+  readonly botId: string;
+  readonly recipientHash: string;
+  readonly messageType: OutboundMessageType;
+  readonly providerMessageId?: string;
+  readonly status: OutboundDeliveryStatus;
+  readonly failureCode?: string;
+  readonly failureReason?: string;
+  readonly attemptedAt: Date;
+  readonly updatedAt: Date;
+}
+
+export class DrizzleOutboundDeliveryReceiptRepository {
+  constructor(private readonly db: DatabaseClient) {}
+
+  async createUnknownAttempt(input: {
+    readonly id: string;
+    readonly botId: string;
+    readonly recipient: string;
+    readonly messageType: OutboundMessageType;
+    readonly now?: Date;
+  }): Promise<void> {
+    const now = input.now ?? new Date();
+    const recipientHash = createHash('sha256').update(input.recipient).digest('hex');
+    await this.db.insert(outboundDeliveryReceipts).values({
+      id: input.id,
+      botId: input.botId,
+      recipientHash,
+      messageType: input.messageType,
+      providerMessageId: null,
+      status: 'UNKNOWN',
+      failureCode: null,
+      failureReason: null,
+      attemptedAt: now,
+      updatedAt: now,
+    });
+  }
+
+  async attachProviderMessageId(id: string, providerMessageId: string, now: Date = new Date()): Promise<void> {
+    await this.db
+      .update(outboundDeliveryReceipts)
+      .set({ providerMessageId, updatedAt: now })
+      .where(eq(outboundDeliveryReceipts.id, id));
+  }
+
+  async recordAttemptFailure(input: {
+    readonly id: string;
+    readonly failureCode?: string;
+    readonly failureReason: string;
+    readonly now?: Date;
+  }): Promise<void> {
+    await this.db
+      .update(outboundDeliveryReceipts)
+      .set({
+        status: 'UNKNOWN',
+        failureCode: input.failureCode ?? null,
+        failureReason: input.failureReason.slice(0, 120),
+        updatedAt: input.now ?? new Date(),
+      })
+      .where(eq(outboundDeliveryReceipts.id, input.id));
+  }
+
+  async recordProviderStatus(input: {
+    readonly botId: string;
+    readonly providerMessageId: string;
+    readonly status: OutboundDeliveryStatus;
+    readonly failureCode?: string;
+    readonly now?: Date;
+  }): Promise<void> {
+    const current = outboundDeliveryReceipts.status;
+    const incoming = input.status;
+    const statusExpression =
+      incoming === 'FAILED'
+        ? sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'FAILED' ELSE ${current} END`
+        : incoming === 'SERVER_ACK'
+          ? sql`CASE WHEN ${current} = 'UNKNOWN' THEN 'SERVER_ACK' ELSE ${current} END`
+          : incoming === 'DELIVERED'
+            ? sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'DELIVERED' ELSE ${current} END`
+            : incoming === 'READ'
+              ? sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK', 'DELIVERED') THEN 'READ' ELSE ${current} END`
+              : incoming === 'PLAYED'
+                ? sql`CASE WHEN ${current} <> 'FAILED' THEN 'PLAYED' ELSE ${current} END`
+                : sql`${current}`;
+    await this.db
+      .update(outboundDeliveryReceipts)
+      .set({
+        status: statusExpression,
+        ...(input.failureCode ? { failureCode: input.failureCode } : {}),
+        updatedAt: input.now ?? new Date(),
+      })
+      .where(
+        and(
+          eq(outboundDeliveryReceipts.botId, input.botId),
+          eq(outboundDeliveryReceipts.providerMessageId, input.providerMessageId),
+        ),
+      );
+  }
+
+  async deleteExpired(before: Date): Promise<number> {
+    const rows = await this.db
+      .delete(outboundDeliveryReceipts)
+      .where(lt(outboundDeliveryReceipts.attemptedAt, before))
+      .returning({ id: outboundDeliveryReceipts.id });
+    return rows.length;
+  }
+
+  async deleteByBotId(botId: string): Promise<number> {
+    const rows = await this.db
+      .delete(outboundDeliveryReceipts)
+      .where(eq(outboundDeliveryReceipts.botId, botId))
+      .returning({ id: outboundDeliveryReceipts.id });
+    return rows.length;
+  }
+
+  async findRecent(limit = 100): Promise<readonly OutboundDeliveryReceiptRecord[]> {
+    const safeLimit = Math.max(1, Math.min(500, Math.trunc(limit)));
+    return this.db
+      .select()
+      .from(outboundDeliveryReceipts)
+      .orderBy(sql`${outboundDeliveryReceipts.attemptedAt} DESC`)
+      .limit(safeLimit);
+  }
+}
