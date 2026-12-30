@@ -1,3 +1,5 @@
+> **TRACEABILITY GOVERNANCE UPDATE (2026-12-30):** This matrix must be read with [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and the [OWNER Decision Register](owner-decision-register.md). The Owner decision inventory extends beyond PD-001–PD-020: OD-018–OD-023 are active decisions and must be represented in traceability. OD-007, OD-009, OD-018–OD-022, PD-008, PD-018, and PD-020 are not pending policy decisions. Map each to implementation and evidence; do not duplicate policy questions. OD-009 backup/PITR/restore must not be a blocker. Evidence from other branches/SHAs must not be attributed to this branch without verification.
+
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
