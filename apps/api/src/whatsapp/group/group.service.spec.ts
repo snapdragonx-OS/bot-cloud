@@ -73,7 +73,7 @@ describe('OnboardingGroupService silent response contract', () => {
   it('surfaces an authorization denial to internal diagnostics without replying to the group', async () => {
     const { service, messenger, setGroupMessagingMode } = makeService();
     await expect(service.handleCommand(makeContext(member), command)).rejects.toThrow(
-      'Sender is not authorized to manage this group.',
+      'This feature is restricted to WhatsApp group administrators.',
     );
     expect(setGroupMessagingMode).not.toHaveBeenCalled();
     expect(messenger.sendText).not.toHaveBeenCalled();
