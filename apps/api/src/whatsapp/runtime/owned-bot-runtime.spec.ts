@@ -372,8 +372,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
 
   it('keeps a connected bot lifecycle alive and schedules another reconnect burst after retry exhaustion', async () => {
     vi.useFakeTimers();
+    const context = setup();
     try {
-      const { records, runtime, sessionManager } = setup();
+      const { records, runtime, sessionManager } = context;
       const now = new Date();
       records.set('own-a', {
         id: 'own-a',
@@ -401,7 +402,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       expect(sessionManager.getSession('own-a')?.status).toBe('STARTING');
       expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
     } finally {
-      await setup().runtime.shutdown();
+      await context.runtime.shutdown();
       vi.clearAllTimers();
       vi.useRealTimers();
     }
