@@ -138,7 +138,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     };
     const onOutboundAttemptUpdated = async (update: OutboundAttemptUpdated): Promise<void> => {
       if (update.providerMessageId) {
-        await outboundDeliveryReceiptRepository.attachProviderMessageId(update.attemptId, update.providerMessageId);
+        await outboundDeliveryReceiptRepository.attachProviderMessageId(update.attemptId, update.providerMessageId, {
+          ...(update.outcomeAt ? { outcomeAt: update.outcomeAt } : {}),
+        });
+      } else if (update.outcomeAt) {
+        await outboundDeliveryReceiptRepository.recordAttemptOutcome(update.attemptId, update.outcomeAt);
       }
       if (update.failureReason) {
         const failureReason = safeOperationalError(new Error(update.failureReason));
