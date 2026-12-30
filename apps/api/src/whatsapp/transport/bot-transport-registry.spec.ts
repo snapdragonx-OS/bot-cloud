@@ -40,15 +40,23 @@ describe('Phase 4 BotTransportRegistry & EncryptedBotAuthStore', () => {
     expect(registry.listBotIds()).toEqual(['master-bot']);
   });
 
-  it('unregisters a transport even when closing its socket throws', () => {
+  it('retains a transport after close failure so revocation can retry disposal', () => {
     const registry = new BotTransportRegistry();
     const broken = makeTransport('own-broken');
-    broken.close = vi.fn(() => {
-      throw new Error('socket close failed');
-    });
+    broken.close = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('socket close failed');
+      })
+      .mockImplementation(() => undefined);
     registry.register('own-broken', broken);
 
     expect(() => registry.stop('own-broken')).toThrow(/socket close failed/);
+    expect(registry.get('own-broken')).toBe(broken);
+    expect(registry.listBotIds()).toEqual(['own-broken']);
+
+    registry.stop('own-broken');
+    expect(broken.close).toHaveBeenCalledTimes(2);
     expect(registry.get('own-broken')).toBeUndefined();
     expect(registry.listBotIds()).toEqual([]);
   });
