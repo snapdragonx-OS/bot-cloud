@@ -210,10 +210,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     // npm workspace scripts run with apps/api as cwd, while the pairing CLI
     // is commonly launched from the repository root. Resolve both layouts.
     const authCandidates = resolveMasterBotLegacyAuthDirectories(process.cwd());
-    let masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
-    let reloadMasterAuthState = false;
+    const initialMasterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
 
-    if (!masterAuthState) {
+    if (!initialMasterAuthState) {
       // Database and OWN BOT runtime initialization completed. OWN BOT eligibility
       // must not depend on the optional Master Bot WhatsApp connection.
       this.healthState.setProcessReady(true);
@@ -222,6 +221,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       );
       return;
     }
+
+    let masterAuthState: NonNullable<typeof initialMasterAuthState> = initialMasterAuthState;
+    let reloadMasterAuthState = false;
 
     const onboarding = new WhatsAppOnboardingService(
       this.environment.OWNER_WHATSAPP_NUMBER,
