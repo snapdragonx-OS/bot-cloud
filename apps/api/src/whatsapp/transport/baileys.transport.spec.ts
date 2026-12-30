@@ -26,6 +26,54 @@ describe('Baileys provider message timestamp', () => {
 });
 
 describe('Baileys transport quoted replies', () => {
+  it('quotes buttons, lists, images, and documents with the same inbound message', async () => {
+    const { socket, transport } = createTransportForQuotedReply();
+    const quotedMessage = {
+      key: { id: 'inbound-command-2', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net' },
+      message: { conversation: '.gc close' },
+    } as never;
+
+    await transport.runWithQuotedMessage(quotedMessage, async () => {
+      await transport.sendButtons('120363000000000000@g.us', 'Choose', [{ id: 'yes', label: 'Yes' }]);
+      await transport.sendList('120363000000000000@g.us', 'Choose an option', {
+        buttonText: 'Select',
+        sections: [{ title: 'Options', rows: [{ id: 'one', title: 'One' }] }],
+      });
+      await transport.sendImage('120363000000000000@g.us', Buffer.from('image'), 'image/png', 'Image output');
+      await transport.sendDocument(
+        '120363000000000000@g.us',
+        Buffer.from('document'),
+        'result.pdf',
+        'application/pdf',
+        'Document output',
+      );
+    });
+
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      1,
+      '120363000000000000@g.us',
+      expect.objectContaining({ text: 'Choose' }),
+      { quoted: quotedMessage },
+    );
+    expect(socket.relayMessage).toHaveBeenCalledWith(
+      '120363000000000000@g.us',
+      expect.any(Object),
+      expect.objectContaining({ messageId: expect.any(String) }),
+    );
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      2,
+      '120363000000000000@g.us',
+      expect.objectContaining({ image: expect.any(Buffer) }),
+      { quoted: quotedMessage },
+    );
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      3,
+      '120363000000000000@g.us',
+      expect.objectContaining({ document: expect.any(Buffer) }),
+      { quoted: quotedMessage },
+    );
+  });
+
   it('quotes outbound text with the exact inbound message supplied by the current async workflow', async () => {
     const { socket, transport } = createTransportForQuotedReply();
     const quotedMessage = {
@@ -54,6 +102,7 @@ function createTransportForQuotedReply() {
     end: vi.fn(),
     requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
     sendMessage: vi.fn().mockResolvedValue(undefined),
+    relayMessage: vi.fn().mockResolvedValue(undefined),
     groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
     groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
   } as unknown as ReturnType<typeof makeWASocket>;
