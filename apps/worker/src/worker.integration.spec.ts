@@ -93,23 +93,47 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     });
   });
 
-  it('removes outbound receipts older than seven days and retains newer receipts', async () => {
+  it('anchors seven-day receipt retention to provider outcome, or attempt completion when UNKNOWN', async () => {
     if (!queue || !receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
     const now = new Date();
-    const oldId = randomUUID();
-    const recentId = randomUUID();
+    const oldOutcomeId = randomUUID();
+    const recentOutcomeId = randomUUID();
+    const oldUnknownId = randomUUID();
     await receiptRepository.createUnknownAttempt({
-      id: oldId,
+      id: oldOutcomeId,
       botId: 'retention-test',
       messageType: 'TEXT',
-      now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 - 1),
+      now: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1_000),
     });
+    await receiptRepository.attachProviderMessageId(oldOutcomeId, 'expired-provider-message');
+    await receiptRepository.recordProviderStatus({
+      botId: 'retention-test',
+      providerMessageId: 'expired-provider-message',
+      status: 'DELIVERED',
+      now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
+    });
+
     await receiptRepository.createUnknownAttempt({
-      id: recentId,
+      id: recentOutcomeId,
       botId: 'retention-test',
       messageType: 'TEXT',
-      now: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000 + 60_000),
+      now: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1_000),
     });
+    await receiptRepository.attachProviderMessageId(recentOutcomeId, 'recent-provider-message');
+    await receiptRepository.recordProviderStatus({
+      botId: 'retention-test',
+      providerMessageId: 'recent-provider-message',
+      status: 'DELIVERED',
+      now: new Date(now.getTime() - 6 * 24 * 60 * 60 * 1_000),
+    });
+
+    await receiptRepository.createUnknownAttempt({
+      id: oldUnknownId,
+      botId: 'retention-test',
+      messageType: 'TEXT',
+      now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
+    });
+    await receiptRepository.recordAttemptOutcome(oldUnknownId, new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000));
 
     const job = await queue.add(
       RETENTION_CLEANUP_JOB_NAME,
@@ -119,8 +143,9 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     await waitForJobState(job, 'completed');
 
     const receipts = await receiptRepository.findRecent(500);
-    expect(receipts.some((receipt) => receipt.id === oldId)).toBe(false);
-    expect(receipts.some((receipt) => receipt.id === recentId)).toBe(true);
+    expect(receipts.some((receipt) => receipt.id === oldOutcomeId)).toBe(false);
+    expect(receipts.some((receipt) => receipt.id === recentOutcomeId)).toBe(true);
+    expect(receipts.some((receipt) => receipt.id === oldUnknownId)).toBe(false);
   });
 
   it('fails unknown jobs without retrying them', async () => {
