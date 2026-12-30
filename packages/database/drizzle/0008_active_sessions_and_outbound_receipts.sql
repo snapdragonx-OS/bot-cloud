@@ -19,7 +19,6 @@ CREATE INDEX "private_bot_sessions_user_account_idx" ON "private_bot_sessions" (
 CREATE TABLE "outbound_delivery_receipts" (
   "id" text PRIMARY KEY NOT NULL,
   "bot_id" text NOT NULL,
-  "recipient_hash" text NOT NULL,
   "message_type" text NOT NULL,
   "provider_message_id" text,
   "status" text NOT NULL,
