@@ -130,6 +130,7 @@ export class OnboardingPrivateService {
         ? 'Your active Image Tools session was restored. Previously submitted prompts and images are not retained; this session is ready for new input.'
         : 'Sesi Image Tools aktif berhasil dipulihkan. Prompt dan gambar yang dikirim sebelumnya tidak disimpan; sesi ini siap menerima input baru.',
     );
+    await this.promptForInput(to, restored, locale);
     return restored;
   }
 
