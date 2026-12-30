@@ -13,7 +13,7 @@ BOT CLOUD preserves active interaction state across process restarts without sto
 - `private_bot_sessions` stores the sender bot ID, USER account ID, selected local Image Tool, and creation/update timestamps.
 - `pending_own_bot_interactions` stores only the pending action (`PAIRING_CODE` or `REVOKE_CONFIRM`) and, for revocation, the target OWN BOT ID.
 - Both tables are scoped by sender bot and USER account. Their composite primary keys prevent duplicate logical rows for the same bot/account.
-- USER account deletion cascades to both tables. OWN BOT revocation explicitly removes the revoked bot's private interaction rows and outbound receipts.
+- USER account deletion cascades to the session tables and any outbound receipt linked to that account. OWN BOT revocation explicitly removes the revoked bot's private interaction rows and outbound receipts.
 
 ### Content that is never persisted
 
@@ -40,8 +40,8 @@ Every Baileys outbound attempt is recorded before the provider send method is in
 ### Stored metadata
 
 - Local attempt ID and bot ID.
-- Message type (`TEXT`, `BUTTONS`, `LIST`, `IMAGE`, or `DOCUMENT`).
-- Provider message ID, once Bailey's send result or generated list message exposes it.
+- Optional USER account association (for immediate deletion cascade), plus message type (`TEXT`, `BUTTONS`, `LIST`, `IMAGE`, or `DOCUMENT`).
+- Provider message ID, once Baileys' send result or generated list message exposes it.
 - Delivery status, numeric provider failure code when available, failure category, and timestamps.
 
 Recipient identifiers and message content are not stored in the receipt table.
