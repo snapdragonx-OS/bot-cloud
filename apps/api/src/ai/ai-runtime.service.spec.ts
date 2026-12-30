@@ -8,6 +8,7 @@ const baseEnvironment = {
   NODE_ENV: 'test',
   OWNER_WHATSAPP_NUMBER: '+6281234567890',
   MASTER_BOT_WHATSAPP_NUMBER: '+6281234567891',
+  BOT_AUTH_ENCRYPTION_KEY: 'a'.repeat(64),
 };
 
 describe('AiRuntimeService', () => {
