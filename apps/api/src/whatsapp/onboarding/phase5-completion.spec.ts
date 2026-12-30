@@ -50,12 +50,7 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
         findByUserAccountId: vi.fn().mockResolvedValue(ownBot),
         getBotStatus,
       } as unknown as OwnedBotRuntimeService;
-      const service = new WhatsAppOnboardingService(
-        '+628999999999',
-        messenger,
-        makeUserRepo(sender),
-        ownBotRuntime,
-      );
+      const service = new WhatsAppOnboardingService('+628999999999', messenger, makeUserRepo(sender), ownBotRuntime);
       await service.handle({
         botId: 'master-bot',
         providerMessageId: 'own-bot-menu',
@@ -121,12 +116,7 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     const messenger = makeSender();
     const requestDualPairing = vi.fn().mockResolvedValue({ botId: 'own-1', expiresAt: new Date() });
     const ownBotRuntime = { requestDualPairing } as unknown as OwnedBotRuntimeService;
-    const service = new WhatsAppOnboardingService(
-      '+628999999999',
-      messenger,
-      makeUserRepo(sender),
-      ownBotRuntime,
-    );
+    const service = new WhatsAppOnboardingService('+628999999999', messenger, makeUserRepo(sender), ownBotRuntime);
 
     const send = async (providerMessageId: string, text: string): Promise<void> => {
       await service.handle({
