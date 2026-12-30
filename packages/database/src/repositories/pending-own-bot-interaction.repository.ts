@@ -68,10 +68,7 @@ export class DrizzlePendingOwnBotInteractionRepository {
     await this.db
       .delete(pendingOwnBotInteractions)
       .where(
-        and(
-          eq(pendingOwnBotInteractions.botId, botId),
-          eq(pendingOwnBotInteractions.userAccountId, userAccountId),
-        ),
+        and(eq(pendingOwnBotInteractions.botId, botId), eq(pendingOwnBotInteractions.userAccountId, userAccountId)),
       );
   }
 
