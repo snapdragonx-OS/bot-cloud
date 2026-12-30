@@ -148,13 +148,13 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const ownBotAdapter = new BaileysBotSessionAdapter(ownBotRegistry, authStore, {
       onSessionCreated: (botId, generation) => this.ownedBotRuntime?.handleSessionCreated(botId, generation),
       onQr: (botId, generation, qr) => {
-        void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr).catch(() => {
-          this.logger.error(`OWN BOT pairing QR delivery failed for ${botId}: ${safeOperationalError(new Error('QR delivery rejected'))}`);
+        void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr).catch((error: unknown) => {
+          this.logger.error(`OWN BOT pairing QR delivery failed for ${botId}: ${safeOperationalError(error)}`);
         });
       },
       onPairingCode: (botId, generation, code) => {
-        void this.ownedBotRuntime?.handlePairingCode(botId, generation, code).catch(() => {
-          this.logger.error(`OWN BOT pairing-code delivery failed for ${botId}: ${safeOperationalError(new Error('Pairing-code delivery rejected'))}`);
+        void this.ownedBotRuntime?.handlePairingCode(botId, generation, code).catch((error: unknown) => {
+          this.logger.error(`OWN BOT pairing-code delivery failed for ${botId}: ${safeOperationalError(error)}`);
         });
       },
       onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
@@ -289,7 +289,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             this.logger.error(
               `Master Bot inbound processing failed: ${safeOperationalError(error)}`,
             ),
-          onConnectionProcessingError: () => this.logger.error('WhatsApp connection lifecycle callback failed.'),
+          onConnectionProcessingError: (error) =>
+            this.logger.error(`WhatsApp connection lifecycle callback failed: ${safeOperationalError(error)}`),
           onCredentialsUpdated: masterAuthState.saveState,
           onConnection: (connection, _identity, phoneNumber) => {
             if (generation !== this.masterSocketGeneration) return;
