@@ -4,7 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   createDatabaseClient,
+  botAuthStates,
   botIdentities,
+  groupConfigs,
+  ownedBotConnection,
+  userIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
@@ -54,6 +58,71 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     ).rejects.toThrow();
 
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, u1));
+  });
+
+
+  it('permanently cascades USER account deletion through identities and all OWN BOT data', async () => {
+    const userAccountId = `u-delete-${randomUUID()}`;
+    const botId = `own-delete-${randomUUID()}`;
+    const now = new Date();
+
+    await handle.db.insert(userAccounts).values({
+      id: userAccountId,
+      role: 'USER',
+      locale: 'en',
+      enrolledAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await handle.db.insert(userIdentities).values({
+      id: `identity-delete-${randomUUID()}`,
+      userAccountId,
+      provider: 'baileys',
+      kind: 'jid',
+      value: `${randomUUID()}@s.whatsapp.net`,
+      createdAt: now,
+    });
+    await handle.db.insert(botIdentities).values({
+      id: botId,
+      kind: 'OWN',
+      ownerUserAccountId: userAccountId,
+      createdAt: now,
+    });
+    await handle.db.insert(ownedBotConnection).values({
+      id: botId,
+      userAccountId,
+      phoneNumber: '+628111111111',
+      status: 'CONNECTED',
+      lifecycleVersion: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await handle.db.insert(botAuthStates).values({
+      botId,
+      encryptedCreds: 'encrypted-creds-placeholder',
+      encryptedKeys: 'encrypted-keys-placeholder',
+      keyVersion: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await handle.db.insert(groupConfigs).values({
+      id: `group-config-${randomUUID()}`,
+      botId,
+      groupJid: `120363${randomUUID().replace(/-/g, '')}@g.us`,
+      enabled: true,
+      settings: {},
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
+
+    expect(await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userAccountId))).toHaveLength(0);
+    expect(await handle.db.select().from(userIdentities).where(eq(userIdentities.userAccountId, userAccountId))).toHaveLength(0);
+    expect(await handle.db.select().from(botIdentities).where(eq(botIdentities.id, botId))).toHaveLength(0);
+    expect(await handle.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.id, botId))).toHaveLength(0);
+    expect(await handle.db.select().from(botAuthStates).where(eq(botAuthStates.botId, botId))).toHaveLength(0);
+    expect(await handle.db.select().from(groupConfigs).where(eq(groupConfigs.botId, botId))).toHaveLength(0);
   });
 
   it('enforces canonical bot kind, one OWN BOT per USER, and bot-scoped foreign keys', async () => {
