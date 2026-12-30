@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT CURRENT STATUS (2026-12-30):** This dated assessment is retained as history, not as the live status authority. Use [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md), the [OWNER Decision Register](owner-decision-register.md), and a fresh exact-commit audit for current status. OD-009 backup/PITR is not a blocker and must not be reintroduced; OD-007 and OD-022 policy details are settled. Any implementation evidence cited from a different branch/SHA must be revalidated on the target branch before being carried forward.
+
 # Project Foundation Status — 2026-12-29
 
 **Document ID:** STATUS-FOUNDATION-2026-12-29  
