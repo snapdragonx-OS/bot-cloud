@@ -1,4 +1,7 @@
 import type { RuntimeEnvironment } from '@bot-cloud/config';
+import type { BotCloudRole } from '@bot-cloud/contracts';
+import { z } from 'zod';
+import type { OwnedBotRuntimeService } from '../whatsapp/runtime/owned-bot-runtime.service.js';
 import {
   AiProviderGateway,
   AiToolOrchestrator,
@@ -11,6 +14,7 @@ export class AiRuntimeService {
   readonly toolRegistry = new ToolExecutionRegistry();
   readonly orchestrator = new AiToolOrchestrator(this.providerGateway, this.toolRegistry);
   readonly isConfigured: boolean;
+  private ownBotStatusToolRegistered = false;
 
   constructor(environment: RuntimeEnvironment) {
     const apiKey = environment.DASHSCOPE_API_KEY;
@@ -39,5 +43,42 @@ export class AiRuntimeService {
       throw new Error('AI provider is not configured for this deployment.');
     }
     return this.defaultRoute;
+  }
+
+  registerOwnBotStatusTool(runtime: Pick<OwnedBotRuntimeService, 'findByUserAccountId' | 'getBotStatus'>): void {
+    if (this.ownBotStatusToolRegistered) return;
+    this.toolRegistry.register({
+      name: 'own_bot.get_status',
+      description: 'Read the current OWN BOT connection and runtime status for the authenticated account.',
+      allowedRoles: ['OWNER', 'USER'] satisfies readonly BotCloudRole[],
+      inputSchema: z.object({}).strict(),
+      execute: async (_input, context) => {
+        const bot = await runtime.findByUserAccountId(context.accountId);
+        if (!bot) return { exists: false };
+        return {
+          exists: true,
+          ...(await runtime.getBotStatus(context.accountId, bot.id)),
+        };
+      },
+    });
+    this.ownBotStatusToolRegistered = true;
+  }
+
+  async runWorkflow(input: string, accountId: string, actorRole: BotCloudRole, correlationId: string): Promise<string> {
+    if (!this.isConfigured) throw new Error('AI provider is not configured for this deployment.');
+    const result = await this.orchestrator.run(
+      this.route,
+      {
+        input,
+        correlationId,
+        instructions:
+          'You are the BOT CLOUD operational workflow assistant. This is not a general-purpose chatbot. ' +
+          'Only answer questions about the authenticated account OWN BOT status. Use own_bot.get_status ' +
+          'to retrieve current status before answering. Never infer status, never claim an action was performed, ' +
+          'and politely direct unsupported requests to the BOT CLOUD menus.',
+      },
+      { accountId, actorRole, correlationId },
+    );
+    return result.response.outputText?.trim() || 'The requested workflow did not return a response.';
   }
 }

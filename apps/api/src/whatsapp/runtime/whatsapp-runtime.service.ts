@@ -27,6 +27,8 @@ import { AuthStateIntegrityError, EncryptedBotAuthStore } from '../auth/bot-auth
 import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
+import { PostgresOwnedBotRuntimeLease } from './postgres-owned-bot-runtime-lease.js';
+import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
 import type { HealthRuntimeState } from '../../health/health-runtime.state.js';
 import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js';
 
@@ -74,6 +76,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly environment: RuntimeEnvironment,
     private readonly healthState: HealthRuntimeState,
+    private readonly aiRuntime: AiRuntimeService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -165,6 +168,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const onOutboundReceiptProcessingError = (error: unknown): void => {
       this.logger.error(`Outbound receipt persistence failed: ${safeOperationalError(error)}`);
     };
+    const runtimeLease = new PostgresOwnedBotRuntimeLease(this.database.pool);
     const authKey = Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex');
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
@@ -199,6 +203,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         groupCommandServices.administration,
         privateBotSessionRepository,
         pendingOwnBotInteractionRepository,
+        this.aiRuntime,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
@@ -268,8 +273,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
       () => this.healthState.isProcessReady(),
       () => this.healthState.getProcessReadyBoundaryMs(),
+      runtimeLease,
     );
     runtimeRef.current = this.ownedBotRuntime;
+    this.aiRuntime.registerOwnBotStatusTool(this.ownedBotRuntime);
     await this.ownedBotRuntime.restoreConnectedSessions();
 
     // npm workspace scripts run with apps/api as cwd, while the pairing CLI
@@ -321,6 +328,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       masterGroupCommandServices.administration,
       privateBotSessionRepository,
       pendingOwnBotInteractionRepository,
+      this.aiRuntime,
     );
     onboardingRef.current = onboarding;
 

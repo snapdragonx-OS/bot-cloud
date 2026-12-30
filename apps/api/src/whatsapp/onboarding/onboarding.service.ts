@@ -25,6 +25,7 @@ import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { OnboardingPrivateService, type PrivateBotSessionStore } from '../private/private.service.js';
 import { OnboardingGroupService } from '../group/group.service.js';
 import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
+import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
 
 export type OnboardingMessenger = BotOutboundSender;
 
@@ -190,6 +191,7 @@ export class WhatsAppOnboardingService {
     groupAdministration?: GroupAdministration,
     privateBotSessionStore?: PrivateBotSessionStore,
     ownBotInteractionStore?: OwnBotInteractionStore,
+    private readonly aiRuntime?: AiRuntimeService,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -386,6 +388,36 @@ export class WhatsAppOnboardingService {
         await this.messenger.sendText(
           sender.value,
           `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        );
+        throw error;
+      }
+      return;
+    }
+
+    if (input.startsWith('ai:')) {
+      const prompt = input.slice('ai:'.length).trim();
+      if (!account || !this.aiRuntime || !interaction.role) {
+        await this.messenger.sendText(sender.value, 'AI workflow is unavailable for this account.');
+        return;
+      }
+      if (!/\\b(own\\s*bot|own-bot|status|cek status|statusnya)\\b/i.test(prompt)) {
+        await this.messenger.sendText(
+          sender.value,
+          account.locale === 'id'
+            ? 'Workflow AI saat ini hanya mendukung pemeriksaan status OWN BOT. Gunakan menu untuk tindakan lainnya.'
+            : 'The AI workflow currently supports OWN BOT status checks only. Use the menus for other actions.',
+        );
+        return;
+      }
+      try {
+        const response = await this.aiRuntime.runWorkflow(prompt, account.id, interaction.role, randomUUID());
+        await this.messenger.sendText(sender.value, response);
+      } catch (error) {
+        await this.messenger.sendText(
+          sender.value,
+          account.locale === 'id'
+            ? 'Workflow AI belum tersedia atau gagal diproses. Silakan coba lagi nanti.'
+            : 'The AI workflow is unavailable or could not be completed. Please try again later.',
         );
         throw error;
       }

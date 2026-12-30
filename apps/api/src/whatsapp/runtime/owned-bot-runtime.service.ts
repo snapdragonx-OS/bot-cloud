@@ -18,6 +18,14 @@ const MAX_RECONNECT_ATTEMPTS = 3;
 const RECONNECT_RETRY_DELAY_MS = 30_000;
 const DEFAULT_PAIRING_TTL_MS = 120_000;
 
+export interface OwnedBotRuntimeLease {
+  acquire(botId: string): Promise<boolean>;
+  isHeld(botId: string): boolean;
+  release(botId: string): Promise<void>;
+  releaseAll(): Promise<void>;
+  setOnLost(handler: (botId: string, error: Error) => void | Promise<void>): void;
+}
+
 export class OwnedBotRuntimeService {
   private readonly reconnectAttempts = new Map<string, number>();
   private readonly reconnectRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -25,7 +33,6 @@ export class OwnedBotRuntimeService {
   private readonly readyGenerations = new Map<string, number>();
   private readonly readyBoundariesMs = new Map<string, number>();
   private readonly generationVersions = new Map<string, Map<number, number>>();
-  /** Serialisasi ini berlaku per proses; deployment multi-instance memerlukan distributed lock/lease. */
   private readonly lifecycleQueues = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -49,9 +56,40 @@ export class OwnedBotRuntimeService {
     private readonly onOperationalError: (error: Error, context: string) => void = () => undefined,
     private readonly isApiProcessReady: () => boolean = () => true,
     private readonly getApiProcessReadyBoundaryMs: () => number | undefined = () => 0,
-  ) {}
+    private readonly runtimeLease?: OwnedBotRuntimeLease,
+  ) {
+    this.runtimeLease?.setOnLost((botId, error) => this.handleRuntimeLeaseLost(botId, error));
+  }
+
+  private hasRuntimeLease(botId: string): boolean {
+    return !this.runtimeLease || this.runtimeLease.isHeld(botId);
+  }
+
+  private async requireRuntimeLease(botId: string): Promise<void> {
+    if (this.hasRuntimeLease(botId)) return;
+    if (this.runtimeLease && (await this.runtimeLease.acquire(botId))) return;
+    throw new Error(`OWN BOT "${botId}" is owned by another API instance.`);
+  }
+
+  private async handleRuntimeLeaseLost(botId: string, error: Error): Promise<void> {
+    this.onOperationalError(
+      new Error(`OWN BOT runtime lease was lost for ${botId}; local transport is being stopped.`, { cause: error }),
+      'runtime-lease-lost',
+    );
+    try {
+      await this.enqueueLifecycle(botId, async () => {
+        await this.disposeSessionSafely(botId, 'runtime-lease-lost');
+      });
+    } catch (cleanupError) {
+      this.onOperationalError(
+        cleanupError instanceof Error ? cleanupError : new Error(`OWN BOT lease-loss cleanup failed for ${botId}.`),
+        'runtime-lease-lost-cleanup',
+      );
+    }
+  }
 
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
+    if (!this.hasRuntimeLease(botId)) throw new Error(`OWN BOT runtime lease is not held for "${botId}".`);
     this.activeGenerations.set(botId, generation);
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
@@ -99,6 +137,7 @@ export class OwnedBotRuntimeService {
 
   async recoverBot(userAccountId: string, botId: string): Promise<void> {
     await this.enqueueLifecycle(botId, async () => {
+      await this.requireRuntimeLease(botId);
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       const currentSession = this.sessionManager.getSession(botId);
@@ -153,6 +192,9 @@ export class OwnedBotRuntimeService {
 
     const expiresAt = new Date(now.getTime() + DEFAULT_PAIRING_TTL_MS);
     try {
+      if (this.runtimeLease && !(await this.runtimeLease.acquire(record.id))) {
+        throw new Error(`OWN BOT "${record.id}" is owned by another API instance.`);
+      }
       await this.enqueueLifecycle(record.id, () =>
         this.sessionManager.startPairing({
           botId: record.id,
@@ -169,6 +211,8 @@ export class OwnedBotRuntimeService {
         await this.ownedBotService.abandonPairing({ userAccountId: input.userAccountId, botId: record.id });
       } catch {
         this.onOperationalError(new Error(`OWN BOT pairing cleanup failed for ${record.id}.`), 'pairing-start-cleanup');
+      } finally {
+        await this.runtimeLease?.release(record.id);
       }
       throw error;
     }
@@ -178,6 +222,7 @@ export class OwnedBotRuntimeService {
 
   async cancelPairing(userAccountId: string, botId: string): Promise<void> {
     await this.enqueueLifecycle(botId, async () => {
+      await this.requireRuntimeLease(botId);
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) {
         throw new Error('Unauthorized: OWN BOT does not belong to this user.');
@@ -199,6 +244,7 @@ export class OwnedBotRuntimeService {
       this.reconnectAttempts.delete(botId);
       await this.disposeSessionSafely(botId, 'pairing-cancel-cleanup');
       await this.ownedBotService.abandonPairing({ userAccountId, botId });
+      await this.runtimeLease?.release(botId);
     });
   }
 
@@ -217,6 +263,7 @@ export class OwnedBotRuntimeService {
     this.reconnectAttempts.delete(botId);
 
     await this.enqueueLifecycle(botId, async () => {
+      await this.requireRuntimeLease(botId);
       const current = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!current) return;
       if (current.id !== botId) {
@@ -227,6 +274,7 @@ export class OwnedBotRuntimeService {
       await this.disposeSessionSafely(botId, 'revocation-transport-close');
       await this.ownedBotService.revoke({ userAccountId, botId });
       this.pairingCallbacks.onRevoked?.(botId);
+      await this.runtimeLease?.release(botId);
     });
   }
 
@@ -245,6 +293,7 @@ export class OwnedBotRuntimeService {
     for (const bot of pendingPairings) {
       try {
         await this.enqueueLifecycle(bot.id, async () => {
+          if (this.runtimeLease && !(await this.runtimeLease.acquire(bot.id))) return;
           const current = await this.ownedBotRepository.findByUserAccountId(bot.userAccountId);
           if (!current || current.id !== bot.id || current.status !== 'PAIRING') return;
 
@@ -256,6 +305,7 @@ export class OwnedBotRuntimeService {
           await this.disposeSessionSafely(bot.id, 'startup-pairing-cleanup');
           await this.ownedBotService.abandonPairing({ userAccountId: bot.userAccountId, botId: bot.id });
           abandoned.push(bot.id);
+          await this.runtimeLease?.release(bot.id);
         });
       } catch (error) {
         failed.push(bot.id);
@@ -271,6 +321,7 @@ export class OwnedBotRuntimeService {
 
     for (const bot of connected) {
       try {
+        if (this.runtimeLease && !(await this.runtimeLease.acquire(bot.id))) continue;
         await this.sessionManager.startSession(bot.id);
         this.reconnectAttempts.set(bot.id, 0);
         restored.push(bot.id);
@@ -301,6 +352,7 @@ export class OwnedBotRuntimeService {
   }
 
   async handleDisconnect(botId: string): Promise<'RECONNECTED' | 'SKIPPED' | 'MAX_RETRIES_EXCEEDED'> {
+    if (!this.hasRuntimeLease(botId)) return 'SKIPPED';
     return this.enqueueLifecycle(botId, () => this.handleDisconnectNow(botId));
   }
 
@@ -364,7 +416,7 @@ export class OwnedBotRuntimeService {
     if (message.botId === 'master-bot') {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
     }
-    if (!this.isApiProcessReady()) return;
+    if (!this.isApiProcessReady() || !this.hasRuntimeLease(message.botId)) return;
     const generation = message.socketGeneration;
     if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) return;
     if (this.readyGenerations.get(message.botId) !== generation) return;
@@ -396,7 +448,7 @@ export class OwnedBotRuntimeService {
   }
 
   async handlePairingQr(botId: string, generation: number, qr: string): Promise<void> {
-    if (!this.isActiveGeneration(botId, generation)) return;
+    if (!this.hasRuntimeLease(botId) || !this.isActiveGeneration(botId, generation)) return;
     const pairing = this.sessionManager.getPairing(botId);
     if (pairing?.status === 'PENDING' && pairing.method === 'QR_CODE') {
       await this.pairingCallbacks.onQr?.(pairing.userAccountId, botId, qr);
@@ -404,7 +456,7 @@ export class OwnedBotRuntimeService {
   }
 
   async handlePairingCode(botId: string, generation: number, code: string): Promise<void> {
-    if (!this.isActiveGeneration(botId, generation)) return;
+    if (!this.hasRuntimeLease(botId) || !this.isActiveGeneration(botId, generation)) return;
     const pairing = this.sessionManager.getPairing(botId);
     if (pairing?.status === 'PENDING' && pairing.method === 'PAIRING_CODE') {
       await this.pairingCallbacks.onPairingCode?.(pairing.userAccountId, botId, code);
@@ -418,7 +470,7 @@ export class OwnedBotRuntimeService {
     identity?: ProviderIdentity,
     verifiedPhoneNumber?: string,
   ): Promise<void> {
-    if (!this.isActiveGeneration(botId, generation)) return;
+    if (!this.hasRuntimeLease(botId) || !this.isActiveGeneration(botId, generation)) return;
     // Revoke inbound eligibility synchronously; do not wait behind lifecycle/database work.
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
@@ -571,10 +623,12 @@ export class OwnedBotRuntimeService {
     readonly lifecycleVersion?: number;
   }): Promise<void> {
     await this.enqueueLifecycle(pairing.botId, async () => {
+      if (!this.hasRuntimeLease(pairing.botId)) return;
       const record = await this.ownedBotRepository.findByUserAccountId(pairing.userAccountId);
       if (record?.id !== pairing.botId || record.status !== 'PAIRING') return;
       await this.disposeSessionSafely(pairing.botId, 'pairing-expiry-cleanup');
       await this.ownedBotService.abandonPairing({ userAccountId: pairing.userAccountId, botId: pairing.botId });
+      await this.runtimeLease?.release(pairing.botId);
     });
   }
 
@@ -664,5 +718,6 @@ export class OwnedBotRuntimeService {
     this.readyBoundariesMs.clear();
     this.activeGenerations.clear();
     this.registry.stopAll();
+    await this.runtimeLease?.releaseAll();
   }
 }
