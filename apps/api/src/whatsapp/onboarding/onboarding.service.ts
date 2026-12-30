@@ -29,10 +29,16 @@ import { GroupCommandRegistry } from '../group/commands/group-command.registry.j
 export type OnboardingMessenger = BotOutboundSender;
 
 export interface OwnBotInteractionStore {
-  findPending(botId: string, userAccountId: string): Promise<{
-    readonly action: 'PAIRING_CODE' | 'REVOKE_CONFIRM';
-    readonly targetBotId?: string;
-  } | undefined>;
+  findPending(
+    botId: string,
+    userAccountId: string,
+  ): Promise<
+    | {
+        readonly action: 'PAIRING_CODE' | 'REVOKE_CONFIRM';
+        readonly targetBotId?: string;
+      }
+    | undefined
+  >;
   upsertPending(input: {
     readonly botId: string;
     readonly userAccountId: string;
@@ -292,7 +298,7 @@ export class WhatsAppOnboardingService {
     const account = await this.userAccountRepository.findByIdentity(sender);
     if (
       account &&
-      await this.privateService.handleInput(
+      (await this.privateService.handleInput(
         sender.value,
         account.id,
         content,
@@ -301,7 +307,7 @@ export class WhatsAppOnboardingService {
           ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId))
           : undefined,
         locale,
-      )
+      ))
     )
       return;
     if (!hasSupportedTextInteraction(content)) {
