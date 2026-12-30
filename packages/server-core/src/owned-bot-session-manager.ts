@@ -114,15 +114,16 @@ export class OwnedBotSessionManager {
     }
     this.pendingOperations.add(botId);
     try {
-      try {
-        if (this.adapter.disposeSession) await this.adapter.disposeSession(botId);
-        else await this.adapter.stopSession(botId);
-      } finally {
-        this.sessions.delete(botId);
-        this.pairings.delete(botId);
-        this.clearExpiry(botId);
-        this.pairingGenerations.delete(botId);
-      }
+      if (this.adapter.disposeSession) await this.adapter.disposeSession(botId);
+      else await this.adapter.stopSession(botId);
+
+      // Only remove logical session/pairing state after the adapter confirms
+      // transport disposal. A close failure must remain retryable and must not
+      // be represented as a completed revocation.
+      this.sessions.delete(botId);
+      this.pairings.delete(botId);
+      this.clearExpiry(botId);
+      this.pairingGenerations.delete(botId);
     } finally {
       this.pendingOperations.delete(botId);
     }
