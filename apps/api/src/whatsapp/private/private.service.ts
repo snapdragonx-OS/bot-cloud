@@ -177,7 +177,14 @@ export class OnboardingPrivateService {
         if (!isCollage) await this.sendProcessing(to, locale);
         const image = await downloadImage();
         if (image.length > DEFAULT_IMAGE_MAX_FILE_BYTES) {
-          throw new Error('Downloaded image exceeds the maximum allowed size.');
+          await this.sendInputError(
+            to,
+            locale,
+            locale === 'en'
+              ? 'The downloaded image exceeds the 10 MB size limit. Please send a smaller image.'
+              : 'Ukuran gambar yang diunduh melebihi batas 10 MB. Silakan kirim gambar yang lebih kecil.',
+          );
+          return true;
         }
         session.addImage({
           buffer: image,
@@ -185,18 +192,30 @@ export class OnboardingPrivateService {
         });
         if (isCollage) {
           if (session.snapshot().imageCount < 4) {
-            await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
-              buttonText: 'Pilih Aksi',
-              sections: [
-                {
-                  title: 'IMAGE TOOLS',
-                  rows: [
-                    { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
-                    { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
-                  ],
-                },
-              ],
-            });
+            await this.messenger.sendList(
+              to,
+              locale === 'en' ? 'Send another image or choose an action.' : 'Kirim gambar berikutnya atau pilih aksi.',
+              {
+                buttonText: locale === 'en' ? 'Choose Action' : 'Pilih Aksi',
+                sections: [
+                  {
+                    title: 'IMAGE TOOLS',
+                    rows: [
+                      {
+                        id: 'image-tools:done',
+                        title: locale === 'en' ? 'Done' : 'Selesai',
+                        description: locale === 'en' ? 'Process the images sent' : 'Proses gambar yang sudah dikirim',
+                      },
+                      {
+                        id: 'image-tools:cancel',
+                        title: locale === 'en' ? 'Cancel' : 'Batalkan',
+                        description: locale === 'en' ? 'Cancel this request' : 'Batalkan proses ini',
+                      },
+                    ],
+                  },
+                ],
+              },
+            );
             return true;
           }
           session.completeCollageInput();
