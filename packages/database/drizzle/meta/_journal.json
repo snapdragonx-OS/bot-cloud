@@ -57,6 +57,13 @@
       "when": 1798620000000,
       "tag": "0008_active_sessions_and_outbound_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798620600000,
+      "tag": "0009_pending_own_bot_interactions",
+      "breakpoints": true
     }
   ]
 }
