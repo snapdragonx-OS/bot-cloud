@@ -210,6 +210,8 @@ export function startBaileysTransport(
   const rememberProviderStatus = (status: OutboundProviderStatus): void => {
     const key = outboundKey(status.providerMessageId);
     if (!trackedOutbound.has(key)) {
+      // Persist against existing receipts too, so late ACKs after a process restart are not lost.
+      persistProviderStatus(status);
       earlyOutboundStatuses.set(key, status);
       if (earlyOutboundStatuses.size > 10_000) {
         const oldest = earlyOutboundStatuses.keys().next().value;
