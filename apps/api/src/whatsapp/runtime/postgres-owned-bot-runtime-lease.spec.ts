@@ -13,7 +13,11 @@ function fakeClient(acquired: boolean) {
     rows: query.includes('pg_try_advisory_lock') ? [{ acquired }] : [{ pg_advisory_unlock: true }],
   }));
   client.release = vi.fn();
-  return client as unknown as PoolClient & EventEmitter & { query: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn> };
+  return client as unknown as PoolClient &
+    EventEmitter & {
+      query: ReturnType<typeof vi.fn>;
+      release: ReturnType<typeof vi.fn>;
+    };
 }
 
 describe('PostgresOwnedBotRuntimeLease', () => {

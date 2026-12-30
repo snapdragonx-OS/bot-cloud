@@ -213,7 +213,10 @@ export class OwnedBotRuntimeService {
           await this.disposeSessionSafely(record.id, 'pairing-start-cleanup');
           await this.ownedBotService.abandonPairing({ userAccountId: input.userAccountId, botId: record.id });
         } catch {
-          this.onOperationalError(new Error(`OWN BOT pairing cleanup failed for ${record.id}.`), 'pairing-start-cleanup');
+          this.onOperationalError(
+            new Error(`OWN BOT pairing cleanup failed for ${record.id}.`),
+            'pairing-start-cleanup',
+          );
         } finally {
           await this.runtimeLease?.release(record.id);
         }

@@ -64,9 +64,10 @@ export class PostgresOwnedBotRuntimeLease {
     lease.client.removeListener('error', lease.onError);
     let discard = false;
     try {
-      await lease.client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [
-        `bot-cloud:own-bot:${botId}`,
-      ]);
+      await lease.client.query(
+        'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+        [`bot-cloud:own-bot:${botId}`],
+      );
     } catch (error) {
       discard = true;
       throw error;
