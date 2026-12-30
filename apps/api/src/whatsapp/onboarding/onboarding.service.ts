@@ -333,6 +333,7 @@ export class WhatsAppOnboardingService {
         });
         await this.messenger.sendText(sender.value, `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`);
       } catch (error) {
+        this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
           sender.value,
           `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
@@ -501,6 +502,7 @@ Welcome back. Choose a menu to continue.`
         const result = await this.ownedBotRuntime.requestDualPairing({ userAccountId: account.id, method: 'QR_CODE' });
         await this.messenger.sendText(sender.value, `OWN BOT QR pairing started for ${result.botId}.`);
       } catch (error) {
+        this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
           sender.value,
           `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
