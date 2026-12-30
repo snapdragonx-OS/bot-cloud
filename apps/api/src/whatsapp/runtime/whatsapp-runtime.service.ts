@@ -1,9 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { RuntimeEnvironment } from '@bot-cloud/config';
 import type { BotOutboundSender, GroupAdministration } from '@bot-cloud/contracts';
 import { resolveMasterBotLegacyAuthDirectories } from '../auth/master-bot-auth-paths.js';
-
-import { randomUUID } from 'node:crypto';
 import {
   createDatabaseClient,
   DrizzleBotAuthStateRepository,
@@ -167,9 +166,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       onInboundProcessingError: ({ botId, error }) =>
         this.logger.error(
-          `WhatsApp inbound processing failed for OWN BOT ${botId}: ${
-            safeOperationalError(error)
-          }`,
+          `WhatsApp inbound processing failed for OWN BOT ${botId}: ${safeOperationalError(error)}`,
         ),
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
