@@ -207,9 +207,12 @@ export function startBaileysTransport(
   });
 
   const replyContext = new AsyncLocalStorage<WAMessage>();
-  const requireQuotedMessage = (): WAMessage => {
+  const requireQuotedMessage = (recipient: string): WAMessage => {
     const quoted = replyContext.getStore();
     if (!quoted) throw new Error('Outbound WhatsApp messages must quote the inbound message that triggered them.');
+    if (quoted.key.remoteJid !== recipient) {
+      throw new Error('Quoted inbound message chat does not match the outbound recipient.');
+    }
     return quoted;
   };
   const trackedOutbound = new Map<string, string>();
@@ -435,7 +438,7 @@ export function startBaileysTransport(
       return socket.requestPairingCode(normalized);
     },
     sendText: async (to, text) => {
-      const quoted = requireQuotedMessage();
+      const quoted = requireQuotedMessage(to);
       await trackOutbound(to, 'TEXT', () =>
         socket.sendMessage(to, { text }, { quoted }),
       );
@@ -467,7 +470,7 @@ export function startBaileysTransport(
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
-      const quoted = requireQuotedMessage();
+      const quoted = requireQuotedMessage(to);
       const rows = list.sections.flatMap((section) => section.rows);
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
@@ -546,7 +549,7 @@ export function startBaileysTransport(
       );
     },
     sendButtons: async (to, text, buttons) => {
-      const quoted = requireQuotedMessage();
+      const quoted = requireQuotedMessage(to);
       const payload = {
         text,
         footer: 'BOT CLOUD',
@@ -562,7 +565,7 @@ export function startBaileysTransport(
       );
     },
     sendImage: async (to, image, mimeType, caption) => {
-      const quoted = requireQuotedMessage();
+      const quoted = requireQuotedMessage(to);
       await trackOutbound(to, 'IMAGE', () =>
         socket.sendMessage(
           to,
@@ -572,7 +575,7 @@ export function startBaileysTransport(
       );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
-      const quoted = requireQuotedMessage();
+      const quoted = requireQuotedMessage(to);
       await trackOutbound(to, 'DOCUMENT', () =>
         socket.sendMessage(to, {
           document,
