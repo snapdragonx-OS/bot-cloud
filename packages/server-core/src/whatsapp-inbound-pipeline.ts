@@ -83,15 +83,24 @@ export class WhatsAppInboundPipeline<TContent> {
         receivedAt: message.receivedAt,
       });
 
-      this.seenMessageIds.add(deduplicationKey);
-      if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
-        const oldest = this.seenMessageIds.values().next().value;
-        if (oldest !== undefined) this.seenMessageIds.delete(oldest);
-      }
-
+      this.rememberMessageId(deduplicationKey);
       return { status: 'dispatched', interaction };
+    } catch (error) {
+      // Once an inbound event has been accepted for processing, never replay it
+      // after a failed dispatch. Duplicate suppression remains bounded and
+      // process-local; no durable inbound receipt is created.
+      this.rememberMessageId(deduplicationKey);
+      throw error;
     } finally {
       this.pendingMessageIds.delete(deduplicationKey);
+    }
+  }
+
+  private rememberMessageId(key: string): void {
+    this.seenMessageIds.add(key);
+    if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
+      const oldest = this.seenMessageIds.values().next().value;
+      if (oldest !== undefined) this.seenMessageIds.delete(oldest);
     }
   }
 }
