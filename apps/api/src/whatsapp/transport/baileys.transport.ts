@@ -261,7 +261,7 @@ export function startBaileysTransport(
         const code = [candidate.code, candidate.statusCode].find(
           (value): value is number | string =>
             (typeof value === 'number' && Number.isInteger(value)) ||
-            (typeof value === 'string' && /^\\d{1,8}$/.test(value)),
+            (typeof value === 'string' && /^\d{1,8}$/.test(value)),
         );
         await callbacks.onOutboundAttemptUpdated?.({
           attemptId,
@@ -287,7 +287,7 @@ export function startBaileysTransport(
       const providerMessageId = item.key.id;
       const status = statusFromBaileys(item.update.status);
       if (!providerMessageId || !status) continue;
-      const failureCode = item.update.messageStubParameters?.find((value) => /^\\d{1,8}$/.test(value));
+      const failureCode = item.update.messageStubParameters?.find((value) => /^\d{1,8}$/.test(value));
       rememberProviderStatus({
         botId,
         providerMessageId,
