@@ -1,7 +1,7 @@
 # BOT CLOUD
 ## OWNER DECISION REGISTER
 
-**Document Version:** 1.1  
+**Document Version:** 1.6  
 **Project:** Bot Cloud  
 **Document Status:** Owner Decisions Recorded  
 **Decision Authority:** Project Owner  
@@ -11,9 +11,9 @@
 
 ## 1. Decision Summary
 
-Of 19 decision topics:
-- All 19 have an Owner response, including the clarified active-session lifecycle, the final inbound availability rule, and the decision to operate without database backup/PITR for the current phase.
-- Some approved directions still require technical detail before implementation.
+The register contains 23 Owner decisions (OD-001 through OD-023), in addition to the separately numbered Product Decisions (PD).
+- All 23 OD decisions are recorded. Their policy status is authoritative; implementation and verification status must be tracked separately.
+- No previously approved decision may be presented as pending merely because its implementation evidence remains incomplete.
 
 **Governance rule:** A technical recommendation is not an Owner decision until explicitly approved. No approved policy may be changed without Owner approval.
 
@@ -285,7 +285,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.5  
+**Version:** 1.6  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
