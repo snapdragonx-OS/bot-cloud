@@ -108,7 +108,9 @@ export class OwnedBotRuntimeService {
       try {
         stored = await this.authStore.load(botId);
       } catch (error) {
-        if (!(error instanceof AuthStateIntegrityError)) this.scheduleReconnectRetry(botId);
+        if (!(error instanceof AuthStateIntegrityError) && currentSession?.status === 'DISCONNECTED') {
+          this.scheduleReconnectRetry(botId);
+        }
         throw error;
       }
       if (!stored) {
