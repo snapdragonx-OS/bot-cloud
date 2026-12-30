@@ -34,9 +34,9 @@ describe('AiRuntimeService', () => {
 
     runtime.registerOwnBotStatusTool(ownBotRuntime);
 
-    expect(runtime.toolRegistry.listAvailableTools('USER')).toEqual(['own_bot.get_status']);
+    expect(runtime.toolRegistry.listAvailableTools('USER')).toEqual(['own-bot.get-status']);
     await expect(
-      runtime.toolRegistry.execute('own_bot.get_status', {}, {
+      runtime.toolRegistry.execute('own-bot.get-status', {}, {
         accountId: 'user-1',
         actorRole: 'USER',
         correlationId: 'test-correlation',
@@ -47,7 +47,7 @@ describe('AiRuntimeService', () => {
       sessionStatus: 'CONNECTED',
     });
     await expect(
-      runtime.toolRegistry.execute('own_bot.get_status', {}, {
+      runtime.toolRegistry.execute('own-bot.get-status', {}, {
         accountId: 'user-2',
         actorRole: 'USER',
         correlationId: 'test-correlation',

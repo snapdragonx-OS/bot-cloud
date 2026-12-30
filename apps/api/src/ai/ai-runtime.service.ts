@@ -48,7 +48,7 @@ export class AiRuntimeService {
   registerOwnBotStatusTool(runtime: Pick<OwnedBotRuntimeService, 'findByUserAccountId' | 'getBotStatus'>): void {
     if (this.ownBotStatusToolRegistered) return;
     this.toolRegistry.register({
-      name: 'own_bot.get_status',
+      name: 'own-bot.get-status',
       description: 'Read the current OWN BOT connection and runtime status for the authenticated account.',
       allowedRoles: ['OWNER', 'USER'] satisfies readonly BotCloudRole[],
       inputSchema: z.object({}).strict(),
@@ -73,13 +73,13 @@ export class AiRuntimeService {
         correlationId,
         instructions:
           'You are the BOT CLOUD operational workflow assistant. This is not a general-purpose chatbot. ' +
-          'Only answer questions about the authenticated account OWN BOT status. Use own_bot.get_status ' +
+          'Only answer questions about the authenticated account OWN BOT status. Use own-bot.get-status ' +
           'to retrieve current status before answering. Never infer status, never claim an action was performed, ' +
           'and politely direct unsupported requests to the BOT CLOUD menus.',
       },
       { accountId, actorRole, correlationId },
     );
-    if (!result.toolExecutions.some((execution) => execution.name === 'own_bot.get_status')) {
+    if (!result.toolExecutions.some((execution) => execution.name === 'own-bot.get-status')) {
       throw new Error('AI workflow did not verify OWN BOT status with the registered tool.');
     }
     return result.response.outputText?.trim() || 'The requested workflow did not return a response.';
