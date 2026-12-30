@@ -374,12 +374,12 @@ export class WhatsAppOnboardingService {
           method: 'PAIRING_CODE',
           phoneNumber: input.trim(),
         });
-        await this.messenger.sendText(sender.value, `OWN BOT pairing (PAIRING_CODE) started for \${result.botId}.`);
+        await this.messenger.sendText(sender.value, `OWN BOT pairing (PAIRING_CODE) started for ${result.botId}.`);
       } catch (error) {
         this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
           sender.value,
-          `OWN BOT pairing failed: \${error instanceof Error ? error.message : 'Unknown error'}`,
+          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
         throw error;
       }
