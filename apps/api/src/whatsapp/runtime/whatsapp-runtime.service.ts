@@ -113,9 +113,23 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
 
     const onOutboundAttemptStarted = async (attempt: OutboundAttemptStarted): Promise<void> => {
+      const identityKind = attempt.recipient.endsWith('@lid')
+        ? 'lid'
+        : attempt.recipient.endsWith('@s.whatsapp.net')
+          ? 'jid'
+          : undefined;
+      const recipientAccount =
+        identityKind && !attempt.recipient.endsWith('@g.us')
+          ? await userAccountRepository.findByIdentity({
+              provider: 'baileys',
+              kind: identityKind,
+              value: attempt.recipient,
+            })
+          : undefined;
       await outboundDeliveryReceiptRepository.createUnknownAttempt({
         id: attempt.attemptId,
         botId: attempt.botId,
+        ...(recipientAccount ? { userAccountId: recipientAccount.id } : {}),
         messageType: attempt.messageType,
       });
       this.logger.log(
