@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { BotOutboundSender, GroupAdministration, GroupMetadataProvider, ProviderIdentity } from '@bot-cloud/contracts';
+import type {
+  BotOutboundSender,
+  GroupAdministration,
+  GroupMetadataProvider,
+  ProviderIdentity,
+} from '@bot-cloud/contracts';
 import { createBotExecutionContext, GroupAuthorizationService } from '@bot-cloud/server-core';
 
 import { OnboardingGroupService } from './group.service.js';
@@ -28,7 +33,11 @@ function makeContext(sender: ProviderIdentity) {
 }
 
 describe('OnboardingGroupService silent response contract', () => {
-  const command = { command: '.gc close', accessPolicy: 'ADMIN_ONLY' as const, action: { type: 'SET_MESSAGING_MODE' as const, mode: 'CLOSED' as const } };
+  const command = {
+    command: '.gc close',
+    accessPolicy: 'ADMIN_ONLY' as const,
+    action: { type: 'SET_MESSAGING_MODE' as const, mode: 'CLOSED' as const },
+  };
 
   function makeService() {
     const metadata: GroupMetadataProvider = {
@@ -74,6 +83,7 @@ describe('OnboardingGroupService silent response contract', () => {
     await expect(service.handleCommand(makeContext(admin), command, 'en')).rejects.toThrow('WhatsApp API unavailable');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
+
   it('propagates group metadata outages for internal diagnostics without replying to the group', async () => {
     const metadata: GroupMetadataProvider = {
       getGroupParticipants: async () => {
@@ -91,14 +101,9 @@ describe('OnboardingGroupService silent response contract', () => {
     const administration: GroupAdministration = {
       setGroupMessagingMode: vi.fn().mockResolvedValue(undefined),
     };
-    const service = new OnboardingGroupService(
-      messenger,
-      new GroupAuthorizationService(metadata),
-      administration,
-    );
+    const service = new OnboardingGroupService(messenger, new GroupAuthorizationService(metadata), administration);
 
     await expect(service.handleCommand(makeContext(admin), command)).rejects.toThrow('Group metadata is unavailable.');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
-
 });
