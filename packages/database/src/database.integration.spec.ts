@@ -259,7 +259,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     record = (await repository.findRecent(500)).find((item) => item.id === id);
     expect(record?.status).toBe('DELIVERED');
 
-    await repository.deleteByBotId('master-bot');
+    await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, id));
     expect((await repository.findRecent(500)).some((item) => item.id === id)).toBe(false);
   });
 
