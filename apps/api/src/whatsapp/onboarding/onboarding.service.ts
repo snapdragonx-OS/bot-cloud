@@ -28,6 +28,44 @@ import { GroupCommandRegistry } from '../group/commands/group-command.registry.j
 
 export type OnboardingMessenger = BotOutboundSender;
 
+export interface OwnBotInteractionStore {
+  findPending(botId: string, userAccountId: string): Promise<{
+    readonly action: 'PAIRING_CODE' | 'REVOKE_CONFIRM';
+    readonly targetBotId?: string;
+  } | undefined>;
+  upsertPending(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly action: 'PAIRING_CODE' | 'REVOKE_CONFIRM';
+    readonly targetBotId?: string;
+  }): Promise<void>;
+  deletePending(botId: string, userAccountId: string): Promise<void>;
+}
+
+class InMemoryOwnBotInteractionStore implements OwnBotInteractionStore {
+  private readonly records = new Map<string, { action: 'PAIRING_CODE' | 'REVOKE_CONFIRM'; targetBotId?: string }>();
+
+  async findPending(botId: string, userAccountId: string) {
+    return this.records.get(JSON.stringify([botId, userAccountId]));
+  }
+
+  async upsertPending(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly action: 'PAIRING_CODE' | 'REVOKE_CONFIRM';
+    readonly targetBotId?: string;
+  }): Promise<void> {
+    this.records.set(JSON.stringify([input.botId, input.userAccountId]), {
+      action: input.action,
+      ...(input.targetBotId ? { targetBotId: input.targetBotId } : {}),
+    });
+  }
+
+  async deletePending(botId: string, userAccountId: string): Promise<void> {
+    this.records.delete(JSON.stringify([botId, userAccountId]));
+  }
+}
+
 export interface OnboardingUserAccountRepository extends UserIdentityRepository {
   createWithIdentity(input: {
     readonly id: string;
@@ -130,12 +168,8 @@ export class WhatsAppOnboardingService {
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
   private readonly seenGroupMessageIds = new Set<string>();
   private readonly pendingGroupMessageIds = new Set<string>();
-  private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
   private readonly pairingRecipients = new Map<string, string>();
-  private readonly pendingOwnBotRevocation = new Map<
-    string,
-    { readonly userAccountId: string; readonly botId: string }
-  >();
+  private readonly ownBotInteractionStore: OwnBotInteractionStore;
   private readonly privateService: OnboardingPrivateService;
   private readonly groupService: OnboardingGroupService;
   private readonly groupCommandRegistry = new GroupCommandRegistry();
@@ -149,6 +183,7 @@ export class WhatsAppOnboardingService {
     groupAuthorization?: GroupAuthorizationService,
     groupAdministration?: GroupAdministration,
     privateBotSessionStore?: PrivateBotSessionStore,
+    ownBotInteractionStore?: OwnBotInteractionStore,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -157,6 +192,7 @@ export class WhatsAppOnboardingService {
     this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
     this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
+    this.ownBotInteractionStore = ownBotInteractionStore ?? new InMemoryOwnBotInteractionStore();
     this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
@@ -317,15 +353,11 @@ export class WhatsAppOnboardingService {
       return;
     }
 
-    const pendingMethod = this.pendingOwnBotMethod.get(sender.value);
-    if (pendingMethod && this.ownedBotRuntime) {
-      const account = await this.userAccountRepository.findByIdentity(sender);
-      if (!account) {
-        this.pendingOwnBotMethod.delete(sender.value);
-        await this.messenger.sendText(sender.value, 'User account not found.');
-        return;
-      }
-      if (pendingMethod === 'PAIRING_CODE' && !/^\+[1-9]\d{7,14}$/.test(input.trim())) {
+    const pendingInteraction = account
+      ? await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id)
+      : undefined;
+    if (pendingInteraction?.action === 'PAIRING_CODE' && this.ownedBotRuntime && account) {
+      if (!/^\+[1-9]\d{7,14}$/.test(input.trim())) {
         await this.messenger.sendText(
           sender.value,
           account.locale === 'id'
@@ -334,20 +366,20 @@ export class WhatsAppOnboardingService {
         );
         return;
       }
-      this.pendingOwnBotMethod.delete(sender.value);
+      await this.ownBotInteractionStore.deletePending(this.messenger.botId, account.id);
       try {
         this.pairingRecipients.set(account.id, sender.value);
         const result = await this.ownedBotRuntime.requestDualPairing({
           userAccountId: account.id,
-          method: pendingMethod,
-          ...(pendingMethod === 'PAIRING_CODE' ? { phoneNumber: input.trim() } : {}),
+          method: 'PAIRING_CODE',
+          phoneNumber: input.trim(),
         });
-        await this.messenger.sendText(sender.value, `OWN BOT pairing (${pendingMethod}) started for ${result.botId}.`);
+        await this.messenger.sendText(sender.value, \`OWN BOT pairing (PAIRING_CODE) started for \${result.botId}.\`);
       } catch (error) {
         this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
           sender.value,
-          `OWN BOT pairing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          \`OWN BOT pairing failed: \${error instanceof Error ? error.message : 'Unknown error'}\`,
         );
         throw error;
       }
@@ -546,7 +578,16 @@ Welcome back. Choose a menu to continue.`
       return;
     }
     if (action === 'own-bot:pairing-code') {
-      this.pendingOwnBotMethod.set(sender.value, 'PAIRING_CODE');
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      await this.ownBotInteractionStore.upsertPending({
+        botId: this.messenger.botId,
+        userAccountId: account.id,
+        action: 'PAIRING_CODE',
+      });
       await this.messenger.sendText(sender.value, 'Send your WhatsApp number in E.164 format (e.g. +628123456789).');
       return;
     }
@@ -556,20 +597,24 @@ Welcome back. Choose a menu to continue.`
       return;
     }
     if (action === 'own-bot:revoke:cancel') {
-      this.pendingOwnBotRevocation.delete(sender.value);
+      const pending = await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id);
+      if (pending?.action !== 'REVOKE_CONFIRM') {
+        await this.messenger.sendText(sender.value, 'No pending OWN BOT revocation confirmation.');
+        return;
+      }
+      await this.ownBotInteractionStore.deletePending(this.messenger.botId, account.id);
       await this.messenger.sendText(sender.value, 'OWN BOT revocation cancelled.');
       return;
     }
     if (action === 'own-bot:revoke:confirm') {
-      const pending = this.pendingOwnBotRevocation.get(sender.value);
-      if (!pending || pending.userAccountId !== account.id) {
+      const pending = await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id);
+      if (pending?.action !== 'REVOKE_CONFIRM' || !pending.targetBotId) {
         await this.messenger.sendText(sender.value, 'No pending OWN BOT revocation confirmation.');
         return;
       }
       try {
-        await this.ownedBotRuntime.revokeBot(account.id, pending.botId);
-        this.pendingOwnBotRevocation.delete(sender.value);
-        this.pendingOwnBotMethod.delete(sender.value);
+        await this.ownedBotRuntime.revokeBot(account.id, pending.targetBotId);
+        await this.ownBotInteractionStore.deletePending(this.messenger.botId, account.id);
         this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
           sender.value,
@@ -603,13 +648,18 @@ Welcome back. Choose a menu to continue.`
     }
     if (action === 'own-bot:cancel') {
       await this.ownedBotRuntime.cancelPairing(account.id, ownBot.id);
-      this.pendingOwnBotMethod.delete(sender.value);
+      await this.ownBotInteractionStore.deletePending(this.messenger.botId, account.id);
       this.pairingRecipients.delete(account.id);
       await this.messenger.sendText(sender.value, 'OWN BOT pairing cancelled.');
       return;
     }
     if (action === 'own-bot:revoke') {
-      this.pendingOwnBotRevocation.set(sender.value, { userAccountId: account.id, botId: ownBot.id });
+      await this.ownBotInteractionStore.upsertPending({
+        botId: this.messenger.botId,
+        userAccountId: account.id,
+        action: 'REVOKE_CONFIRM',
+        targetBotId: ownBot.id,
+      });
       await this.messenger.sendList(
         sender.value,
         account.locale === 'id'
