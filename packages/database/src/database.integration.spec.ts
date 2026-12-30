@@ -115,7 +115,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       updatedAt: now,
     });
 
-    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
+    const userAccountsRepository = new DrizzleUserAccountRepository(handle.db);
+    await userAccountsRepository.deleteById(userAccountId);
 
     expect(await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userAccountId))).toHaveLength(0);
     expect(await handle.db.select().from(userIdentities).where(eq(userIdentities.userAccountId, userAccountId))).toHaveLength(0);
