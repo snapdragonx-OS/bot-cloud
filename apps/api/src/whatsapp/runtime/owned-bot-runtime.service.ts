@@ -15,10 +15,12 @@ import { isFreshInboundEvent } from '../inbound/inbound-freshness.js';
 import { extractPhoneNumberFromBaileysIdentity } from '../transport/baileys.transport.js';
 
 const MAX_RECONNECT_ATTEMPTS = 3;
+const RECONNECT_RETRY_DELAY_MS = 30_000;
 const DEFAULT_PAIRING_TTL_MS = 120_000;
 
 export class OwnedBotRuntimeService {
   private readonly reconnectAttempts = new Map<string, number>();
+  private readonly reconnectRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly activeGenerations = new Map<string, number>();
   private readonly readyGenerations = new Map<string, number>();
   private readonly readyBoundariesMs = new Map<string, number>();
@@ -311,11 +313,12 @@ export class OwnedBotRuntimeService {
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
     this.generationVersions.delete(botId);
-    try {
-      await this.sessionManager.handleAuthFailure(botId);
-    } catch {
-      await this.disposeSessionSafely(botId, 'reconnect-exhaustion-cleanup');
-    }
+
+    // Exhausting one bounded retry burst is not an authentication failure and
+    // must not terminate the logical OWN BOT session. Keep encrypted auth state
+    // untouched and schedule another reconnect burst.
+    this.reconnectAttempts.delete(botId);
+    this.scheduleReconnectRetry(botId);
     return 'MAX_RETRIES_EXCEEDED';
   }
 
@@ -466,6 +469,7 @@ export class OwnedBotRuntimeService {
         this.readyBoundariesMs.set(botId, Date.now());
         this.readyGenerations.set(botId, generation);
         this.reconnectAttempts.delete(botId);
+        this.clearReconnectRetry(botId);
       } catch (error) {
         if (isOwnedBotLifecycleConflict(error)) {
           this.onOperationalError(
@@ -509,6 +513,7 @@ export class OwnedBotRuntimeService {
     }
     if (state === 'auth_failed') {
       if (!this.isActiveGeneration(botId, generation)) return;
+      this.clearReconnectRetry(botId);
       this.activeGenerations.delete(botId);
       try {
         await this.sessionManager.handleAuthFailure(botId);
@@ -535,7 +540,28 @@ export class OwnedBotRuntimeService {
     });
   }
 
+  private scheduleReconnectRetry(botId: string): void {
+    if (this.reconnectRetryTimers.has(botId)) return;
+    const timer = setTimeout(() => {
+      this.reconnectRetryTimers.delete(botId);
+      void this.handleDisconnect(botId).catch((error: unknown) => {
+        this.onOperationalError(
+          error instanceof Error ? error : new Error(`OWN BOT scheduled reconnect failed for ${botId}.`),
+          'scheduled-reconnect',
+        );
+      });
+    }, RECONNECT_RETRY_DELAY_MS);
+    this.reconnectRetryTimers.set(botId, timer);
+  }
+
+  private clearReconnectRetry(botId: string): void {
+    const timer = this.reconnectRetryTimers.get(botId);
+    if (timer !== undefined) clearTimeout(timer);
+    this.reconnectRetryTimers.delete(botId);
+  }
+
   private async disposeSessionSafely(botId: string, operation: string): Promise<void> {
+    this.clearReconnectRetry(botId);
     this.activeGenerations.delete(botId);
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
@@ -557,6 +583,7 @@ export class OwnedBotRuntimeService {
 
   private async stopForLifecycleFailure(botId: string, generation: number, message: string): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
+    this.clearReconnectRetry(botId);
     this.activeGenerations.delete(botId);
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
@@ -590,6 +617,8 @@ export class OwnedBotRuntimeService {
   }
 
   async shutdown(): Promise<void> {
+    for (const timer of this.reconnectRetryTimers.values()) clearTimeout(timer);
+    this.reconnectRetryTimers.clear();
     this.readyGenerations.clear();
     this.readyBoundariesMs.clear();
     this.activeGenerations.clear();
