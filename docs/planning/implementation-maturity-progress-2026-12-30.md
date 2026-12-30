@@ -264,6 +264,10 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
 
+## 15. Scope guard
+
+No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
+
 ## 16. OD-003 implementation — content-free active interaction context
 
 **Status:** Implemented in the current branch; automated verification included in the final CI run.
@@ -300,7 +304,3 @@ These are not Owner policy questions where the relevant policy is already settle
 - OWN BOT revocation and USER account deletion take precedence over the ordinary TTL.
 - Completed BullMQ (24 hours) and failed BullMQ (7 days) retention behavior remains unchanged.
 - Application-log and security-event retention still require verification against the actual Hostless/log-sink configuration; no speculative database log store was added.
-
-## 15. Scope guard
-
-No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
