@@ -25,6 +25,48 @@ describe('Baileys provider message timestamp', () => {
   });
 });
 
+describe('Baileys transport quoted replies', () => {
+  it('quotes outbound text with the exact inbound message supplied by the current async workflow', async () => {
+    const { socket, transport } = createTransportForQuotedReply();
+    const quotedMessage = {
+      key: { id: 'inbound-command-1', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net' },
+      message: { conversation: '.menu' },
+    } as never;
+
+    await transport.runWithQuotedMessage(quotedMessage, async () => {
+      await Promise.resolve();
+      await transport.sendText('120363000000000000@g.us', 'Bot response');
+    });
+
+    expect(socket.sendMessage).toHaveBeenCalledWith(
+      '120363000000000000@g.us',
+      { text: 'Bot response' },
+      { quoted: quotedMessage },
+    );
+  });
+});
+
+function createTransportForQuotedReply() {
+  const ev = new EventEmitter();
+  const socket = {
+    ev,
+    user: { id: '123456789@lid', phoneNumber: '628111111111' },
+    end: vi.fn(),
+    requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+    sendMessage: vi.fn().mockResolvedValue(undefined),
+    groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+    groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+  } as unknown as ReturnType<typeof makeWASocket>;
+  const transport = startBaileysTransport(
+    {} as AuthenticationState,
+    { onInboundMessage: vi.fn().mockResolvedValue(undefined) },
+    'test-bot',
+    7,
+    () => socket,
+  );
+  return { socket, transport };
+}
+
 describe('Baileys transport inbound lifecycle gates', () => {
   function createTransport() {
     const ev = new EventEmitter();
