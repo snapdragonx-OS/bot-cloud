@@ -145,6 +145,28 @@ describe('Master Bot encrypted auth-state migration', () => {
     await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+
+  it('preserves existing encrypted state and legacy files when the configured key version is invalid', async () => {
+    directory = await mkdtemp(join(tmpdir(), 'bot-cloud-auth-'));
+    const creds = initAuthCreds();
+    creds.me = { id: '628123456789@s.whatsapp.net', name: 'New local session' };
+    await writeFile(join(directory, 'creds.json'), JSON.stringify(creds, BufferJSON.replacer));
+
+    const { store, records } = createStore();
+    await store.save('master-bot', {
+      credsJson: JSON.stringify({ fixture: 'existing encrypted credentials' }),
+      keysJson: JSON.stringify({ fixture: 'existing encrypted keys' }),
+    });
+    const record = records.get('master-bot');
+    if (!record) throw new Error('Expected existing encrypted auth-state record.');
+    records.set('master-bot', { ...record, keyVersion: 2 });
+    const preserved = records.get('master-bot');
+
+    await expect(loadMasterBotAuthState(store, [directory])).rejects.toThrow('key version does not match');
+    expect(records.get('master-bot')).toEqual(preserved);
+    await expect(readFile(join(directory, 'creds.json'), 'utf8')).resolves.toContain('registered');
+  });
+
   it('serializes concurrent auth-state writes so an older snapshot cannot overwrite newer keys', async () => {
     let releaseFirstWrite!: () => void;
     let signalFirstWriteStarted!: () => void;
