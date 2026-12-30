@@ -236,7 +236,7 @@ Worker failure logs now include a sanitized job name, registration state, retry 
 |---|---|
 | Source-level correction | CODE-OBSERVED on this branch |
 | Regression tests added | CODE-OBSERVED on this branch |
-| GitHub Actions — current implementation | CI-VERIFIED: PR #13, run [52722790430](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52722790430), tested SHA `e36190900bbecc689a209c7c88577272e0369d75`. |
+| GitHub Actions — current implementation | CI-VERIFIED: PR #13, run [52723362589](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52723362589), tested SHA `253e59719dbf2886555bb76cea922a8f246e0778`. |
 | Test execution | 38 test files and 229 tests passed, including PostgreSQL integration tests. |
 | Build and static checks | Shared-package build, package/app type-check, lint, formatting, app build, and BullMQ PostgreSQL verification all passed. |
 | Controlled Baileys/WhatsApp LID integration | NOT VERIFIED; requires the authorized non-production account and runtime. |
