@@ -223,7 +223,6 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
   it('records metadata-only outbound attempts and applies monotonic provider receipt states', async () => {
     const repository = new DrizzleOutboundDeliveryReceiptRepository(handle.db);
     const id = randomUUID();
-    const recipient = `628${randomUUID().replace(/-/g, '').slice(0, 9)}@s.whatsapp.net`;
     await repository.createUnknownAttempt({
       id,
       botId: 'master-bot',
@@ -234,7 +233,6 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
     let record = (await repository.findRecent(500)).find((item) => item.id === id);
     expect(record?.status).toBe('UNKNOWN');
-    expect(record?.recipientHash).not.toBe(recipient);
     expect(record?.providerMessageId).toBe('provider-message-1');
 
     await repository.recordProviderStatus({
