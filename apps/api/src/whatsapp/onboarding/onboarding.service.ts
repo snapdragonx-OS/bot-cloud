@@ -209,7 +209,8 @@ export class WhatsAppOnboardingService {
       return;
     }
 
-    if (message.downloadImage) this.mediaDownloaders.set(message.providerMessageId, message.downloadImage);
+    const mediaDownloaderKey = this.getMediaDownloaderKey(message.sender, message.providerMessageId);
+    if (message.downloadImage) this.mediaDownloaders.set(mediaDownloaderKey, message.downloadImage);
     try {
       await this.pipeline.handle({
         providerMessageId: message.providerMessageId,
@@ -220,8 +221,12 @@ export class WhatsAppOnboardingService {
         receivedAt: message.receivedAt,
       });
     } finally {
-      this.mediaDownloaders.delete(message.providerMessageId);
+      this.mediaDownloaders.delete(mediaDownloaderKey);
     }
+  }
+
+  private getMediaDownloaderKey(sender: ProviderIdentity, providerMessageId: string): string {
+    return JSON.stringify([sender.provider, sender.kind, sender.value, providerMessageId]);
   }
 
   private rememberGroupMessageId(key: string): void {
@@ -252,7 +257,7 @@ export class WhatsAppOnboardingService {
         sender.value,
         content,
         input,
-        providerMessageId ? this.mediaDownloaders.get(providerMessageId) : undefined,
+        providerMessageId ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId)) : undefined,
         locale,
       )
     )
