@@ -12,6 +12,7 @@ import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import type { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 import { isFreshInboundEvent } from '../inbound/inbound-freshness.js';
+import { extractPhoneNumberFromBaileysIdentity } from '../transport/baileys.transport.js';
 
 const MAX_RECONNECT_ATTEMPTS = 3;
 const DEFAULT_PAIRING_TTL_MS = 120_000;
@@ -374,12 +375,15 @@ export class OwnedBotRuntimeService {
     generation: number,
     state: 'connecting' | 'open' | 'close' | 'auth_failed',
     identity?: ProviderIdentity,
+    verifiedPhoneNumber?: string,
   ): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
     // Revoke inbound eligibility synchronously; do not wait behind lifecycle/database work.
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
-    await this.enqueueLifecycle(botId, () => this.handleConnectionNow(botId, generation, state, identity));
+    await this.enqueueLifecycle(botId, () =>
+      this.handleConnectionNow(botId, generation, state, identity, verifiedPhoneNumber),
+    );
   }
 
   private async handleConnectionNow(
@@ -387,6 +391,7 @@ export class OwnedBotRuntimeService {
     generation: number,
     state: 'connecting' | 'open' | 'close' | 'auth_failed',
     identity?: ProviderIdentity,
+    verifiedPhoneNumber?: string,
   ): Promise<void> {
     if (!this.isActiveGeneration(botId, generation)) return;
     // READY is granted only after the open transition has been persisted successfully.
@@ -420,7 +425,27 @@ export class OwnedBotRuntimeService {
         }
         throw new Error(`OWN BOT socket "${botId}" opened without provider identity.`);
       }
-      const phone = identity.value.split('@')[0] ?? '';
+      const phone = verifiedPhoneNumber ?? extractPhoneNumberFromBaileysIdentity(identity.value);
+      if (!phone || !/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+        this.sessionManager.failPairing(botId);
+        await this.stopForLifecycleFailure(
+          botId,
+          generation,
+          `OWN BOT verified phone number is unavailable or invalid for ${botId}.`,
+        );
+        if (record.status === 'PAIRING') {
+          try {
+            await this.disposeSessionSafely(botId, 'open-without-verified-phone-cleanup');
+            await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+          } catch {
+            this.onOperationalError(
+              new Error(`OWN BOT phone-verification cleanup failed for ${botId}.`),
+              'open-without-verified-phone-cleanup',
+            );
+          }
+        }
+        throw new Error(`OWN BOT socket "${botId}" opened without a verified E.164 phone number.`);
+      }
       try {
         if (!this.isActiveGeneration(botId, generation)) return;
         if (pairing?.status === 'PENDING') this.sessionManager.completePairing(botId);
@@ -434,7 +459,7 @@ export class OwnedBotRuntimeService {
           botId,
           userAccountId: record.userAccountId,
           providerIdentity: identity,
-          verifiedPhoneNumber: phone.startsWith('+') ? phone : `+${phone}`,
+          verifiedPhoneNumber: phone,
           expectedLifecycleVersion: lifecycleVersion,
         });
         if (!this.isActiveGeneration(botId, generation)) return;
