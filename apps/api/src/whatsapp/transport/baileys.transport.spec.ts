@@ -275,7 +275,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onOutboundAttemptUpdated).toHaveBeenCalledWith(
       expect.objectContaining({
         attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
-        failureReason: 'Error',
+        failureReason: 'Error: connection lost after write',
       }),
     );
   });
