@@ -95,12 +95,16 @@ export class DrizzleOutboundDeliveryReceiptRepository {
       .update(outboundDeliveryReceipts)
       .set({
         status: statusExpression,
-        ...(input.failureCode ? {
-          failureCode: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN ${input.failureCode} ELSE ${outboundDeliveryReceipts.failureCode} END`,
-        } : {}),
-        ...(incoming === 'FAILED' ? {
-          failureReason: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'Provider reported a delivery error.' ELSE ${outboundDeliveryReceipts.failureReason} END`,
-        } : {}),
+        ...(input.failureCode
+          ? {
+              failureCode: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN ${input.failureCode} ELSE ${outboundDeliveryReceipts.failureCode} END`,
+            }
+          : {}),
+        ...(incoming === 'FAILED'
+          ? {
+              failureReason: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'Provider reported a delivery error.' ELSE ${outboundDeliveryReceipts.failureReason} END`,
+            }
+          : {}),
         updatedAt: input.now ?? new Date(),
       })
       .where(
