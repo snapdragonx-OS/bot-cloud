@@ -72,7 +72,7 @@ describe('WhatsAppInboundPipeline', () => {
     expect(dispatch).toHaveBeenCalledOnce();
   });
 
-  it('does not mark a message as handled when dispatch fails', async () => {
+  it('does not replay an accepted inbound event after dispatch fails', async () => {
     const dispatch = vi.fn().mockRejectedValueOnce(new Error('dispatch failed')).mockResolvedValue(undefined);
     const pipeline = new WhatsAppInboundPipeline({
       getRegisteredOwnerIdentities: async () => [],
@@ -87,6 +87,7 @@ describe('WhatsAppInboundPipeline', () => {
     };
 
     await expect(pipeline.handle(message)).rejects.toThrow('dispatch failed');
-    expect((await pipeline.handle(message)).status).toBe('dispatched');
+    expect((await pipeline.handle(message)).status).toBe('duplicate');
+    expect(dispatch).toHaveBeenCalledOnce();
   });
 });
