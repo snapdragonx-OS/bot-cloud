@@ -133,7 +133,6 @@ describe('OnboardingPrivateService operation responses', () => {
   });
 });
 
-
 describe('BOT PRIVATE active session restoration', () => {
   it('restores only the selected tool after a process restart without restoring prompts or media', async () => {
     const records = new Map<string, string>();
