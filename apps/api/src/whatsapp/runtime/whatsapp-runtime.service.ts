@@ -411,7 +411,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               const transport = this.transport;
               if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
               const account = await userAccountRepository.findByIdentity(message.sender);
-              if (account) pairingReplyTargets.set(account.id, message.quotedMessage);
+              if (account && !message.isGroup && message.chatJid === message.sender.value) {
+                pairingReplyTargets.set(account.id, message.quotedMessage);
+              }
               await transport.runWithQuotedMessage(message.quotedMessage, () => onboarding.handle(message));
             },
           }),
