@@ -58,7 +58,6 @@ describe('OnboardingPrivateService operation responses', () => {
     );
   });
 
-
   it('does not expose Alibaba-only AI generation before its provider is configured', async () => {
     const process = vi.spyOn(ImageToolProcessor.prototype, 'process');
     const messenger = makeMessenger();
