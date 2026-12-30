@@ -72,7 +72,6 @@ describe('WhatsAppInboundPipeline', () => {
     expect(dispatch).toHaveBeenCalledOnce();
   });
 
-
   it('validates the configured in-memory duplicate-suppression capacity', () => {
     expect(
       () =>
