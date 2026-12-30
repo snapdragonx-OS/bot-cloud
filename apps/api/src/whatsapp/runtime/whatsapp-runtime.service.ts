@@ -414,14 +414,28 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
               if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
               const account = await userAccountRepository.findByIdentity(message.sender);
               if (account && !message.isGroup && message.chatJid === message.sender.value) {
-                const input = (
+                let input =
                   message.content.conversation ??
                   message.content.extendedTextMessage?.text ??
                   message.content.buttonsResponseMessage?.selectedButtonId ??
                   message.content.templateButtonReplyMessage?.selectedId ??
                   message.content.listResponseMessage?.singleSelectReply?.selectedRowId ??
-                  ''
-                ).trim().toLowerCase();
+                  '';
+                const nativeFlowParams = message.content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+                if (!input && nativeFlowParams) {
+                  try {
+                    const params = JSON.parse(nativeFlowParams) as {
+                      readonly id?: unknown;
+                      readonly selectedRowId?: unknown;
+                      readonly selectedRowID?: unknown;
+                    };
+                    const selected = params.id ?? params.selectedRowId ?? params.selectedRowID;
+                    if (typeof selected === 'string') input = selected;
+                  } catch {
+                    // Invalid interactive payloads are ignored; onboarding performs its own validation.
+                  }
+                }
+                input = input.trim().toLowerCase();
                 const pending = await pendingOwnBotInteractionRepository.findPending(MASTER_BOT_ID, account.id);
                 if (input === 'own-bot:qr' || input === 'own-bot:pairing-code' || pending?.action === 'PAIRING_CODE') {
                   pairingReplyTargets.set(account.id, message.quotedMessage);
