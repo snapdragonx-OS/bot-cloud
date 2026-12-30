@@ -185,7 +185,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       .values({ id: otherOwnerId, role: 'USER', locale: 'en', enrolledAt: null, createdAt: now, updatedAt: now });
     await expect(
       handle.pool.query(
-        'INSERT INTO owned_bot_connections (id, user_account_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)',
+        'INSERT INTO owned_bot_connections (id, user_account_id, status, created_at, updated_at) ' +
+          'VALUES ($1, $2, $3, $4, $4)',
         [ownBot.id, otherOwnerId, 'PAIRING', now],
       ),
     ).rejects.toThrow();
