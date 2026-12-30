@@ -1,6 +1,10 @@
 import type { RuntimeEnvironment } from '@bot-cloud/config';
+import type { BotCloudRole } from '@bot-cloud/contracts';
+import { z } from 'zod';
+import type { OwnedBotRuntimeService } from '../whatsapp/runtime/owned-bot-runtime.service.js';
 import {
   AiProviderGateway,
+  type AiProviderImageInput,
   AiToolOrchestrator,
   AlibabaModelStudioProvider,
   ToolExecutionRegistry,
@@ -11,6 +15,7 @@ export class AiRuntimeService {
   readonly toolRegistry = new ToolExecutionRegistry();
   readonly orchestrator = new AiToolOrchestrator(this.providerGateway, this.toolRegistry);
   readonly isConfigured: boolean;
+  private ownBotStatusToolRegistered = false;
 
   constructor(environment: RuntimeEnvironment) {
     const apiKey = environment.DASHSCOPE_API_KEY;
@@ -39,5 +44,70 @@ export class AiRuntimeService {
       throw new Error('AI provider is not configured for this deployment.');
     }
     return this.defaultRoute;
+  }
+
+  registerOwnBotStatusTool(runtime: Pick<OwnedBotRuntimeService, 'findByUserAccountId' | 'getBotStatus'>): void {
+    if (this.ownBotStatusToolRegistered) return;
+    this.toolRegistry.register({
+      name: 'own-bot.get-status',
+      description: 'Read the current OWN BOT connection and runtime status for the authenticated account.',
+      allowedRoles: ['OWNER', 'USER'] satisfies readonly BotCloudRole[],
+      inputSchema: z.object({}).strict(),
+      execute: async (_input, context) => {
+        const bot = await runtime.findByUserAccountId(context.accountId);
+        if (!bot) return { exists: false };
+        return {
+          exists: true,
+          ...(await runtime.getBotStatus(context.accountId, bot.id)),
+        };
+      },
+    });
+    this.ownBotStatusToolRegistered = true;
+  }
+
+  async runWorkflow(input: string, accountId: string, actorRole: BotCloudRole, correlationId: string): Promise<string> {
+    if (!this.isConfigured) throw new Error('AI provider is not configured for this deployment.');
+    const result = await this.orchestrator.run(
+      this.route,
+      {
+        input,
+        correlationId,
+        instructions:
+          'You are the BOT CLOUD operational workflow assistant. This is not a general-purpose chatbot. ' +
+          'Only answer questions about the authenticated account OWN BOT status. Use own-bot.get-status ' +
+          'to retrieve current status before answering. Never infer status, never claim an action was performed, ' +
+          'and politely direct unsupported requests to the BOT CLOUD menus.',
+      },
+      { accountId, actorRole, correlationId },
+    );
+    if (!result.toolExecutions.some((execution) => execution.name === 'own-bot.get-status')) {
+      throw new Error('AI workflow did not verify OWN BOT status with the registered tool.');
+    }
+    return result.response.outputText?.trim() || 'The requested workflow did not return a response.';
+  }
+
+  async runMasterChat(
+    input: string,
+    correlationId: string,
+    images?: readonly AiProviderImageInput[],
+    signal?: AbortSignal,
+  ): Promise<string> {
+    if (!this.isConfigured) throw new Error('AI provider is not configured for this deployment.');
+    if (!input.trim() && (!images || images.length === 0)) {
+      throw new Error('AI input or image is required.');
+    }
+    const response = await this.providerGateway.generate(this.route, {
+      input: input.trim() || 'Tolong jelaskan gambar ini.',
+      correlationId,
+      ...(signal ? { signal } : {}),
+      ...(images && images.length > 0 ? { images } : {}),
+      instructions:
+        'Kamu adalah Master Bot di WhatsApp. Berinteraksilah seperti pengguna WhatsApp biasa yang santai, natural, dan humoris. ' +
+        'Gunakan emoji secukupnya, boleh bercanda dan merespons candaan, serta jawab sapaan, pertanyaan sehari-hari, opini, atau penjelasan dengan gaya ramah. ' +
+        'Jika topik membutuhkan respons serius atau teknis, sesuaikan nada menjadi lebih jelas dan serius namun tetap hangat. ' +
+        'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/ringkasan tautan yang disertakan pada pesan ini). ' +
+        'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
+    });
+    return response.outputText?.trim() || 'Waduh, otak gue lagi nge-freeze bentar 😅 Coba tanya lagi ya!';
   }
 }

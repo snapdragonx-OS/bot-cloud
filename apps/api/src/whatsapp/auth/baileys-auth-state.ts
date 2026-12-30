@@ -101,8 +101,13 @@ export async function loadMasterBotAuthState(
   authStore: EncryptedBotAuthStore,
   legacyDirectories: readonly string[],
 ): Promise<LoadedBaileysAuthState | undefined> {
-  // A newly paired local session must take precedence over an older encrypted
-  // record. This is essential after the owner revokes and re-links the device.
+  // Validate any existing encrypted record before considering a legacy local
+  // session. A wrong/missing/corrupt key must fail closed and must never allow
+  // migration to overwrite the ciphertext that could not be decrypted.
+  const existingStored = await authStore.load(MASTER_BOT_ID);
+
+  // A newly paired local session may take precedence over an older encrypted
+  // record only after the existing record has been successfully decrypted.
   for (const directory of legacyDirectories) {
     let files: string[];
     try {
@@ -157,8 +162,7 @@ export async function loadMasterBotAuthState(
 
   // Fall back to the existing encrypted session only when no newly paired
   // plaintext session is present.
-  const stored = await authStore.load(MASTER_BOT_ID);
-  if (!stored) return undefined;
+  if (!existingStored) return undefined;
 
   const loaded = await createBaileysAuthState(authStore, MASTER_BOT_ID);
   if (!loaded.state.creds.me) {

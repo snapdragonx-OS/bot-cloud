@@ -1,11 +1,15 @@
+import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
   downloadContentFromMessage,
+  WAMessageStatus,
   jidNormalizedUser,
   generateWAMessageFromContent,
   proto,
   type AuthenticationState,
+  type WAMessage,
 } from '@whiskeysockets/baileys';
 
 import type {
@@ -49,6 +53,8 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Original provider envelope retained as the reply target across asynchronous processing. */
+  readonly quotedMessage: WAMessage;
   /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
@@ -120,6 +126,31 @@ export function extractInboundIdentity(
   };
 }
 
+export type OutboundReceiptStatus = 'SERVER_ACK' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED';
+export type OutboundReceiptMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' | 'DOCUMENT';
+
+export interface OutboundAttemptStarted {
+  readonly attemptId: string;
+  readonly botId: string;
+  readonly recipient: string;
+  readonly messageType: OutboundReceiptMessageType;
+}
+
+export interface OutboundAttemptUpdated {
+  readonly attemptId: string;
+  readonly providerMessageId?: string;
+  readonly outcomeAt?: Date;
+  readonly failureCode?: string;
+  readonly failureReason?: string;
+}
+
+export interface OutboundProviderStatus {
+  readonly botId: string;
+  readonly providerMessageId: string;
+  readonly status: OutboundReceiptStatus;
+  readonly failureCode?: string;
+}
+
 export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
   readonly onConnection?: (
@@ -130,9 +161,13 @@ export interface BaileysTransportCallbacks {
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
-  readonly onConnectionProcessingError?: () => void;
+  readonly onConnectionProcessingError?: (error: unknown) => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
-  readonly onCredentialsPersistenceError?: () => void;
+  readonly onCredentialsPersistenceError?: (error: unknown) => void;
+  readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
+  readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
 export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
@@ -149,6 +184,12 @@ export function extractNativeFlowResponseId(message: proto.IMessage): string | u
 
 export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider, GroupAdministration {
   requestPairingCode(phoneNumber: string): Promise<string>;
+  getGroupInviteInfo(
+    code: string,
+  ): Promise<{ readonly id?: string; readonly subject?: string; readonly joinApprovalMode?: boolean }>;
+  acceptGroupInvite(code: string): Promise<string | undefined>;
+  sendCopyCode(to: string, text: string, buttonText: string, copyCode: string): Promise<void>;
+  runWithQuotedMessage<T>(message: WAMessage, operation: () => Promise<T>): Promise<T>;
   close(): void;
 }
 
@@ -168,6 +209,147 @@ export function startBaileysTransport(
     logger: pino({ level: 'silent' }),
     syncFullHistory: false,
     markOnlineOnConnect: false,
+  });
+
+  const replyContext = new AsyncLocalStorage<WAMessage>();
+  const requireQuotedMessage = (recipient: string): WAMessage => {
+    const quoted = replyContext.getStore();
+    if (!quoted) throw new Error('Outbound WhatsApp messages must quote the inbound message that triggered them.');
+    if (quoted.key.remoteJid !== recipient) {
+      throw new Error('Quoted inbound message chat does not match the outbound recipient.');
+    }
+    return quoted;
+  };
+  const trackedOutbound = new Map<string, string>();
+  const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
+  const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
+  const reportReceiptError = (error: unknown): void => callbacks.onOutboundReceiptProcessingError?.(error);
+  const persistProviderStatus = (status: OutboundProviderStatus): void => {
+    void callbacks.onOutboundProviderStatus?.(status).catch(reportReceiptError);
+  };
+  const rememberProviderStatus = (status: OutboundProviderStatus): void => {
+    const key = outboundKey(status.providerMessageId);
+    if (!trackedOutbound.has(key)) {
+      // Persist against existing receipts too, so late ACKs after a process restart are not lost.
+      persistProviderStatus(status);
+      earlyOutboundStatuses.set(key, status);
+      if (earlyOutboundStatuses.size > 10_000) {
+        const oldest = earlyOutboundStatuses.keys().next().value;
+        if (oldest !== undefined) earlyOutboundStatuses.delete(oldest);
+      }
+      return;
+    }
+    persistProviderStatus(status);
+  };
+  const attachProviderMessageId = async (
+    attemptId: string,
+    providerMessageId: string,
+    outcomeAt?: Date,
+  ): Promise<void> => {
+    const key = outboundKey(providerMessageId);
+    trackedOutbound.set(key, attemptId);
+    try {
+      await callbacks.onOutboundAttemptUpdated?.({
+        attemptId,
+        providerMessageId,
+        ...(outcomeAt ? { outcomeAt } : {}),
+      });
+    } catch (error) {
+      reportReceiptError(error);
+    }
+    const early = earlyOutboundStatuses.get(key);
+    if (early) {
+      earlyOutboundStatuses.delete(key);
+      persistProviderStatus(early);
+    }
+    if (trackedOutbound.size > 10_000) {
+      const oldest = trackedOutbound.keys().next().value;
+      if (oldest !== undefined) trackedOutbound.delete(oldest);
+    }
+  };
+  const trackOutbound = async <T>(
+    to: string,
+    messageType: OutboundReceiptMessageType,
+    send: () => Promise<T>,
+    providerMessageIdHint?: string,
+  ): Promise<T> => {
+    const attemptId = randomUUID();
+    await callbacks.onOutboundAttemptStarted?.({ attemptId, botId, recipient: to, messageType });
+    if (providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageIdHint);
+    try {
+      const result = await send();
+      const providerMessageId =
+        providerMessageIdHint ??
+        (result && typeof result === 'object' && 'key' in result
+          ? (result as { key?: { id?: string } }).key?.id
+          : undefined);
+      const outcomeAt = new Date();
+      if (providerMessageId) {
+        await attachProviderMessageId(attemptId, providerMessageId, outcomeAt);
+      } else {
+        try {
+          await callbacks.onOutboundAttemptUpdated?.({ attemptId, outcomeAt });
+        } catch (error) {
+          reportReceiptError(error);
+        }
+      }
+      return result;
+    } catch (error) {
+      try {
+        const candidate = error as { code?: unknown; statusCode?: unknown; output?: { statusCode?: unknown } };
+        const code = [candidate.code, candidate.statusCode, candidate.output?.statusCode].find(
+          (value): value is number | string =>
+            (typeof value === 'number' && Number.isInteger(value)) ||
+            (typeof value === 'string' && /^\d{1,8}$/.test(value)),
+        );
+        await callbacks.onOutboundAttemptUpdated?.({
+          attemptId,
+          ...(code !== undefined ? { failureCode: String(code) } : {}),
+          failureReason: error instanceof Error ? error.message : 'Unknown error',
+        });
+      } catch (receiptError) {
+        reportReceiptError(receiptError);
+      }
+      throw error;
+    }
+  };
+  const statusFromBaileys = (status: number | null | undefined): OutboundReceiptStatus | undefined => {
+    if (status === WAMessageStatus.SERVER_ACK) return 'SERVER_ACK';
+    if (status === WAMessageStatus.DELIVERY_ACK) return 'DELIVERED';
+    if (status === WAMessageStatus.READ) return 'READ';
+    if (status === WAMessageStatus.PLAYED) return 'PLAYED';
+    if (status === WAMessageStatus.ERROR) return 'FAILED';
+    return undefined;
+  };
+  socket.ev.on('messages.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      const status = statusFromBaileys(item.update.status);
+      if (!providerMessageId || !status) continue;
+      const failureCode = item.update.messageStubParameters?.find((value: string) => /^\d{1,8}$/.test(value));
+      rememberProviderStatus({
+        botId,
+        providerMessageId,
+        status,
+        ...(failureCode ? { failureCode } : {}),
+      });
+    }
+  });
+  socket.ev.on('message-receipt.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      if (!providerMessageId) continue;
+      const receipt = item.receipt;
+      const status = receipt.playedTimestamp
+        ? 'PLAYED'
+        : receipt.readTimestamp
+          ? 'READ'
+          : receipt.receiptTimestamp
+            ? 'DELIVERED'
+            : undefined;
+      if (!status) continue;
+      rememberProviderStatus({ botId, providerMessageId, status });
+    }
   });
 
   socket.ev.on('connection.update', (update) => {
@@ -192,19 +374,30 @@ export function startBaileysTransport(
           identity,
           phoneNumber,
         );
-        void Promise.resolve(result).catch(() => {
-          callbacks.onConnectionProcessingError?.();
+        void Promise.resolve(result).catch((error: unknown) => {
+          callbacks.onConnectionProcessingError?.(error);
         });
-      } catch {
-        callbacks.onConnectionProcessingError?.();
+      } catch (error) {
+        callbacks.onConnectionProcessingError?.(error);
       }
     }
   });
 
   socket.ev.on('creds.update', () => {
-    void callbacks.onCredentialsUpdated?.().catch(() => {
-      // Jangan teruskan material credential; laporkan hanya sinyal operasional.
-      callbacks.onCredentialsPersistenceError?.();
+    void callbacks.onCredentialsUpdated?.().catch((error: unknown) => {
+      // Do not keep processing with credentials that were not durably persisted.
+      callbacks.onCredentialsPersistenceError?.(error);
+      // Revoke READY synchronously before closing the socket; do not process
+      // inbound messages while the latest credentials are not durable.
+      try {
+        const result = callbacks.onConnection?.('close', undefined, undefined);
+        void Promise.resolve(result).catch((callbackError: unknown) => {
+          callbacks.onConnectionProcessingError?.(callbackError);
+        });
+      } catch (callbackError) {
+        callbacks.onConnectionProcessingError?.(callbackError);
+      }
+      socket.end(undefined);
     });
   });
 
@@ -223,6 +416,7 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
+        quotedMessage: message,
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
@@ -248,9 +442,20 @@ export function startBaileysTransport(
       const normalized = phoneNumber.replace(/\D/g, '');
       return socket.requestPairingCode(normalized);
     },
-    sendText: async (to, text) => {
-      await socket.sendMessage(to, { text });
+    getGroupInviteInfo: async (code: string) => {
+      const info = await socket.groupGetInviteInfo(code);
+      return {
+        ...(info.id ? { id: info.id } : {}),
+        ...(info.subject ? { subject: info.subject } : {}),
+        ...(typeof info.joinApprovalMode === 'boolean' ? { joinApprovalMode: info.joinApprovalMode } : {}),
+      };
     },
+    acceptGroupInvite: async (code: string) => socket.groupAcceptInvite(code),
+    sendText: async (to, text) => {
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }, { quoted }));
+    },
+    runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
       if (targetBotId !== botId) {
         throw new Error(`Cross-bot metadata mismatch: expected "${botId}", got "${targetBotId}".`);
@@ -277,6 +482,7 @@ export function startBaileysTransport(
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
+      const quoted = requireQuotedMessage(to);
       const rows = list.sections.flatMap((section) => section.rows);
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
@@ -314,42 +520,97 @@ export function startBaileysTransport(
       if (!userJid) {
         throw new Error('WhatsApp socket identity is not available.');
       }
-      const generated = generateWAMessageFromContent(to, content, { userJid });
+      const generated = generateWAMessageFromContent(to, content, {
+        userJid,
+        ...(quoted ? { quoted } : {}),
+      });
       if (!generated.message) {
         throw new Error('Failed to generate WhatsApp interactive list message.');
       }
+      const messageId = generated.key.id;
+      if (!messageId) {
+        throw new Error('Failed to generate WhatsApp interactive list message ID.');
+      }
       const additionalNodes = [
-        { tag: 'bot', attrs: { biz_bot: '1' } },
         {
           tag: 'biz',
-          attrs: {
-            actual_actors: '2',
-            host_storage: '2',
-            privacy_mode_ts: String(Math.floor(Date.now() / 1000) - 77_980_457),
-          },
+          attrs: {},
           content: [
             {
               tag: 'interactive',
               attrs: { type: 'native_flow', v: '1' },
               content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
             },
+          ],
+        },
+      ];
+      await trackOutbound(
+        to,
+        'LIST',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
+        messageId,
+      );
+    },
+    sendCopyCode: async (to: string, text: string, buttonText: string, copyCode: string) => {
+      const quoted = requireQuotedMessage(to);
+      const userJid = socket.user?.id;
+      if (!userJid) {
+        throw new Error('WhatsApp socket identity is not available.');
+      }
+      const content = {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: {
+              deviceListMetadata: {},
+              deviceListMetadataVersion: 2,
+            },
+            interactiveMessage: proto.Message.InteractiveMessage.create({
+              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                buttons: [
+                  {
+                    name: 'cta_copy',
+                    buttonParamsJson: JSON.stringify({ display_text: buttonText, copy_code: copyCode }),
+                  },
+                ],
+                messageParamsJson: '{}',
+                messageVersion: 1,
+              }),
+            }),
+          },
+        },
+      };
+      const generated = generateWAMessageFromContent(to, content, {
+        userJid,
+        ...(quoted ? { quoted } : {}),
+      });
+      if (!generated.message || !generated.key.id) {
+        throw new Error('Failed to generate WhatsApp copy-code message.');
+      }
+      const messageId = generated.key.id;
+      const additionalNodes = [
+        {
+          tag: 'biz',
+          attrs: {},
+          content: [
             {
-              tag: 'quality_control',
-              attrs: { source_type: 'third_party' },
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
             },
           ],
         },
       ];
-      const messageId = generated.key.id;
-      if (!messageId) {
-        throw new Error('Failed to generate WhatsApp interactive list message ID.');
-      }
-      await socket.relayMessage(to, generated.message, {
+      await trackOutbound(
+        to,
+        'BUTTONS',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
         messageId,
-        additionalNodes,
-      });
+      );
     },
     sendButtons: async (to, text, buttons) => {
+      const quoted = requireQuotedMessage(to);
       const payload = {
         text,
         footer: 'BOT CLOUD',
@@ -360,18 +621,32 @@ export function startBaileysTransport(
         })),
         headerType: 1,
       };
-      await socket.sendMessage(to, payload as never);
+      await trackOutbound(to, 'BUTTONS', () => socket.sendMessage(to, payload as never, { quoted }));
     },
     sendImage: async (to, image, mimeType, caption) => {
-      await socket.sendMessage(to, { image, mimetype: mimeType, ...(caption ? { caption } : {}) });
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'IMAGE', () =>
+        socket.sendMessage(
+          to,
+          { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
+          quoted ? { quoted } : undefined,
+        ),
+      );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
-      await socket.sendMessage(to, {
-        document,
-        fileName,
-        mimetype: mimeType,
-        ...(caption ? { caption } : {}),
-      });
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'DOCUMENT', () =>
+        socket.sendMessage(
+          to,
+          {
+            document,
+            fileName,
+            mimetype: mimeType,
+            ...(caption ? { caption } : {}),
+          },
+          quoted ? { quoted } : undefined,
+        ),
+      );
     },
     close: () => socket.end(undefined),
   };

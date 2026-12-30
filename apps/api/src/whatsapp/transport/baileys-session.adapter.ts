@@ -2,7 +2,14 @@ import type { AuthenticationState } from '@whiskeysockets/baileys';
 import type { BotOutboundSender } from '@bot-cloud/contracts';
 import type { BotSessionAdapter, PairingMethod } from '@bot-cloud/server-core';
 
-import { startBaileysTransport, type BaileysTransport, type InboundWhatsAppMessage } from './baileys.transport.js';
+import {
+  startBaileysTransport,
+  type BaileysTransport,
+  type InboundWhatsAppMessage,
+  type OutboundAttemptStarted,
+  type OutboundAttemptUpdated,
+  type OutboundProviderStatus,
+} from './baileys.transport.js';
 import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { createBaileysAuthState } from '../auth/baileys-auth-state.js';
 import type { BotTransportRegistry } from './bot-transport-registry.js';
@@ -16,10 +23,16 @@ export interface BaileysSessionAdapterCallbacks {
     generation: number,
     state: 'connecting' | 'open' | 'close' | 'auth_failed',
     identity?: { provider: 'baileys'; kind: 'jid' | 'lid'; value: string },
+    verifiedPhoneNumber?: string,
   ) => void | Promise<void>;
-  readonly onCredentialsPersistenceError?: (botId: string) => void;
+  readonly onCredentialsPersistenceError?: (botId: string, error: unknown) => void;
+  readonly onConnectionProcessingError?: (botId: string, error: unknown) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
+  readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
+  readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
 export type TransportFactory = (
@@ -55,11 +68,25 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
       state,
       {
         onQr: (qr) => this.callbacks.onQr?.(botId, generation, qr),
-        onConnection: (conn, identity) => this.callbacks.onConnection?.(botId, generation, conn, identity),
+        onConnection: (conn, identity, verifiedPhoneNumber) =>
+          this.callbacks.onConnection?.(botId, generation, conn, identity, verifiedPhoneNumber),
         onInboundMessage: (msg) => this.callbacks.onInboundMessage({ ...msg, socketGeneration: generation }),
         onInboundProcessingError: (failure) => this.callbacks.onInboundProcessingError?.(failure),
         onCredentialsUpdated: saveState,
-        onCredentialsPersistenceError: () => this.callbacks.onCredentialsPersistenceError?.(botId),
+        onCredentialsPersistenceError: (error) => this.callbacks.onCredentialsPersistenceError?.(botId, error),
+        onConnectionProcessingError: (error) => this.callbacks.onConnectionProcessingError?.(botId, error),
+        ...(this.callbacks.onOutboundAttemptStarted
+          ? { onOutboundAttemptStarted: this.callbacks.onOutboundAttemptStarted }
+          : {}),
+        ...(this.callbacks.onOutboundAttemptUpdated
+          ? { onOutboundAttemptUpdated: this.callbacks.onOutboundAttemptUpdated }
+          : {}),
+        ...(this.callbacks.onOutboundProviderStatus
+          ? { onOutboundProviderStatus: this.callbacks.onOutboundProviderStatus }
+          : {}),
+        ...(this.callbacks.onOutboundReceiptProcessingError
+          ? { onOutboundReceiptProcessingError: this.callbacks.onOutboundReceiptProcessingError }
+          : {}),
       },
       botId,
       generation,
@@ -74,11 +101,8 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
   }
 
   async disposeSession(botId: string): Promise<void> {
-    try {
-      this.registry.stop(botId);
-    } finally {
-      this.generations.delete(botId);
-    }
+    this.registry.stop(botId);
+    this.generations.delete(botId);
   }
 
   async startPairing(botId: string, method: PairingMethod, phoneNumber?: string): Promise<void> {

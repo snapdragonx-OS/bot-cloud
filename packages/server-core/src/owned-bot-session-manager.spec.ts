@@ -131,9 +131,12 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     expect(manager.getPairing('own-dispose')).toBeUndefined();
   });
 
-  it('clears session and pairing caches even when adapter disposal fails', async () => {
+  it('preserves session and pairing state when adapter disposal fails, then clears after retry succeeds', async () => {
     const adapter = makeAdapter();
-    adapter.disposeSession = vi.fn().mockRejectedValue(new Error('socket close failed'));
+    adapter.disposeSession = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('socket close failed'))
+      .mockResolvedValue(undefined);
     const manager = new OwnedBotSessionManager(adapter);
     await manager.startPairing({
       botId: 'own-dispose-failure',
@@ -144,6 +147,10 @@ describe('Phase 4 OwnedBotSessionManager & Dual Pairing', () => {
     await manager.startSession('own-dispose-failure');
 
     await expect(manager.disposeSession('own-dispose-failure')).rejects.toThrow(/socket close failed/);
+    expect(manager.getSession('own-dispose-failure')?.status).toBe('STARTING');
+    expect(manager.getPairing('own-dispose-failure')?.status).toBe('PENDING');
+
+    await manager.disposeSession('own-dispose-failure');
     expect(manager.getSession('own-dispose-failure')).toBeUndefined();
     expect(manager.getPairing('own-dispose-failure')).toBeUndefined();
   });

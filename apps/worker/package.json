@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@bot-cloud/config": "0.1.0",
+    "@bot-cloud/database": "0.1.0",
     "@bot-cloud/contracts": "0.1.0",
     "@nestjs/bullmq": "12.1.0",
     "@nestjs/common": "12.7.6",

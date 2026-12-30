@@ -97,6 +97,7 @@ export { AiProviderGateway } from './ai-provider-gateway.js';
 export type {
   AiProvider,
   AiProviderContinuationMessage,
+  AiProviderImageInput,
   AiProviderRequest,
   AiProviderResponse,
   AiProviderRoute,

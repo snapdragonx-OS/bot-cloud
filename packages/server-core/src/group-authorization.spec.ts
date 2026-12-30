@@ -110,7 +110,7 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
       ),
     ).rejects.toThrow(GroupAuthorizationError);
 
-    // 8. Metadata unavailable + ADMIN_ONLY = DENY
+    // 8. Metadata-provider failure remains an operational error, not an authorization denial
     const failingAuthService = new GroupAuthorizationService({
       getGroupParticipants: async () => {
         throw new Error('WhatsApp socket disconnected');
@@ -118,7 +118,7 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
     });
     await expect(
       registry.execute('group.config.update', {}, makeGroupContext(adminId), failingAuthService),
-    ).rejects.toThrow(GroupAuthorizationError);
+    ).rejects.toThrow('Group metadata is unavailable.');
 
     expect(spy).not.toHaveBeenCalled();
   });

@@ -10,12 +10,14 @@ function makeTransport(botId: string): BaileysTransport {
   return {
     botId,
     requestPairingCode: vi.fn().mockResolvedValue('1234-5678'),
+    runWithQuotedMessage: (_message, operation) => operation(),
     sendText: vi.fn().mockResolvedValue(undefined),
     sendButtons: vi.fn().mockResolvedValue(undefined),
     sendList: vi.fn().mockResolvedValue(undefined),
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
     getGroupParticipants: vi.fn().mockResolvedValue([]),
+    setGroupMessagingMode: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
   };
 }
@@ -39,17 +41,42 @@ describe('Phase 4 BotTransportRegistry & EncryptedBotAuthStore', () => {
     expect(registry.listBotIds()).toEqual(['master-bot']);
   });
 
-  it('unregisters a transport even when closing its socket throws', () => {
+  it('retains a transport after close failure so revocation can retry disposal', () => {
     const registry = new BotTransportRegistry();
     const broken = makeTransport('own-broken');
+    broken.close = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('socket close failed');
+      })
+      .mockImplementation(() => undefined);
+    registry.register('own-broken', broken);
+
+    expect(() => registry.stop('own-broken')).toThrow(/socket close failed/);
+    expect(registry.get('own-broken')).toBe(broken);
+    expect(registry.listBotIds()).toEqual(['own-broken']);
+
+    registry.stop('own-broken');
+    expect(broken.close).toHaveBeenCalledTimes(2);
+    expect(registry.get('own-broken')).toBeUndefined();
+    expect(registry.listBotIds()).toEqual([]);
+  });
+
+  it('attempts to close every transport during shutdown and reports any failures', () => {
+    const registry = new BotTransportRegistry();
+    const broken = makeTransport('own-broken');
+    const healthy = makeTransport('own-healthy');
     broken.close = vi.fn(() => {
       throw new Error('socket close failed');
     });
     registry.register('own-broken', broken);
+    registry.register('own-healthy', healthy);
 
-    expect(() => registry.stop('own-broken')).toThrow(/socket close failed/);
-    expect(registry.get('own-broken')).toBeUndefined();
-    expect(registry.listBotIds()).toEqual([]);
+    expect(() => registry.stopAll()).toThrow(AggregateError);
+    expect(broken.close).toHaveBeenCalledOnce();
+    expect(healthy.close).toHaveBeenCalledOnce();
+    expect(registry.get('own-broken')).toBe(broken);
+    expect(registry.get('own-healthy')).toBeUndefined();
   });
 
   it('encrypts, loads, and revokes per-botId auth state without plaintext storage', async () => {

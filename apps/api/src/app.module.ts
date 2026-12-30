@@ -16,9 +16,9 @@ import { WhatsAppRuntimeService } from './whatsapp/runtime/whatsapp-runtime.serv
     },
     {
       provide: WhatsAppRuntimeService,
-      inject: [HealthRuntimeState],
-      useFactory: (healthState: HealthRuntimeState) =>
-        new WhatsAppRuntimeService(loadRuntimeEnvironment(), healthState),
+      inject: [HealthRuntimeState, AiRuntimeService],
+      useFactory: (healthState: HealthRuntimeState, aiRuntime: AiRuntimeService) =>
+        new WhatsAppRuntimeService(loadRuntimeEnvironment(), healthState, aiRuntime),
     },
   ],
   exports: [AiRuntimeService],

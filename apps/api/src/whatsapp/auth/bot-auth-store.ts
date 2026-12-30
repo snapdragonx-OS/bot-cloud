@@ -6,6 +6,14 @@ export interface SerializedBotAuthState {
   readonly keysJson: string;
 }
 
+/** Indicates stored auth-state integrity/key mismatch, not a transient transport failure. */
+export class AuthStateIntegrityError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'AuthStateIntegrityError';
+  }
+}
+
 /**
  * Encrypts and persists per-botId Baileys credentials and keys using AES-256-GCM.
  * Plaintext credentials or keys are never written to PostgreSQL or logged.
@@ -41,19 +49,24 @@ export class EncryptedBotAuthStore {
     if (!record) return undefined;
 
     if (record.keyVersion !== this.keyVersion) {
-      throw new Error('Stored auth-state key version does not match the configured key version.');
+      throw new AuthStateIntegrityError('Stored auth-state key version does not match the configured key version.');
     }
 
-    const credsEnvelope = JSON.parse(record.encryptedCreds) as EncryptedStateEnvelope;
-    const keysEnvelope = JSON.parse(record.encryptedKeys) as EncryptedStateEnvelope;
-    if (credsEnvelope.keyId !== this.keyId || keysEnvelope.keyId !== this.keyId) {
-      throw new Error('Stored auth-state key ID does not match the configured key ID.');
-    }
+    try {
+      const credsEnvelope = JSON.parse(record.encryptedCreds) as EncryptedStateEnvelope;
+      const keysEnvelope = JSON.parse(record.encryptedKeys) as EncryptedStateEnvelope;
+      if (credsEnvelope.keyId !== this.keyId || keysEnvelope.keyId !== this.keyId) {
+        throw new Error('Stored auth-state key ID does not match the configured key ID.');
+      }
 
-    return {
-      credsJson: decryptAuthState(credsEnvelope, this.encryptionKey).toString('utf8'),
-      keysJson: decryptAuthState(keysEnvelope, this.encryptionKey).toString('utf8'),
-    };
+      return {
+        credsJson: decryptAuthState(credsEnvelope, this.encryptionKey).toString('utf8'),
+        keysJson: decryptAuthState(keysEnvelope, this.encryptionKey).toString('utf8'),
+      };
+    } catch (error) {
+      if (error instanceof AuthStateIntegrityError) throw error;
+      throw new AuthStateIntegrityError('Stored auth state is corrupt or cannot be decrypted.', { cause: error });
+    }
   }
 
   async revoke(botId: string): Promise<void> {

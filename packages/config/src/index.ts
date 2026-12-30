@@ -36,9 +36,9 @@ const runtimeEnvironmentSchema = z
     DATABASE_URL: optionalEnv(postgresUrl),
     TEST_DATABASE_URL: optionalEnv(postgresUrl),
     DATABASE_DIRECT_URL: optionalEnv(postgresUrl),
-    BOT_AUTH_ENCRYPTION_KEY: optionalEnv(
-      z.string().regex(/^[0-9a-fA-F]{64}$/, 'Must be a 32-byte encryption key encoded as 64 hexadecimal characters'),
-    ),
+    BOT_AUTH_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[0-9a-fA-F]{64}$/, 'Must be a 32-byte encryption key encoded as 64 hexadecimal characters'),
     DASHSCOPE_API_KEY: optionalEnv(z.string().min(1)),
     ALIBABA_MODEL_STUDIO_BASE_URL: optionalEnv(httpsUrl),
     ALIBABA_MODEL_STUDIO_MODEL: optionalEnv(z.string().min(1)),

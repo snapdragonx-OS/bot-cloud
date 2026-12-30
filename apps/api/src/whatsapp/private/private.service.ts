@@ -8,6 +8,39 @@ import {
   type ImageToolId,
 } from '@bot-cloud/server-core';
 
+const supportedImageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff']);
+
+export interface PrivateBotSessionStore {
+  findActive(botId: string, userAccountId: string): Promise<{ readonly selectedTool: string } | undefined>;
+  upsertActive(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly selectedTool: string;
+  }): Promise<void>;
+  deleteActive(botId: string, userAccountId: string): Promise<void>;
+}
+
+class InMemoryPrivateBotSessionStore implements PrivateBotSessionStore {
+  private readonly records = new Map<string, string>();
+
+  async findActive(botId: string, userAccountId: string): Promise<{ readonly selectedTool: string } | undefined> {
+    const selectedTool = this.records.get(JSON.stringify([botId, userAccountId]));
+    return selectedTool ? { selectedTool } : undefined;
+  }
+
+  async upsertActive(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly selectedTool: string;
+  }): Promise<void> {
+    this.records.set(JSON.stringify([input.botId, input.userAccountId]), input.selectedTool);
+  }
+
+  async deleteActive(botId: string, userAccountId: string): Promise<void> {
+    this.records.delete(JSON.stringify([botId, userAccountId]));
+  }
+}
+
 function parseImageTool(input: string): ImageToolId | undefined {
   const value = input.trim().toLowerCase();
   if (!value.startsWith('image-tool:')) return undefined;
@@ -29,10 +62,19 @@ function isDone(input: string): boolean {
  * requires prompt input.
  */
 export class OnboardingPrivateService {
-  private readonly sessions = new Map<string, ImageToolsSession>();
   private readonly processor = new ImageToolProcessor();
 
-  constructor(private readonly messenger: BotOutboundSender) {}
+  private readonly sessions = new Map<string, ImageToolsSession>();
+  private readonly sessionStore: PrivateBotSessionStore;
+  private readonly botId: string;
+
+  constructor(
+    private readonly messenger: BotOutboundSender,
+    sessionStore?: PrivateBotSessionStore,
+  ) {
+    this.sessionStore = sessionStore ?? new InMemoryPrivateBotSessionStore();
+    this.botId = messenger.botId;
+  }
 
   async showMenu(to: string, locale: SupportedLocale): Promise<void> {
     await this.messenger.sendList(to, locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool', {
@@ -57,98 +99,262 @@ export class OnboardingPrivateService {
     });
   }
 
-  async startTool(to: string, input: string, locale: SupportedLocale): Promise<boolean> {
+  async startTool(to: string, userAccountId: string, input: string, locale: SupportedLocale): Promise<boolean> {
     const selected = parseImageTool(input);
     if (!selected) return false;
+    await this.sessionStore.upsertActive({ botId: this.botId, userAccountId, selectedTool: selected });
     const session = new ImageToolsSession();
     session.selectTool(selected);
-    this.sessions.set(to, session);
+    this.sessions.set(userAccountId, session);
     await this.promptForInput(to, session, locale);
     return true;
   }
 
-  hasActiveSession(to: string): boolean {
-    return this.sessions.has(to);
+  hasActiveSession(userAccountId: string): boolean {
+    return this.sessions.has(userAccountId);
+  }
+
+  private async restoreSession(
+    to: string,
+    userAccountId: string,
+    locale: SupportedLocale,
+  ): Promise<ImageToolsSession | undefined> {
+    const active = this.sessions.get(userAccountId);
+    if (active) return active;
+    const persisted = await this.sessionStore.findActive(this.botId, userAccountId);
+    if (!persisted) return undefined;
+    const selected = parseImageTool(`image-tool:${persisted.selectedTool}`);
+    if (!selected) {
+      await this.sessionStore.deleteActive(this.botId, userAccountId);
+      return undefined;
+    }
+    const restored = new ImageToolsSession();
+    restored.selectTool(selected);
+    this.sessions.set(userAccountId, restored);
+    await this.messenger.sendText(
+      to,
+      locale === 'en'
+        ? 'Your active Image Tools session was restored. Previously submitted prompts and images are not retained; this session is ready for new input.'
+        : 'Sesi Image Tools aktif berhasil dipulihkan. Prompt dan gambar yang dikirim sebelumnya tidak disimpan; sesi ini siap menerima input baru.',
+    );
+    await this.promptForInput(to, restored, locale);
+    return restored;
+  }
+
+  private async clearSession(userAccountId: string): Promise<void> {
+    await this.sessionStore.deleteActive(this.botId, userAccountId);
+    this.sessions.delete(userAccountId);
   }
 
   async handleInput(
     to: string,
+    userAccountId: string,
     content: proto.IMessage,
     input: string,
     downloadImage?: () => Promise<Buffer>,
+    locale: SupportedLocale = 'id',
   ): Promise<boolean> {
-    const session = this.sessions.get(to);
+    const session = await this.restoreSession(to, userAccountId, locale);
     if (!session) return false;
 
     if (isCancel(input)) {
       session.cancel();
-      this.sessions.delete(to);
-      await this.messenger.sendText(to, 'Image Tools dibatalkan.');
+      await this.clearSession(userAccountId);
+      await this.messenger.sendText(to, locale === 'en' ? 'Image Tools request cancelled.' : 'Image Tools dibatalkan.');
       return true;
     }
 
+    const snapshot = session.snapshot();
+
+    // Invalid user input is not a service failure. Keep the active click-first
+    // session so the user can correct the input without selecting the tool again.
+    if (snapshot.state === 'WAITING_FOR_PROMPT') {
+      const prompt = input.trim();
+      if (prompt.length < 3 || prompt.length > 1_000) {
+        await this.sendInputError(
+          to,
+          userAccountId,
+          locale,
+          locale === 'en'
+            ? 'The prompt must contain 3 to 1,000 characters. Please try again.'
+            : 'Prompt harus berisi 3 sampai 1.000 karakter. Silakan coba lagi.',
+        );
+        return true;
+      }
+    } else if (snapshot.state === 'WAITING_FOR_IMAGE') {
+      if (session.getSelectedTool() === 'collage' && isDone(input)) {
+        if (snapshot.imageCount < 2) {
+          await this.sendInputError(
+            to,
+            userAccountId,
+            locale,
+            locale === 'en'
+              ? 'Collage Maker needs at least two images. Send another image or cancel.'
+              : 'Collage Maker memerlukan minimal dua gambar. Kirim gambar lagi atau batalkan.',
+          );
+          return true;
+        }
+      } else if (!content.imageMessage) {
+        await this.sendInputError(
+          to,
+          userAccountId,
+          locale,
+          locale === 'en' ? 'Please send a supported image file.' : 'Silakan kirim berkas gambar yang didukung.',
+        );
+        return true;
+      } else {
+        const reportedSize = Number(content.imageMessage.fileLength ?? 0);
+        const mimeType = content.imageMessage.mimetype ?? '';
+        if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
+          await this.sendInputError(
+            to,
+            userAccountId,
+            locale,
+            locale === 'en'
+              ? 'The image exceeds the 10 MB size limit. Please send a smaller image.'
+              : 'Ukuran gambar melebihi batas 10 MB. Silakan kirim gambar yang lebih kecil.',
+          );
+          return true;
+        }
+        if (!supportedImageMimeTypes.has(mimeType)) {
+          await this.sendInputError(
+            to,
+            userAccountId,
+            locale,
+            locale === 'en'
+              ? 'Unsupported image type. Use JPEG, PNG, WEBP, GIF, or TIFF.'
+              : 'Jenis gambar tidak didukung. Gunakan JPEG, PNG, WEBP, GIF, atau TIFF.',
+          );
+          return true;
+        }
+        if (!downloadImage) {
+          await this.sendInputError(
+            to,
+            userAccountId,
+            locale,
+            locale === 'en'
+              ? 'The image could not be downloaded. Please send it again.'
+              : 'Gambar tidak dapat diunduh. Silakan kirim ulang.',
+          );
+          return true;
+        }
+      }
+    }
+
     try {
-      const snapshot = session.snapshot();
       if (snapshot.state === 'WAITING_FOR_PROMPT') {
         const prompt = session.acceptPrompt(input);
+        await this.sendProcessing(to, locale);
         const result = await this.processor.process('generator', [], prompt);
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
-      if (snapshot.state === 'WAITING_FOR_IMAGE' && content.imageMessage) {
-        const reportedSize = Number(content.imageMessage.fileLength ?? 0);
-        if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
-          throw new Error('Image file exceeds the 10 MB maximum allowed size.');
-        }
-        if (!downloadImage) throw new Error('Image download is unavailable for this message.');
+      if (snapshot.state === 'WAITING_FOR_IMAGE' && content.imageMessage && downloadImage) {
+        const isCollage = session.getSelectedTool() === 'collage';
+        if (!isCollage) await this.sendProcessing(to, locale);
         const image = await downloadImage();
+        if (image.length > DEFAULT_IMAGE_MAX_FILE_BYTES) {
+          await this.sendInputError(
+            to,
+            userAccountId,
+            locale,
+            locale === 'en'
+              ? 'The downloaded image exceeds the 10 MB size limit. Please send a smaller image.'
+              : 'Ukuran gambar yang diunduh melebihi batas 10 MB. Silakan kirim gambar yang lebih kecil.',
+          );
+          return true;
+        }
         session.addImage({
           buffer: image,
           mimeType: content.imageMessage.mimetype ?? 'application/octet-stream',
         });
-        if (session.getSelectedTool() === 'collage') {
+        if (isCollage) {
           if (session.snapshot().imageCount < 4) {
-            await this.messenger.sendList(to, 'Kirim gambar berikutnya atau pilih aksi.', {
-              buttonText: 'Pilih Aksi',
-              sections: [
-                {
-                  title: 'IMAGE TOOLS',
-                  rows: [
-                    { id: 'image-tools:done', title: 'Selesai', description: 'Proses gambar yang sudah dikirim' },
-                    { id: 'image-tools:cancel', title: 'Batalkan', description: 'Batalkan proses ini' },
-                  ],
-                },
-              ],
-            });
+            await this.messenger.sendList(
+              to,
+              locale === 'en' ? 'Send another image or choose an action.' : 'Kirim gambar berikutnya atau pilih aksi.',
+              {
+                buttonText: locale === 'en' ? 'Choose Action' : 'Pilih Aksi',
+                sections: [
+                  {
+                    title: 'IMAGE TOOLS',
+                    rows: [
+                      {
+                        id: 'image-tools:done',
+                        title: locale === 'en' ? 'Done' : 'Selesai',
+                        description: locale === 'en' ? 'Process the images sent' : 'Proses gambar yang sudah dikirim',
+                      },
+                      {
+                        id: 'image-tools:cancel',
+                        title: locale === 'en' ? 'Cancel' : 'Batalkan',
+                        description: locale === 'en' ? 'Cancel this request' : 'Batalkan proses ini',
+                      },
+                    ],
+                  },
+                ],
+              },
+            );
             return true;
           }
           session.completeCollageInput();
         }
+        if (isCollage) await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
       if (snapshot.state === 'WAITING_FOR_IMAGE' && session.getSelectedTool() === 'collage' && isDone(input)) {
         session.completeCollageInput();
+        await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
-      throw new Error(
-        snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.',
+      await this.sendInputError(
+        to,
+        userAccountId,
+        locale,
+        locale === 'en'
+          ? 'Please follow the requested input for this tool.'
+          : 'Silakan ikuti format input untuk alat ini.',
       );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Image processing failed.';
-      await this.messenger.sendText(to, 'Image Tools gagal: ' + message);
-      this.sessions.delete(to);
       return true;
+    } catch (error) {
+      await this.clearSession(userAccountId);
+      await this.messenger.sendText(
+        to,
+        locale === 'en'
+          ? 'A server or service error prevented this request from completing. Please submit a new request later.'
+          : 'Terjadi kesalahan pada server atau layanan sehingga permintaan tidak dapat diselesaikan. ' +
+              'Silakan ajukan permintaan baru nanti.',
+      );
+      // Preserve the failure for the inbound runtime's internal operational logger.
+      throw error;
     }
+  }
+
+  private async sendInputError(
+    to: string,
+    userAccountId: string,
+    locale: SupportedLocale,
+    message: string,
+  ): Promise<void> {
+    await this.messenger.sendText(to, message);
+    const session = this.sessions.get(userAccountId);
+    if (session) await this.promptForInput(to, session, locale);
+  }
+
+  private async sendProcessing(to: string, locale: SupportedLocale): Promise<void> {
+    await this.messenger.sendText(
+      to,
+      locale === 'en' ? 'Your request is being processed. Please wait.' : 'Permintaan sedang diproses. Mohon tunggu.',
+    );
   }
 
   private async promptForInput(to: string, session: ImageToolsSession, locale: SupportedLocale): Promise<void> {
