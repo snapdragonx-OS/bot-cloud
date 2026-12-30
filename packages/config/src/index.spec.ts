@@ -56,7 +56,6 @@ describe('loadRuntimeEnvironment', () => {
     ).toMatchObject({ TEST_DATABASE_URL: expect.stringContaining('test-pooler') });
   });
 
-
   it('rejects a missing auth-state encryption key in every environment', () => {
     const incomplete = { ...validEnvironment };
     delete (incomplete as Partial<typeof validEnvironment>).BOT_AUTH_ENCRYPTION_KEY;
