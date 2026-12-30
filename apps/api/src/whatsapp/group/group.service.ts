@@ -1,6 +1,5 @@
 import type { BotOutboundSender, GroupAdministration, SupportedLocale } from '@bot-cloud/contracts';
 import {
-  GroupAuthorizationError,
   type BotExecutionContext,
   type GroupAuthorizedContext,
   type GroupAuthorizationService,
@@ -29,14 +28,9 @@ export class OnboardingGroupService {
       throw new Error('Group command authorization is not configured for this bot runtime.');
     }
 
-    let authorized: GroupAuthorizedContext;
-    try {
-      authorized = await this.authorization.authorize(context, command.accessPolicy);
-    } catch (error) {
-      // Authorization denials are intentionally silent in Group Bot.
-      if (error instanceof GroupAuthorizationError) return;
-      throw error;
-    }
+    // Authorization failures propagate to the runtime's sanitized security
+    // diagnostics, but never produce a user-facing reply in the group.
+    const authorized: GroupAuthorizedContext = await this.authorization.authorize(context, command.accessPolicy);
 
     if (command.action.type === 'SET_MESSAGING_MODE') {
       await this.administration.setGroupMessagingMode(authorized.groupJid, command.action.mode);
