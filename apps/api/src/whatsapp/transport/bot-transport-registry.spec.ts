@@ -16,6 +16,7 @@ function makeTransport(botId: string): BaileysTransport {
     sendImage: vi.fn().mockResolvedValue(undefined),
     sendDocument: vi.fn().mockResolvedValue(undefined),
     getGroupParticipants: vi.fn().mockResolvedValue([]),
+    setGroupMessagingMode: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
   };
 }
