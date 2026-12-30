@@ -372,6 +372,27 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
   });
 
 
+
+  it('treats recovery requests for an already connected session as an idempotent no-op', async () => {
+    const { runtime, sessionManager, sockets, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'active-user', method: 'QR_CODE' });
+    await runtime.handleConnection(
+      pairing.botId,
+      generations.get(pairing.botId)!,
+      'open',
+      {
+        provider: 'baileys',
+        kind: 'jid',
+        value: '628111111111@s.whatsapp.net',
+      },
+    );
+
+    await expect(runtime.recoverBot('active-user', pairing.botId)).resolves.toBeUndefined();
+
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('CONNECTED');
+    expect(sockets.size).toBe(1);
+  });
+
   it('recovers a QR-linked OWN BOT when Baileys registered is false but creds.me exists', async () => {
     const { runtime, authStore, sessionManager, records, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'qr-user', method: 'QR_CODE' });
