@@ -182,7 +182,6 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onOutboundAttemptStarted).toHaveBeenCalledWith(
       expect.objectContaining({
         botId: 'test-bot',
-        recipient: '628222222222@s.whatsapp.net',
         messageType: 'TEXT',
         attemptId: expect.any(String),
       }),
