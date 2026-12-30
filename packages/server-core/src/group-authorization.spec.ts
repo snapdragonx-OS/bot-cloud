@@ -118,7 +118,7 @@ describe('Phase 3 GroupAuthorizationService & GroupFeatureRegistry', () => {
     });
     await expect(
       registry.execute('group.config.update', {}, makeGroupContext(adminId), failingAuthService),
-    ).rejects.toThrow(GroupAuthorizationError);
+    ).rejects.toThrow('Group metadata is unavailable.');
 
     expect(spy).not.toHaveBeenCalled();
   });
