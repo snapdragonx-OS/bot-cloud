@@ -162,7 +162,7 @@
 - Continue scheduled reconnect bursts for transient transport failures without changing the logical bot record or deleting encrypted auth state.
 - Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean. Recovery is idempotent for already active sessions, cancels any pending reconnect timer before a manual attempt, and schedules another automatic retry after a transient manual recovery failure. Malformed credentials are classified as integrity failures and do not enter retry loops.
 - Show the recovery action only when the session is `RECOVERY_REQUIRED` or `NOT_RUNNING`; do not offer a redundant recovery action while the session is connected or reconnecting.
-- Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, reconnect retry behavior, and recovery-menu eligibility. The user-facing status maps transient STARTING/DISCONNECTED states to RECONNECTING.
+- Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, real transient transport-start failures across a bounded reconnect burst, and recovery-menu eligibility. The user-facing status maps transient STARTING/DISCONNECTED states to RECONNECTING.
 
 **Files changed:**
 - `apps/api/src/whatsapp/auth/bot-auth-store.ts`
