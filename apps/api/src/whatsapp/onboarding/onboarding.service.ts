@@ -257,7 +257,9 @@ export class WhatsAppOnboardingService {
         sender.value,
         content,
         input,
-        providerMessageId ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId)) : undefined,
+        providerMessageId
+          ? this.mediaDownloaders.get(this.getMediaDownloaderKey(sender, providerMessageId))
+          : undefined,
         locale,
       )
     )
@@ -364,8 +366,10 @@ export class WhatsAppOnboardingService {
       await this.messenger.sendText(
         sender.value,
         interaction.locale === 'id'
-          ? 'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim .gc close untuk membatasi pesan hanya bagi admin, atau .gc open untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.'
-          : 'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, or .gc open to allow all members. BOT CLOUD must also be a group admin.',
+          ? 'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim .gc close untuk membatasi pesan hanya bagi admin, ' +
+            'atau .gc open untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.'
+          : 'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, ' +
+            'or .gc open to allow all members. BOT CLOUD must also be a group admin.',
       );
       return;
     }
@@ -598,8 +602,10 @@ Welcome back. Choose a menu to continue.`
       await this.messenger.sendList(
         sender.value,
         account.locale === 'id'
-          ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'
-          : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, group configuration, and all bot-scoped data. The USER account remains.',
+          ? 'Pencabutan bersifat permanen. Identitas OWN BOT, koneksi, autentikasi terenkripsi, konfigurasi grup, ' +
+            'dan seluruh data milik bot akan dihapus. Akun USER tetap ada.'
+          : 'REVOKED is permanent. This deletes the OWN BOT identity, connection, encrypted authentication state, ' +
+            'group configuration, and all bot-scoped data. The USER account remains.',
         {
           buttonText: account.locale === 'id' ? 'Konfirmasi Pencabutan' : 'Confirm Revocation',
           sections: [
