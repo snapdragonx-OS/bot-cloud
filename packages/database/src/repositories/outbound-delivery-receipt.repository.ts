@@ -58,9 +58,12 @@ export class DrizzleOutboundDeliveryReceiptRepository {
     await this.db
       .update(outboundDeliveryReceipts)
       .set({
-        status: 'UNKNOWN',
-        failureCode: input.failureCode ?? null,
-        failureReason: input.failureReason.slice(0, 120),
+        status: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('DELIVERED', 'READ', 'PLAYED', 'FAILED')
+          THEN ${outboundDeliveryReceipts.status} ELSE 'UNKNOWN' END`,
+        failureCode: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('UNKNOWN', 'SERVER_ACK')
+          THEN ${input.failureCode ?? null} ELSE ${outboundDeliveryReceipts.failureCode} END`,
+        failureReason: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('UNKNOWN', 'SERVER_ACK')
+          THEN ${input.failureReason.slice(0, 120)} ELSE ${outboundDeliveryReceipts.failureReason} END`,
         updatedAt: input.now ?? new Date(),
       })
       .where(eq(outboundDeliveryReceipts.id, input.id));
@@ -91,7 +94,12 @@ export class DrizzleOutboundDeliveryReceiptRepository {
       .update(outboundDeliveryReceipts)
       .set({
         status: statusExpression,
-        ...(input.failureCode ? { failureCode: input.failureCode } : {}),
+        ...(input.failureCode ? {
+          failureCode: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN ${input.failureCode} ELSE ${outboundDeliveryReceipts.failureCode} END`,
+        } : {}),
+        ...(incoming === 'FAILED' ? {
+          failureReason: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'Provider reported a delivery error.' ELSE ${outboundDeliveryReceipts.failureReason} END`,
+        } : {}),
         updatedAt: input.now ?? new Date(),
       })
       .where(
