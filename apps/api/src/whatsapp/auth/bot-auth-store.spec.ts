@@ -4,21 +4,20 @@ import type { DrizzleBotAuthStateRepository } from '@bot-cloud/database';
 
 import { AuthStateIntegrityError, EncryptedBotAuthStore } from './bot-auth-store.js';
 
+interface StoredAuthRow {
+  botId: string;
+  encryptedCreds: string;
+  encryptedKeys: string;
+  keyVersion: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 function makeStoreHarness() {
-  const records = new Map<
-    string,
-    {
-      botId: string;
-      encryptedCreds: string;
-      encryptedKeys: string;
-      keyVersion: number;
-      createdAt: Date;
-      updatedAt: Date;
-    }
-  >();
+  const records = new Map<string, StoredAuthRow>();
   const repository = {
     findByBotId: async (botId: string) => records.get(botId),
-    upsertEncrypted: async (record: (typeof records extends Map<string, infer T> ? T : never)) => {
+    upsertEncrypted: async (record: StoredAuthRow) => {
       records.set(record.botId, record);
     },
     deleteByBotId: async (botId: string) => {
