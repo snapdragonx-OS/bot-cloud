@@ -267,6 +267,29 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     record = (await repository.findRecent(500)).find((item) => item.id === id);
     expect(record?.status).toBe('DELIVERED');
 
+    const outcomeAnchorId = randomUUID();
+    const firstOutcomeAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1_000);
+    await repository.createUnknownAttempt({
+      id: outcomeAnchorId,
+      botId: 'master-bot',
+      messageType: 'TEXT',
+    });
+    await repository.attachProviderMessageId(outcomeAnchorId, 'provider-message-outcome-anchor');
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-outcome-anchor',
+      status: 'SERVER_ACK',
+      now: firstOutcomeAt,
+    });
+    await repository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'provider-message-outcome-anchor',
+      status: 'DELIVERED',
+      now: new Date(),
+    });
+    const outcomeAnchor = (await repository.findRecent(500)).find((item) => item.id === outcomeAnchorId);
+    expect(outcomeAnchor?.outcomeAt?.getTime()).toBe(firstOutcomeAt.getTime());
+
     const serverAckId = randomUUID();
     await repository.createUnknownAttempt({
       id: serverAckId,
@@ -288,6 +311,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
     await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, id));
     await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, serverAckId));
+    await handle.db.delete(outboundDeliveryReceipts).where(eq(outboundDeliveryReceipts.id, outcomeAnchorId));
     expect((await repository.findRecent(500)).some((item) => item.id === id)).toBe(false);
   });
 
