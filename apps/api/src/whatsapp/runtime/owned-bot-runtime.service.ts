@@ -8,7 +8,7 @@ import {
 } from '@bot-cloud/server-core';
 
 import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
-import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import { AuthStateIntegrityError, type EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import type { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import type { ProviderIdentity } from '@bot-cloud/contracts';
 import { isFreshInboundEvent } from '../inbound/inbound-freshness.js';
@@ -291,6 +291,7 @@ export class OwnedBotRuntimeService {
     this.generationVersions.delete(botId);
 
     let attempts = this.reconnectAttempts.get(botId) ?? 0;
+    let lastReconnectError: unknown;
     while (attempts < MAX_RECONNECT_ATTEMPTS) {
       attempts += 1;
       this.reconnectAttempts.set(botId, attempts);
@@ -298,6 +299,7 @@ export class OwnedBotRuntimeService {
         await this.sessionManager.reconnectSession(botId);
         return 'RECONNECTED';
       } catch (error) {
+        lastReconnectError = error;
         this.activeGenerations.delete(botId);
         this.readyGenerations.delete(botId);
         this.readyBoundariesMs.delete(botId);
@@ -314,10 +316,21 @@ export class OwnedBotRuntimeService {
     this.readyBoundariesMs.delete(botId);
     this.generationVersions.delete(botId);
 
+    this.reconnectAttempts.delete(botId);
+    if (lastReconnectError instanceof AuthStateIntegrityError) {
+      // A corrupt record or key mismatch is not a transient transport outage.
+      // Stop reconnect attempts, but preserve the logical bot and ciphertext.
+      try {
+        await this.sessionManager.handleAuthFailure(botId);
+      } catch {
+        await this.disposeSessionSafely(botId, 'auth-state-integrity-cleanup');
+      }
+      return 'MAX_RETRIES_EXCEEDED';
+    }
+
     // Exhausting one bounded retry burst is not an authentication failure and
     // must not terminate the logical OWN BOT session. Keep encrypted auth state
     // untouched and schedule another reconnect burst.
-    this.reconnectAttempts.delete(botId);
     this.scheduleReconnectRetry(botId);
     return 'MAX_RETRIES_EXCEEDED';
   }
