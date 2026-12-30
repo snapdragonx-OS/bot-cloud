@@ -157,6 +157,8 @@
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
 
+Additional verification hardening: completed the Baileys transport test doubles with the full transport interface and removed a duplicate fixture property that would obstruct TypeScript verification.
+
 ## 9. Verification status
 
 | Evidence | Status |
