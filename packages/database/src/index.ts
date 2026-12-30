@@ -9,6 +9,8 @@ export {
 } from './schema/user-account.js';
 export { groupConfigs } from './schema/group-config.js';
 export { botAuthStates } from './schema/bot-auth-state.js';
+export { privateBotSessions } from './schema/private-bot-session.js';
+export { outboundDeliveryReceipts } from './schema/outbound-delivery-receipt.js';
 
 export {
   createDatabaseClient,
@@ -31,3 +33,10 @@ export {
 export { DrizzleUserAccountRepository, type UserAccountRecord } from './repositories/user-account.repository.js';
 export { DrizzleGroupConfigRepository, type GroupConfigRecord } from './repositories/group-config.repository.js';
 export { DrizzleBotAuthStateRepository, type BotAuthStateRecord } from './repositories/bot-auth-state.repository.js';
+export { DrizzlePrivateBotSessionRepository, type PrivateBotSessionRecord } from './repositories/private-bot-session.repository.js';
+export {
+  DrizzleOutboundDeliveryReceiptRepository,
+  type OutboundDeliveryReceiptRecord,
+  type OutboundDeliveryStatus,
+  type OutboundMessageType,
+} from './repositories/outbound-delivery-receipt.repository.js';
