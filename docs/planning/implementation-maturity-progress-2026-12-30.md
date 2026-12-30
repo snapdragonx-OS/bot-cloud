@@ -159,7 +159,25 @@
 
 Additional verification hardening: completed the Baileys transport test doubles with the full transport interface and removed a duplicate fixture property that would obstruct TypeScript verification.
 
-## 9. Verification status
+## 9. Completed code correction — inbound no-replay after accepted processing failure
+
+**Decision coverage:** OD-018 / ADR-025.
+
+**Defect observed at source:** the in-memory inbound pipeline only remembered a message ID after successful dispatch. If dispatch failed, the same provider message ID could be processed again if Baileys redelivered it within the same active runtime.
+
+**Corrections made:**
+- Once an inbound event passes the runtime readiness/freshness gates and enters processing, remember its message ID whether dispatch succeeds or fails.
+- Keep duplicate suppression bounded and in-memory only; no PostgreSQL receipt or BullMQ job was introduced.
+- Apply the same bounded in-memory duplicate suppression to Group Bot commands, which bypass the private-message pipeline.
+- Add tests proving duplicate group commands and failed group command executions are not replayed.
+
+**Files changed:**
+- `packages/server-core/src/whatsapp-inbound-pipeline.ts`
+- `packages/server-core/src/whatsapp-inbound-pipeline.spec.ts`
+- `apps/api/src/whatsapp/onboarding/onboarding.service.ts`
+- `apps/api/src/whatsapp/onboarding/group-inbound-deduplication.spec.ts`
+
+## 10. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -171,7 +189,7 @@ Additional verification hardening: completed the Baileys transport test doubles 
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 10. Work deliberately held
+## 11. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -183,7 +201,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 11. Next verification sequence
+## 12. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -191,6 +209,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 12. Scope guard
+## 13. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
