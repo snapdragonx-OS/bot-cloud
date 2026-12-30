@@ -75,6 +75,36 @@ describe('Baileys transport inbound lifecycle gates', () => {
     );
   });
 
+
+  it('forwards asynchronous connection lifecycle failures to operational diagnostics', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const failure = new Error('connection lifecycle persistence failed');
+    const onConnectionProcessingError = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onConnection: vi.fn().mockRejectedValue(failure),
+        onConnectionProcessingError,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('connection.update', { connection: 'open' });
+    await vi.waitFor(() => expect(onConnectionProcessingError).toHaveBeenCalledWith(failure));
+  });
+
   it('does not dispatch offline append or phone-resend requestId events', () => {
     const { ev, onInboundMessage } = createTransport();
     const messages = [
