@@ -2,7 +2,14 @@ import type { AuthenticationState } from '@whiskeysockets/baileys';
 import type { BotOutboundSender } from '@bot-cloud/contracts';
 import type { BotSessionAdapter, PairingMethod } from '@bot-cloud/server-core';
 
-import { startBaileysTransport, type BaileysTransport, type InboundWhatsAppMessage } from './baileys.transport.js';
+import {
+  startBaileysTransport,
+  type BaileysTransport,
+  type InboundWhatsAppMessage,
+  type OutboundAttemptStarted,
+  type OutboundAttemptUpdated,
+  type OutboundProviderStatus,
+} from './baileys.transport.js';
 import type { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { createBaileysAuthState } from '../auth/baileys-auth-state.js';
 import type { BotTransportRegistry } from './bot-transport-registry.js';
@@ -22,6 +29,10 @@ export interface BaileysSessionAdapterCallbacks {
   readonly onConnectionProcessingError?: (botId: string, error: unknown) => void;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
+  readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
+  readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
 export type TransportFactory = (
@@ -64,6 +75,10 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
         onCredentialsUpdated: saveState,
         onCredentialsPersistenceError: (error) => this.callbacks.onCredentialsPersistenceError?.(botId, error),
         onConnectionProcessingError: (error) => this.callbacks.onConnectionProcessingError?.(botId, error),
+        onOutboundAttemptStarted: this.callbacks.onOutboundAttemptStarted,
+        onOutboundAttemptUpdated: this.callbacks.onOutboundAttemptUpdated,
+        onOutboundProviderStatus: this.callbacks.onOutboundProviderStatus,
+        onOutboundReceiptProcessingError: this.callbacks.onOutboundReceiptProcessingError,
       },
       botId,
       generation,
