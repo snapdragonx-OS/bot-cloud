@@ -130,8 +130,8 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
           return runtimeRef.current?.handleSessionCreated(botId, generation);
         },
         onPairingCode: (_botId, _generation, code) => pairingCodes.push(code),
-        onConnection: (botId, generation, state, identity) =>
-          runtimeRef.current!.handleConnection(botId, generation, state, identity),
+        onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
+          runtimeRef.current!.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
         onInboundMessage: async (message) => runtimeRef.current!.handleInboundMessage(message),
       },
       makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
