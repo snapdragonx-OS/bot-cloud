@@ -58,6 +58,53 @@ describe('OnboardingPrivateService operation responses', () => {
     );
   });
 
+
+  it('keeps the active session when a prompt fails input validation', async () => {
+    const process = vi.spyOn(ImageToolProcessor.prototype, 'process');
+    const messenger = makeMessenger();
+    const service = new OnboardingPrivateService(messenger);
+    const recipient = '628111111111@s.whatsapp.net';
+
+    await service.startTool(recipient, 'image-tool:generator', 'en');
+    vi.mocked(messenger.sendText).mockClear();
+
+    await expect(service.handleInput(recipient, {} as proto.IMessage, 'x', undefined, 'en')).resolves.toBe(true);
+
+    expect(service.hasActiveSession(recipient)).toBe(true);
+    expect(process).not.toHaveBeenCalled();
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      recipient,
+      'The prompt must contain 3 to 1,000 characters. Please try again.',
+    );
+    expect(messenger.sendText).toHaveBeenCalledWith(recipient, 'Send an image prompt (3–1,000 characters).');
+  });
+
+  it('keeps the active session when an unsupported image type is submitted', async () => {
+    const messenger = makeMessenger();
+    const service = new OnboardingPrivateService(messenger);
+    const recipient = '628111111111@s.whatsapp.net';
+
+    await service.startTool(recipient, 'image-tool:compressor', 'en');
+    vi.mocked(messenger.sendText).mockClear();
+
+    await expect(
+      service.handleInput(
+        recipient,
+        { imageMessage: { fileLength: 16, mimetype: 'image/svg+xml' } } as proto.IMessage,
+        '',
+        async () => Buffer.from('source-image'),
+        'en',
+      ),
+    ).resolves.toBe(true);
+
+    expect(service.hasActiveSession(recipient)).toBe(true);
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      recipient,
+      'Unsupported image type. Use JPEG, PNG, WEBP, GIF, or TIFF.',
+    );
+    expect(messenger.sendText).toHaveBeenCalledWith(recipient, 'Send the image you want to process.');
+  });
+
   it('returns a safe ERROR response and rethrows the failure for internal diagnostics', async () => {
     vi.spyOn(ImageToolProcessor.prototype, 'process').mockRejectedValue(new Error('provider secret/internal detail'));
     const messenger = makeMessenger();
