@@ -10,6 +10,33 @@ import {
 
 const supportedImageMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/tiff']);
 
+export interface PrivateBotSessionStore {
+  findActive(botId: string, userAccountId: string): Promise<{ readonly selectedTool: string } | undefined>;
+  upsertActive(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly selectedTool: string;
+  }): Promise<void>;
+  deleteActive(botId: string, userAccountId: string): Promise<void>;
+}
+
+class InMemoryPrivateBotSessionStore implements PrivateBotSessionStore {
+  private readonly records = new Map<string, string>();
+
+  async findActive(botId: string, userAccountId: string): Promise<{ readonly selectedTool: string } | undefined> {
+    const selectedTool = this.records.get(JSON.stringify([botId, userAccountId]));
+    return selectedTool ? { selectedTool } : undefined;
+  }
+
+  async upsertActive(input: { readonly botId: string; readonly userAccountId: string; readonly selectedTool: string }): Promise<void> {
+    this.records.set(JSON.stringify([input.botId, input.userAccountId]), input.selectedTool);
+  }
+
+  async deleteActive(botId: string, userAccountId: string): Promise<void> {
+    this.records.delete(JSON.stringify([botId, userAccountId]));
+  }
+}
+
 function parseImageTool(input: string): ImageToolId | undefined {
   const value = input.trim().toLowerCase();
   if (!value.startsWith('image-tool:')) return undefined;
@@ -31,10 +58,16 @@ function isDone(input: string): boolean {
  * requires prompt input.
  */
 export class OnboardingPrivateService {
-  private readonly sessions = new Map<string, ImageToolsSession>();
   private readonly processor = new ImageToolProcessor();
 
-  constructor(private readonly messenger: BotOutboundSender) {}
+  private readonly sessions = new Map<string, ImageToolsSession>();
+  private readonly sessionStore: PrivateBotSessionStore;
+  private readonly botId: string;
+
+  constructor(private readonly messenger: BotOutboundSender, sessionStore?: PrivateBotSessionStore) {
+    this.sessionStore = sessionStore ?? new InMemoryPrivateBotSessionStore();
+    this.botId = messenger.botId;
+  }
 
   async showMenu(to: string, locale: SupportedLocale): Promise<void> {
     await this.messenger.sendList(to, locale === 'id' ? 'Pilih Image Tools' : 'Choose an Image Tool', {
@@ -59,33 +92,66 @@ export class OnboardingPrivateService {
     });
   }
 
-  async startTool(to: string, input: string, locale: SupportedLocale): Promise<boolean> {
+  async startTool(to: string, userAccountId: string, input: string, locale: SupportedLocale): Promise<boolean> {
     const selected = parseImageTool(input);
     if (!selected) return false;
+    await this.sessionStore.upsertActive({ botId: this.botId, userAccountId, selectedTool: selected });
     const session = new ImageToolsSession();
     session.selectTool(selected);
-    this.sessions.set(to, session);
+    this.sessions.set(userAccountId, session);
     await this.promptForInput(to, session, locale);
     return true;
   }
 
-  hasActiveSession(to: string): boolean {
-    return this.sessions.has(to);
+  hasActiveSession(userAccountId: string): boolean {
+    return this.sessions.has(userAccountId);
+  }
+
+  private async restoreSession(
+    to: string,
+    userAccountId: string,
+    locale: SupportedLocale,
+  ): Promise<ImageToolsSession | undefined> {
+    const active = this.sessions.get(userAccountId);
+    if (active) return active;
+    const persisted = await this.sessionStore.findActive(this.botId, userAccountId);
+    if (!persisted) return undefined;
+    const selected = parseImageTool(`image-tool:${persisted.selectedTool}`);
+    if (!selected) {
+      await this.sessionStore.deleteActive(this.botId, userAccountId);
+      return undefined;
+    }
+    const restored = new ImageToolsSession();
+    restored.selectTool(selected);
+    this.sessions.set(userAccountId, restored);
+    await this.messenger.sendText(
+      to,
+      locale === 'en'
+        ? 'Your active Image Tools session was restored. Previously submitted prompts and images are not retained; this session is ready for new input.'
+        : 'Sesi Image Tools aktif berhasil dipulihkan. Prompt dan gambar yang dikirim sebelumnya tidak disimpan; sesi ini siap menerima input baru.',
+    );
+    return restored;
+  }
+
+  private async clearSession(userAccountId: string): Promise<void> {
+    await this.sessionStore.deleteActive(this.botId, userAccountId);
+    this.sessions.delete(userAccountId);
   }
 
   async handleInput(
     to: string,
+    userAccountId: string,
     content: proto.IMessage,
     input: string,
     downloadImage?: () => Promise<Buffer>,
     locale: SupportedLocale = 'id',
   ): Promise<boolean> {
-    const session = this.sessions.get(to);
+    const session = await this.restoreSession(to, userAccountId, locale);
     if (!session) return false;
 
     if (isCancel(input)) {
       session.cancel();
-      this.sessions.delete(to);
+      await this.clearSession(userAccountId);
       await this.messenger.sendText(to, locale === 'en' ? 'Image Tools request cancelled.' : 'Image Tools dibatalkan.');
       return true;
     }
@@ -166,8 +232,8 @@ export class OnboardingPrivateService {
         const prompt = session.acceptPrompt(input);
         await this.sendProcessing(to, locale);
         const result = await this.processor.process('generator', [], prompt);
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
@@ -221,8 +287,8 @@ export class OnboardingPrivateService {
         }
         if (isCollage) await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
@@ -230,8 +296,8 @@ export class OnboardingPrivateService {
         session.completeCollageInput();
         await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
+        await this.clearSession(userAccountId);
         await this.sendResult(to, result);
-        this.sessions.delete(to);
         return true;
       }
 
@@ -244,7 +310,7 @@ export class OnboardingPrivateService {
       );
       return true;
     } catch (error) {
-      this.sessions.delete(to);
+      await this.clearSession(userAccountId);
       await this.messenger.sendText(
         to,
         locale === 'en'
