@@ -386,12 +386,15 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       updatedAt: now,
     });
 
-    await runtime.restoreConnectedSessions();
-    expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECONNECTING');
+    try {
+      await runtime.restoreConnectedSessions();
+      expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECONNECTING');
 
-    await sessionManager.handleAuthFailure('own-status');
-    expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECOVERY_REQUIRED');
-    await runtime.shutdown();
+      await sessionManager.handleAuthFailure('own-status');
+      expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECOVERY_REQUIRED');
+    } finally {
+      await runtime.shutdown();
+    }
   });
 
   it('treats recovery requests for an already connected session as an idempotent no-op', async () => {
