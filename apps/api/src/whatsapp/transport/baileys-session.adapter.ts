@@ -75,10 +75,18 @@ export class BaileysBotSessionAdapter implements BotSessionAdapter {
         onCredentialsUpdated: saveState,
         onCredentialsPersistenceError: (error) => this.callbacks.onCredentialsPersistenceError?.(botId, error),
         onConnectionProcessingError: (error) => this.callbacks.onConnectionProcessingError?.(botId, error),
-        onOutboundAttemptStarted: this.callbacks.onOutboundAttemptStarted,
-        onOutboundAttemptUpdated: this.callbacks.onOutboundAttemptUpdated,
-        onOutboundProviderStatus: this.callbacks.onOutboundProviderStatus,
-        onOutboundReceiptProcessingError: this.callbacks.onOutboundReceiptProcessingError,
+        ...(this.callbacks.onOutboundAttemptStarted
+          ? { onOutboundAttemptStarted: this.callbacks.onOutboundAttemptStarted }
+          : {}),
+        ...(this.callbacks.onOutboundAttemptUpdated
+          ? { onOutboundAttemptUpdated: this.callbacks.onOutboundAttemptUpdated }
+          : {}),
+        ...(this.callbacks.onOutboundProviderStatus
+          ? { onOutboundProviderStatus: this.callbacks.onOutboundProviderStatus }
+          : {}),
+        ...(this.callbacks.onOutboundReceiptProcessingError
+          ? { onOutboundReceiptProcessingError: this.callbacks.onOutboundReceiptProcessingError }
+          : {}),
       },
       botId,
       generation,
