@@ -29,7 +29,7 @@ function safeOperationalError(error: unknown): string {
   const summary = `${error.message}${cause}`
     .replace(/\b[A-Za-z0-9._:-]{6,}@(s\.whatsapp\.net|g\.us|lid)\b/gi, '[REDACTED]')
     .replace(/\b\+?\d[\d\s().-]{6,}\d\b/g, '[REDACTED]')
-    .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
+    .replace(/\bBearer\s+[^\s]+/gi, '***')
     .replace(/\b(api[_-]?key|token|secret|password)\s*[=:]\s*[^\s,;]+/gi, '$1=[REDACTED]')
     .slice(0, 240);
   return `${error.name}: ${summary}`;
@@ -154,27 +154,19 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
         this.ownedBotRuntime?.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
       onCredentialsPersistenceError: (botId, error) =>
-        this.logger.error(
-          `OWN BOT credential persistence failed for ${botId}: ${safeOperationalError(error)}`,
-        ),
+        this.logger.error(`OWN BOT credential persistence failed for ${botId}: ${safeOperationalError(error)}`),
       onConnectionProcessingError: (botId, error) =>
-        this.logger.error(
-          `OWN BOT connection lifecycle callback failed for ${botId}: ${safeOperationalError(error)}`,
-        ),
+        this.logger.error(`OWN BOT connection lifecycle callback failed for ${botId}: ${safeOperationalError(error)}`),
       onInboundMessage: async (msg) => {
         await this.ownedBotRuntime?.handleInboundMessage(msg);
       },
       onInboundProcessingError: ({ botId, error }) =>
-        this.logger.error(
-          `WhatsApp inbound processing failed for OWN BOT ${botId}: ${safeOperationalError(error)}`,
-        ),
+        this.logger.error(`WhatsApp inbound processing failed for OWN BOT ${botId}: ${safeOperationalError(error)}`),
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
       onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
       onError: (error, pairing) =>
-        this.logger.error(
-          `OWN BOT pairing lifecycle failed for ${pairing.botId}: ${safeOperationalError(error)}`,
-        ),
+        this.logger.error(`OWN BOT pairing lifecycle failed for ${pairing.botId}: ${safeOperationalError(error)}`),
     });
     const ownedBotService = new OwnedBotService({
       repository: ownedBotRepository,
@@ -196,8 +188,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
         onRevoked: (botId) => ownBotOnboarding.delete(botId),
       },
-      (error, context) =>
-        this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
+      (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
       () => this.healthState.isProcessReady(),
       () => this.healthState.getProcessReadyBoundaryMs(),
     );
@@ -296,9 +287,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             onAccepted: (message) => onboarding.handle(message),
           }),
           onInboundProcessingError: ({ error }) =>
-            this.logger.error(
-              `Master Bot inbound processing failed: ${safeOperationalError(error)}`,
-            ),
+            this.logger.error(`Master Bot inbound processing failed: ${safeOperationalError(error)}`),
           onConnectionProcessingError: (error) =>
             this.logger.error(`WhatsApp connection lifecycle callback failed: ${safeOperationalError(error)}`),
           onCredentialsUpdated: masterAuthState.saveState,
