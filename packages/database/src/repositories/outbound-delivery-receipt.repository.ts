@@ -9,7 +9,6 @@ export type OutboundDeliveryStatus = 'UNKNOWN' | 'SERVER_ACK' | 'DELIVERED' | 'R
 export interface OutboundDeliveryReceiptRecord {
   readonly id: string;
   readonly botId: string;
-  readonly recipientHash: string;
   readonly messageType: OutboundMessageType;
   readonly providerMessageId?: string;
   readonly status: OutboundDeliveryStatus;
