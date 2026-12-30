@@ -86,10 +86,7 @@ export class OnboardingPrivateService {
     if (isCancel(input)) {
       session.cancel();
       this.sessions.delete(to);
-      await this.messenger.sendText(
-        to,
-        locale === 'en' ? 'Image Tools request cancelled.' : 'Image Tools dibatalkan.',
-      );
+      await this.messenger.sendText(to, locale === 'en' ? 'Image Tools request cancelled.' : 'Image Tools dibatalkan.');
       return true;
     }
 
