@@ -86,7 +86,7 @@ export class OwnedBotRuntimeService {
     return {
       recordStatus: record.status,
       sessionStatus:
-        session?.status === 'DISCONNECTED'
+        session?.status === 'DISCONNECTED' || session?.status === 'STARTING'
           ? 'RECONNECTING'
           : session?.status === 'AUTH_FAILED'
             ? 'RECOVERY_REQUIRED'
