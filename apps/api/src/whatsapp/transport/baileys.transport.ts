@@ -130,7 +130,7 @@ export interface BaileysTransportCallbacks {
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
-  readonly onConnectionProcessingError?: () => void;
+  readonly onConnectionProcessingError?: (error: unknown) => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: () => void;
 }
@@ -192,11 +192,11 @@ export function startBaileysTransport(
           identity,
           phoneNumber,
         );
-        void Promise.resolve(result).catch(() => {
-          callbacks.onConnectionProcessingError?.();
+        void Promise.resolve(result).catch((error: unknown) => {
+          callbacks.onConnectionProcessingError?.(error);
         });
-      } catch {
-        callbacks.onConnectionProcessingError?.();
+      } catch (error) {
+        callbacks.onConnectionProcessingError?.(error);
       }
     }
   });
