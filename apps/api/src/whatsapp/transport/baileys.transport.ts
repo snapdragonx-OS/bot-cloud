@@ -275,7 +275,7 @@ export function startBaileysTransport(
       throw error;
     }
   };
-  const statusFromBaileys = (status: number | undefined): OutboundReceiptStatus | undefined => {
+  const statusFromBaileys = (status: number | null | undefined): OutboundReceiptStatus | undefined => {
     if (status === WAMessageStatus.SERVER_ACK) return 'SERVER_ACK';
     if (status === WAMessageStatus.DELIVERY_ACK) return 'DELIVERED';
     if (status === WAMessageStatus.READ) return 'READ';
@@ -288,7 +288,7 @@ export function startBaileysTransport(
       const providerMessageId = item.key.id;
       const status = statusFromBaileys(item.update.status);
       if (!providerMessageId || !status) continue;
-      const failureCode = item.update.messageStubParameters?.find((value) => /^\d{1,8}$/.test(value));
+      const failureCode = item.update.messageStubParameters?.find((value: string) => /^\d{1,8}$/.test(value));
       rememberProviderStatus({
         botId,
         providerMessageId,
