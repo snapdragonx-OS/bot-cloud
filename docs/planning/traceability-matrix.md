@@ -85,6 +85,7 @@ Before approving a specification or implementation change, check:
 | Unsupported inbound message outcome | OD-002; G1-10 | FR-014 | Automated unsupported-media test and OWNER-run WhatsApp message-type matrix |
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
 | OD-009 — No database backup/PITR for current phase; catastrophic loss is handled by fresh PostgreSQL bootstrap and user re-registration/reconnection | Owner Decision Register, OD-009 | G2-02 | Verify fresh-database schema/migration bootstrap, application DB reconfiguration, readiness checks, and documented user re-onboarding. No restore test is applicable because restoration is intentionally out of scope. |
+| OD-023 — Private Bot Click First response states; Group Bot silent-by-default behavior; internal actionable diagnostics remain required | Owner Decision Register, OD-023; OD-005; OD-022 | Product response contract / operational logging | Verify Private Bot PROCESSING/SUCCESS/ERROR/USAGE_LIMIT outcomes; verify Group Bot sends no routine processing/success/error reply; verify actionable internal diagnostics respect OD-022 retention and content minimization. No automatic retry/manual resend for failed or UNKNOWN outbound messages. |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
 
 
