@@ -106,9 +106,11 @@ export class OwnedBotRuntimeService {
         throw new Error(
           'OWN BOT authentication state is unavailable. Revoke this bot before starting a new pairing lifecycle.',
         );
-      const creds = JSON.parse(stored.credsJson) as { readonly registered?: boolean };
-      if (!creds.registered)
-        throw new Error('OWN BOT credentials are not paired. Revoke this bot before starting a new pairing lifecycle.');
+      const creds = JSON.parse(stored.credsJson) as { readonly me?: { readonly id?: string } };
+      // Baileys QR-linked devices can legitimately have registered=false.
+      // The persisted linked-device identity is the session-presence signal.
+      if (!creds.me?.id)
+        throw new Error('OWN BOT credentials have no linked-device identity. Revoke this bot before starting a new pairing lifecycle.');
       await this.sessionManager.startSession(botId);
     });
   }
