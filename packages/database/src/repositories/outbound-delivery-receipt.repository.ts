@@ -57,7 +57,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
     await this.db
       .update(outboundDeliveryReceipts)
       .set({
-        status: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('DELIVERED', 'READ', 'PLAYED', 'FAILED')
+        status: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('SERVER_ACK', 'DELIVERED', 'READ', 'PLAYED', 'FAILED')
           THEN ${outboundDeliveryReceipts.status} ELSE 'UNKNOWN' END`,
         failureCode: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('UNKNOWN', 'SERVER_ACK')
           THEN ${input.failureCode ?? null} ELSE ${outboundDeliveryReceipts.failureCode} END`,
