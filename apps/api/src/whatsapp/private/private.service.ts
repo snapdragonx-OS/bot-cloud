@@ -76,6 +76,7 @@ export class OnboardingPrivateService {
     content: proto.IMessage,
     input: string,
     downloadImage?: () => Promise<Buffer>,
+    locale?: SupportedLocale,
   ): Promise<boolean> {
     const session = this.sessions.get(to);
     if (!session) return false;
@@ -91,6 +92,7 @@ export class OnboardingPrivateService {
       const snapshot = session.snapshot();
       if (snapshot.state === 'WAITING_FOR_PROMPT') {
         const prompt = session.acceptPrompt(input);
+        await this.sendProcessing(to, locale);
         const result = await this.processor.process('generator', [], prompt);
         await this.sendResult(to, result);
         this.sessions.delete(to);
@@ -126,6 +128,7 @@ export class OnboardingPrivateService {
           }
           session.completeCollageInput();
         }
+        await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
         await this.sendResult(to, result);
         this.sessions.delete(to);
@@ -134,6 +137,7 @@ export class OnboardingPrivateService {
 
       if (snapshot.state === 'WAITING_FOR_IMAGE' && session.getSelectedTool() === 'collage' && isDone(input)) {
         session.completeCollageInput();
+        await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
         await this.sendResult(to, result);
         this.sessions.delete(to);
@@ -144,11 +148,23 @@ export class OnboardingPrivateService {
         snapshot.state === 'WAITING_FOR_IMAGE' ? 'Please send an image file.' : 'Please send a valid input.',
       );
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Image processing failed.';
-      await this.messenger.sendText(to, 'Image Tools gagal: ' + message);
       this.sessions.delete(to);
-      return true;
+      await this.messenger.sendText(
+        to,
+        locale === 'en'
+          ? 'A server or service error prevented this request from completing. Please submit a new request later.'
+          : 'Terjadi kesalahan pada server atau layanan sehingga permintaan tidak dapat diselesaikan. Silakan ajukan permintaan baru nanti.',
+      );
+      // Preserve the failure for the inbound runtime's internal operational logger.
+      throw error;
     }
+  }
+
+  private async sendProcessing(to: string, locale?: SupportedLocale): Promise<void> {
+    await this.messenger.sendText(
+      to,
+      locale === 'en' ? 'Your request is being processed. Please wait.' : 'Permintaan sedang diproses. Mohon tunggu.',
+    );
   }
 
   private async promptForInput(to: string, session: ImageToolsSession, locale: SupportedLocale): Promise<void> {
