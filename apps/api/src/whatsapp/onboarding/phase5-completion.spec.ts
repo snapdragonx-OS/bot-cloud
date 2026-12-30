@@ -81,6 +81,39 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
   });
 
 
+
+  it('handles Group Bot menu instructions and back navigation', async () => {
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
+    const messenger = makeSender();
+    const service = new WhatsAppOnboardingService('+628999999999', messenger, makeUserRepo(sender));
+
+    const select = async (providerMessageId: string, id: string): Promise<void> => {
+      await service.handle({
+        botId: 'master-bot',
+        providerMessageId,
+        chatJid: sender.value,
+        isGroup: false,
+        sender,
+        content: {
+          interactiveResponseMessage: {
+            nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id }) },
+          },
+        },
+        receivedAt: new Date(),
+      });
+    };
+
+    await select('group-menu', 'option:BOT_GRUP');
+    await select('group-instructions', 'group:messaging-mode');
+    expect(messenger.sendText).toHaveBeenLastCalledWith(
+      sender.value,
+      'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, or .gc open to allow all members. BOT CLOUD must also be a group admin.',
+    );
+
+    await select('group-back', 'group:back');
+    expect(messenger.sendList).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps pairing-code input active after an invalid phone number', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
