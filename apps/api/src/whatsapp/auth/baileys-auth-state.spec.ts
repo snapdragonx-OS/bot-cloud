@@ -62,7 +62,12 @@ describe('Master Bot encrypted auth-state migration', () => {
       encryptedCreds: JSON.stringify({ ...envelope, keyId: 'unexpected-key-id' }),
     });
 
-    await expect(store.load('own-bot-key-id')).rejects.toThrow('key ID does not match');
+    await expect(store.load('own-bot-key-id')).rejects.toMatchObject({
+      message: 'Stored auth state is corrupt or cannot be decrypted.',
+      cause: expect.objectContaining({
+        message: 'Stored auth-state key ID does not match the configured key ID.',
+      }),
+    });
   });
 
   it('rejects encrypted records whose key version differs from the configured key version', async () => {
