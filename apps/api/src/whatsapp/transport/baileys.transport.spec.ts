@@ -30,7 +30,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
     const ev = new EventEmitter();
     const socket = {
       ev,
-      user: { id: '628111111111@s.whatsapp.net' },
+      user: { id: '123456789@lid', phoneNumber: '628111111111' },
       end: vi.fn(),
       requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
       sendMessage: vi.fn().mockResolvedValue(undefined),
@@ -60,6 +60,19 @@ describe('Baileys transport inbound lifecycle gates', () => {
 
     expect(ready).toBe(false);
     expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
+  });
+
+
+  it('exposes the verified phone number separately from the canonical LID identity', () => {
+    const { ev, onConnection } = createTransport();
+
+    ev.emit('connection.update', { connection: 'open' });
+
+    expect(onConnection).toHaveBeenCalledWith(
+      'open',
+      { provider: 'baileys', kind: 'lid', value: '123456789@lid' },
+      '+628111111111',
+    );
   });
 
   it('does not dispatch offline append or phone-resend requestId events', () => {
