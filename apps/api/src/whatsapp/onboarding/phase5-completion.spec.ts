@@ -80,8 +80,6 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     expect(await openMenu('NOT_RUNNING')).toContain('own-bot:recovery');
   });
 
-
-
   it('handles Group Bot menu instructions and back navigation', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
@@ -107,7 +105,8 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     await select('group-instructions', 'group:messaging-mode');
     expect(messenger.sendText).toHaveBeenLastCalledWith(
       sender.value,
-      'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, or .gc open to allow all members. BOT CLOUD must also be a group admin.',
+      'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, ' +
+        'or .gc open to allow all members. BOT CLOUD must also be a group admin.',
     );
 
     await select('group-back', 'group:back');
