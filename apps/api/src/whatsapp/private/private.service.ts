@@ -189,6 +189,7 @@ export class OnboardingPrivateService {
       } else if (!content.imageMessage) {
         await this.sendInputError(
           to,
+          userAccountId,
           locale,
           locale === 'en' ? 'Please send a supported image file.' : 'Silakan kirim berkas gambar yang didukung.',
         );
