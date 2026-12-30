@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
   downloadContentFromMessage,
+  WAMessageStatus,
   jidNormalizedUser,
   generateWAMessageFromContent,
   proto,
@@ -120,6 +122,30 @@ export function extractInboundIdentity(
   };
 }
 
+export type OutboundReceiptStatus = 'SERVER_ACK' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED';
+export type OutboundReceiptMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' | 'DOCUMENT';
+
+export interface OutboundAttemptStarted {
+  readonly attemptId: string;
+  readonly botId: string;
+  readonly recipient: string;
+  readonly messageType: OutboundReceiptMessageType;
+}
+
+export interface OutboundAttemptUpdated {
+  readonly attemptId: string;
+  readonly providerMessageId?: string;
+  readonly failureCode?: string;
+  readonly failureReason?: string;
+}
+
+export interface OutboundProviderStatus {
+  readonly botId: string;
+  readonly providerMessageId: string;
+  readonly status: OutboundReceiptStatus;
+  readonly failureCode?: string;
+}
+
 export interface BaileysTransportCallbacks {
   readonly onQr?: (qr: string) => void;
   readonly onConnection?: (
@@ -133,6 +159,10 @@ export interface BaileysTransportCallbacks {
   readonly onConnectionProcessingError?: (error: unknown) => void;
   readonly onCredentialsUpdated?: () => Promise<void>;
   readonly onCredentialsPersistenceError?: (error: unknown) => void;
+  readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
+  readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
 export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
@@ -168,6 +198,119 @@ export function startBaileysTransport(
     logger: pino({ level: 'silent' }),
     syncFullHistory: false,
     markOnlineOnConnect: false,
+  });
+
+  const trackedOutbound = new Map<string, string>();
+  const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
+  const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
+  const reportReceiptError = (error: unknown): void => callbacks.onOutboundReceiptProcessingError?.(error);
+  const persistProviderStatus = (status: OutboundProviderStatus): void => {
+    void callbacks.onOutboundProviderStatus?.(status).catch(reportReceiptError);
+  };
+  const rememberProviderStatus = (status: OutboundProviderStatus): void => {
+    const key = outboundKey(status.providerMessageId);
+    if (!trackedOutbound.has(key)) {
+      earlyOutboundStatuses.set(key, status);
+      if (earlyOutboundStatuses.size > 10_000) {
+        const oldest = earlyOutboundStatuses.keys().next().value;
+        if (oldest !== undefined) earlyOutboundStatuses.delete(oldest);
+      }
+      return;
+    }
+    persistProviderStatus(status);
+  };
+  const attachProviderMessageId = async (attemptId: string, providerMessageId: string): Promise<void> => {
+    const key = outboundKey(providerMessageId);
+    trackedOutbound.set(key, attemptId);
+    try {
+      await callbacks.onOutboundAttemptUpdated?.({ attemptId, providerMessageId });
+    } catch (error) {
+      reportReceiptError(error);
+    }
+    const early = earlyOutboundStatuses.get(key);
+    if (early) {
+      earlyOutboundStatuses.delete(key);
+      persistProviderStatus(early);
+    }
+    if (trackedOutbound.size > 10_000) {
+      const oldest = trackedOutbound.keys().next().value;
+      if (oldest !== undefined) trackedOutbound.delete(oldest);
+    }
+  };
+  const trackOutbound = async <T>(
+    to: string,
+    messageType: OutboundReceiptMessageType,
+    send: () => Promise<T>,
+    providerMessageIdHint?: string,
+  ): Promise<T> => {
+    const attemptId = randomUUID();
+    await callbacks.onOutboundAttemptStarted?.({ attemptId, botId, recipient: to, messageType });
+    if (providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageIdHint);
+    try {
+      const result = await send();
+      const providerMessageId =
+        providerMessageIdHint ??
+        (result && typeof result === 'object' && 'key' in result
+          ? (result as { key?: { id?: string } }).key?.id
+          : undefined);
+      if (providerMessageId && !providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageId);
+      return result;
+    } catch (error) {
+      try {
+        const candidate = error as { code?: unknown; statusCode?: unknown };
+        const code = [candidate.code, candidate.statusCode].find(
+          (value): value is number | string =>
+            (typeof value === 'number' && Number.isInteger(value)) ||
+            (typeof value === 'string' && /^\\d{1,8}$/.test(value)),
+        );
+        await callbacks.onOutboundAttemptUpdated?.({
+          attemptId,
+          ...(code !== undefined ? { failureCode: String(code) } : {}),
+          failureReason: error instanceof Error ? error.name : 'UnknownError',
+        });
+      } catch (receiptError) {
+        reportReceiptError(receiptError);
+      }
+      throw error;
+    }
+  };
+  const statusFromBaileys = (status: number | undefined): OutboundReceiptStatus | undefined => {
+    if (status === WAMessageStatus.SERVER_ACK) return 'SERVER_ACK';
+    if (status === WAMessageStatus.DELIVERY_ACK) return 'DELIVERED';
+    if (status === WAMessageStatus.READ) return 'READ';
+    if (status === WAMessageStatus.PLAYED) return 'PLAYED';
+    if (status === WAMessageStatus.ERROR) return 'FAILED';
+    return undefined;
+  };
+  socket.ev.on('messages.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      const status = statusFromBaileys(item.update.status);
+      if (!providerMessageId || !status) continue;
+      const failureCode = item.update.messageStubParameters?.find((value) => /^\\d{1,8}$/.test(value));
+      rememberProviderStatus({
+        botId,
+        providerMessageId,
+        status,
+        ...(failureCode ? { failureCode } : {}),
+      });
+    }
+  });
+  socket.ev.on('message-receipt.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      if (!providerMessageId) continue;
+      const receipt = item.receipt;
+      const status = receipt.playedTimestamp
+        ? 'PLAYED'
+        : receipt.readTimestamp
+          ? 'READ'
+          : receipt.receiptTimestamp
+            ? 'DELIVERED'
+            : undefined;
+      if (!status) continue;
+      rememberProviderStatus({ botId, providerMessageId, status });
+    }
   });
 
   socket.ev.on('connection.update', (update) => {
@@ -260,7 +403,7 @@ export function startBaileysTransport(
       return socket.requestPairingCode(normalized);
     },
     sendText: async (to, text) => {
-      await socket.sendMessage(to, { text });
+      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }));
     },
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
       if (targetBotId !== botId) {
@@ -355,10 +498,12 @@ export function startBaileysTransport(
       if (!messageId) {
         throw new Error('Failed to generate WhatsApp interactive list message ID.');
       }
-      await socket.relayMessage(to, generated.message, {
+      await trackOutbound(
+        to,
+        'LIST',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
         messageId,
-        additionalNodes,
-      });
+      );
     },
     sendButtons: async (to, text, buttons) => {
       const payload = {
@@ -371,18 +516,22 @@ export function startBaileysTransport(
         })),
         headerType: 1,
       };
-      await socket.sendMessage(to, payload as never);
+      await trackOutbound(to, 'BUTTONS', () => socket.sendMessage(to, payload as never));
     },
     sendImage: async (to, image, mimeType, caption) => {
-      await socket.sendMessage(to, { image, mimetype: mimeType, ...(caption ? { caption } : {}) });
+      await trackOutbound(to, 'IMAGE', () =>
+        socket.sendMessage(to, { image, mimetype: mimeType, ...(caption ? { caption } : {}) }),
+      );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
-      await socket.sendMessage(to, {
-        document,
-        fileName,
-        mimetype: mimeType,
-        ...(caption ? { caption } : {}),
-      });
+      await trackOutbound(to, 'DOCUMENT', () =>
+        socket.sendMessage(to, {
+          document,
+          fileName,
+          mimetype: mimeType,
+          ...(caption ? { caption } : {}),
+        }),
+      );
     },
     close: () => socket.end(undefined),
   };
