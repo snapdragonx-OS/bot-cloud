@@ -104,18 +104,28 @@ export class OwnedBotRuntimeService {
       const currentSession = this.sessionManager.getSession(botId);
       this.clearReconnectRetry(botId);
       if (currentSession?.status === 'CONNECTED' || currentSession?.status === 'STARTING') return;
-      const stored = await this.authStore.load(botId);
-      if (!stored)
+      let stored: Awaited<ReturnType<EncryptedBotAuthStore['load']>>;
+      try {
+        stored = await this.authStore.load(botId);
+      } catch (error) {
+        if (!(error instanceof AuthStateIntegrityError)) this.scheduleReconnectRetry(botId);
+        throw error;
+      }
+      if (!stored) {
         throw new Error(
           'OWN BOT authentication state is unavailable. Revoke this bot before starting a new pairing lifecycle.',
         );
-      const creds = JSON.parse(stored.credsJson) as { readonly me?: { readonly id?: string } };
+      }
+      let creds: { readonly me?: { readonly id?: string } };
+      try {
+        creds = JSON.parse(stored.credsJson) as { readonly me?: { readonly id?: string } };
+      } catch (error) {
+        throw new AuthStateIntegrityError('Stored OWN BOT credentials are malformed.', { cause: error });
+      }
       // Baileys QR-linked devices can legitimately have registered=false.
       // The persisted linked-device identity is the session-presence signal.
       if (!creds.me?.id) {
-        throw new Error(
-          'OWN BOT credentials have no linked-device identity; a fresh pairing is required.',
-        );
+        throw new AuthStateIntegrityError('Stored OWN BOT credentials have no linked-device identity.');
       }
       try {
         await this.sessionManager.startSession(botId);
