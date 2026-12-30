@@ -267,7 +267,7 @@ export function startBaileysTransport(
         await callbacks.onOutboundAttemptUpdated?.({
           attemptId,
           ...(code !== undefined ? { failureCode: String(code) } : {}),
-          failureReason: error instanceof Error ? error.name : 'UnknownError',
+          failureReason: error instanceof Error ? `${error.name}: ${error.message}` : 'Unknown error',
         });
       } catch (receiptError) {
         reportReceiptError(receiptError);
