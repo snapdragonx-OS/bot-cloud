@@ -8,6 +8,7 @@ import {
   DrizzleBotAuthStateRepository,
   DrizzleOutboundDeliveryReceiptRepository,
   DrizzleOwnedBotRepository,
+  DrizzlePendingOwnBotInteractionRepository,
   DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   type DatabaseHandle,
@@ -108,6 +109,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const ownedBotRepository = new DrizzleOwnedBotRepository(this.database.db);
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
     const privateBotSessionRepository = new DrizzlePrivateBotSessionRepository(this.database.db);
+    const pendingOwnBotInteractionRepository = new DrizzlePendingOwnBotInteractionRepository(this.database.db);
     const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
 
     const onOutboundAttemptStarted = async (attempt: OutboundAttemptStarted): Promise<void> => {
@@ -178,6 +180,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         groupCommandServices.authorization,
         groupCommandServices.administration,
         privateBotSessionRepository,
+        pendingOwnBotInteractionRepository,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
@@ -239,6 +242,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
         onRevoked: async (botId) => {
         await privateBotSessionRepository.deleteByBotId(botId);
+        await pendingOwnBotInteractionRepository.deleteByBotId(botId);
         await outboundDeliveryReceiptRepository.deleteByBotId(botId);
         ownBotOnboarding.delete(botId);
       },
@@ -298,6 +302,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       masterGroupCommandServices.authorization,
       masterGroupCommandServices.administration,
       privateBotSessionRepository,
+      pendingOwnBotInteractionRepository,
     );
     onboardingRef.current = onboarding;
 
