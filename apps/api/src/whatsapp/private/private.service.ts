@@ -165,6 +165,7 @@ export class OnboardingPrivateService {
       if (prompt.length < 3 || prompt.length > 1_000) {
         await this.sendInputError(
           to,
+          userAccountId,
           locale,
           locale === 'en'
             ? 'The prompt must contain 3 to 1,000 characters. Please try again.'
@@ -323,9 +324,14 @@ export class OnboardingPrivateService {
     }
   }
 
-  private async sendInputError(to: string, locale: SupportedLocale, message: string): Promise<void> {
+  private async sendInputError(
+    to: string,
+    userAccountId: string,
+    locale: SupportedLocale,
+    message: string,
+  ): Promise<void> {
     await this.messenger.sendText(to, message);
-    const session = this.sessions.get(to);
+    const session = this.sessions.get(userAccountId);
     if (session) await this.promptForInput(to, session, locale);
   }
 
