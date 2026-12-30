@@ -55,12 +55,12 @@ export class WhatsAppInboundPipeline<TContent> {
     readonly status: 'dispatched' | 'duplicate';
     readonly interaction?: InitialInteraction;
   }> {
-    const deduplicationKey = [
+    const deduplicationKey = JSON.stringify([
       message.sender.provider,
       message.sender.kind,
       message.sender.value,
       message.providerMessageId,
-    ].join(':');
+    ]);
 
     if (this.seenMessageIds.has(deduplicationKey) || this.pendingMessageIds.has(deduplicationKey)) {
       return { status: 'duplicate' };
