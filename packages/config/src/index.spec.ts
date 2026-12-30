@@ -7,6 +7,7 @@ const validEnvironment = {
   PORT: '3100',
   OWNER_WHATSAPP_NUMBER: '+6281234567890',
   MASTER_BOT_WHATSAPP_NUMBER: '+6281234567891',
+  BOT_AUTH_ENCRYPTION_KEY: 'a'.repeat(64),
 };
 
 describe('loadRuntimeEnvironment', () => {
@@ -53,6 +54,13 @@ describe('loadRuntimeEnvironment', () => {
         TEST_DATABASE_URL: 'postgresql://test:secret@test-pooler.example.neon.tech/neondb?sslmode=require',
       }),
     ).toMatchObject({ TEST_DATABASE_URL: expect.stringContaining('test-pooler') });
+  });
+
+
+  it('rejects a missing auth-state encryption key in every environment', () => {
+    const incomplete = { ...validEnvironment };
+    delete (incomplete as Partial<typeof validEnvironment>).BOT_AUTH_ENCRYPTION_KEY;
+    expect(() => loadRuntimeEnvironment(incomplete)).toThrow('BOT_AUTH_ENCRYPTION_KEY');
   });
 
   it('accepts a 32-byte hexadecimal auth-state encryption key', () => {
