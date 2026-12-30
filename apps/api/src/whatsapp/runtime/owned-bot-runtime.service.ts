@@ -102,6 +102,7 @@ export class OwnedBotRuntimeService {
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
       const currentSession = this.sessionManager.getSession(botId);
+      this.clearReconnectRetry(botId);
       if (currentSession?.status === 'CONNECTED' || currentSession?.status === 'STARTING') return;
       const stored = await this.authStore.load(botId);
       if (!stored)
