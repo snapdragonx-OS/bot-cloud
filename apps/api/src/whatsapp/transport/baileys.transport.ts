@@ -207,6 +207,11 @@ export function startBaileysTransport(
   });
 
   const replyContext = new AsyncLocalStorage<WAMessage>();
+  const requireQuotedMessage = (): WAMessage => {
+    const quoted = replyContext.getStore();
+    if (!quoted) throw new Error('Outbound WhatsApp messages must quote the inbound message that triggered them.');
+    return quoted;
+  };
   const trackedOutbound = new Map<string, string>();
   const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
   const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
@@ -430,9 +435,9 @@ export function startBaileysTransport(
       return socket.requestPairingCode(normalized);
     },
     sendText: async (to, text) => {
-      const quoted = replyContext.getStore();
+      const quoted = requireQuotedMessage();
       await trackOutbound(to, 'TEXT', () =>
-        socket.sendMessage(to, { text }, quoted ? { quoted } : undefined),
+        socket.sendMessage(to, { text }, { quoted }),
       );
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
@@ -462,7 +467,7 @@ export function startBaileysTransport(
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
-      const quoted = replyContext.getStore();
+      const quoted = requireQuotedMessage();
       const rows = list.sections.flatMap((section) => section.rows);
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
@@ -541,7 +546,7 @@ export function startBaileysTransport(
       );
     },
     sendButtons: async (to, text, buttons) => {
-      const quoted = replyContext.getStore();
+      const quoted = requireQuotedMessage();
       const payload = {
         text,
         footer: 'BOT CLOUD',
@@ -553,11 +558,11 @@ export function startBaileysTransport(
         headerType: 1,
       };
       await trackOutbound(to, 'BUTTONS', () =>
-        socket.sendMessage(to, payload as never, quoted ? { quoted } : undefined),
+        socket.sendMessage(to, payload as never, { quoted }),
       );
     },
     sendImage: async (to, image, mimeType, caption) => {
-      const quoted = replyContext.getStore();
+      const quoted = requireQuotedMessage();
       await trackOutbound(to, 'IMAGE', () =>
         socket.sendMessage(
           to,
@@ -567,7 +572,7 @@ export function startBaileysTransport(
       );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
-      const quoted = replyContext.getStore();
+      const quoted = requireQuotedMessage();
       await trackOutbound(to, 'DOCUMENT', () =>
         socket.sendMessage(to, {
           document,
