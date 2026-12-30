@@ -283,24 +283,23 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         onQr: async (userAccountId, botId, qr) => {
           const quote = pairingReplyTargets.get(userAccountId);
           const transport = this.transport;
-          if (quote && transport) {
-            await transport.runWithQuotedMessage(quote, () =>
-              onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
-            );
-          } else {
-            await onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr);
+          if (!quote || !transport) {
+            throw new Error('Cannot deliver OWN BOT pairing QR without its initiating inbound message.');
           }
+          await transport.runWithQuotedMessage(quote, () =>
+            onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
+          );
         },
         onPairingCode: async (userAccountId, botId, code) => {
           const quote = pairingReplyTargets.get(userAccountId);
           const transport = this.transport;
-          if (quote && transport) {
-            await transport.runWithQuotedMessage(quote, () =>
-              onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
-            );
-          } else {
-            await onboardingRef.current?.deliverPairingCode(userAccountId, botId, code);
+          if (!quote || !transport) {
+            throw new Error('Cannot deliver OWN BOT pairing code without its initiating inbound message.');
           }
+          await transport.runWithQuotedMessage(quote, () =>
+            onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+          );
+          pairingReplyTargets.delete(userAccountId);
         },
         onRevoked: async (botId) => {
           await privateBotSessionRepository.deleteByBotId(botId);
