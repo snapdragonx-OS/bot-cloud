@@ -82,6 +82,7 @@ describe('OnboardingPrivateService operation responses', () => {
     await expect(
       service.handleInput(
         recipient,
+        'user-1',
         { imageMessage: { fileLength: 16, mimetype: 'image/svg+xml' } } as proto.IMessage,
         '',
         async () => Buffer.from('source-image'),
@@ -89,7 +90,7 @@ describe('OnboardingPrivateService operation responses', () => {
       ),
     ).resolves.toBe(true);
 
-    expect(service.hasActiveSession(recipient)).toBe(true);
+    expect(service.hasActiveSession('user-1')).toBe(true);
     expect(messenger.sendText).toHaveBeenCalledWith(
       recipient,
       'Unsupported image type. Use JPEG, PNG, WEBP, GIF, or TIFF.',
@@ -102,12 +103,13 @@ describe('OnboardingPrivateService operation responses', () => {
     const messenger = makeMessenger();
     const service = new OnboardingPrivateService(messenger);
 
-    await service.startTool('628111111111@s.whatsapp.net', 'image-tool:compressor', 'en');
+    await service.startTool('628111111111@s.whatsapp.net', 'user-1', 'image-tool:compressor', 'en');
     vi.mocked(messenger.sendText).mockClear();
 
     await expect(
       service.handleInput(
         '628111111111@s.whatsapp.net',
+        'user-1',
         imageMessage,
         '',
         async () => Buffer.from('source-image'),
