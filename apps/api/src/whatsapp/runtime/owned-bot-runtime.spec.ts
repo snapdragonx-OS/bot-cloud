@@ -702,4 +702,35 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     ).resolves.toBeUndefined();
     expect(inboundSpy).not.toHaveBeenCalled();
   });
+
+  it('uses Baileys verified phoneNumber when the canonical provider identity is a LID', async () => {
+    const { runtime, records, socketCallbacks, generations } = setup();
+    const pairing = await runtime.requestDualPairing({
+      userAccountId: 'lid-user',
+      phoneNumber: '+628123456789',
+      method: 'QR_CODE',
+    });
+    const generation = generations.get(pairing.botId)!;
+    const lidIdentity = { provider: 'baileys' as const, kind: 'lid' as const, value: '123456789@lid' };
+
+    await socketCallbacks.get(pairing.botId)!.onConnection?.('open', lidIdentity, '+628123456789');
+
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+    expect(records.get(pairing.botId)?.providerIdentity).toEqual(lidIdentity);
+    expect(records.get(pairing.botId)?.phoneNumber).toBe('+628123456789');
+    expect(generation).toBe(1);
+  });
+
+  it('fails closed when a LID connection has no separately verified phone number', async () => {
+    const { runtime, records, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'lid-user', method: 'QR_CODE' });
+    const lidIdentity = { provider: 'baileys' as const, kind: 'lid' as const, value: '123456789@lid' };
+
+    await expect(
+      runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', lidIdentity),
+    ).rejects.toThrow(/verified E.164 phone number/);
+
+    expect(records.has(pairing.botId)).toBe(false);
+  });
+
 });
