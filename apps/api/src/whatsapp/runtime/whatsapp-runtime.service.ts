@@ -6,7 +6,9 @@ import { resolveMasterBotLegacyAuthDirectories } from '../auth/master-bot-auth-p
 import {
   createDatabaseClient,
   DrizzleBotAuthStateRepository,
+  DrizzleOutboundDeliveryReceiptRepository,
   DrizzleOwnedBotRepository,
+  DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   type DatabaseHandle,
 } from '@bot-cloud/database';
@@ -99,6 +101,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const userAccountRepository = new DrizzleUserAccountRepository(this.database.db);
     const ownedBotRepository = new DrizzleOwnedBotRepository(this.database.db);
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
+    const privateBotSessionRepository = new DrizzlePrivateBotSessionRepository(this.database.db);
+    const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
     const authKey = Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex');
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
@@ -131,6 +135,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         runtimeRef.current,
         groupCommandServices.authorization,
         groupCommandServices.administration,
+        privateBotSessionRepository,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
@@ -186,7 +191,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
         onPairingCode: (userAccountId, botId, code) =>
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
-        onRevoked: (botId) => ownBotOnboarding.delete(botId),
+        onRevoked: async (botId) => {
+        await privateBotSessionRepository.deleteByBotId(botId);
+        await outboundDeliveryReceiptRepository.deleteByBotId(botId);
+        ownBotOnboarding.delete(botId);
+      },
       },
       (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
       () => this.healthState.isProcessReady(),
@@ -242,6 +251,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.ownedBotRuntime,
       masterGroupCommandServices.authorization,
       masterGroupCommandServices.administration,
+      privateBotSessionRepository,
     );
     onboardingRef.current = onboarding;
 
