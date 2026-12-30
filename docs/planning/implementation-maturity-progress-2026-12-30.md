@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `b75e652cae41fb5c137beefa2b809e085282b38e`  
+**Recorded branch HEAD at this update:** `bbab50710bc649f453603aff94535717be196c4b`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -149,10 +149,11 @@
 - Preserve fail-closed behavior and encrypted ciphertext on integrity failure; do not schedule futile reconnect loops for a known-corrupt or wrong-key record.
 - Continue scheduled reconnect bursts for transient transport failures without changing the logical bot record or deleting encrypted auth state.
 - Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean.
-- Add regression coverage for QR-linked recovery and reconnect retry behavior.
+- Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, and reconnect retry behavior.
 
 **Files changed:**
 - `apps/api/src/whatsapp/auth/bot-auth-store.ts`
+- `apps/api/src/whatsapp/auth/bot-auth-store.spec.ts`
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
 
