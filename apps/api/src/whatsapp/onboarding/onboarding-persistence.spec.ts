@@ -266,10 +266,7 @@ describe('Phase 2 Persistence Enforcement', () => {
     expect(getGroupParticipants).toHaveBeenCalledWith('master-bot', groupJid);
     expect(setGroupMessagingMode).toHaveBeenCalledTimes(1);
     expect(setGroupMessagingMode).toHaveBeenCalledWith(groupJid, 'CLOSED');
-    expect(messenger.sendText).toHaveBeenCalledWith(
-      groupJid,
-      'Grup ditutup / Group closed. Hanya admin yang dapat mengirim pesan / Only admins can send messages.',
-    );
+    expect(messenger.sendText).not.toHaveBeenCalled();
   });
 
   it('runs registered group commands for an OWN BOT using that bot identity and permissions', async () => {
@@ -312,23 +309,22 @@ describe('Phase 2 Persistence Enforcement', () => {
       setGroupMessagingMode,
     });
 
-    await service.handle({
-      botId: 'master-bot',
-      providerMessageId: 'group-member-command',
-      chatJid: groupJid,
-      isGroup: true,
-      sender,
-      participantIdentity: sender,
-      content: { conversation: '.gc open' },
-      receivedAt: new Date(),
-    });
+    await expect(
+      service.handle({
+        botId: 'master-bot',
+        providerMessageId: 'group-member-command',
+        chatJid: groupJid,
+        isGroup: true,
+        sender,
+        participantIdentity: sender,
+        content: { conversation: '.gc open' },
+        receivedAt: new Date(),
+      }),
+    ).rejects.toThrow('This feature is restricted to WhatsApp group administrators.');
 
     expect(findByIdentity).not.toHaveBeenCalled();
     expect(setGroupMessagingMode).not.toHaveBeenCalled();
-    expect(messenger.sendText).toHaveBeenCalledWith(
-      groupJid,
-      'Perintah ini hanya untuk admin grup / This command is restricted to group administrators.',
-    );
+    expect(messenger.sendText).not.toHaveBeenCalled();
   });
 
   it('processes a newly received OWN BOT message through the onboarding flow', async () => {
