@@ -233,6 +233,84 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     expect(pending.has(JSON.stringify(['master-bot', 'user-1']))).toBe(false);
   });
 
+  it('restores permanent OWN BOT revocation confirmation after a service restart', async () => {
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
+    const pending = new Map<string, { action: 'PAIRING_CODE' | 'REVOKE_CONFIRM'; targetBotId?: string }>();
+    const store: OwnBotInteractionStore = {
+      findPending: async (botId, userAccountId) => pending.get(JSON.stringify([botId, userAccountId])),
+      upsertPending: async (input) => {
+        pending.set(JSON.stringify([input.botId, input.userAccountId]), {
+          action: input.action,
+          ...(input.targetBotId ? { targetBotId: input.targetBotId } : {}),
+        });
+      },
+      deletePending: async (botId, userAccountId) => {
+        pending.delete(JSON.stringify([botId, userAccountId]));
+      },
+    };
+    const ownBot = { id: 'own-1', userAccountId: 'user-1', status: 'CONNECTED' as const };
+    const revokeBot = vi.fn().mockResolvedValue(undefined);
+    const ownBotRuntime = {
+      findByUserAccountId: vi.fn().mockResolvedValue(ownBot),
+      revokeBot,
+    } as unknown as OwnedBotRuntimeService;
+    const firstProcess = new WhatsAppOnboardingService(
+      '+628999999999',
+      makeSender(),
+      makeUserRepo(sender),
+      ownBotRuntime,
+      undefined,
+      undefined,
+      undefined,
+      store,
+    );
+
+    await firstProcess.handle({
+      botId: 'master-bot',
+      providerMessageId: 'revoke-choice',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:revoke' }) },
+        },
+      },
+      receivedAt: new Date(),
+    });
+    expect(pending.get(JSON.stringify(['master-bot', 'user-1']))).toMatchObject({
+      action: 'REVOKE_CONFIRM',
+      targetBotId: 'own-1',
+    });
+
+    const restartedProcess = new WhatsAppOnboardingService(
+      '+628999999999',
+      makeSender(),
+      makeUserRepo(sender),
+      ownBotRuntime,
+      undefined,
+      undefined,
+      undefined,
+      store,
+    );
+    await restartedProcess.handle({
+      botId: 'master-bot',
+      providerMessageId: 'revoke-confirm',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:revoke:confirm' }) },
+        },
+      },
+      receivedAt: new Date(),
+    });
+
+    expect(revokeBot).toHaveBeenCalledWith('user-1', 'own-1');
+    expect(pending.has(JSON.stringify(['master-bot', 'user-1']))).toBe(false);
+  });
+
   it('offers pairing only for a new bot and requires confirmation before permanent revocation', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
