@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import pino from 'pino';
 import makeWASocket, {
   DisconnectReason,
@@ -8,6 +9,7 @@ import makeWASocket, {
   generateWAMessageFromContent,
   proto,
   type AuthenticationState,
+  type WAMessage,
 } from '@whiskeysockets/baileys';
 
 import type {
@@ -51,6 +53,8 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Original provider envelope retained as the reply target across asynchronous processing. */
+  readonly quotedMessage: WAMessage;
   /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
@@ -180,6 +184,7 @@ export function extractNativeFlowResponseId(message: proto.IMessage): string | u
 
 export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider, GroupAdministration {
   requestPairingCode(phoneNumber: string): Promise<string>;
+  runWithQuotedMessage<T>(message: WAMessage, operation: () => Promise<T>): Promise<T>;
   close(): void;
 }
 
@@ -201,6 +206,7 @@ export function startBaileysTransport(
     markOnlineOnConnect: false,
   });
 
+  const replyContext = new AsyncLocalStorage<WAMessage>();
   const trackedOutbound = new Map<string, string>();
   const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
   const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
@@ -397,6 +403,7 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
+        quotedMessage: message,
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
@@ -423,8 +430,11 @@ export function startBaileysTransport(
       return socket.requestPairingCode(normalized);
     },
     sendText: async (to, text) => {
-      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }));
+      await trackOutbound(to, 'TEXT', () =>
+        socket.sendMessage(to, { text }, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
+      );
     },
+    runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
       if (targetBotId !== botId) {
         throw new Error(`Cross-bot metadata mismatch: expected "${botId}", got "${targetBotId}".`);
@@ -488,7 +498,10 @@ export function startBaileysTransport(
       if (!userJid) {
         throw new Error('WhatsApp socket identity is not available.');
       }
-      const generated = generateWAMessageFromContent(to, content, { userJid });
+      const generated = generateWAMessageFromContent(to, content, {
+        userJid,
+        ...(replyContext.getStore() ? { quoted: replyContext.getStore() } : {}),
+      });
       if (!generated.message) {
         throw new Error('Failed to generate WhatsApp interactive list message.');
       }
@@ -536,11 +549,17 @@ export function startBaileysTransport(
         })),
         headerType: 1,
       };
-      await trackOutbound(to, 'BUTTONS', () => socket.sendMessage(to, payload as never));
+      await trackOutbound(to, 'BUTTONS', () =>
+        socket.sendMessage(to, payload as never, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
+      );
     },
     sendImage: async (to, image, mimeType, caption) => {
       await trackOutbound(to, 'IMAGE', () =>
-        socket.sendMessage(to, { image, mimetype: mimeType, ...(caption ? { caption } : {}) }),
+        socket.sendMessage(
+          to,
+          { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
+          replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined,
+        ),
       );
     },
     sendDocument: async (to, document, fileName, mimeType, caption) => {
@@ -550,7 +569,7 @@ export function startBaileysTransport(
           fileName,
           mimetype: mimeType,
           ...(caption ? { caption } : {}),
-        }),
+        }, replyContext.getStore() ? { quoted: replyContext.getStore() } : undefined),
       );
     },
     close: () => socket.end(undefined),
