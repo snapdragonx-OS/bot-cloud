@@ -39,7 +39,7 @@
 
 **Corrections made:**
 - Remove user-facing success and authorization-denial replies from Group Bot command execution.
-- Keep authorization denials silent and prevent the protected operation from running.
+- Keep authorization denials silent in the group and prevent the protected operation from running, while propagating the denial to sanitized internal diagnostics.
 - Preserve metadata-provider/transport failures as operational errors with their original cause, so the inbound runtime can record actionable diagnostics without replying to the group.
 - Add API-level tests for authorized silent execution, unauthorized silent rejection, operational-error propagation, and no group reply.
 - Implement the Group Bot private-menu actions: explain the existing `.gc close` / `.gc open` commands and provide working back navigation instead of leaving inert menu rows.
