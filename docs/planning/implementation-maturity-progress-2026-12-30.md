@@ -217,7 +217,20 @@ Worker failure logs now include a sanitized job name, registration state, retry 
 - `apps/worker/src/registered-job-processor.ts`
 - `apps/worker/src/registered-job-processor.spec.ts`
 
-## 11. Verification status
+## 11. Partial OD-016 implementation — permanent account deletion cascade
+
+**Code implemented:**
+- Add a permanent user-account deletion repository method.
+- The method relies on existing database foreign-key cascades for user identities, OWN BOT identity/connection, encrypted auth state, and group configuration.
+- Add a PostgreSQL integration test that creates the dependent records, deletes the user account, and asserts that all dependent rows are gone.
+
+**Files changed:**
+- `packages/database/src/repositories/user-account.repository.ts`
+- `packages/database/src/database.integration.spec.ts`
+
+**Still not complete:** the authorized user-facing deletion flow and runtime orchestration are not implemented. The caller must successfully stop/revoke an active OWN BOT before invoking the repository delete method. No claim of end-to-end account deletion readiness is made.
+
+## 12. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -229,7 +242,7 @@ Worker failure logs now include a sanitized job name, registration state, retry 
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 12. Work deliberately held
+## 13. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -242,7 +255,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 13. Next verification sequence
+## 14. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -250,6 +263,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 14. Scope guard
+## 15. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
