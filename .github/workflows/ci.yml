@@ -69,7 +69,7 @@ jobs:
             packages/database/src/repositories/outbound-delivery-receipt.repository.ts
             packages/database/src/repositories/pending-own-bot-interaction.repository.ts
           )
-          npm exec prettier --write "${files[@]}"
+          npm exec -- prettier --write "${files[@]}"
           git diff --unified=0 -- "${files[@]}"
 
       - name: Build shared packages
