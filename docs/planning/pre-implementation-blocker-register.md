@@ -153,13 +153,9 @@ The CI/CD portion below has been superseded by the OWNER-approved decision in AD
 - Use **Hostless for CD/deployment**: connect the repository so changes merged/pushed to main trigger deployment; use Hostless pull-request review apps/previews for isolated review. Promote the tested main build to production and use Hostless rollback when a deployment fails.
 - Store CI-only test credentials in GitHub Actions secrets only when unavoidable; keep production runtime secrets in Hostless Secrets. CI must never receive production tokens or the real Master Bot credentials.
 
-**Database recovery recommendation**
+**Database recovery policy — OD-009 (APPROVED — FINAL)**
 
-- Enable Neon point-in-time/branch restore with at least a 7-day history target if the selected plan supports it and the cost is acceptable.
-- In addition, schedule a daily encrypted database backup to storage independent from Neon (an S3-compatible provider may be selected later), retaining 30 days. This protects against account/project-level failure and provides an independent copy.
-- Perform a monthly restore drill into a separate non-production branch and verify schema migrations and identity/configuration integrity.
-- Proposed initial service objectives for OWNER review: **RPO <= 24 hours** and **RTO <= 4 hours**. These are recommendations, not approved service commitments; adjust after a restore test and cost review.
-- Exclude message bodies, complete provider event payloads, AI prompts/responses, and conversation history from all backups because they must never be stored in the platform database under ADR-012/ADR-016.
+No scheduled backup, PITR, independent backup storage, restore drill, RPO, or RTO is authorized for the current phase. The old database contents are accepted as permanently lost after catastrophic failure. Engineering verification is limited to fresh PostgreSQL provisioning, schema/migration bootstrap, readiness validation, and documenting user re-registration/reconnection/re-authentication. Do not implement or recommend backup/restore as a blocker unless the OWNER explicitly changes OD-009.
 
 The CI/CD responsibility split is approved by ADR-022. Database backup/PITR is declined for the current phase under OD-009. G2-02 now tracks fresh-database bootstrap and user re-onboarding verification, not a restore test.
 
