@@ -370,26 +370,41 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     }
   });
 
-  it('restores CONNECTED sessions on startup and bounds reconnect attempts', async () => {
-    const { records, runtime } = setup();
-    const now = new Date();
-    records.set('own-a', {
-      id: 'own-a',
-      userAccountId: 'ua',
-      phoneNumber: '+628111111112',
-      status: 'CONNECTED',
-      createdAt: now,
-      updatedAt: now,
-    });
+  it('keeps a connected bot lifecycle alive and schedules another reconnect burst after retry exhaustion', async () => {
+    vi.useFakeTimers();
+    try {
+      const { records, runtime, sessionManager } = setup();
+      const now = new Date();
+      records.set('own-a', {
+        id: 'own-a',
+        userAccountId: 'ua',
+        phoneNumber: '+628111111112',
+        status: 'CONNECTED',
+        createdAt: now,
+        updatedAt: now,
+      });
 
-    const restored = await runtime.restoreConnectedSessions();
-    expect(restored.restored).toEqual(['own-a']);
+      const restored = await runtime.restoreConnectedSessions();
+      expect(restored.restored).toEqual(['own-a']);
 
-    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-    expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-    expect(await runtime.handleDisconnect('own-a')).toBe('MAX_RETRIES_EXCEEDED');
-    expect(await runtime.handleDisconnect('own-a')).toBe('SKIPPED');
+      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+      expect(await runtime.handleDisconnect('own-a')).toBe('MAX_RETRIES_EXCEEDED');
+
+      // Retry-burst exhaustion is transient: it must not turn the session into
+      // AUTH_FAILED or delete the persistent CONNECTED bot record.
+      expect(records.get('own-a')?.status).toBe('CONNECTED');
+      expect(sessionManager.getSession('own-a')?.status).not.toBe('AUTH_FAILED');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(sessionManager.getSession('own-a')?.status).toBe('STARTING');
+      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+    } finally {
+      await setup().runtime.shutdown();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 
   it('abandons provisional pairing records on startup and allows a fresh bot identity', async () => {
