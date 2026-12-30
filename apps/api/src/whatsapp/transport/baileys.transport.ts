@@ -208,7 +208,7 @@ export function startBaileysTransport(
       // Revoke READY synchronously before closing the socket; do not process
       // inbound messages while the latest credentials are not durable.
       try {
-        const result = callbacks.onConnection?.('close');
+        const result = callbacks.onConnection?.('close', undefined, undefined);
         void Promise.resolve(result).catch((callbackError: unknown) => {
           callbacks.onConnectionProcessingError?.(callbackError);
         });
