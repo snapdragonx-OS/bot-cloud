@@ -105,6 +105,8 @@ export class OnboardingPrivateService {
           throw new Error('Image file exceeds the 10 MB maximum allowed size.');
         }
         if (!downloadImage) throw new Error('Image download is unavailable for this message.');
+        const isCollage = session.getSelectedTool() === 'collage';
+        if (!isCollage) await this.sendProcessing(to, locale);
         const image = await downloadImage();
         session.addImage({
           buffer: image,
@@ -128,7 +130,7 @@ export class OnboardingPrivateService {
           }
           session.completeCollageInput();
         }
-        await this.sendProcessing(to, locale);
+        if (isCollage) await this.sendProcessing(to, locale);
         const result = await this.processor.process(session.getSelectedTool(), session.getInput());
         await this.sendResult(to, result);
         this.sessions.delete(to);
