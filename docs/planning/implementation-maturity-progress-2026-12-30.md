@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `f3a0b7038c9ae433118d4d29f6bac97a682c3fb4`  
+**Recorded branch HEAD at this update:** `61a40dd534ac14828a220912b754d9cbb854c4e3`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -73,7 +73,7 @@
 **Defects observed at source:** Private Bot image-tool execution began without a PROCESSING response. Failures were sent to the user using raw internal exception text and then swallowed, preventing the inbound runtime's operational logger from receiving the failure.
 
 **Corrections made:**
-- Send a localized PROCESSING response before starting the image operation.
+- Send a localized PROCESSING response before media download/processing begins.
 - Deliver successful output through the existing result path.
 - Replace raw exception details with the approved user-facing ERROR response.
 - Rethrow the original failure after the user-facing response so the inbound runtime can record internal diagnostics.
