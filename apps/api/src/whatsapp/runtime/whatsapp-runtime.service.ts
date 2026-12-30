@@ -255,11 +255,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         onPairingCode: (userAccountId, botId, code) =>
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
         onRevoked: async (botId) => {
-        await privateBotSessionRepository.deleteByBotId(botId);
-        await pendingOwnBotInteractionRepository.deleteByBotId(botId);
-        await outboundDeliveryReceiptRepository.deleteByBotId(botId);
-        ownBotOnboarding.delete(botId);
-      },
+          await privateBotSessionRepository.deleteByBotId(botId);
+          await pendingOwnBotInteractionRepository.deleteByBotId(botId);
+          await outboundDeliveryReceiptRepository.deleteByBotId(botId);
+          ownBotOnboarding.delete(botId);
+        },
       },
       (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
       () => this.healthState.isProcessReady(),
