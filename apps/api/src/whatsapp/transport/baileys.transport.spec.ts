@@ -26,6 +26,25 @@ describe('Baileys provider message timestamp', () => {
 });
 
 describe('Baileys transport quoted replies', () => {
+  it('rejects outbound messages without a matching inbound quote', async () => {
+    const { transport } = createTransportForQuotedReply();
+
+    await expect(transport.sendText('120363000000000000@g.us', 'unquoted output')).rejects.toThrow(
+      'Outbound WhatsApp messages must quote the inbound message that triggered them.',
+    );
+
+    const quotedMessage = {
+      key: { id: 'inbound-private-1', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'private input' },
+    } as never;
+    await expect(
+      transport.runWithQuotedMessage(quotedMessage, () =>
+        transport.sendText('120363000000000000@g.us', 'wrong chat output'),
+      ),
+    ).rejects.toThrow('Quoted inbound message chat does not match the outbound recipient.');
+  });
+
+
   it('quotes buttons, lists, images, and documents with the same inbound message', async () => {
     const { socket, transport } = createTransportForQuotedReply();
     const quotedMessage = {
