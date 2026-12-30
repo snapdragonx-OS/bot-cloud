@@ -23,7 +23,6 @@ export class OnboardingGroupService {
   async handleCommand(
     context: BotExecutionContext,
     command: GroupCommandDefinition,
-    _locale?: SupportedLocale,
   ): Promise<void> {
     if (!context.isGroup || !context.chatJid.endsWith('@g.us')) return;
     if (!this.authorization || !this.administration) {
