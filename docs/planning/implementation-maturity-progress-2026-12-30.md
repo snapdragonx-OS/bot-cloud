@@ -300,7 +300,7 @@ No OWNER decision was changed. No production credentials, production database, r
 ## 18. OD-022 receipt retention implementation
 
 - Added the seven-day outbound receipt cleanup to the existing hourly metadata retention job.
-- The cleanup uses the attempt timestamp as the retention anchor and deletes records older than seven days.
+- The cleanup uses the first provider outcome timestamp; if the outcome remains `UNKNOWN`, it uses local send-attempt resolution time. It deletes records older than seven days.
 - OWN BOT revocation and USER account deletion take precedence over the ordinary TTL.
 - Completed BullMQ (24 hours) and failed BullMQ (7 days) retention behavior remains unchanged.
 - Application-log and security-event retention still require verification against the actual Hostless/log-sink configuration; no speculative database log store was added.
