@@ -28,7 +28,11 @@ class InMemoryPrivateBotSessionStore implements PrivateBotSessionStore {
     return selectedTool ? { selectedTool } : undefined;
   }
 
-  async upsertActive(input: { readonly botId: string; readonly userAccountId: string; readonly selectedTool: string }): Promise<void> {
+  async upsertActive(input: {
+    readonly botId: string;
+    readonly userAccountId: string;
+    readonly selectedTool: string;
+  }): Promise<void> {
     this.records.set(JSON.stringify([input.botId, input.userAccountId]), input.selectedTool);
   }
 
@@ -64,7 +68,10 @@ export class OnboardingPrivateService {
   private readonly sessionStore: PrivateBotSessionStore;
   private readonly botId: string;
 
-  constructor(private readonly messenger: BotOutboundSender, sessionStore?: PrivateBotSessionStore) {
+  constructor(
+    private readonly messenger: BotOutboundSender,
+    sessionStore?: PrivateBotSessionStore,
+  ) {
     this.sessionStore = sessionStore ?? new InMemoryPrivateBotSessionStore();
     this.botId = messenger.botId;
   }
