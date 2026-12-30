@@ -34,7 +34,10 @@ export {
 export { DrizzleUserAccountRepository, type UserAccountRecord } from './repositories/user-account.repository.js';
 export { DrizzleGroupConfigRepository, type GroupConfigRecord } from './repositories/group-config.repository.js';
 export { DrizzleBotAuthStateRepository, type BotAuthStateRecord } from './repositories/bot-auth-state.repository.js';
-export { DrizzlePrivateBotSessionRepository, type PrivateBotSessionRecord } from './repositories/private-bot-session.repository.js';
+export {
+  DrizzlePrivateBotSessionRepository,
+  type PrivateBotSessionRecord,
+} from './repositories/private-bot-session.repository.js';
 export {
   DrizzlePendingOwnBotInteractionRepository,
   type PendingOwnBotInteractionAction,
