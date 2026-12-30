@@ -136,12 +136,22 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     });
     const ownBotAdapter = new BaileysBotSessionAdapter(ownBotRegistry, authStore, {
       onSessionCreated: (botId, generation) => this.ownedBotRuntime?.handleSessionCreated(botId, generation),
-      onQr: (botId, generation, qr) => void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr),
-      onPairingCode: (botId, generation, code) => void this.ownedBotRuntime?.handlePairingCode(botId, generation, code),
+      onQr: (botId, generation, qr) => {
+        void this.ownedBotRuntime?.handlePairingQr(botId, generation, qr).catch(() => {
+          this.logger.error(`OWN BOT pairing QR delivery failed for ${botId}.`);
+        });
+      },
+      onPairingCode: (botId, generation, code) => {
+        void this.ownedBotRuntime?.handlePairingCode(botId, generation, code).catch(() => {
+          this.logger.error(`OWN BOT pairing-code delivery failed for ${botId}.`);
+        });
+      },
       onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
         this.ownedBotRuntime?.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
       onCredentialsPersistenceError: (botId) =>
         this.logger.error(`OWN BOT credential persistence failed for ${botId}.`),
+      onConnectionProcessingError: (botId) =>
+        this.logger.error(`OWN BOT connection lifecycle callback failed for ${botId}.`),
       onInboundMessage: async (msg) => {
         await this.ownedBotRuntime?.handleInboundMessage(msg);
       },
