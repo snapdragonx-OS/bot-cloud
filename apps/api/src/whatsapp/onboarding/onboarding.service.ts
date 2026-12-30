@@ -128,6 +128,8 @@ export class WhatsAppOnboardingService {
   private readonly ownerIdentities: readonly ProviderIdentity[];
   private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
+  private readonly seenGroupMessageIds = new Set<string>();
+  private readonly pendingGroupMessageIds = new Set<string>();
   private readonly pendingOwnBotMethod = new Map<string, 'QR_CODE' | 'PAIRING_CODE'>();
   private readonly pairingRecipients = new Map<string, string>();
   private readonly pendingOwnBotRevocation = new Map<
@@ -173,21 +175,36 @@ export class WhatsAppOnboardingService {
 
   async handle(message: InboundWhatsAppMessage, executionContext?: BotExecutionContext): Promise<void> {
     if (message.isGroup) {
-      const command = this.groupCommandRegistry.resolve(readText(message.content));
-      if (!command || !message.chatJid.endsWith('@g.us') || !message.participantIdentity) return;
+      const deduplicationKey = [
+        message.botId,
+        message.sender.provider,
+        message.sender.kind,
+        message.sender.value,
+        message.providerMessageId,
+      ].join(':');
+      if (this.seenGroupMessageIds.has(deduplicationKey) || this.pendingGroupMessageIds.has(deduplicationKey)) return;
 
-      const context =
-        executionContext ??
-        createBotExecutionContext({
-          botId: message.botId,
-          botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
-          chatJid: message.chatJid,
-          isGroup: true,
-          sender: message.sender,
-          ...(message.participantIdentity ? { participantIdentity: message.participantIdentity } : {}),
-          outboundSender: this.messenger,
-        });
-      await this.groupService.handleCommand(context, command);
+      this.pendingGroupMessageIds.add(deduplicationKey);
+      try {
+        const command = this.groupCommandRegistry.resolve(readText(message.content));
+        if (!command || !message.chatJid.endsWith('@g.us') || !message.participantIdentity) return;
+
+        const context =
+          executionContext ??
+          createBotExecutionContext({
+            botId: message.botId,
+            botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
+            chatJid: message.chatJid,
+            isGroup: true,
+            sender: message.sender,
+            participantIdentity: message.participantIdentity,
+            outboundSender: this.messenger,
+          });
+        await this.groupService.handleCommand(context, command);
+      } finally {
+        this.pendingGroupMessageIds.delete(deduplicationKey);
+        this.rememberGroupMessageId(deduplicationKey);
+      }
       return;
     }
 
@@ -203,6 +220,14 @@ export class WhatsAppOnboardingService {
       });
     } finally {
       this.mediaDownloaders.delete(message.providerMessageId);
+    }
+  }
+
+  private rememberGroupMessageId(key: string): void {
+    this.seenGroupMessageIds.add(key);
+    if (this.seenGroupMessageIds.size > 10_000) {
+      const oldest = this.seenGroupMessageIds.values().next().value;
+      if (oldest !== undefined) this.seenGroupMessageIds.delete(oldest);
     }
   }
 
