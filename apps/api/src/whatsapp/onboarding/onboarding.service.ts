@@ -355,6 +355,10 @@ export class WhatsAppOnboardingService {
       if (selectedOption === 'OWN_BOT' && this.ownedBotRuntime) {
         const account = await this.userAccountRepository.findByIdentity(sender);
         const ownBot = account ? await this.ownedBotRuntime.findByUserAccountId(account.id) : undefined;
+        const ownBotStatus =
+          ownBot?.status === 'CONNECTED'
+            ? await this.ownedBotRuntime.getBotStatus(account!.id, ownBot.id)
+            : undefined;
         const rows = !ownBot
           ? [
               {
@@ -390,11 +394,17 @@ export class WhatsAppOnboardingService {
                   title: interaction.locale === 'id' ? 'Status' : 'Status',
                   description: interaction.locale === 'id' ? 'Lihat status OWN BOT' : 'View OWN BOT status',
                 },
-                {
-                  id: 'own-bot:recovery',
-                  title: interaction.locale === 'id' ? 'Pulihkan Koneksi' : 'Recover Connection',
-                  description: interaction.locale === 'id' ? 'Pulihkan sesi yang sama' : 'Restore the existing session',
-                },
+                ...(ownBotStatus?.sessionStatus === 'RECOVERY_REQUIRED' ||
+                ownBotStatus?.sessionStatus === 'NOT_RUNNING'
+                  ? [
+                      {
+                        id: 'own-bot:recovery',
+                        title: interaction.locale === 'id' ? 'Pulihkan Koneksi' : 'Recover Connection',
+                        description:
+                          interaction.locale === 'id' ? 'Pulihkan sesi yang sama' : 'Restore the existing session',
+                      },
+                    ]
+                  : []),
                 {
                   id: 'own-bot:revoke',
                   title: interaction.locale === 'id' ? 'Cabut OWN BOT' : 'Revoke OWN BOT',
