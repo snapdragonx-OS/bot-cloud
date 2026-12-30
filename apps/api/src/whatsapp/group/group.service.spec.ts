@@ -74,4 +74,31 @@ describe('OnboardingGroupService silent response contract', () => {
     await expect(service.handleCommand(makeContext(admin), command, 'en')).rejects.toThrow('WhatsApp API unavailable');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
+  it('propagates group metadata outages for internal diagnostics without replying to the group', async () => {
+    const metadata: GroupMetadataProvider = {
+      getGroupParticipants: async () => {
+        throw new Error('WhatsApp group metadata request failed');
+      },
+    };
+    const messenger: BotOutboundSender = {
+      botId: 'owned-bot-1',
+      sendText: vi.fn().mockResolvedValue(undefined),
+      sendButtons: vi.fn().mockResolvedValue(undefined),
+      sendList: vi.fn().mockResolvedValue(undefined),
+      sendImage: vi.fn().mockResolvedValue(undefined),
+      sendDocument: vi.fn().mockResolvedValue(undefined),
+    };
+    const administration: GroupAdministration = {
+      setGroupMessagingMode: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new OnboardingGroupService(
+      messenger,
+      new GroupAuthorizationService(metadata),
+      administration,
+    );
+
+    await expect(service.handleCommand(makeContext(admin), command)).rejects.toThrow('Group metadata is unavailable.');
+    expect(messenger.sendText).not.toHaveBeenCalled();
+  });
+
 });
