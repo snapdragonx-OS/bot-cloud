@@ -79,6 +79,9 @@ export class AiRuntimeService {
       },
       { accountId, actorRole, correlationId },
     );
+    if (!result.toolExecutions.some((execution) => execution.name === 'own_bot.get_status')) {
+      throw new Error('AI workflow did not verify OWN BOT status with the registered tool.');
+    }
     return result.response.outputText?.trim() || 'The requested workflow did not return a response.';
   }
 }

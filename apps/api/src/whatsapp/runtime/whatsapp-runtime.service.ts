@@ -66,6 +66,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WhatsAppRuntimeService.name);
   private transport?: BaileysTransport;
   private database?: DatabaseHandle;
+  private runtimeLeaseDatabase?: DatabaseHandle;
   private ownedBotRuntime?: OwnedBotRuntimeService;
   private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private masterStopRequested = false;
@@ -168,7 +169,19 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const onOutboundReceiptProcessingError = (error: unknown): void => {
       this.logger.error(`Outbound receipt persistence failed: ${safeOperationalError(error)}`);
     };
-    const runtimeLease = new PostgresOwnedBotRuntimeLease(this.database.pool);
+    const leaseDatabaseUrl = this.environment.DATABASE_DIRECT_URL ?? databaseUrl;
+    if (this.environment.NODE_ENV === 'production' && !this.environment.DATABASE_DIRECT_URL) {
+      throw new Error('DATABASE_DIRECT_URL is required for session-scoped OWN BOT runtime leases.');
+    }
+    this.runtimeLeaseDatabase = createDatabaseClient(leaseDatabaseUrl, { max: 100 });
+    try {
+      await this.runtimeLeaseDatabase.pool.query('SELECT 1');
+    } catch (error) {
+      await this.runtimeLeaseDatabase.close();
+      delete this.runtimeLeaseDatabase;
+      throw error;
+    }
+    const runtimeLease = new PostgresOwnedBotRuntimeLease(this.runtimeLeaseDatabase.pool);
     const authKey = Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex');
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
@@ -442,6 +455,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     this.masterReconnectTimer = undefined;
     this.transport?.close();
     await this.ownedBotRuntime?.shutdown();
+    await this.runtimeLeaseDatabase?.close();
     await this.database?.close();
   }
 }
