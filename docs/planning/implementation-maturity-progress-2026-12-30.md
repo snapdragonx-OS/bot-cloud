@@ -135,7 +135,8 @@
 
 **Corrections made:**
 - Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
-- Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, and reconnect failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted; original error causes are retained where available.
+- Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, reconnect failures, and credential persistence failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted; original error causes are retained where available.
+- On credential persistence failure, synchronously revoke inbound READY eligibility, close the affected Baileys socket, and allow the normal reconnect lifecycle to recover only after durable auth storage is available.
 - Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
 - Add transport regression tests confirming a failed outbound send is attempted exactly once and asynchronous lifecycle callback failures reach diagnostics with their original error.
 
@@ -207,6 +208,7 @@ The following must not be filled in by assumption. They remain engineering verif
 - Application-log and security-event retention: implementation must follow the actual configured log sink and storage behavior; do not invent a new database log store.
 - Outbound delivery receipt fields/storage: OD-005 and OD-022 constrain behavior and retention, but the exact receipt schema and authoritative delivery-state source must be established before adding persistence.
 - Consent/rate-limit/suppression/risk-scoring controls: implement only against a precise approved interaction and data contract; do not invent message retention or user-facing flows.
+- Manual auth-key rotation runbook: OD-007 policy is implemented as manual-only and the key is now mandatory in every environment, but the exact operator sequence for user notification, linked-device revocation, preserving old ciphertext, provisioning the replacement key, and fresh pairing must be formalized before any rotation.
 - Cross-process OWN BOT session ownership: the current lifecycle serialization is process-local. Multi-instance coordination must not be improvised; deployment topology and single-owner enforcement need evidence against the actual Hostless deployment model.
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
