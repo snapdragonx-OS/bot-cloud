@@ -10,10 +10,10 @@ export interface OutboundDeliveryReceiptRecord {
   readonly id: string;
   readonly botId: string;
   readonly messageType: OutboundMessageType;
-  readonly providerMessageId?: string;
+  readonly providerMessageId: string | null;
   readonly status: OutboundDeliveryStatus;
-  readonly failureCode?: string;
-  readonly failureReason?: string;
+  readonly failureCode: string | null;
+  readonly failureReason: string | null;
   readonly attemptedAt: Date;
   readonly updatedAt: Date;
 }
@@ -127,10 +127,15 @@ export class DrizzleOutboundDeliveryReceiptRepository {
 
   async findRecent(limit = 100): Promise<readonly OutboundDeliveryReceiptRecord[]> {
     const safeLimit = Math.max(1, Math.min(500, Math.trunc(limit)));
-    return this.db
+    const rows = await this.db
       .select()
       .from(outboundDeliveryReceipts)
       .orderBy(sql`${outboundDeliveryReceipts.attemptedAt} DESC`)
       .limit(safeLimit);
+    return rows.map((row) => ({
+      ...row,
+      messageType: row.messageType as OutboundMessageType,
+      status: row.status as OutboundDeliveryStatus,
+    }));
   }
 }
