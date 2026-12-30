@@ -1,9 +1,5 @@
 import type { BotOutboundSender, GroupAdministration, SupportedLocale } from '@bot-cloud/contracts';
-import {
-  type BotExecutionContext,
-  type GroupAuthorizedContext,
-  type GroupAuthorizationService,
-} from '@bot-cloud/server-core';
+import type { BotExecutionContext, GroupAuthorizedContext, GroupAuthorizationService } from '@bot-cloud/server-core';
 
 import type { GroupCommandDefinition } from './commands/group-command.types.js';
 
@@ -19,10 +15,7 @@ export class OnboardingGroupService {
     private readonly administration?: GroupAdministration,
   ) {}
 
-  async handleCommand(
-    context: BotExecutionContext,
-    command: GroupCommandDefinition,
-  ): Promise<void> {
+  async handleCommand(context: BotExecutionContext, command: GroupCommandDefinition): Promise<void> {
     if (!context.isGroup || !context.chatJid.endsWith('@g.us')) return;
     if (!this.authorization || !this.administration) {
       throw new Error('Group command authorization is not configured for this bot runtime.');
