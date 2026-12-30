@@ -27,10 +27,10 @@ const MASTER_BOT_ID = 'master-bot';
 function safeOperationalError(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error';
   const summary = error.message
-    .replace(/\\b\\+?\\d{8,15}(?::\\d+)?@(?:s\\.whatsapp\\.net|g\\.us|lid)\\b/gi, '[REDACTED]')
-    .replace(/\\b\\+?\\d[\\d\\s().-]{6,}\\d\\b/g, '[REDACTED]')
-    .replace(/\\bBearer\\s+[^\\s]+/gi, 'Bearer [REDACTED]')
-    .replace(/\\b(api[_-]?key|token|secret|password)\\s*[=:]\\s*[^\\s,;]+/gi, '$1=[REDACTED]')
+    .replace(/\b\+?\d{8,15}(?::\d+)?@(?:s\.whatsapp\.net|g\.us|lid)\b/gi, '[REDACTED]')
+    .replace(/\b\+?\d[\d\s().-]{6,}\d\b/g, '[REDACTED]')
+    .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [REDACTED]')
+    .replace(/\b(api[_-]?key|token|secret|password)\s*[=:]\s*[^\s,;]+/gi, '$1=[REDACTED]')
     .slice(0, 240);
   return `${error.name}: ${summary}`;
 }
