@@ -56,22 +56,6 @@ jobs:
         run: npm ci
 
       # Build shared packages once; downstream checks reuse their dist output.
-      - name: Temporary Prettier formatting extraction
-        run: |
-          files=(
-            apps/api/src/whatsapp/onboarding/onboarding.service.ts
-            apps/api/src/whatsapp/private/private.service.spec.ts
-            apps/api/src/whatsapp/private/private.service.ts
-            apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts
-            apps/api/src/whatsapp/transport/baileys.transport.spec.ts
-            packages/database/src/database.integration.spec.ts
-            packages/database/src/index.ts
-            packages/database/src/repositories/outbound-delivery-receipt.repository.ts
-            packages/database/src/repositories/pending-own-bot-interaction.repository.ts
-          )
-          npm exec -- prettier --write "${files[@]}"
-          git diff --unified=0 -- "${files[@]}"
-
       - name: Build shared packages
         run: npm run build:packages
 
