@@ -65,7 +65,7 @@ describe('OnboardingGroupService silent response contract', () => {
 
   it('executes an authorized command without sending a group success reply', async () => {
     const { service, messenger, setGroupMessagingMode } = makeService();
-    await service.handleCommand(makeContext(admin), command, 'en');
+    await service.handleCommand(makeContext(admin), command);
     expect(setGroupMessagingMode).toHaveBeenCalledWith('120363000@g.us', 'CLOSED');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
