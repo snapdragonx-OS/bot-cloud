@@ -204,6 +204,44 @@ describe('Baileys transport inbound lifecycle gates', () => {
     );
   });
 
+  it('accepts a late receipt update for an outbound message from a previous process', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundProviderStatus,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    ev.emit('message-receipt.update', [
+      {
+        key: { id: 'persisted-outbound-message' },
+        receipt: { receiptTimestamp: 1_800_000_000 },
+      },
+    ]);
+    await vi.waitFor(() =>
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
+        botId: 'test-bot',
+        providerMessageId: 'persisted-outbound-message',
+        status: 'DELIVERED',
+      }),
+    );
+  });
+
   it('keeps an ambiguous failed send as UNKNOWN and does not retry it', async () => {
     const ev = new EventEmitter();
     const socket = {
