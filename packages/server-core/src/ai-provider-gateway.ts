@@ -15,11 +15,18 @@ export type AiProviderContinuationMessage =
       readonly content: string;
     };
 
+export interface AiProviderImageInput {
+  readonly data: Buffer;
+  readonly mimeType: string;
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
   readonly instructions?: string;
   readonly correlationId: string;
+  readonly signal?: AbortSignal;
+  readonly images?: readonly AiProviderImageInput[];
   readonly tools?: readonly AiProviderTool[];
   readonly continuation?: readonly AiProviderContinuationMessage[];
 }

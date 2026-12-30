@@ -30,6 +30,7 @@ import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import { PostgresOwnedBotRuntimeLease } from './postgres-owned-bot-runtime-lease.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
+import { MasterBotAiService } from '../../ai/master-bot-ai.service.js';
 import type { HealthRuntimeState } from '../../health/health-runtime.state.js';
 import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js';
 
@@ -370,6 +371,20 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       privateBotSessionRepository,
       pendingOwnBotInteractionRepository,
       this.aiRuntime,
+      new MasterBotAiService(this.aiRuntime),
+      [this.environment.MASTER_BOT_WHATSAPP_NUMBER],
+      {
+        botId: MASTER_BOT_ID,
+        isConnected: () => Boolean(this.transport && this.healthState.isMasterBotReady()),
+        getGroupInviteInfo: async (code) => {
+          if (!this.transport) throw new Error('Session bot terputus');
+          return this.transport.getGroupInviteInfo(code);
+        },
+        acceptGroupInvite: async (code) => {
+          if (!this.transport) throw new Error('Session bot terputus');
+          return this.transport.acceptGroupInvite(code);
+        },
+      },
     );
     onboardingRef.current = onboarding;
 

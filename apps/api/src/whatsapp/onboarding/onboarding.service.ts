@@ -24,10 +24,14 @@ import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.servic
 import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { OnboardingPrivateService, type PrivateBotSessionStore } from '../private/private.service.js';
 import { OnboardingGroupService } from '../group/group.service.js';
+import { GroupJoinService, type GroupInviteClient } from '../group/group-join.service.js';
 import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
+import { detectMasterBotGroupMention, MASTER_BOT_ID, type MasterBotAiService } from '../../ai/master-bot-ai.service.js';
 
-export type OnboardingMessenger = BotOutboundSender;
+export type OnboardingMessenger = BotOutboundSender & {
+  sendCopyCode?(to: string, text: string, buttonText: string, copyCode: string): Promise<void>;
+};
 
 export interface OwnBotInteractionStore {
   findPending(
@@ -176,9 +180,14 @@ export class WhatsAppOnboardingService {
   private readonly seenGroupMessageIds = new Set<string>();
   private readonly pendingGroupMessageIds = new Set<string>();
   private readonly pairingRecipients = new Map<string, string>();
+  private readonly pendingJoinRequests = new Map<
+    string,
+    { readonly botIdentity: 'master-bot' | 'own-bot'; readonly ownBotId?: string }
+  >();
   private readonly ownBotInteractionStore: OwnBotInteractionStore;
   private readonly privateService: OnboardingPrivateService;
   private readonly groupService: OnboardingGroupService;
+  private readonly groupJoinService: GroupJoinService;
   private readonly groupCommandRegistry = new GroupCommandRegistry();
   private readonly identityResolution: IdentityResolutionService;
 
@@ -192,6 +201,10 @@ export class WhatsAppOnboardingService {
     privateBotSessionStore?: PrivateBotSessionStore,
     ownBotInteractionStore?: OwnBotInteractionStore,
     private readonly aiRuntime?: AiRuntimeService,
+    private readonly masterBotAi?: MasterBotAiService,
+    private readonly masterBotIdentities: readonly string[] = [],
+    private readonly masterGroupInviteClient?: GroupInviteClient,
+    groupJoinService?: GroupJoinService,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -202,6 +215,7 @@ export class WhatsAppOnboardingService {
     this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
     this.ownBotInteractionStore = ownBotInteractionStore ?? new InMemoryOwnBotInteractionStore();
     this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
+    this.groupJoinService = groupJoinService ?? new GroupJoinService();
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
       getRegisteredOwnerIdentities: async () => this.ownerIdentities,
@@ -232,26 +246,87 @@ export class WhatsAppOnboardingService {
 
       this.pendingGroupMessageIds.add(deduplicationKey);
       try {
-        const command = this.groupCommandRegistry.resolve(readText(message.content));
-        if (!command || !message.chatJid.endsWith('@g.us') || !message.participantIdentity) return;
+        const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
+        const command = this.groupCommandRegistry.resolve(rawText);
+        if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
+          const context =
+            executionContext ??
+            createBotExecutionContext({
+              botId: message.botId,
+              botKind: message.botId === MASTER_BOT_ID ? 'MASTER_BOT' : 'OWN_BOT',
+              chatJid: message.chatJid,
+              isGroup: true,
+              sender: message.sender,
+              participantIdentity: message.participantIdentity,
+              outboundSender: this.messenger,
+            });
+          await this.groupService.handleCommand(context, command);
+          return;
+        }
 
-        const context =
-          executionContext ??
-          createBotExecutionContext({
-            botId: message.botId,
-            botKind: message.botId === 'master-bot' ? 'MASTER_BOT' : 'OWN_BOT',
-            chatJid: message.chatJid,
-            isGroup: true,
-            sender: message.sender,
-            participantIdentity: message.participantIdentity,
-            outboundSender: this.messenger,
-          });
-        await this.groupService.handleCommand(context, command);
+        if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
+          const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
+          if (mention.mentioned) {
+            const reply = await this.masterBotAi.handleMention({
+              botId: message.botId,
+              chatId: message.chatJid,
+              chatType: 'group',
+              messageId: message.providerMessageId,
+              senderId: message.sender.value,
+              receivedAt: message.receivedAt,
+              text: mention.cleanedText,
+              mentionMetadata: {
+                mentionedByJid: mention.mentionedByJid,
+              },
+              ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
+              ...(message.content.imageMessage?.mimetype
+                ? { imageMimeType: message.content.imageMessage.mimetype }
+                : {}),
+            });
+            await this.messenger.sendText(message.chatJid, reply);
+          }
+        }
       } finally {
         this.pendingGroupMessageIds.delete(deduplicationKey);
         this.rememberGroupMessageId(deduplicationKey);
       }
       return;
+    }
+
+    if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
+      const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
+      const lower = rawText.trim().toLowerCase();
+      const isCommandOrMenu =
+        lower.startsWith('.') ||
+        lower.startsWith('own-bot:') ||
+        lower.startsWith('option:') ||
+        lower.startsWith('locale:') ||
+        lower.startsWith('ai:') ||
+        lower === 'menu';
+      const account = await this.userAccountRepository.findByIdentity(message.sender);
+      const pending = account
+        ? await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id)
+        : undefined;
+      const pendingJoin = account ? this.pendingJoinRequests.get(account.id) : undefined;
+      if (account && account.locale && !isCommandOrMenu && !pending && !pendingJoin) {
+        const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
+        const reply = await this.masterBotAi.handleMention({
+          botId: message.botId,
+          chatId: message.chatJid,
+          chatType: 'private',
+          messageId: message.providerMessageId,
+          senderId: message.sender.value,
+          receivedAt: message.receivedAt,
+          text: mention.mentioned ? mention.cleanedText : rawText,
+          mentionMetadata: {
+            mentionedByJid: mention.mentionedByJid,
+          },
+          ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
+          ...(message.content.imageMessage?.mimetype ? { imageMimeType: message.content.imageMessage.mimetype } : {}),
+        });
+        await this.messenger.sendText(message.chatJid, reply);
+        return;
+      }
     }
 
     const mediaDownloaderKey = this.getMediaDownloaderKey(message.sender, message.providerMessageId);
@@ -364,7 +439,14 @@ export class WhatsAppOnboardingService {
     const pendingInteraction = account
       ? await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id)
       : undefined;
-    if (pendingInteraction?.action === 'PAIRING_CODE' && this.ownedBotRuntime && account) {
+    const isMenuAction =
+      input.startsWith('own-bot:') ||
+      input.startsWith('option:') ||
+      input.startsWith('locale:') ||
+      input.startsWith('ai:');
+    if (pendingInteraction?.action === 'PAIRING_CODE' && isMenuAction && account) {
+      await this.ownBotInteractionStore.deletePending(this.messenger.botId, account.id);
+    } else if (pendingInteraction?.action === 'PAIRING_CODE' && this.ownedBotRuntime && account) {
       if (!/^\+[1-9]\d{7,14}$/.test(input.trim())) {
         await this.messenger.sendText(
           sender.value,
@@ -382,7 +464,7 @@ export class WhatsAppOnboardingService {
           method: 'PAIRING_CODE',
           phoneNumber: input.trim(),
         });
-        await this.messenger.sendText(sender.value, `OWN BOT pairing (PAIRING_CODE) started for ${result.botId}.`);
+        void result;
       } catch (error) {
         this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
@@ -421,6 +503,67 @@ export class WhatsAppOnboardingService {
         );
         throw error;
       }
+      return;
+    }
+
+    const pendingJoin = account ? this.pendingJoinRequests.get(account.id) : undefined;
+    const isMenuOrCommand =
+      input.startsWith('own-bot:') ||
+      input.startsWith('bot-group:') ||
+      input.startsWith('group:') ||
+      input.startsWith('option:') ||
+      input.startsWith('locale:') ||
+      input.startsWith('ai:');
+    if (pendingJoin && isMenuOrCommand && account) {
+      this.pendingJoinRequests.delete(account.id);
+    } else if (pendingJoin && account) {
+      this.pendingJoinRequests.delete(account.id);
+      let client: GroupInviteClient | undefined;
+      let targetSessionId = MASTER_BOT_ID;
+      if (pendingJoin.botIdentity === 'master-bot') {
+        client = this.masterGroupInviteClient;
+      } else if (pendingJoin.ownBotId && this.ownedBotRuntime) {
+        const ownBotId = pendingJoin.ownBotId;
+        targetSessionId = ownBotId;
+        const ownedRuntime = this.ownedBotRuntime;
+        client = {
+          botId: ownBotId,
+          isConnected: () => ownedRuntime.isOwnedBotConnected(account.id, ownBotId),
+          getGroupInviteInfo: (code) => ownedRuntime.getGroupInviteInfoForOwnedBot(account.id, ownBotId, code),
+          acceptGroupInvite: (code) => ownedRuntime.acceptGroupInviteForOwnedBot(account.id, ownBotId, code),
+        };
+      }
+      if (!client) {
+        await this.messenger.sendText(sender.value, 'Session bot tidak tersedia.');
+        return;
+      }
+      const result = await this.groupJoinService.joinGroup({
+        userId: account.id,
+        botIdentity: pendingJoin.botIdentity,
+        ...(pendingJoin.ownBotId ? { ownBotId: pendingJoin.ownBotId } : {}),
+        targetSessionId,
+        chatId: sender.value,
+        messageId: providerMessageId ?? randomUUID(),
+        rawInviteLink: input,
+        receivedAt: new Date(),
+        client,
+      });
+      await this.messenger.sendText(sender.value, result.message);
+      return;
+    }
+
+    if (input === 'bot-group:join') {
+      if (!account) {
+        await this.messenger.sendText(sender.value, 'User account not found.');
+        return;
+      }
+      this.pendingJoinRequests.set(account.id, { botIdentity: 'master-bot' });
+      await this.messenger.sendText(
+        sender.value,
+        locale === 'id'
+          ? 'Kirimkan invite link grup WhatsApp (contoh: https://chat.whatsapp.com/...).'
+          : 'Send the WhatsApp group invite link (e.g. https://chat.whatsapp.com/...).',
+      );
       return;
     }
 
@@ -508,6 +651,18 @@ export class WhatsAppOnboardingService {
                   title: interaction.locale === 'id' ? 'Status' : 'Status',
                   description: interaction.locale === 'id' ? 'Lihat status OWN BOT' : 'View OWN BOT status',
                 },
+                ...(ownBot.status === 'CONNECTED'
+                  ? [
+                      {
+                        id: 'own-bot:join-group',
+                        title: 'JOIN GRUP',
+                        description:
+                          interaction.locale === 'id'
+                            ? 'Gabungkan OWN BOT ke grup via invite link'
+                            : 'Join a group with your OWN BOT via invite link',
+                      },
+                    ]
+                  : []),
                 ...(canRecover
                   ? [
                       {
@@ -604,7 +759,7 @@ Welcome back. Choose a menu to continue.`
       try {
         this.pairingRecipients.set(account.id, sender.value);
         const result = await this.ownedBotRuntime.requestDualPairing({ userAccountId: account.id, method: 'QR_CODE' });
-        await this.messenger.sendText(sender.value, `OWN BOT QR pairing started for ${result.botId}.`);
+        void result;
       } catch (error) {
         this.pairingRecipients.delete(account.id);
         await this.messenger.sendText(
@@ -674,6 +829,30 @@ Welcome back. Choose a menu to continue.`
       await this.messenger.sendText(sender.value, 'No OWN BOT found for your account.');
       return;
     }
+    if (action === 'own-bot:join-group') {
+      if (!this.ownedBotRuntime) {
+        await this.messenger.sendText(sender.value, 'OWN BOT runtime is unavailable.');
+        return;
+      }
+      const existing = await this.ownedBotRuntime.findByUserAccountId(account.id);
+      if (
+        !existing ||
+        existing.status !== 'CONNECTED' ||
+        !this.ownedBotRuntime.isOwnedBotConnected(account.id, existing.id)
+      ) {
+        await this.messenger.sendText(sender.value, 'Session bot terputus');
+        return;
+      }
+      this.pendingJoinRequests.set(account.id, { botIdentity: 'own-bot', ownBotId: existing.id });
+      await this.messenger.sendText(
+        sender.value,
+        account.locale === 'id'
+          ? 'Kirimkan invite link grup WhatsApp untuk OWN BOT Anda (contoh: https://chat.whatsapp.com/...).'
+          : 'Send the WhatsApp group invite link for your OWN BOT (e.g. https://chat.whatsapp.com/...).',
+      );
+      return;
+    }
+
     if (action === 'own-bot:status') {
       const status = await this.ownedBotRuntime.getBotStatus(account.id, ownBot.id);
       await this.messenger.sendText(
@@ -753,6 +932,11 @@ Welcome back. Choose a menu to continue.`
   async deliverPairingCode(userAccountId: string, botId: string, code: string): Promise<void> {
     const recipient = this.pairingRecipients.get(userAccountId);
     if (!recipient) return;
-    await this.messenger.sendText(recipient, `Pairing code OWN BOT (${botId}): ${code}`);
+    const text = `Pairing code OWN BOT (${botId}): ${code}`;
+    if (this.messenger.sendCopyCode) {
+      await this.messenger.sendCopyCode(recipient, text, 'Copy Code', code);
+      return;
+    }
+    await this.messenger.sendText(recipient, text);
   }
 }

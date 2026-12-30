@@ -38,6 +38,11 @@ export class OnboardingGroupService {
           title: 'BOT GRUP',
           rows: [
             {
+              id: 'bot-group:join',
+              title: 'JOIN GRUP',
+              description: locale === 'id' ? 'Gabung ke grup via invite link' : 'Join a group via invite link',
+            },
+            {
               id: 'group:messaging-mode',
               title: locale === 'id' ? 'Pengaturan Pesan' : 'Messaging Settings',
               description: locale === 'id' ? 'Atur izin pesan grup' : 'Configure group messaging',

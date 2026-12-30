@@ -425,10 +425,58 @@ export class OwnedBotRuntimeService {
     return 'MAX_RETRIES_EXCEEDED';
   }
 
+  async getGroupInviteInfoForOwnedBot(
+    userAccountId: string,
+    botId: string,
+    code: string,
+  ): Promise<{ readonly id?: string; readonly subject?: string; readonly joinApprovalMode?: boolean }> {
+    const bot = await this.findByUserAccountId(userAccountId);
+    if (!bot || bot.id !== botId) throw new Error('Akses tidak diizinkan');
+    const session = this.sessionManager.getSession(bot.id);
+    if (session?.status !== 'CONNECTED' || !this.hasRuntimeLease(bot.id)) {
+      throw new Error('Session bot terputus');
+    }
+    const transport = this.registry.get(bot.id) as unknown as
+      | {
+          getGroupInviteInfo?: (c: string) => Promise<{
+            readonly id?: string;
+            readonly subject?: string;
+            readonly joinApprovalMode?: boolean;
+          }>;
+        }
+      | undefined;
+    if (!transport?.getGroupInviteInfo) {
+      throw new Error('Session bot terputus');
+    }
+    return transport.getGroupInviteInfo(code);
+  }
+
+  async acceptGroupInviteForOwnedBot(userAccountId: string, botId: string, code: string): Promise<string | undefined> {
+    const bot = await this.findByUserAccountId(userAccountId);
+    if (!bot || bot.id !== botId) throw new Error('Akses tidak diizinkan');
+    const session = this.sessionManager.getSession(bot.id);
+    if (session?.status !== 'CONNECTED' || !this.hasRuntimeLease(bot.id)) {
+      throw new Error('Session bot terputus');
+    }
+    const transport = this.registry.get(bot.id) as unknown as
+      | { acceptGroupInvite?: (c: string) => Promise<string | undefined> }
+      | undefined;
+    if (!transport?.acceptGroupInvite) {
+      throw new Error('Session bot terputus');
+    }
+    return transport.acceptGroupInvite(code);
+  }
+
+  isOwnedBotConnected(_userAccountId: string, botId: string): boolean {
+    const session = this.sessionManager.getSession(botId);
+    return session?.status === 'CONNECTED' && this.hasRuntimeLease(botId);
+  }
+
   async handleInboundMessage(message: InboundWhatsAppMessage): Promise<void> {
     if (message.botId === 'master-bot') {
       throw new Error('OWN BOT runtime cannot process master-bot messages.');
     }
+    if (!message.isGroup) return;
     if (!this.isApiProcessReady() || !this.hasRuntimeLease(message.botId)) return;
     const generation = message.socketGeneration;
     if (generation === undefined || !this.isActiveGeneration(message.botId, generation)) return;

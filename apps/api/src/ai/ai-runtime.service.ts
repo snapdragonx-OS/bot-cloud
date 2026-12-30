@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { OwnedBotRuntimeService } from '../whatsapp/runtime/owned-bot-runtime.service.js';
 import {
   AiProviderGateway,
+  type AiProviderImageInput,
   AiToolOrchestrator,
   AlibabaModelStudioProvider,
   ToolExecutionRegistry,
@@ -83,5 +84,30 @@ export class AiRuntimeService {
       throw new Error('AI workflow did not verify OWN BOT status with the registered tool.');
     }
     return result.response.outputText?.trim() || 'The requested workflow did not return a response.';
+  }
+
+  async runMasterChat(
+    input: string,
+    correlationId: string,
+    images?: readonly AiProviderImageInput[],
+    signal?: AbortSignal,
+  ): Promise<string> {
+    if (!this.isConfigured) throw new Error('AI provider is not configured for this deployment.');
+    if (!input.trim() && (!images || images.length === 0)) {
+      throw new Error('AI input or image is required.');
+    }
+    const response = await this.providerGateway.generate(this.route, {
+      input: input.trim() || 'Tolong jelaskan gambar ini.',
+      correlationId,
+      ...(signal ? { signal } : {}),
+      ...(images && images.length > 0 ? { images } : {}),
+      instructions:
+        'Kamu adalah Master Bot di WhatsApp. Berinteraksilah seperti pengguna WhatsApp biasa yang santai, natural, dan humoris. ' +
+        'Gunakan emoji secukupnya, boleh bercanda dan merespons candaan, serta jawab sapaan, pertanyaan sehari-hari, opini, atau penjelasan dengan gaya ramah. ' +
+        'Jika topik membutuhkan respons serius atau teknis, sesuaikan nada menjadi lebih jelas dan serius namun tetap hangat. ' +
+        'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/ringkasan tautan yang disertakan pada pesan ini). ' +
+        'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
+    });
+    return response.outputText?.trim() || 'Waduh, otak gue lagi nge-freeze bentar 😅 Coba tanya lagi ya!';
   }
 }
