@@ -236,11 +236,12 @@ Worker failure logs now include a sanitized job name, registration state, retry 
 |---|---|
 | Source-level correction | CODE-OBSERVED on this branch |
 | Regression tests added | CODE-OBSERVED on this branch |
-| Test execution by this audit | NOT RUN — GitHub source connector cannot execute repository commands; this environment could not resolve GitHub for a local clone |
-| GitHub Actions on corrected HEAD | NOT VERIFIED |
-| Controlled Baileys/WhatsApp LID integration | NOT VERIFIED; requires the authorized non-production account and runtime |
+| GitHub Actions — current implementation | CI-VERIFIED: PR #13, run [52722790430](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52722790430), tested SHA `e36190900bbecc689a209c7c88577272e0369d75`. |
+| Test execution | 38 test files and 229 tests passed, including PostgreSQL integration tests. |
+| Build and static checks | Shared-package build, package/app type-check, lint, formatting, app build, and BullMQ PostgreSQL verification all passed. |
+| Controlled Baileys/WhatsApp LID integration | NOT VERIFIED; requires the authorized non-production account and runtime. |
 
-Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
+CI evidence applies to the exact tested SHA above. Any later commit must be re-verified before claiming the branch HEAD is CI-VERIFIED.
 
 ## 13. Work deliberately held
 
