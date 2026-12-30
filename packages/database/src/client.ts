@@ -2,6 +2,8 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 
 import { botAuthStates } from './schema/bot-auth-state.js';
+import { outboundDeliveryReceipts } from './schema/outbound-delivery-receipt.js';
+import { privateBotSessions } from './schema/private-bot-session.js';
 import { botIdentities, botIdentityKind } from './schema/bot-identity.js';
 import { groupConfigs } from './schema/group-config.js';
 import { ownedBotConnection, ownedBotConnectionStatus } from './schema/owned-bot.js';
@@ -25,6 +27,8 @@ export const databaseSchema = {
   providerIdentityKindEnum,
   groupConfigs,
   botAuthStates,
+  privateBotSessions,
+  outboundDeliveryReceipts,
 };
 
 export type AppDatabase = NodePgDatabase<typeof databaseSchema>;
