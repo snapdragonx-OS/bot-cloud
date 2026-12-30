@@ -308,17 +308,24 @@ export class WhatsAppOnboardingService {
 
     const pendingMethod = this.pendingOwnBotMethod.get(sender.value);
     if (pendingMethod && this.ownedBotRuntime) {
-      this.pendingOwnBotMethod.delete(sender.value);
       const account = await this.userAccountRepository.findByIdentity(sender);
       if (!account) {
+        this.pendingOwnBotMethod.delete(sender.value);
         await this.messenger.sendText(sender.value, 'User account not found.');
         return;
       }
+      if (pendingMethod === 'PAIRING_CODE' && !/^\+[1-9]\d{7,14}$/.test(input.trim())) {
+        await this.messenger.sendText(
+          sender.value,
+          account.locale === 'id'
+            ? 'Nomor harus menggunakan format E.164, misalnya +628123456789. Silakan coba lagi.'
+            : 'The number must use E.164 format, for example +628123456789. Please try again.',
+        );
+        return;
+      }
+      this.pendingOwnBotMethod.delete(sender.value);
       try {
         this.pairingRecipients.set(account.id, sender.value);
-        if (pendingMethod === 'PAIRING_CODE' && !/^\+[1-9]\d{7,14}$/.test(input.trim())) {
-          throw new Error('Phone number must use E.164 format.');
-        }
         const result = await this.ownedBotRuntime.requestDualPairing({
           userAccountId: account.id,
           method: pendingMethod,
