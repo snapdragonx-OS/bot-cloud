@@ -34,6 +34,52 @@ function makeUserRepo(sender: ProviderIdentity): OnboardingUserAccountRepository
 }
 
 describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
+
+  it('offers OWN BOT recovery only when the existing session requires recovery', async () => {
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
+    const ownBot = { id: 'own-1', userAccountId: 'user-1', status: 'CONNECTED' as const };
+
+    async function openMenu(sessionStatus: string) {
+      const messenger = makeSender();
+      const getBotStatus = vi.fn().mockResolvedValue({
+        recordStatus: 'CONNECTED',
+        sessionStatus,
+        pairingStatus: 'COMPLETED',
+      });
+      const ownBotRuntime = {
+        findByUserAccountId: vi.fn().mockResolvedValue(ownBot),
+        getBotStatus,
+      } as unknown as OwnedBotRuntimeService;
+      const service = new WhatsAppOnboardingService(
+        '+628999999999',
+        messenger,
+        makeUserRepo(sender),
+        ownBotRuntime,
+      );
+      await service.handle({
+        botId: 'master-bot',
+        providerMessageId: 'own-bot-menu',
+        chatJid: sender.value,
+        isGroup: false,
+        sender,
+        content: {
+          interactiveResponseMessage: {
+            nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:OWN_BOT' }) },
+          },
+        },
+        receivedAt: new Date(),
+      });
+      const list = vi.mocked(messenger.sendList).mock.calls[0]?.[2];
+      if (!list) throw new Error('Expected OWN BOT action menu.');
+      return list.sections.flatMap((section) => section.rows).map((row) => row.id);
+    }
+
+    expect(await openMenu('CONNECTED')).not.toContain('own-bot:recovery');
+    expect(await openMenu('RECONNECTING')).not.toContain('own-bot:recovery');
+    expect(await openMenu('RECOVERY_REQUIRED')).toContain('own-bot:recovery');
+    expect(await openMenu('NOT_RUNNING')).toContain('own-bot:recovery');
+  });
+
   it('offers pairing only for a new bot and requires confirmation before permanent revocation', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
