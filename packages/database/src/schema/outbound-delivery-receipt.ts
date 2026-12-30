@@ -5,7 +5,6 @@ export const outboundDeliveryReceipts = pgTable(
   {
     id: text('id').primaryKey(),
     botId: text('bot_id').notNull(),
-    recipientHash: text('recipient_hash').notNull(),
     messageType: text('message_type').notNull(),
     providerMessageId: text('provider_message_id'),
     status: text('status').notNull(),
