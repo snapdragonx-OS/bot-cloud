@@ -159,6 +159,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     return {
       records,
       authRows,
+      authStore,
       registry,
       sockets,
       pairingCodes,
@@ -368,6 +369,28 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       vi.clearAllTimers();
       vi.useRealTimers();
     }
+  });
+
+
+  it('recovers a QR-linked OWN BOT when Baileys registered is false but creds.me exists', async () => {
+    const { runtime, authStore, sessionManager, records, generations } = setup();
+    const pairing = await runtime.requestDualPairing({ userAccountId: 'qr-user', method: 'QR_CODE' });
+    const identity = {
+      provider: 'baileys' as const,
+      kind: 'jid' as const,
+      value: '628111111111@s.whatsapp.net',
+    };
+    await runtime.handleConnection(pairing.botId, generations.get(pairing.botId)!, 'open', identity);
+    await authStore.save(pairing.botId, {
+      credsJson: JSON.stringify({ registered: false, me: { id: identity.value, name: 'QR linked device' } }),
+      keysJson: '{}',
+    });
+    await sessionManager.handleAuthFailure(pairing.botId);
+
+    await runtime.recoverBot('qr-user', pairing.botId);
+
+    expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+    expect(sessionManager.getSession(pairing.botId)?.status).toBe('STARTING');
   });
 
   it('keeps a connected bot lifecycle alive and schedules another reconnect burst after retry exhaustion', async () => {
