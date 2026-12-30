@@ -189,6 +189,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onOutboundAttemptUpdated).toHaveBeenCalledWith({
       attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
       providerMessageId: 'outbound-1',
+      outcomeAt: expect.any(Date),
     });
     expect(onOutboundProviderStatus).not.toHaveBeenCalled();
 
