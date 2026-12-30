@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT CURRENT STATUS (2026-12-30):** This checklist predates the current decision reconciliation. It must not be used as an active blocker register without row-by-row correction. The FND-12 backup/restore requirement is **SUPERSEDED BY OD-009**: no backup/PITR/restore mechanism is authorized for the current phase; fresh database bootstrap and accepted permanent loss are the policy. OD-007 rotation and OD-022 retention durations are also settled. See [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and [OWNER Decision Register](owner-decision-register.md). Do not ask the Owner to decide these items again.
+
 # Pre-Feature Foundation Completion Report — 2026-12-29
 
 **Document ID:** REPORT-PRE-FEATURE-FOUNDATION-2026-12-29  
