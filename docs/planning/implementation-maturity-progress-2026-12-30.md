@@ -118,7 +118,25 @@
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
 
-## 7. Verification status
+## 7. Completed code correction — OWN BOT lifecycle and pairing delivery diagnostics
+
+**Decision coverage:** OD-005, OD-012.
+
+**Defects observed at source:**
+- Asynchronous OWN BOT connection lifecycle callback failures were swallowed by the transport adapter without reaching the Nest application logger.
+- Pairing QR and pairing-code delivery callbacks were invoked without rejection handling, allowing outbound delivery failures to become unhandled promise rejections.
+
+**Corrections made:**
+- Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
+- Record sanitized operational failure categories for connection lifecycle, pairing QR delivery, and pairing-code delivery through the existing application logger.
+- Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
+
+**Files changed:**
+- `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
+- `apps/api/src/whatsapp/transport/baileys-session.adapter.spec.ts`
+- `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+
+## 8. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -130,7 +148,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 8. Work deliberately held
+## 9. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -142,7 +160,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 9. Next verification sequence
+## 10. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -150,6 +168,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 10. Scope guard
+## 11. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
