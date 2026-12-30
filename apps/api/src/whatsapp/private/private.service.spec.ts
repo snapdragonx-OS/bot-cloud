@@ -3,7 +3,7 @@ import type { BotOutboundSender } from '@bot-cloud/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ImageToolProcessor } from '@bot-cloud/server-core';
-import { OnboardingPrivateService } from './private.service.js';
+import { OnboardingPrivateService, type PrivateBotSessionStore } from './private.service.js';
 
 function makeMessenger(): BotOutboundSender {
   return {
@@ -32,12 +32,13 @@ describe('OnboardingPrivateService operation responses', () => {
     const messenger = makeMessenger();
     const service = new OnboardingPrivateService(messenger);
 
-    await service.startTool('628111111111@s.whatsapp.net', 'image-tool:compressor', 'id');
+    await service.startTool('628111111111@s.whatsapp.net', 'user-1', 'image-tool:compressor', 'id');
     vi.mocked(messenger.sendText).mockClear();
 
     await expect(
       service.handleInput(
         '628111111111@s.whatsapp.net',
+        'user-1',
         imageMessage,
         '',
         async () => Buffer.from('source-image'),
@@ -64,9 +65,9 @@ describe('OnboardingPrivateService operation responses', () => {
     const service = new OnboardingPrivateService(messenger);
     const recipient = '628111111111@s.whatsapp.net';
 
-    await expect(service.startTool(recipient, 'image-tool:generator', 'en')).resolves.toBe(false);
+    await expect(service.startTool(recipient, 'user-1', 'image-tool:generator', 'en')).resolves.toBe(false);
 
-    expect(service.hasActiveSession(recipient)).toBe(false);
+    expect(service.hasActiveSession('user-1')).toBe(false);
     expect(process).not.toHaveBeenCalled();
   });
 
@@ -75,7 +76,7 @@ describe('OnboardingPrivateService operation responses', () => {
     const service = new OnboardingPrivateService(messenger);
     const recipient = '628111111111@s.whatsapp.net';
 
-    await service.startTool(recipient, 'image-tool:compressor', 'en');
+    await service.startTool(recipient, 'user-1', 'image-tool:compressor', 'en');
     vi.mocked(messenger.sendText).mockClear();
 
     await expect(
@@ -127,5 +128,48 @@ describe('OnboardingPrivateService operation responses', () => {
       expect.stringContaining('provider secret/internal detail'),
     );
     expect(messenger.sendImage).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('BOT PRIVATE active session restoration', () => {
+  it('restores only the selected tool after a process restart without restoring prompts or media', async () => {
+    const records = new Map<string, string>();
+    const store: PrivateBotSessionStore = {
+      findActive: async (botId, userAccountId) => {
+        const selectedTool = records.get(JSON.stringify([botId, userAccountId]));
+        return selectedTool ? { selectedTool } : undefined;
+      },
+      upsertActive: async ({ botId, userAccountId, selectedTool }) => {
+        records.set(JSON.stringify([botId, userAccountId]), selectedTool);
+      },
+      deleteActive: async (botId, userAccountId) => {
+        records.delete(JSON.stringify([botId, userAccountId]));
+      },
+    };
+    const recipient = '628111111111@s.whatsapp.net';
+    const firstProcess = new OnboardingPrivateService(makeMessenger(), store);
+
+    await firstProcess.startTool(recipient, 'user-1', 'image-tool:generator', 'en');
+    expect(records.get(JSON.stringify(['owned-bot-1', 'user-1']))).toBe('generator');
+
+    const process = vi.spyOn(ImageToolProcessor.prototype, 'process').mockResolvedValue({
+      buffer: Buffer.from('new-result'),
+      mimeType: 'image/png',
+      fileName: 'new-result.png',
+    });
+    const restoredMessenger = makeMessenger();
+    const restartedProcess = new OnboardingPrivateService(restoredMessenger, store);
+
+    await expect(
+      restartedProcess.handleInput(recipient, 'user-1', { conversation: 'a fresh prompt' } as proto.IMessage, 'a fresh prompt', undefined, 'en'),
+    ).resolves.toBe(true);
+
+    expect(restoredMessenger.sendText).toHaveBeenCalledWith(
+      recipient,
+      'Your active Image Tools session was restored. Previously submitted prompts and images are not retained; this session is ready for new input.',
+    );
+    expect(process).toHaveBeenCalledWith('generator', [], 'a fresh prompt');
+    expect(records.has(JSON.stringify(['owned-bot-1', 'user-1']))).toBe(false);
   });
 });
