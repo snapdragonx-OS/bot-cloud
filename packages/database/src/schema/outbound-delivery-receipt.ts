@@ -15,6 +15,7 @@ export const outboundDeliveryReceipts = pgTable(
     failureCode: text('failure_code'),
     failureReason: text('failure_reason'),
     attemptedAt: timestamp('attempted_at', { withTimezone: true, mode: 'date' }).notNull(),
+    outcomeAt: timestamp('outcome_at', { withTimezone: true, mode: 'date' }),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
   },
   (table) => [
