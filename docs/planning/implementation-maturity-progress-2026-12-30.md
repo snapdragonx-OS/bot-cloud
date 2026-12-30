@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `61a40dd534ac14828a220912b754d9cbb854c4e3`  
+**Recorded branch HEAD at this update:** `b75e652cae41fb5c137beefa2b809e085282b38e`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -84,7 +84,41 @@
 - `apps/api/src/whatsapp/private/private.service.spec.ts`
 - `apps/api/src/whatsapp/onboarding/onboarding.service.ts`
 
-## 5. Verification status
+## 5. Completed code correction — Private Bot invalid-input handling
+
+**Decision coverage:** OD-001, OD-002, OD-023.
+
+**Defect observed at source:** malformed prompts, unsupported image MIME types, oversized images, and incomplete collage input were treated as server/service errors. This destroyed the active interaction session and could send the wrong ERROR response for an input the user could simply correct.
+
+**Corrections made:**
+- Validate prompt length, image MIME type, reported image size, and collage minimum image count before starting the operation.
+- Return a clear input-validation response and preserve the active Private Bot session so the user can correct the input.
+- Validate the downloaded image size before adding it to the processing session.
+- Localize collage continuation controls and cancel response.
+- Keep genuine processor/service failures on the OD-023 ERROR path and propagate the original exception for internal diagnostics.
+
+**Files changed:**
+- `apps/api/src/whatsapp/private/private.service.ts`
+- `apps/api/src/whatsapp/private/private.service.spec.ts`
+
+## 6. Completed code correction — OWN BOT transient reconnect retry exhaustion
+
+**Decision coverage:** OD-020.
+
+**Defect observed at source:** after three reconnect attempts, the runtime called `handleAuthFailure`, converting a transient reconnect-attempt exhaustion into an authentication-failed session and stopping automatic reconnect attempts. This could strand a logically CONNECTED OWN BOT after a temporary transport interruption.
+
+**Correction made:**
+- Keep the existing bounded three-attempt reconnect burst.
+- When a burst is exhausted, preserve the logical CONNECTED bot record and encrypted auth state.
+- Schedule another reconnect burst after 30 seconds instead of converting transient transport failure into AUTH_FAILED.
+- Clear scheduled retries after successful reconnection, terminal provider auth failure, lifecycle cleanup/revocation, and runtime shutdown.
+- Add a regression test verifying that retry-burst exhaustion does not mark the session AUTH_FAILED and that a later reconnect burst starts.
+
+**Files changed:**
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
+
+## 7. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -96,7 +130,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 6. Work deliberately held
+## 8. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -108,7 +142,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 7. Next verification sequence
+## 9. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -116,6 +150,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 8. Scope guard
+## 10. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
