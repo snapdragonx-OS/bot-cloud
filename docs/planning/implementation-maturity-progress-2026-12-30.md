@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `fb6edcece3c77f068af6cd54fbde39c25453ff47`  
+**Recorded branch HEAD at this update:** `c734cecd95d67a333b706c7452792826c5d49ef7`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -50,7 +50,23 @@
 - `packages/server-core/src/group-authorization.ts`
 - `packages/server-core/src/group-authorization.spec.ts`
 
-## 3. Verification status
+## 3. Completed code correction — preserve encrypted auth state on key failure
+
+**Decision coverage:** OD-007.
+
+**Defect observed at source:** Master Bot legacy-session migration checked for a local plaintext session before validating an existing encrypted database record. A configured but incorrect/corrupt key could therefore allow the legacy migration path to overwrite encrypted auth state without first proving that the existing ciphertext was decryptable.
+
+**Correction made:**
+- Validate any existing encrypted Master Bot record before considering legacy migration.
+- If key ID/version validation or decryption fails, abort startup/migration before writing over the existing encrypted record or deleting legacy files.
+- Preserve the existing behavior that a successfully validated encrypted record may be replaced by a newly paired local legacy session.
+- Add a regression test that simulates a key-version mismatch and verifies both encrypted record preservation and legacy-file preservation.
+
+**Files changed:**
+- `apps/api/src/whatsapp/auth/baileys-auth-state.ts`
+- `apps/api/src/whatsapp/auth/baileys-auth-state.spec.ts`
+
+## 4. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -62,7 +78,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 4. Work deliberately held
+## 5. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -74,7 +90,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 5. Next verification sequence
+## 6. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -82,6 +98,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 6. Scope guard
+## 7. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
