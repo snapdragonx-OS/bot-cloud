@@ -116,7 +116,6 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       await outboundDeliveryReceiptRepository.createUnknownAttempt({
         id: attempt.attemptId,
         botId: attempt.botId,
-        recipient: attempt.recipient,
         messageType: attempt.messageType,
       });
       this.logger.log(
