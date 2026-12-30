@@ -359,6 +359,8 @@ export class WhatsAppOnboardingService {
           account && ownBot?.status === 'CONNECTED'
             ? await this.ownedBotRuntime.getBotStatus(account.id, ownBot.id)
             : undefined;
+        const canRecover =
+          ownBotStatus?.sessionStatus === 'RECOVERY_REQUIRED' || ownBotStatus?.sessionStatus === 'NOT_RUNNING';
         const rows = !ownBot
           ? [
               {
@@ -394,8 +396,7 @@ export class WhatsAppOnboardingService {
                   title: interaction.locale === 'id' ? 'Status' : 'Status',
                   description: interaction.locale === 'id' ? 'Lihat status OWN BOT' : 'View OWN BOT status',
                 },
-                ...(ownBotStatus?.sessionStatus === 'RECOVERY_REQUIRED' ||
-                ownBotStatus?.sessionStatus === 'NOT_RUNNING'
+                ...(canRecover
                   ? [
                       {
                         id: 'own-bot:recovery',
