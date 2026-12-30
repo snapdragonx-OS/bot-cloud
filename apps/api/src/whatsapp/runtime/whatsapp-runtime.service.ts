@@ -177,7 +177,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
       onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
-      onError: (error, pairing) => this.logger.error(`OWN BOT pairing lifecycle failed for ${pairing.botId}.`, error),
+      onError: (error, pairing) =>
+        this.logger.error(
+          `OWN BOT pairing lifecycle failed for ${pairing.botId}: ${safeOperationalError(error)}`,
+        ),
     });
     const ownedBotService = new OwnedBotService({
       repository: ownedBotRepository,
@@ -199,7 +202,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
         onRevoked: (botId) => ownBotOnboarding.delete(botId),
       },
-      (error, context) => this.logger.error(`OWN BOT lifecycle error (${context}).`, error.message),
+      (error, context) =>
+        this.logger.error(`OWN BOT lifecycle error (${context}): ${safeOperationalError(error)}`),
       () => this.healthState.isProcessReady(),
       () => this.healthState.getProcessReadyBoundaryMs(),
     );
@@ -258,7 +262,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.masterReconnectTimer = setTimeout(() => {
         this.masterReconnectTimer = undefined;
         void connectMasterBot().catch((error: unknown) => {
-          this.logger.error(`Master Bot reconnect failed: ${error instanceof Error ? error.message : 'Unknown error'}`);
+          this.logger.error(`Master Bot reconnect failed: ${safeOperationalError(error)}`);
           scheduleMasterReconnect();
         });
       }, 5_000);
