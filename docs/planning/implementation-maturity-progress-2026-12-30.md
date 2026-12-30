@@ -128,9 +128,9 @@
 
 **Corrections made:**
 - Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
-- Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, and reconnect failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted.
+- Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, and reconnect failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted; original error causes are retained where available.
 - Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
-- Add a transport regression test confirming a failed outbound send is attempted exactly once.
+- Add transport regression tests confirming a failed outbound send is attempted exactly once and asynchronous lifecycle callback failures reach diagnostics with their original error.
 
 **Files changed:**
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
@@ -150,7 +150,7 @@
 - Introduce a typed `AuthStateIntegrityError` for encrypted-record key-version/key-ID mismatch, malformed envelope, and decryption/integrity failures.
 - Preserve fail-closed behavior and encrypted ciphertext on integrity failure; do not schedule futile reconnect loops for a known-corrupt or wrong-key record.
 - Continue scheduled reconnect bursts for transient transport failures without changing the logical bot record or deleting encrypted auth state.
-- Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean. Recovery is idempotent for already active sessions, cancels any pending reconnect timer before a manual attempt, and schedules another automatic retry after a transient manual recovery failure.
+- Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean. Recovery is idempotent for already active sessions, cancels any pending reconnect timer before a manual attempt, and schedules another automatic retry after a transient manual recovery failure. Malformed credentials are classified as integrity failures and do not enter retry loops.
 - Show the recovery action only when the session is `RECOVERY_REQUIRED` or `NOT_RUNNING`; do not offer a redundant recovery action while the session is connected or reconnecting.
 - Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, reconnect retry behavior, and recovery-menu eligibility. The user-facing status maps transient STARTING/DISCONNECTED states to RECONNECTING.
 
