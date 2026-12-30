@@ -3,7 +3,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { NestFactory } from '@nestjs/core';
 import type { Job, Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
-import { createDatabaseClient, DrizzleOutboundDeliveryReceiptRepository, runMigrations } from '@bot-cloud/database';
+import { createDatabaseClient, DrizzleOutboundDeliveryReceiptRepository } from '@bot-cloud/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_CLEANUP_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_SCHEDULER_ID } from './worker.constants.js';
@@ -58,7 +58,6 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     process.env.OWNER_WHATSAPP_NUMBER = '+12025550100';
     process.env.MASTER_BOT_WHATSAPP_NUMBER = '+12025550101';
     process.env.BOT_AUTH_ENCRYPTION_KEY = 'a'.repeat(64);
-    await runMigrations(testDatabaseUrl);
 
     const { WorkerModule } = await import('./worker.module.js');
     app = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
