@@ -24,8 +24,7 @@ describe('AiRuntimeService', () => {
   it('registers an account-scoped read-only OWN BOT status tool for the AI workflow', async () => {
     const runtime = new AiRuntimeService(loadRuntimeEnvironment(baseEnvironment));
     const ownBotRuntime = {
-      findByUserAccountId: async (accountId: string) =>
-        accountId === 'user-1' ? { id: 'own-1' } : undefined,
+      findByUserAccountId: async (accountId: string) => (accountId === 'user-1' ? { id: 'own-1' } : undefined),
       getBotStatus: async () => ({
         recordStatus: 'CONNECTED' as const,
         sessionStatus: 'CONNECTED',
@@ -36,22 +35,30 @@ describe('AiRuntimeService', () => {
 
     expect(runtime.toolRegistry.listAvailableTools('USER')).toEqual(['own-bot.get-status']);
     await expect(
-      runtime.toolRegistry.execute('own-bot.get-status', {}, {
-        accountId: 'user-1',
-        actorRole: 'USER',
-        correlationId: 'test-correlation',
-      }),
+      runtime.toolRegistry.execute(
+        'own-bot.get-status',
+        {},
+        {
+          accountId: 'user-1',
+          actorRole: 'USER',
+          correlationId: 'test-correlation',
+        },
+      ),
     ).resolves.toEqual({
       exists: true,
       recordStatus: 'CONNECTED',
       sessionStatus: 'CONNECTED',
     });
     await expect(
-      runtime.toolRegistry.execute('own-bot.get-status', {}, {
-        accountId: 'user-2',
-        actorRole: 'USER',
-        correlationId: 'test-correlation',
-      }),
+      runtime.toolRegistry.execute(
+        'own-bot.get-status',
+        {},
+        {
+          accountId: 'user-2',
+          actorRole: 'USER',
+          correlationId: 'test-correlation',
+        },
+      ),
     ).resolves.toEqual({ exists: false });
   });
 

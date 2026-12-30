@@ -39,10 +39,9 @@ describe('PostgresOwnedBotRuntimeLease', () => {
 
     await first.release('own-1');
     expect(first.isHeld('own-1')).toBe(false);
-    expect(firstClient.query).toHaveBeenLastCalledWith(
-      'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
-      ['bot-cloud:own-bot:own-1'],
-    );
+    expect(firstClient.query).toHaveBeenLastCalledWith('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [
+      'bot-cloud:own-bot:own-1',
+    ]);
     expect(firstClient.release).toHaveBeenCalledWith(false);
   });
 
