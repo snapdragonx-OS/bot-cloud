@@ -395,10 +395,6 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     }
   });
 
-
-
-
-
   it('does not report OWN BOT revocation complete when transport close fails', async () => {
     const { runtime, records, registry, sessionManager, sockets, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'revoke-user', method: 'QR_CODE' });
