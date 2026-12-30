@@ -22,10 +22,7 @@ export class DrizzlePendingOwnBotInteractionRepository {
       .select()
       .from(pendingOwnBotInteractions)
       .where(
-        and(
-          eq(pendingOwnBotInteractions.botId, botId),
-          eq(pendingOwnBotInteractions.userAccountId, userAccountId),
-        ),
+        and(eq(pendingOwnBotInteractions.botId, botId), eq(pendingOwnBotInteractions.userAccountId, userAccountId)),
       )
       .limit(1);
     const row = rows[0];
