@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT CURRENT STATUS (2026-12-30):** This checklist predates the current decision reconciliation. It must not be used as an active blocker register without row-by-row correction. The FND-12 backup/restore requirement is **SUPERSEDED BY OD-009**: no backup/PITR/restore mechanism is authorized for the current phase; fresh database bootstrap and accepted permanent loss are the policy. OD-007 rotation and OD-022 retention durations are also settled. See [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and [OWNER Decision Register](owner-decision-register.md). Do not ask the Owner to decide these items again.
+
 # Pre-Feature Foundation Completion Report — 2026-12-29
 
 **Document ID:** REPORT-PRE-FEATURE-FOUNDATION-2026-12-29  
@@ -41,15 +43,15 @@ A green CI run closes only the automated CI checks that actually ran. It does no
 | FND-01 | BLOCKING | ADR-025 ready-only freshness gate | API code + automated tests + controlled WhatsApp test account | Master Bot and OWN BOT reject stale, pre-ready, history-sync, offline-backlog, old-generation, and ambiguous events before any side effect. |
 | FND-02 | BLOCKING | Worker and metadata-only queue foundation | API/Worker code + isolated PostgreSQL/Neon test | Worker has a real lifecycle and controlled consumer registration; job schemas are strict and metadata-only; shutdown/failure behavior is tested. |
 | FND-03 | BLOCKING | Database integrity and tenant isolation | Database code + Neon non-production + OWNER review where policy is involved | Physical ERD and data dictionary match migrations; FK/unique/check/index rules are reconciled; cross-user negative tests pass. |
-| FND-04 | BLOCKING | Auth-state security lifecycle | API/database code + secret environment + test account | Encryption, access boundaries, key rotation/revocation, compromise handling, and controlled re-pairing are defined and tested. Preserve the OWNER-approved shared-key direction. |
-| FND-05 | BLOCKING | Data inventory and retention | Engineering/security preparation + OWNER approval | All persisted fields and queue metadata have purpose, classification, access, retention proposal, deletion behavior, and explicit OWNER disposition. |
+| FND-04 | BLOCKING | Auth-state security lifecycle | API/database code + secret environment + test account | Implement OD-007's already-approved shared-key strategy, fail-closed behavior, key access controls, manual Developer rotation runbook, preservation of encrypted state on failure, user notification, and controlled fresh pairing; verify each with evidence. No policy decision is pending. |
+| FND-05 | BLOCKING | Data inventory and retention | Engineering/security | Reconcile all persisted fields and queue metadata with OD-022's approved durations; implement cleanup, zero-retention behavior and revocation precedence; verify expiry and deletion. Numeric retention policy is approved; implementation evidence remains. |
 | FND-06 | BLOCKING | Security threat model and negative tests | Engineering/security + OWNER risk acceptance | Threat model is reviewed; required controls have tests; unresolved residual risks are recorded and accepted/rejected by the OWNER. |
 | FND-07 | BLOCKING | Master Bot live transport validation | Dedicated WhatsApp test account and OWNER-controlled primary phone | Pairing, identity match, receive/send, reconnect, shutdown, history-sync/stale behavior, and controlled revocation/re-pairing pass the runbook. |
 | FND-08 | BLOCKING | OWN BOT multi-session foundation validation | API/database + dedicated test account(s) | Per-user session isolation, persistence, lifecycle concurrency, reconnect, disconnect, revoke, and cross-account denial are tested. Do not enable unapproved tools. |
-| FND-09 | BLOCKING | Live Alibaba provider validation | AI provider environment + synthetic test data + OWNER model/region decision | Exact API/model/region are selected; live contract test passes; provider limits and data-handling terms are reviewed. |
+| FND-09 | BLOCKING | Live Alibaba provider validation | AI provider environment + synthetic test data | Alibaba is already selected under OD-011. Select and verify the specific capability/model/endpoint/region based on actual availability, run live synthetic-data contract tests, and review data-processing terms. Do not present provider direction as pending. |
 | FND-10 | BLOCKING | Hostless non-production deployment | Hostless + Neon non-production | Static site, API, and worker deploy as separate approved resource types; Secrets injection, connectivity, health, restart, and rollback are verified. |
 | FND-11 | BLOCKING | Operational readiness | Engineering design + Hostless/Neon configuration + OWNER decisions | Logging/metrics/alerts, incident handling, support ownership, capacity and reliability targets, and runbooks are defined and tested. |
-| FND-12 | BLOCKING | Database backup and restore | Neon evaluation + OWNER decision + non-production restore | OWNER resolves deferred G2-02 policy; a restore procedure is exercised and the outcome is documented. Do not invent RPO/RTO/retention values. |
+| FND-12 | SUPERSEDED / NOT A BLOCKER | Database backup and restore | OD-009 | No backup, PITR, restore, snapshot, export, or substitute recovery storage is authorized for the current phase. The approved recovery path is fresh PostgreSQL provisioning and schema/migration bootstrap, with permanent loss of prior data and user re-onboarding. Do not schedule restore testing. |
 | FND-13 | BLOCKING | Local Windows clean-checkout verification | Developer/OWNER workstation | Clean checkout and documented local commands succeed on the approved Node.js/npm baseline without Docker. |
 | FND-14 | BLOCKING | Traceability and gate reconciliation | Repository documentation + OWNER | Every mandatory requirement maps to implementation and a test/manual procedure; stale statuses are corrected; OWNER formally accepts the gate. |
 | FND-15 | FOLLOW-UP | Public website content and release readiness | Website/Hostless + OWNER | Approve public content, languages, domain, SEO, legal/contact information, and public release. The site remains static and informational. |
@@ -105,7 +107,7 @@ Do this on the actual intended development workstation. Do not use local Docker 
 - [ ] Test transaction boundaries and concurrent pairing/number-uniqueness behavior.
 - [ ] Reconcile the data inventory against all tables, indexes, auth-state records, and persisted queue metadata.
 - [ ] Keep all message bodies, complete provider events, media, transcripts, and conversational memory out of durable storage.
-- [ ] Complete backup/restore only after the OWNER resolves G2-02.
+- [ ] **REMOVED — NOT APPLICABLE:** backup/restore is not part of the current phase under OD-009. Verify only the approved fresh-database bootstrap path; do not implement restoration.
 
 **Completion rule:** clean migration, schema reconciliation, constraint tests, tenant-isolation tests, and the approved retention/recovery decisions are documented. A CI-local PostgreSQL smoke test alone does not satisfy this section.
 
@@ -195,8 +197,8 @@ These items cannot be closed by engineering recommendation alone.
 
 | Decision | Current status | OWNER action required |
 |---|---|---|
-| Metadata retention | Draft inventory and proposal exist; no numeric retention periods are approved. | Review and approve/reject retention per data category before enforcement is treated as final. |
-| Database backup/recovery (G2-02) | Explicitly deferred; blocks Foundation Readiness Gate. | Decide backup approach, acceptable recovery objectives, retention, cost, and restore acceptance. Engineering must present options and test results; do not invent RPO/RTO. |
+| Metadata retention (OD-022) | APPROVED — FINAL numeric schedule. | Engineering must reconcile actual storage locations, implement TTL/cleanup and verify exact expiry/deletion behavior. No further Owner policy approval is required for the approved categories/durations. |
+| Database loss recovery (OD-009) | APPROVED — FINAL; not a backup/restore gate. | Maintain the documented fresh-database bootstrap and user re-onboarding procedure. No new Owner decision or restore test is required. |
 | Reliability/capacity targets (G2-07) | Not defined. | Approve initial availability, latency, concurrency, throughput, and recovery targets after engineering measurement. |
 | Cost guardrails (G2-12) | Not established. | Approve initial monthly cost limits and alert/scale-up thresholds. |
 | Residual security risks | Threat model remains DRAFT; material risk acceptance is not complete. | Review and explicitly accept/reject material residual risks. |

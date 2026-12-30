@@ -1,3 +1,5 @@
+> **TRACEABILITY GOVERNANCE UPDATE (2026-12-30):** This matrix must be read with [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and the [OWNER Decision Register](owner-decision-register.md). The Owner decision inventory extends beyond PD-001–PD-020: OD-018–OD-023 are active decisions and must be represented in traceability. OD-007, OD-009, OD-018–OD-022, PD-008, PD-018, and PD-020 are not pending policy decisions. Map each to implementation and evidence; do not duplicate policy questions. OD-009 backup/PITR/restore must not be a blocker. Evidence from other branches/SHAs must not be attributed to this branch without verification.
+
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
@@ -83,6 +85,7 @@ Before approving a specification or implementation change, check:
 | Unsupported inbound message outcome | OD-002; G1-10 | FR-014 | Automated unsupported-media test and OWNER-run WhatsApp message-type matrix |
 | GitHub Actions CI; Hostless CD | ADR-022 | FR-004 | PR checks and single deployment authority evidence |
 | OD-009 — No database backup/PITR for current phase; catastrophic loss is handled by fresh PostgreSQL bootstrap and user re-registration/reconnection | Owner Decision Register, OD-009 | G2-02 | Verify fresh-database schema/migration bootstrap, application DB reconfiguration, readiness checks, and documented user re-onboarding. No restore test is applicable because restoration is intentionally out of scope. |
+| OD-023 — Private Bot Click First response states; Group Bot silent-by-default behavior; internal actionable diagnostics remain required | Owner Decision Register, OD-023; OD-005; OD-022 | Product response contract / operational logging | Verify Private Bot PROCESSING/SUCCESS/ERROR/USAGE_LIMIT outcomes; verify Group Bot sends no routine processing/success/error reply; verify actionable internal diagnostics respect OD-022 retention and content minimization. No automatic retry/manual resend for failed or UNKNOWN outbound messages. |
 | Approved repository layout | ADR-021 | NFR-002 | Workspace graph and dependency checks |
 
 

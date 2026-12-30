@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT CURRENT STATUS (2026-12-30):** This report records an earlier branch/commit and must not be treated as current implementation evidence. Decision statuses are governed by [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and [OWNER Decision Register](owner-decision-register.md). In particular, OD-007 manual rotation/fail-closed handling, OD-009 no-backup/PITR recovery model, and OD-022 retention durations are already decided. References here to these decisions as pending are superseded. Evidence from another branch does not prove implementation on the current branch.
+
 # Foundation Remediation Progress — 2026-12-29
 
 **Status:** IN PROGRESS — branch-only engineering work  
