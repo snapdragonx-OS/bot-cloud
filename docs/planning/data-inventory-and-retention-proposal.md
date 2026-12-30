@@ -110,7 +110,7 @@ The Owner-approved schedule under OD-022 uses lifecycle-driven deletion for acco
 | Provisioned OWN BOT connection and phone/identity metadata | Retain only while needed for safe lifecycle completion, conflict prevention, or approved support. | No separate disconnect retention: keep metadata while provisioned; remove all bot-scoped metadata with REVOKED. |
 | Encrypted auth state | Retain only while the linked-device session is active. | Retain encrypted auth state across server restarts while provisioned; delete credentials and keys only on REVOKED (or account deletion as applicable). |
 | Group configuration | Retain while configuration is enabled or intentionally disabled but still configured. | Define cleanup behavior for removed groups and deleted bots. |
-| Outbound delivery receipts | 7 days from attempt timestamp. | OD-022 approves the duration. OD-005 implementation records `UNKNOWN` until provider confirmation, records explicit provider failure, and never retries or manually resends. |
+| Outbound delivery receipts | 7 days from first provider outcome; unresolved `UNKNOWN` from local attempt resolution. | OD-022 approves the duration. OD-005 implementation records `UNKNOWN` until provider confirmation, records explicit provider failure, and never retries or manually resends. |
 | Completed BullMQ jobs | 24 hours from completion. | OD-022 approves the duration; cleanup must not remove active work. |
 | Failed BullMQ jobs | 7 days from terminal failure. | OD-022 approves the duration; metadata-only jobs, never inbound message work. |
 | Application logs | 7 days from event timestamp; automatic cleanup and content-free redaction. | OD-022 approves the duration. Access remains restricted by operational role. |
