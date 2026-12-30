@@ -249,7 +249,7 @@ The following must not be filled in by assumption. They remain engineering verif
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
 - Hostless resource sizing, secret injection and log-retention enforcement: platform configuration/evidence is not available from repository source alone.
 - Application-log and security-event retention: implementation must follow the actual configured log sink and storage behavior; do not invent a new database log store.
-- Outbound delivery receipt fields/storage: OD-005 and OD-022 constrain behavior and retention, but the exact receipt schema and authoritative delivery-state source must be established before adding persistence.
+- Application-log and security-event retention: OD-022 durations are approved, but cleanup must be verified against the actual configured log sink/storage; do not invent a new database log store.
 - Consent/rate-limit/suppression/risk-scoring controls: implement only against a precise approved interaction and data contract; do not invent message retention or user-facing flows.
 - Manual auth-key rotation runbook: OD-007 policy is implemented as manual-only and the key is now mandatory in every environment, but the exact operator sequence for user notification, linked-device revocation, preserving old ciphertext, provisioning the replacement key, and fresh pairing must be formalized before any rotation.
 - Cross-process OWN BOT session ownership: the current lifecycle serialization is process-local. Multi-instance coordination must not be improvised; deployment topology and single-owner enforcement need evidence against the actual Hostless deployment model.
@@ -258,11 +258,48 @@ These are not Owner policy questions where the relevant policy is already settle
 
 ## 14. Next verification sequence
 
-1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
-2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
-3. Run PostgreSQL integration tests and schema/migration checks against an isolated non-production database.
-4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
-5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
+1. Complete full CI on the final branch HEAD, including the new OD-003/OD-005 tests and PostgreSQL retention boundary.
+2. OWNER pulls this branch and performs the planned local verification against the authorized non-production environment.
+3. A controlled live Baileys delivery/receipt check remains separate and must use the already-authorized non-production account.
+4. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
+
+
+## 16. OD-003 implementation — content-free active interaction context
+
+**Status:** Implemented in the current branch; automated verification included in the final CI run.
+
+- Added `private_bot_sessions`, keyed by `(bot_id, user_account_id)`, storing only the selected local Image Tool and timestamps.
+- Added `pending_own_bot_interactions`, keyed by the same sender-bot/USER scope, storing only `PAIRING_CODE` or `REVOKE_CONFIRM` and the target OWN BOT ID when applicable.
+- Private Image Tools restore the selected tool after process restart and prompt for fresh input. In-progress prompts, images, and media bytes are intentionally not restored or persisted.
+- Pairing-code input state and permanent-revocation confirmation state survive a new onboarding-service instance.
+- There is no inactivity TTL. Explicit cancel, operation completion/failure, USER account deletion, and OWN BOT revocation remove the applicable state.
+- USER account foreign-key cascades remove session metadata. OWN BOT revocation removes bot-scoped private session metadata.
+- No WhatsApp message body, prompt, media bytes, provider event payload, transcript, or long-term conversation memory is stored.
+
+**Verification coverage:** private-service restart test; pairing-code and revocation-confirmation restart tests; PostgreSQL session scoping and account-deletion cascade tests.
+
+## 17. OD-005 implementation — outbound delivery receipt state
+
+**Status:** Implemented in the current branch; automated verification included in the final CI run.
+
+- Added `outbound_delivery_receipts` with local attempt ID, bot ID, optional USER account association, message type, provider message ID, status, bounded failure code/reason, and timestamps.
+- All Baileys outbound methods (TEXT, BUTTONS, LIST, IMAGE, DOCUMENT) create an `UNKNOWN` receipt before invoking the provider send operation. If the initial receipt cannot be stored, the outbound send is not attempted.
+- Provider status events map to `SERVER_ACK`, `DELIVERED`, `READ`, `PLAYED`, or `FAILED`. A resolved local send promise alone never marks a message delivered.
+- Ambiguous send/transport exceptions remain `UNKNOWN`; explicit provider delivery errors become `FAILED`. Late provider receipts can update the database after an API process restart.
+- Status transitions are monotonic; a later ambiguous exception cannot downgrade a provider-confirmed delivery/read state.
+- Failure codes and sanitized failure details are available to operations logs and the receipt registry. No recipient identifier or message body is stored.
+- No automatic retry, manual resend, or recovery action is implemented for `FAILED` or `UNKNOWN` attempts.
+- USER account deletion cascades receipts linked to that account. OWN BOT revocation immediately removes that bot's receipts.
+
+**Verification coverage:** transport tests for receipt-before-send, provider acknowledgement, late receipt, ambiguous failure, and single send attempt; PostgreSQL tests for metadata minimization, monotonic status, account-deletion cascade; Worker integration test for the seven-day boundary.
+
+## 18. OD-022 receipt retention implementation
+
+- Added the seven-day outbound receipt cleanup to the existing hourly metadata retention job.
+- The cleanup uses the attempt timestamp as the retention anchor and deletes records older than seven days.
+- OWN BOT revocation and USER account deletion take precedence over the ordinary TTL.
+- Completed BullMQ (24 hours) and failed BullMQ (7 days) retention behavior remains unchanged.
+- Application-log and security-event retention still require verification against the actual Hostless/log-sink configuration; no speculative database log store was added.
 
 ## 15. Scope guard
 
