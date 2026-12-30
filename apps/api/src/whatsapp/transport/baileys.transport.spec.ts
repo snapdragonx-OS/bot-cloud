@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type makeWASocket from '@whiskeysockets/baileys';
-import type { AuthenticationState } from '@whiskeysockets/baileys';
+import { WAMessageStatus, type AuthenticationState } from '@whiskeysockets/baileys';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -148,6 +148,99 @@ describe('Baileys transport inbound lifecycle gates', () => {
     ev.emit('messages.upsert', { type: 'append', messages });
     ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages });
     expect(onInboundMessage).not.toHaveBeenCalled();
+  });
+
+  it('records an outbound attempt before sending and updates it only after provider acknowledgement', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue({ key: { id: 'outbound-1' } }),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundAttemptStarted = vi.fn().mockResolvedValue(undefined);
+    const onOutboundAttemptUpdated = vi.fn().mockResolvedValue(undefined);
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundAttemptStarted,
+        onOutboundAttemptUpdated,
+        onOutboundProviderStatus,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    await transport.sendText('628222222222@s.whatsapp.net', 'private message');
+
+    expect(onOutboundAttemptStarted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botId: 'test-bot',
+        recipient: '628222222222@s.whatsapp.net',
+        messageType: 'TEXT',
+        attemptId: expect.any(String),
+      }),
+    );
+    expect(onOutboundAttemptUpdated).toHaveBeenCalledWith({
+      attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
+      providerMessageId: 'outbound-1',
+    });
+    expect(onOutboundProviderStatus).not.toHaveBeenCalled();
+
+    ev.emit('messages.update', [
+      { key: { id: 'outbound-1' }, update: { status: WAMessageStatus.DELIVERY_ACK } },
+    ]);
+    await vi.waitFor(() =>
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
+        botId: 'test-bot',
+        providerMessageId: 'outbound-1',
+        status: 'DELIVERED',
+      }),
+    );
+  });
+
+  it('keeps an ambiguous failed send as UNKNOWN and does not retry it', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockRejectedValue(new Error('connection lost after write')),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundAttemptStarted = vi.fn().mockResolvedValue(undefined);
+    const onOutboundAttemptUpdated = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundAttemptStarted,
+        onOutboundAttemptUpdated,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    await expect(transport.sendText('628222222222@s.whatsapp.net', 'do not retry')).rejects.toThrow(
+      'connection lost after write',
+    );
+    expect(socket.sendMessage).toHaveBeenCalledOnce();
+    expect(onOutboundAttemptStarted).toHaveBeenCalledOnce();
+    expect(onOutboundAttemptUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
+        failureReason: 'Error',
+      }),
+    );
   });
 
   it('does not retry a failed outbound send', async () => {
