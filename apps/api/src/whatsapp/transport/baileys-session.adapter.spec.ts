@@ -29,10 +29,15 @@ describe('BaileysBotSessionAdapter operational callbacks', () => {
       save: vi.fn().mockResolvedValue(undefined),
     } as unknown as EncryptedBotAuthStore;
     const onConnectionProcessingError = vi.fn();
-    const adapter = new BaileysBotSessionAdapter(new BotTransportRegistry(), authStore, {
-      onInboundMessage: vi.fn().mockResolvedValue(undefined),
-      onConnectionProcessingError,
-    }, factory);
+    const adapter = new BaileysBotSessionAdapter(
+      new BotTransportRegistry(),
+      authStore,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onConnectionProcessingError,
+      },
+      factory,
+    );
 
     await adapter.startSession('own-1');
     const failure = new Error('connection lifecycle persistence failed');
