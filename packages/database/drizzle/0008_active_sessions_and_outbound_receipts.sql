@@ -26,6 +26,7 @@ CREATE TABLE "outbound_delivery_receipts" (
   "failure_code" text,
   "failure_reason" text,
   "attempted_at" timestamp with time zone NOT NULL,
+  "outcome_at" timestamp with time zone,
   "updated_at" timestamp with time zone NOT NULL,
   CONSTRAINT "outbound_delivery_receipts_user_account_fk"
     FOREIGN KEY ("user_account_id") REFERENCES "user_accounts"("id") ON DELETE CASCADE,
