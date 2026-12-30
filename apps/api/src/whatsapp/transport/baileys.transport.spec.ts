@@ -62,7 +62,6 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
   });
 
-
   it('exposes the verified phone number separately from the canonical LID identity', () => {
     const { ev, onConnection } = createTransport();
 
@@ -74,8 +73,6 @@ describe('Baileys transport inbound lifecycle gates', () => {
       '+628111111111',
     );
   });
-
-
 
   it('closes the socket and reports the cause when credential persistence fails', async () => {
     const ev = new EventEmitter();
@@ -152,7 +149,6 @@ describe('Baileys transport inbound lifecycle gates', () => {
     ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages });
     expect(onInboundMessage).not.toHaveBeenCalled();
   });
-
 
   it('does not retry a failed outbound send', async () => {
     const { socket, transport } = createTransport();
