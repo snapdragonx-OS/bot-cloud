@@ -205,6 +205,16 @@ export function startBaileysTransport(
     void callbacks.onCredentialsUpdated?.().catch((error: unknown) => {
       // Do not keep processing with credentials that were not durably persisted.
       callbacks.onCredentialsPersistenceError?.(error);
+      // Revoke READY synchronously before closing the socket; do not process
+      // inbound messages while the latest credentials are not durable.
+      try {
+        const result = callbacks.onConnection?.('close');
+        void Promise.resolve(result).catch((callbackError: unknown) => {
+          callbacks.onConnectionProcessingError?.(callbackError);
+        });
+      } catch (callbackError) {
+        callbacks.onConnectionProcessingError?.(callbackError);
+      }
       socket.end(undefined);
     });
   });
