@@ -454,8 +454,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     if (this.masterReconnectTimer) clearTimeout(this.masterReconnectTimer);
     this.masterReconnectTimer = undefined;
     this.transport?.close();
-    await this.ownedBotRuntime?.shutdown();
-    await this.runtimeLeaseDatabase?.close();
-    await this.database?.close();
+    try {
+      await this.ownedBotRuntime?.shutdown();
+    } finally {
+      await this.runtimeLeaseDatabase?.close();
+      await this.database?.close();
+    }
   }
 }

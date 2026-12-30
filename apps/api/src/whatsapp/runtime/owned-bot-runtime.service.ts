@@ -519,6 +519,7 @@ export class OwnedBotRuntimeService {
           try {
             await this.disposeSessionSafely(botId, 'open-without-identity-cleanup');
             await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+            await this.runtimeLease?.release(botId);
           } catch {
             this.onOperationalError(
               new Error(`OWN BOT identity-less pairing cleanup failed for ${botId}.`),
@@ -540,6 +541,7 @@ export class OwnedBotRuntimeService {
           try {
             await this.disposeSessionSafely(botId, 'open-without-verified-phone-cleanup');
             await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+            await this.runtimeLease?.release(botId);
           } catch {
             this.onOperationalError(
               new Error(`OWN BOT phone-verification cleanup failed for ${botId}.`),
@@ -585,6 +587,7 @@ export class OwnedBotRuntimeService {
           try {
             await this.disposeSessionSafely(botId, 'connection-cleanup');
             await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+            await this.runtimeLease?.release(botId);
           } catch {
             this.onOperationalError(
               new Error(`OWN BOT pairing persistence cleanup failed for ${botId}.`),
@@ -608,6 +611,7 @@ export class OwnedBotRuntimeService {
         if (record.status === 'PAIRING') {
           await this.disposeSessionSafely(botId, 'reconnect-pairing-cleanup');
           await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+          await this.runtimeLease?.release(botId);
         }
       }
     }
@@ -623,6 +627,7 @@ export class OwnedBotRuntimeService {
       if (record.status === 'PAIRING') {
         await this.disposeSessionSafely(botId, 'auth-failed-pairing-cleanup');
         await this.ownedBotService.abandonPairing({ userAccountId: record.userAccountId, botId });
+        await this.runtimeLease?.release(botId);
       }
     }
   }
@@ -635,7 +640,11 @@ export class OwnedBotRuntimeService {
     await this.enqueueLifecycle(pairing.botId, async () => {
       if (!this.hasRuntimeLease(pairing.botId)) return;
       const record = await this.ownedBotRepository.findByUserAccountId(pairing.userAccountId);
-      if (record?.id !== pairing.botId || record.status !== 'PAIRING') return;
+      if (!record || record.id !== pairing.botId) {
+        await this.runtimeLease?.release(pairing.botId);
+        return;
+      }
+      if (record.status !== 'PAIRING') return;
       await this.disposeSessionSafely(pairing.botId, 'pairing-expiry-cleanup');
       await this.ownedBotService.abandonPairing({ userAccountId: pairing.userAccountId, botId: pairing.botId });
       await this.runtimeLease?.release(pairing.botId);
