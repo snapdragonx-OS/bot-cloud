@@ -44,11 +44,14 @@ describe('Baileys transport quoted replies', () => {
     ).rejects.toThrow('Quoted inbound message chat does not match the outbound recipient.');
   });
 
-
   it('quotes buttons, lists, images, and documents with the same inbound message', async () => {
     const { socket, transport } = createTransportForQuotedReply();
     const quotedMessage = {
-      key: { id: 'inbound-command-2', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net' },
+      key: {
+        id: 'inbound-command-2',
+        remoteJid: '120363000000000000@g.us',
+        participant: '628222222222@s.whatsapp.net',
+      },
       message: { conversation: '.gc close' },
     } as never;
 
@@ -96,7 +99,11 @@ describe('Baileys transport quoted replies', () => {
   it('quotes outbound text with the exact inbound message supplied by the current async workflow', async () => {
     const { socket, transport } = createTransportForQuotedReply();
     const quotedMessage = {
-      key: { id: 'inbound-command-1', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net' },
+      key: {
+        id: 'inbound-command-1',
+        remoteJid: '120363000000000000@g.us',
+        participant: '628222222222@s.whatsapp.net',
+      },
       message: { conversation: '.menu' },
     } as never;
 
@@ -287,8 +294,13 @@ describe('Baileys transport inbound lifecycle gates', () => {
       () => socket,
     );
 
-    const quotedMessage = { key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' }, message: { conversation: 'input' } } as never;
-    await transport.runWithQuotedMessage(quotedMessage, () => transport.sendText('628222222222@s.whatsapp.net', 'private message'));
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendText('628222222222@s.whatsapp.net', 'private message'),
+    );
 
     expect(onOutboundAttemptStarted).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -377,9 +389,14 @@ describe('Baileys transport inbound lifecycle gates', () => {
       () => socket,
     );
 
-    const quotedMessage = { key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' }, message: { conversation: 'input' } } as never;
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
     await expect(
-      transport.runWithQuotedMessage(quotedMessage, () => transport.sendText('628222222222@s.whatsapp.net', 'do not retry')),
+      transport.runWithQuotedMessage(quotedMessage, () =>
+        transport.sendText('628222222222@s.whatsapp.net', 'do not retry'),
+      ),
     ).rejects.toThrow('connection lost after write');
     expect(socket.sendMessage).toHaveBeenCalledOnce();
     expect(onOutboundAttemptStarted).toHaveBeenCalledOnce();
@@ -395,7 +412,10 @@ describe('Baileys transport inbound lifecycle gates', () => {
     const { socket, transport } = createTransport();
     vi.mocked(socket.sendMessage).mockRejectedValueOnce(new Error('provider send failed'));
 
-    const quotedMessage = { key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' }, message: { conversation: 'input' } } as never;
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
     await expect(
       transport.runWithQuotedMessage(quotedMessage, () => transport.sendText('628222222222@s.whatsapp.net', 'hello')),
     ).rejects.toThrow('provider send failed');
@@ -456,16 +476,21 @@ describe('Baileys native-flow interactive list transport', () => {
       return { socket, transport };
     })();
 
-    const quotedMessage = { key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' }, message: { conversation: 'input' } } as never;
-    await transport.runWithQuotedMessage(quotedMessage, () => transport.sendList('628222222222@s.whatsapp.net', 'Choose a menu', {
-      buttonText: 'Pilih Menu',
-      sections: [
-        {
-          title: 'MAIN MENU',
-          rows: [{ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE', description: 'Private tools' }],
-        },
-      ],
-    }));
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendList('628222222222@s.whatsapp.net', 'Choose a menu', {
+        buttonText: 'Pilih Menu',
+        sections: [
+          {
+            title: 'MAIN MENU',
+            rows: [{ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE', description: 'Private tools' }],
+          },
+        ],
+      }),
+    );
 
     expect(socket.relayMessage).toHaveBeenCalledTimes(1);
     expect((socket.relayMessage as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[2]).toEqual(

@@ -439,9 +439,7 @@ export function startBaileysTransport(
     },
     sendText: async (to, text) => {
       const quoted = requireQuotedMessage(to);
-      await trackOutbound(to, 'TEXT', () =>
-        socket.sendMessage(to, { text }, { quoted }),
-      );
+      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }, { quoted }));
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
@@ -560,9 +558,7 @@ export function startBaileysTransport(
         })),
         headerType: 1,
       };
-      await trackOutbound(to, 'BUTTONS', () =>
-        socket.sendMessage(to, payload as never, { quoted }),
-      );
+      await trackOutbound(to, 'BUTTONS', () => socket.sendMessage(to, payload as never, { quoted }));
     },
     sendImage: async (to, image, mimeType, caption) => {
       const quoted = requireQuotedMessage(to);
@@ -577,12 +573,16 @@ export function startBaileysTransport(
     sendDocument: async (to, document, fileName, mimeType, caption) => {
       const quoted = requireQuotedMessage(to);
       await trackOutbound(to, 'DOCUMENT', () =>
-        socket.sendMessage(to, {
-          document,
-          fileName,
-          mimetype: mimeType,
-          ...(caption ? { caption } : {}),
-        }, quoted ? { quoted } : undefined),
+        socket.sendMessage(
+          to,
+          {
+            document,
+            fileName,
+            mimetype: mimeType,
+            ...(caption ? { caption } : {}),
+          },
+          quoted ? { quoted } : undefined,
+        ),
       );
     },
     close: () => socket.end(undefined),

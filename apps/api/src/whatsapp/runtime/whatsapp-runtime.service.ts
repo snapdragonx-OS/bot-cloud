@@ -287,8 +287,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           if (!quote || !transport) {
             throw new Error('Cannot deliver OWN BOT pairing QR without its initiating inbound message.');
           }
-          await transport.runWithQuotedMessage(quote, () =>
-            onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
+          await transport.runWithQuotedMessage(
+            quote,
+            () => onboardingRef.current?.deliverPairingQr(userAccountId, botId, qr) ?? Promise.resolve(),
           );
         },
         onPairingCode: async (userAccountId, botId, code) => {
@@ -297,8 +298,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           if (!quote || !transport) {
             throw new Error('Cannot deliver OWN BOT pairing code without its initiating inbound message.');
           }
-          await transport.runWithQuotedMessage(quote, () =>
-            onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
+          await transport.runWithQuotedMessage(
+            quote,
+            () => onboardingRef.current?.deliverPairingCode(userAccountId, botId, code) ?? Promise.resolve(),
           );
           pairingReplyTargets.delete(userAccountId);
         },
@@ -422,7 +424,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                   message.content.templateButtonReplyMessage?.selectedId ??
                   message.content.listResponseMessage?.singleSelectReply?.selectedRowId ??
                   '';
-                const nativeFlowParams = message.content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+                const nativeFlowParams =
+                  message.content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
                 if (!input && nativeFlowParams) {
                   try {
                     const params = JSON.parse(nativeFlowParams) as {
