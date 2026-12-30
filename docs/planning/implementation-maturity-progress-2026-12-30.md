@@ -128,7 +128,7 @@
 
 **Corrections made:**
 - Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
-- Record sanitized operational failure categories for connection lifecycle, pairing QR delivery, and pairing-code delivery through the existing application logger.
+- Record sanitized operational failure details for connection lifecycle, pairing QR delivery, pairing-code delivery, inbound processing, and reconnect failures through the existing application logger. Full phone/JID/LID values and common secret forms are redacted.
 - Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
 - Add a transport regression test confirming a failed outbound send is attempted exactly once.
 
@@ -151,7 +151,7 @@
 - Preserve fail-closed behavior and encrypted ciphertext on integrity failure; do not schedule futile reconnect loops for a known-corrupt or wrong-key record.
 - Continue scheduled reconnect bursts for transient transport failures without changing the logical bot record or deleting encrypted auth state.
 - Allow QR-linked session recovery when `creds.me.id` exists, regardless of the `registered` boolean.
-- Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, and reconnect retry behavior.
+- Add regression coverage for QR-linked recovery, encrypted-auth integrity classification, reconnect retry behavior, and recovery-menu eligibility. The user-facing status maps transient STARTING/DISCONNECTED states to RECONNECTING.
 
 **Files changed:**
 - `apps/api/src/whatsapp/auth/bot-auth-store.ts`
@@ -169,7 +169,7 @@ Additional verification hardening: completed the Baileys transport test doubles 
 
 **Corrections made:**
 - Once an inbound event passes the runtime readiness/freshness gates and enters processing, remember its message ID whether dispatch succeeds or fails.
-- Keep duplicate suppression bounded and in-memory only; validate the configured capacity and evict the oldest ID when full. No PostgreSQL receipt or BullMQ job was introduced.
+- Keep duplicate suppression bounded and in-memory only; validate the configured capacity and evict the oldest ID when full. Use collision-safe composite keys. No PostgreSQL receipt or BullMQ job was introduced.
 - Apply the same bounded in-memory duplicate suppression to Group Bot commands, which bypass the private-message pipeline.
 - Add tests proving duplicate group commands and failed group command executions are not replayed.
 
