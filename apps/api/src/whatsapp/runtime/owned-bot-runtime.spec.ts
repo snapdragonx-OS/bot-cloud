@@ -25,10 +25,10 @@ function makeFakeTransportFactory(
       sendText: vi.fn().mockResolvedValue(undefined),
       sendButtons: vi.fn().mockResolvedValue(undefined),
       sendList: vi.fn().mockResolvedValue(undefined),
-      sendList: vi.fn().mockResolvedValue(undefined),
       sendImage: vi.fn().mockResolvedValue(undefined),
       sendDocument: vi.fn().mockResolvedValue(undefined),
       getGroupParticipants: vi.fn().mockResolvedValue([]),
+      setGroupMessagingMode: vi.fn().mockResolvedValue(undefined),
       close: vi.fn(),
     };
     sockets.set(botId, transport);
