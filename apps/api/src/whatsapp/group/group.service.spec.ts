@@ -70,9 +70,11 @@ describe('OnboardingGroupService silent response contract', () => {
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
 
-  it('silently ignores an unauthorized command without sending a denial reply', async () => {
+  it('surfaces an authorization denial to internal diagnostics without replying to the group', async () => {
     const { service, messenger, setGroupMessagingMode } = makeService();
-    await service.handleCommand(makeContext(member), command, 'en');
+    await expect(service.handleCommand(makeContext(member), command)).rejects.toThrow(
+      'Sender is not authorized to manage this group.',
+    );
     expect(setGroupMessagingMode).not.toHaveBeenCalled();
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
@@ -80,7 +82,7 @@ describe('OnboardingGroupService silent response contract', () => {
   it('propagates operational errors for internal diagnostics without replying to the group', async () => {
     const { service, messenger, setGroupMessagingMode } = makeService();
     setGroupMessagingMode.mockRejectedValueOnce(new Error('WhatsApp API unavailable'));
-    await expect(service.handleCommand(makeContext(admin), command, 'en')).rejects.toThrow('WhatsApp API unavailable');
+    await expect(service.handleCommand(makeContext(admin), command)).rejects.toThrow('WhatsApp API unavailable');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
 
