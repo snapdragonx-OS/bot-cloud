@@ -15,7 +15,7 @@ import { GroupAuthorizationService, OwnedBotService, OwnedBotSessionManager } fr
 import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
 import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
 import { startBaileysTransport, type BaileysTransport } from '../transport/baileys.transport.js';
-import { EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
+import { AuthStateIntegrityError, EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
@@ -210,7 +210,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     // npm workspace scripts run with apps/api as cwd, while the pairing CLI
     // is commonly launched from the repository root. Resolve both layouts.
     const authCandidates = resolveMasterBotLegacyAuthDirectories(process.cwd());
-    const masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
+    let masterAuthState = await loadMasterBotAuthState(authStore, authCandidates);
+    let reloadMasterAuthState = false;
 
     if (!masterAuthState) {
       // Database and OWN BOT runtime initialization completed. OWN BOT eligibility
@@ -260,13 +261,22 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         this.masterReconnectTimer = undefined;
         void connectMasterBot().catch((error: unknown) => {
           this.logger.error(`Master Bot reconnect failed: ${safeOperationalError(error)}`);
-          scheduleMasterReconnect();
+          if (!(error instanceof AuthStateIntegrityError)) scheduleMasterReconnect();
         });
       }, 5_000);
     };
 
     const connectMasterBot = async (): Promise<void> => {
       if (this.masterStopRequested) return;
+      if (reloadMasterAuthState) {
+        const persistedState = await loadMasterBotAuthState(authStore, authCandidates);
+        if (!persistedState) {
+          this.logger.error('Master Bot encrypted auth state is unavailable after reconnect; pairing is required.');
+          return;
+        }
+        masterAuthState = persistedState;
+        reloadMasterAuthState = false;
+      }
       const generation = ++this.masterSocketGeneration;
       this.masterReadyBoundaryMs = undefined;
       this.healthState.setMasterBotReady(false);
@@ -293,8 +303,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onConnectionProcessingError: (error) =>
             this.logger.error(`WhatsApp connection lifecycle callback failed: ${safeOperationalError(error)}`),
           onCredentialsUpdated: masterAuthState.saveState,
-          onCredentialsPersistenceError: (error) =>
-            this.logger.error(`Master Bot credential persistence failed: ${safeOperationalError(error)}`),
+          onCredentialsPersistenceError: (error) => {
+            reloadMasterAuthState = true;
+            this.logger.error(`Master Bot credential persistence failed: ${safeOperationalError(error)}`);
+          },
           onConnection: (connection, _identity, phoneNumber) => {
             if (generation !== this.masterSocketGeneration) return;
             if (connection !== 'open') {
@@ -318,6 +330,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             }
             if (connection === 'close') {
               this.healthState.setMasterBotReady(false);
+              reloadMasterAuthState = true;
               if (!this.masterIdentityMismatch) {
                 this.logger.warn('Master Bot WhatsApp transport disconnected; reconnect scheduled.');
                 scheduleMasterReconnect();
