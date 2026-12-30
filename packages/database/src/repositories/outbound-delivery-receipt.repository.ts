@@ -24,6 +24,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
   async createUnknownAttempt(input: {
     readonly id: string;
     readonly botId: string;
+    readonly userAccountId?: string;
     readonly messageType: OutboundMessageType;
     readonly now?: Date;
   }): Promise<void> {
@@ -31,6 +32,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
     await this.db.insert(outboundDeliveryReceipts).values({
       id: input.id,
       botId: input.botId,
+      userAccountId: input.userAccountId ?? null,
       messageType: input.messageType,
       providerMessageId: null,
       status: 'UNKNOWN',
