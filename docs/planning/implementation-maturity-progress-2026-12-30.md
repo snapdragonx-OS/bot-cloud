@@ -130,11 +130,13 @@
 - Forward asynchronous connection lifecycle callback failures from Baileys transport through the session adapter with the owning bot ID.
 - Record sanitized operational failure categories for connection lifecycle, pairing QR delivery, and pairing-code delivery through the existing application logger.
 - Do not retry failed pairing material delivery automatically; preserve OD-005's no-automatic-retry rule.
+- Add a transport regression test confirming a failed outbound send is attempted exactly once.
 
 **Files changed:**
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
 - `apps/api/src/whatsapp/transport/baileys-session.adapter.spec.ts`
 - `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `apps/api/src/whatsapp/transport/baileys.transport.spec.ts`
 
 ## 8. Completed code correction — OWN BOT auth integrity classification and QR recovery
 
@@ -167,7 +169,7 @@ Additional verification hardening: completed the Baileys transport test doubles 
 
 **Corrections made:**
 - Once an inbound event passes the runtime readiness/freshness gates and enters processing, remember its message ID whether dispatch succeeds or fails.
-- Keep duplicate suppression bounded and in-memory only; no PostgreSQL receipt or BullMQ job was introduced.
+- Keep duplicate suppression bounded and in-memory only; validate the configured capacity and evict the oldest ID when full. No PostgreSQL receipt or BullMQ job was introduced.
 - Apply the same bounded in-memory duplicate suppression to Group Bot commands, which bypass the private-message pipeline.
 - Add tests proving duplicate group commands and failed group command executions are not replayed.
 
