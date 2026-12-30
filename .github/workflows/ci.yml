@@ -55,21 +55,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Temporary Prettier formatting preview
-        run: |
-          for file in \
-            apps/api/src/whatsapp/group/group.service.ts \
-            apps/api/src/whatsapp/onboarding/onboarding.service.ts \
-            apps/api/src/whatsapp/onboarding/phase5-completion.spec.ts \
-            apps/api/src/whatsapp/private/private.service.ts \
-            apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts \
-            apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts \
-            apps/api/src/whatsapp/transport/baileys-session.adapter.spec.ts
-          do
-            echo "===PRETTIER-FILE:$file==="
-            npm exec -- prettier "$file"
-          done
-
       # Build shared packages once; downstream checks reuse their dist output.
       - name: Build shared packages
         run: npm run build:packages
