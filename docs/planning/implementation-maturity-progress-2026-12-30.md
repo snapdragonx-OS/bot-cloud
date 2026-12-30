@@ -175,6 +175,19 @@
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
 - `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
 
+**Additional OD-019 correction — fail-closed revocation on socket-close failure:**
+- Keep the transport registered until `close()` succeeds; a failed close retains the handle for a later retry.
+- Keep adapter generation and session/pairing state until disposal succeeds.
+- Abort permanent database deletion when transport disposal fails; the runtime reports revocation failure and the user can retry. No success is reported while a transport remains.
+- Shutdown attempts every transport close and aggregates failures instead of stopping at the first socket error.
+
+**Additional files changed:**
+- `apps/api/src/whatsapp/transport/bot-transport-registry.ts`
+- `apps/api/src/whatsapp/transport/bot-transport-registry.spec.ts`
+- `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
+- `packages/server-core/src/owned-bot-session-manager.ts`
+- `packages/server-core/src/owned-bot-session-manager.spec.ts`
+
 Additional verification hardening: completed the Baileys transport test doubles with the full transport interface and removed a duplicate fixture property that would obstruct TypeScript verification.
 
 ## 9. Completed code correction — inbound no-replay after accepted processing failure
