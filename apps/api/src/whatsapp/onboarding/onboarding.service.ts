@@ -22,7 +22,7 @@ import {
 
 import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
 import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
-import { OnboardingPrivateService } from '../private/private.service.js';
+import { OnboardingPrivateService, type PrivateBotSessionStore } from '../private/private.service.js';
 import { OnboardingGroupService } from '../group/group.service.js';
 import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
 
@@ -148,6 +148,7 @@ export class WhatsAppOnboardingService {
     private readonly ownedBotRuntime?: OwnedBotRuntimeService,
     groupAuthorization?: GroupAuthorizationService,
     groupAdministration?: GroupAdministration,
+    privateBotSessionStore?: PrivateBotSessionStore,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -155,7 +156,7 @@ export class WhatsAppOnboardingService {
     const normalizedNumber = ownerPhoneNumber.replace(/\D/g, '');
     this.ownerIdentities = [{ provider: 'baileys', kind: 'jid', value: `${normalizedNumber}@s.whatsapp.net` }];
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
-    this.privateService = new OnboardingPrivateService(this.messenger);
+    this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
     this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
@@ -252,9 +253,12 @@ export class WhatsAppOnboardingService {
       );
       return;
     }
+    const account = await this.userAccountRepository.findByIdentity(sender);
     if (
+      account &&
       await this.privateService.handleInput(
         sender.value,
+        account.id,
         content,
         input,
         providerMessageId
@@ -356,7 +360,8 @@ export class WhatsAppOnboardingService {
     }
 
     if (input.startsWith('image-tool:')) {
-      if (await this.privateService.startTool(sender.value, input, interaction.locale)) return;
+      const account = await this.userAccountRepository.findByIdentity(sender);
+      if (account && (await this.privateService.startTool(sender.value, account.id, input, interaction.locale))) return;
     }
     if (input === 'image-tools:cancel') {
       await this.sendMainMenu(sender.value, interaction.locale, false);
