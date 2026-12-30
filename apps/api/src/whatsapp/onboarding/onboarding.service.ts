@@ -360,6 +360,19 @@ export class WhatsAppOnboardingService {
       await this.sendMainMenu(sender.value, interaction.locale, false);
       return;
     }
+    if (input === 'group:messaging-mode') {
+      await this.messenger.sendText(
+        sender.value,
+        interaction.locale === 'id'
+          ? 'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim .gc close untuk membatasi pesan hanya bagi admin, atau .gc open untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.'
+          : 'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, or .gc open to allow all members. BOT CLOUD must also be a group admin.',
+      );
+      return;
+    }
+    if (input === 'group:back') {
+      await this.sendMainMenu(sender.value, interaction.locale, interaction.next === 'OWNER_FLOW');
+      return;
+    }
     const selectedOption = parseOption(input);
     if (selectedOption) {
       if (selectedOption === 'BOT_PRIVATE') {
