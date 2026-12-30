@@ -80,6 +80,59 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
     expect(await openMenu('NOT_RUNNING')).toContain('own-bot:recovery');
   });
 
+
+  it('keeps pairing-code input active after an invalid phone number', async () => {
+    const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
+    const messenger = makeSender();
+    const requestDualPairing = vi.fn().mockResolvedValue({ botId: 'own-1', expiresAt: new Date() });
+    const ownBotRuntime = { requestDualPairing } as unknown as OwnedBotRuntimeService;
+    const service = new WhatsAppOnboardingService(
+      '+628999999999',
+      messenger,
+      makeUserRepo(sender),
+      ownBotRuntime,
+    );
+
+    const send = async (providerMessageId: string, text: string): Promise<void> => {
+      await service.handle({
+        botId: 'master-bot',
+        providerMessageId,
+        chatJid: sender.value,
+        isGroup: false,
+        sender,
+        content: { conversation: text },
+        receivedAt: new Date(),
+      });
+    };
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'pairing-menu',
+      chatJid: sender.value,
+      isGroup: false,
+      sender,
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'own-bot:pairing-code' }) },
+        },
+      },
+      receivedAt: new Date(),
+    });
+    await send('invalid-phone', '08123');
+    expect(requestDualPairing).not.toHaveBeenCalled();
+    expect(messenger.sendText).toHaveBeenLastCalledWith(
+      sender.value,
+      'The number must use E.164 format, for example +628123456789. Please try again.',
+    );
+
+    await send('valid-phone', '+628123456789');
+    expect(requestDualPairing).toHaveBeenCalledWith({
+      userAccountId: 'user-1',
+      method: 'PAIRING_CODE',
+      phoneNumber: '+628123456789',
+    });
+  });
+
   it('offers pairing only for a new bot and requires confirmation before permanent revocation', async () => {
     const sender: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628123@s.whatsapp.net' };
     const messenger = makeSender();
