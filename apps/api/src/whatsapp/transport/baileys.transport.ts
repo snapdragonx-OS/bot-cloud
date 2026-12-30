@@ -168,8 +168,6 @@ export interface BaileysTransportCallbacks {
   readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
   readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
   readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
-  /** Temporary, payload-free diagnostics for WhatsApp transport investigation. */
-  readonly onDiagnostic?: (event: string, details: Readonly<Record<string, string | number | boolean | null>>) => void;
 }
 
 export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
@@ -319,15 +317,9 @@ export function startBaileysTransport(
     return undefined;
   };
   socket.ev.on('messages.update', (updates) => {
-    callbacks.onDiagnostic?.('provider_messages_update_received', { count: updates.length });
     for (const item of updates) {
       const providerMessageId = item.key.id;
       const status = statusFromBaileys(item.update.status);
-      callbacks.onDiagnostic?.('provider_message_update_item', {
-        hasProviderMessageId: Boolean(providerMessageId),
-        rawStatus: item.update.status ?? null,
-        mappedStatus: status ?? 'UNMAPPED',
-      });
       if (!providerMessageId || !status) continue;
       const failureCode = item.update.messageStubParameters?.find((value: string) => /^\d{1,8}$/.test(value));
       rememberProviderStatus({
@@ -339,17 +331,10 @@ export function startBaileysTransport(
     }
   });
   socket.ev.on('message-receipt.update', (updates) => {
-    callbacks.onDiagnostic?.('provider_receipt_update_received', { count: updates.length });
     for (const item of updates) {
       const providerMessageId = item.key.id;
-      const receipt = item.receipt;
-      callbacks.onDiagnostic?.('provider_receipt_update_item', {
-        hasProviderMessageId: Boolean(providerMessageId),
-        hasReceiptTimestamp: Boolean(receipt.receiptTimestamp),
-        hasReadTimestamp: Boolean(receipt.readTimestamp),
-        hasPlayedTimestamp: Boolean(receipt.playedTimestamp),
-      });
       if (!providerMessageId) continue;
+      const receipt = item.receipt;
       const status = receipt.playedTimestamp
         ? 'PLAYED'
         : receipt.readTimestamp
@@ -412,40 +397,14 @@ export function startBaileysTransport(
   });
 
   socket.ev.on('messages.upsert', (event) => {
-    callbacks.onDiagnostic?.('provider_messages_upsert_received', {
-      type: event.type,
-      requestIdPresent: event.requestId !== undefined,
-      count: event.messages.length,
-    });
-    if (!isEligibleBaileysUpsert(event.type, event.requestId)) {
-      callbacks.onDiagnostic?.('provider_messages_upsert_ignored', {
-        reason: event.type !== 'notify' ? 'NON_NOTIFY_TYPE' : 'REQUEST_ID_PRESENT',
-      });
-      return;
-    }
+    if (!isEligibleBaileysUpsert(event.type, event.requestId)) return;
 
     for (const message of event.messages) {
-      if (message.key.fromMe || !message.message) {
-        callbacks.onDiagnostic?.('provider_inbound_message_ignored', {
-          reason: message.key.fromMe ? 'FROM_ME' : 'MESSAGE_EMPTY',
-          hasProviderMessageId: Boolean(message.key.id),
-        });
-        continue;
-      }
+      if (message.key.fromMe || !message.message) continue;
 
       const providerMessageId = message.key.id;
       const identity = extractInboundIdentity(botId, message.key);
-      if (!identity || !providerMessageId) {
-        callbacks.onDiagnostic?.('provider_inbound_message_ignored', {
-          reason: !identity ? 'IDENTITY_NOT_EXTRACTED' : 'PROVIDER_MESSAGE_ID_MISSING',
-        });
-        continue;
-      }
-      callbacks.onDiagnostic?.('provider_inbound_message_dispatched', {
-        isGroup: identity.isGroup,
-        senderKind: identity.sender.kind,
-        hasProviderTimestamp: message.messageTimestamp !== undefined,
-      });
+      if (!identity || !providerMessageId) continue;
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
       const inbound: InboundWhatsAppMessage = {
@@ -580,25 +539,12 @@ export function startBaileysTransport(
       if (!messageId) {
         throw new Error('Failed to generate WhatsApp interactive list message ID.');
       }
-      callbacks.onDiagnostic?.('interactive_list_relay_started', { providerMessageId: messageId, rowCount: rows.length });
-      try {
-        await trackOutbound(
-          to,
-          'LIST',
-          () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
-          messageId,
-        );
-        callbacks.onDiagnostic?.('interactive_list_relay_resolved', { providerMessageId: messageId });
-      } catch (error) {
-        const candidate = error as { code?: unknown; statusCode?: unknown };
-        callbacks.onDiagnostic?.('interactive_list_relay_rejected', {
-          providerMessageId: messageId,
-          errorName: error instanceof Error ? error.name : 'UnknownError',
-          code: typeof candidate?.code === 'string' || typeof candidate?.code === 'number' ? String(candidate.code) : null,
-          statusCode: typeof candidate?.statusCode === 'string' || typeof candidate?.statusCode === 'number' ? String(candidate.statusCode) : null,
-        });
-        throw error;
-      }
+      await trackOutbound(
+        to,
+        'LIST',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
+        messageId,
+      );
     },
     sendButtons: async (to, text, buttons) => {
       const quoted = requireQuotedMessage(to);
