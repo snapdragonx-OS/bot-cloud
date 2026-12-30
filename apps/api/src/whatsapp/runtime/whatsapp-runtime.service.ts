@@ -244,7 +244,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       onConnectionProcessingError: (botId, error) =>
         this.logger.error(`OWN BOT connection lifecycle callback failed for ${botId}: ${safeOperationalError(error)}`),
       onInboundMessage: async (msg) => {
-        await this.ownedBotRuntime?.handleInboundMessage(msg);
+        const transport = ownBotRegistry.get(msg.botId);
+        if (!transport || !this.ownedBotRuntime) {
+          throw new Error(`OWN BOT transport for \"${msg.botId}\" is not ready.`);
+        }
+        await transport.runWithQuotedMessage(msg.quotedMessage, () => this.ownedBotRuntime!.handleInboundMessage(msg));
       },
       onInboundProcessingError: ({ botId, error }) =>
         this.logger.error(`WhatsApp inbound processing failed for OWN BOT ${botId}: ${safeOperationalError(error)}`),
@@ -384,7 +388,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             isBotReady: () => this.healthState.isMasterBotReady(),
             getProcessReadyBoundaryMs: () => this.healthState.getProcessReadyBoundaryMs(),
             getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
-            onAccepted: (message) => onboarding.handle(message),
+            onAccepted: (message) => {
+              const transport = this.transport;
+              if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
+              return transport.runWithQuotedMessage(message.quotedMessage, () => onboarding.handle(message));
+            },
           }),
           onInboundProcessingError: ({ error }) =>
             this.logger.error(`Master Bot inbound processing failed: ${safeOperationalError(error)}`),
