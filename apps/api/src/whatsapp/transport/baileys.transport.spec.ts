@@ -90,12 +90,14 @@ describe('Baileys transport inbound lifecycle gates', () => {
     } as unknown as ReturnType<typeof makeWASocket>;
     const failure = new Error('database write failed');
     const onCredentialsPersistenceError = vi.fn();
+    const onConnection = vi.fn();
     startBaileysTransport(
       {} as AuthenticationState,
       {
         onInboundMessage: vi.fn().mockResolvedValue(undefined),
         onCredentialsUpdated: vi.fn().mockRejectedValue(failure),
         onCredentialsPersistenceError,
+        onConnection,
       },
       'test-bot',
       7,
@@ -104,6 +106,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
 
     ev.emit('creds.update');
     await vi.waitFor(() => expect(onCredentialsPersistenceError).toHaveBeenCalledWith(failure));
+    expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
     expect(socket.end).toHaveBeenCalledOnce();
   });
 
