@@ -28,10 +28,10 @@ export class BotTransportRegistry {
   stop(botId: string): void {
     const transport = this.transports.get(botId);
     if (!transport) return;
-    // Remove the route before closing so a close failure cannot leave a usable
-    // transport registered for a bot whose lifecycle is being disposed.
-    this.transports.delete(botId);
+    // Keep the transport registered until close succeeds. If close fails,
+    // callers must be able to retry disposal and must not report revocation complete.
     transport.close();
+    this.transports.delete(botId);
   }
 
   stopAll(): void {
