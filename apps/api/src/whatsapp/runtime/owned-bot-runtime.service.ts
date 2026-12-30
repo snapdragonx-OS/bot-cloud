@@ -109,8 +109,11 @@ export class OwnedBotRuntimeService {
       const creds = JSON.parse(stored.credsJson) as { readonly me?: { readonly id?: string } };
       // Baileys QR-linked devices can legitimately have registered=false.
       // The persisted linked-device identity is the session-presence signal.
-      if (!creds.me?.id)
-        throw new Error('OWN BOT credentials have no linked-device identity. Revoke this bot before starting a new pairing lifecycle.');
+      if (!creds.me?.id) {
+        throw new Error(
+          'OWN BOT credentials have no linked-device identity. Revoke this bot before starting a new pairing lifecycle.',
+        );
+      }
       await this.sessionManager.startSession(botId);
     });
   }
