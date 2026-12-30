@@ -366,10 +366,16 @@ export class WhatsAppOnboardingService {
       await this.messenger.sendText(
         sender.value,
         interaction.locale === 'id'
-          ? 'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim .gc close untuk membatasi pesan hanya bagi admin, ' +
-            'atau .gc open untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.'
-          : 'Messaging settings are controlled inside the group. A group admin can send .gc close to restrict messages to admins, ' +
-            'or .gc open to allow all members. BOT CLOUD must also be a group admin.',
+          ? [
+              'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim',
+              '.gc close untuk membatasi pesan hanya bagi admin, atau .gc open',
+              'untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.',
+            ].join(' ')
+          : [
+              'Messaging settings are controlled inside the group. A group admin can',
+              'send .gc close to restrict messages to admins, or .gc open to allow',
+              'all members. BOT CLOUD must also be a group admin.',
+            ].join(' '),
       );
       return;
     }
