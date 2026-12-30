@@ -46,7 +46,10 @@ describe('OnboardingPrivateService operation responses', () => {
     ).resolves.toBe(true);
 
     expect(messenger.sendText).toHaveBeenCalledTimes(1);
-    expect(messenger.sendText).toHaveBeenCalledWith('628111111111@s.whatsapp.net', 'Permintaan sedang diproses. Mohon tunggu.');
+    expect(messenger.sendText).toHaveBeenCalledWith(
+      '628111111111@s.whatsapp.net',
+      'Permintaan sedang diproses. Mohon tunggu.',
+    );
     expect(messenger.sendImage).toHaveBeenCalledWith(
       '628111111111@s.whatsapp.net',
       Buffer.from('result'),
