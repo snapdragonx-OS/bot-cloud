@@ -159,8 +159,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
         this.ownedBotRuntime?.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
-      onCredentialsPersistenceError: (botId) =>
-        this.logger.error(`OWN BOT credential persistence failed for ${botId}.`),
+      onCredentialsPersistenceError: (botId, error) =>
+        this.logger.error(
+          `OWN BOT credential persistence failed for ${botId}: ${safeOperationalError(error)}`,
+        ),
       onConnectionProcessingError: (botId, error) =>
         this.logger.error(
           `OWN BOT connection lifecycle callback failed for ${botId}: ${safeOperationalError(error)}`,
@@ -296,6 +298,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           onConnectionProcessingError: (error) =>
             this.logger.error(`WhatsApp connection lifecycle callback failed: ${safeOperationalError(error)}`),
           onCredentialsUpdated: masterAuthState.saveState,
+          onCredentialsPersistenceError: (error) =>
+            this.logger.error(`Master Bot credential persistence failed: ${safeOperationalError(error)}`),
           onConnection: (connection, _identity, phoneNumber) => {
             if (generation !== this.masterSocketGeneration) return;
             if (connection !== 'open') {
