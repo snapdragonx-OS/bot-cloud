@@ -8,6 +8,7 @@ export interface MasterInboundHandlerOptions {
   readonly getProcessReadyBoundaryMs: () => number | undefined;
   readonly getBotReadyBoundaryMs: () => number | undefined;
   readonly onAccepted: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onDiagnostic?: (event: string, details: Readonly<Record<string, string | number | boolean | null>>) => void;
 }
 
 /**
@@ -23,15 +24,25 @@ export function createMasterInboundHandler(options: MasterInboundHandlerOptions)
         ? undefined
         : Math.max(processBoundaryMs, botBoundaryMs);
 
-    if (
-      message.socketGeneration !== options.expectedSocketGeneration ||
-      !options.isProcessReady() ||
-      !options.isBotReady() ||
-      !isFreshInboundEvent(message.providerTimestampMs, effectiveBoundaryMs)
-    ) {
+    const generationMatches = message.socketGeneration === options.expectedSocketGeneration;
+    const processReady = options.isProcessReady();
+    const botReady = options.isBotReady();
+    const fresh = isFreshInboundEvent(message.providerTimestampMs, effectiveBoundaryMs);
+    if (!generationMatches || !processReady || !botReady || !fresh) {
+      options.onDiagnostic?.('master_inbound_rejected_by_gate', {
+        generationMatches,
+        processReady,
+        botReady,
+        fresh,
+        hasProviderTimestamp: message.providerTimestampMs !== undefined,
+      });
       return;
     }
 
+    options.onDiagnostic?.('master_inbound_accepted_by_gate', {
+      isGroup: message.isGroup,
+      senderKind: message.sender.kind,
+    });
     return options.onAccepted(message);
   };
 }
