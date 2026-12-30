@@ -19,6 +19,7 @@ import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
 import {
   startBaileysTransport,
   type BaileysTransport,
+  type InboundWhatsAppMessage,
   type OutboundAttemptStarted,
   type OutboundAttemptUpdated,
   type OutboundProviderStatus,
@@ -186,7 +187,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
     const onboardingRef: { current?: WhatsAppOnboardingService } = {};
-    const pairingReplyTargets = new Map<string, import('../transport/baileys.transport.js').InboundWhatsAppMessage['quotedMessage']>();
+    const pairingReplyTargets = new Map<string, InboundWhatsAppMessage['quotedMessage']>();
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
     const ownBotOnboarding = new Map<string, WhatsAppOnboardingService>();
     const getOwnBotOnboarding = (botId: string): WhatsAppOnboardingService => {
