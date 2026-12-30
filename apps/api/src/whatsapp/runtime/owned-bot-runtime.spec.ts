@@ -118,9 +118,21 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     const inboundSpy = vi.fn().mockResolvedValue(undefined);
     const socketCallbacks = new Map<string, Parameters<TransportFactory>[1]>();
     const generations = new Map<string, number>();
+    let transportStartFailures = 0;
     const runtimeRef: { current?: OwnedBotRuntimeService } = {};
     const processReady = { value: true, boundaryMs: 0 };
 
+    const baseTransportFactory = makeFakeTransportFactory(
+      sockets,
+      (botId, callbacks) => socketCallbacks.set(botId, callbacks),
+    );
+    const transportFactory: TransportFactory = (auth, callbacks, botId, generation) => {
+      if (transportStartFailures > 0) {
+        transportStartFailures -= 1;
+        throw new Error('simulated transient transport startup failure');
+      }
+      return baseTransportFactory(auth, callbacks, botId, generation);
+    };
     const adapter = new BaileysBotSessionAdapter(
       registry,
       authStore,
@@ -134,7 +146,7 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
           runtimeRef.current!.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
         onInboundMessage: async (message) => runtimeRef.current!.handleInboundMessage(message),
       },
-      makeFakeTransportFactory(sockets, (botId, callbacks) => socketCallbacks.set(botId, callbacks)),
+      transportFactory,
     );
 
     const sessionManager = new OwnedBotSessionManager(adapter, {
@@ -173,6 +185,9 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
       generations,
       listGate,
       processReady,
+      failNextTransportStarts: (count: number) => {
+        transportStartFailures = count;
+      },
     };
   }
 
@@ -442,33 +457,26 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
     vi.useFakeTimers();
     const context = setup();
     try {
-      const { records, runtime, sessionManager } = context;
-      const now = new Date();
-      records.set('own-a', {
-        id: 'own-a',
-        userAccountId: 'ua',
-        phoneNumber: '+628111111112',
-        status: 'CONNECTED',
-        createdAt: now,
-        updatedAt: now,
-      });
+      const { runtime, sessionManager, records, failNextTransportStarts } = context;
+      const pairing = await runtime.requestDualPairing({ userAccountId: 'ua', method: 'QR_CODE' });
+      const identity = {
+        provider: 'baileys' as const,
+        kind: 'jid' as const,
+        value: '628111111112@s.whatsapp.net',
+      };
+      await runtime.handleConnection(pairing.botId, context.generations.get(pairing.botId)!, 'open', identity);
 
-      const restored = await runtime.restoreConnectedSessions();
-      expect(restored.restored).toEqual(['own-a']);
-
-      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
-      expect(await runtime.handleDisconnect('own-a')).toBe('MAX_RETRIES_EXCEEDED');
+      failNextTransportStarts(3);
+      expect(await runtime.handleDisconnect(pairing.botId)).toBe('MAX_RETRIES_EXCEEDED');
 
       // Retry-burst exhaustion is transient: it must not turn the session into
       // AUTH_FAILED or delete the persistent CONNECTED bot record.
-      expect(records.get('own-a')?.status).toBe('CONNECTED');
-      expect(sessionManager.getSession('own-a')?.status).not.toBe('AUTH_FAILED');
+      expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
+      expect(sessionManager.getSession(pairing.botId)?.status).toBe('DISCONNECTED');
 
       await vi.advanceTimersByTimeAsync(30_000);
-      expect(sessionManager.getSession('own-a')?.status).toBe('STARTING');
-      expect(await runtime.handleDisconnect('own-a')).toBe('RECONNECTED');
+      expect(sessionManager.getSession(pairing.botId)?.status).toBe('STARTING');
+      expect(records.get(pairing.botId)?.status).toBe('CONNECTED');
     } finally {
       await context.runtime.shutdown();
       vi.clearAllTimers();
