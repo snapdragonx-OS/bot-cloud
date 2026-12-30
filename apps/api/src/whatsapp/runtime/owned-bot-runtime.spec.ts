@@ -373,6 +373,27 @@ describe('Phase 5 OWN BOT Runtime Integration', () => {
 
 
 
+
+  it('reports transient startup as reconnecting and auth failure as recovery required', async () => {
+    const { runtime, records, sessionManager } = setup();
+    const now = new Date();
+    records.set('own-status', {
+      id: 'own-status',
+      userAccountId: 'status-user',
+      phoneNumber: '+628111111113',
+      status: 'CONNECTED',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await runtime.restoreConnectedSessions();
+    expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECONNECTING');
+
+    await sessionManager.handleAuthFailure('own-status');
+    expect((await runtime.getBotStatus('status-user', 'own-status')).sessionStatus).toBe('RECOVERY_REQUIRED');
+    await runtime.shutdown();
+  });
+
   it('treats recovery requests for an already connected session as an idempotent no-op', async () => {
     const { runtime, sessionManager, sockets, generations } = setup();
     const pairing = await runtime.requestDualPairing({ userAccountId: 'active-user', method: 'QR_CODE' });
