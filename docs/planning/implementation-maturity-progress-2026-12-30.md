@@ -61,10 +61,17 @@
 - If key ID/version validation or decryption fails, abort startup/migration before writing over the existing encrypted record or deleting legacy files.
 - Preserve the existing behavior that a successfully validated encrypted record may be replaced by a newly paired local legacy session.
 - Add a regression test that simulates a key-version mismatch and verifies both encrypted record preservation and legacy-file preservation.
+- Require `BOT_AUTH_ENCRYPTION_KEY` in every runtime environment, including test and worker environments; remove the test-runtime random-key fallback. This preserves the OWNER-selected shared key policy and fails closed when the key is absent or invalid.
+- Update the environment template and configuration tests so no runtime silently generates or replaces the key.
 
 **Files changed:**
 - `apps/api/src/whatsapp/auth/baileys-auth-state.ts`
 - `apps/api/src/whatsapp/auth/baileys-auth-state.spec.ts`
+- `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `packages/config/src/index.ts`
+- `packages/config/src/index.spec.ts`
+- `apps/api/src/ai/ai-runtime.service.spec.ts`
+- `.env.example`
 
 ## 4. Completed code correction — Private Bot operation-state responses
 
