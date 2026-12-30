@@ -1,0 +1,64 @@
+# BOT CLOUD — Implementation Maturity Progress
+
+**Date:** 2026-12-30  
+**Branch:** `foundation/implementation-maturity-2026-12-30`  
+**Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
+**Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
+
+## 1. Completed code correction
+
+### OWN BOT canonical identity versus verified WhatsApp phone number
+
+**Decision coverage:** OD-019, OD-021, PD-020.
+
+**Defect observed at source:** the OWN BOT runtime derived the phone number used for ownership/number uniqueness from the local part of the canonical provider identity (`identity.value.split('@')[0]`). That is invalid when Baileys exposes a LID identity: a LID is not a phone number. The transport already received Baileys' separate `socket.user.phoneNumber` value but the OWN BOT session adapter discarded it.
+
+**Correction made:**
+- Propagate Baileys' separately exposed verified phone number from the transport callback through `BaileysBotSessionAdapter` to `OwnedBotRuntimeService`.
+- Preserve the canonical JID/LID provider identity separately from the verified E.164 phone number.
+- Use a JID-derived phone only as a fallback when the identity itself is a phone JID; never infer a phone number from a LID.
+- Fail closed if an OWN BOT connection opens without a valid verified E.164 phone number. Do not create an invalid phone-number mapping or mark the bot connected.
+- Add tests for LID plus separately verified phone, LID without a verified phone, and Baileys transport propagation.
+
+**Files changed:**
+- `apps/api/src/whatsapp/transport/baileys-session.adapter.ts`
+- `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.service.ts`
+- `apps/api/src/whatsapp/runtime/owned-bot-runtime.spec.ts`
+- `apps/api/src/whatsapp/transport/baileys.transport.spec.ts`
+
+## 2. Verification status
+
+| Evidence | Status |
+|---|---|
+| Source-level correction | CODE-OBSERVED on this branch |
+| Regression tests added | CODE-OBSERVED on this branch |
+| Test execution by this audit | NOT RUN — GitHub source connector cannot execute repository commands; this environment could not resolve GitHub for a local clone |
+| GitHub Actions on corrected HEAD | NOT VERIFIED |
+| Controlled Baileys/WhatsApp LID integration | NOT VERIFIED; requires the authorized non-production account and runtime |
+
+Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
+
+## 3. Work deliberately held
+
+The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
+- Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
+- Hostless resource sizing, secret injection and log-retention enforcement: platform configuration/evidence is not available from repository source alone.
+- Application-log and security-event retention: implementation must follow the actual configured log sink and storage behavior; do not invent a new database log store.
+- Outbound delivery receipt fields/storage: OD-005 and OD-022 constrain behavior and retention, but the exact receipt schema and authoritative delivery-state source must be established before adding persistence.
+- Consent/rate-limit/suppression/risk-scoring controls: implement only against a precise approved interaction and data contract; do not invent message retention or user-facing flows.
+- Cross-process OWN BOT session ownership: the current lifecycle serialization is process-local. Multi-instance coordination must not be improvised; deployment topology and single-owner enforcement need evidence against the actual Hostless deployment model.
+
+These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
+
+## 4. Next verification sequence
+
+1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
+2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
+3. Run PostgreSQL integration tests and schema/migration checks against an isolated non-production database.
+4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
+5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
+
+## 5. Scope guard
+
+No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
