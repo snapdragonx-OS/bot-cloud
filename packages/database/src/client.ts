@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { botAuthStates } from './schema/bot-auth-state.js';
 import { outboundDeliveryReceipts } from './schema/outbound-delivery-receipt.js';
 import { privateBotSessions } from './schema/private-bot-session.js';
+import { pendingOwnBotInteractions } from './schema/pending-own-bot-interaction.js';
 import { botIdentities, botIdentityKind } from './schema/bot-identity.js';
 import { groupConfigs } from './schema/group-config.js';
 import { ownedBotConnection, ownedBotConnectionStatus } from './schema/owned-bot.js';
@@ -29,6 +30,7 @@ export const databaseSchema = {
   botAuthStates,
   privateBotSessions,
   outboundDeliveryReceipts,
+  pendingOwnBotInteractions,
 };
 
 export type AppDatabase = NodePgDatabase<typeof databaseSchema>;
