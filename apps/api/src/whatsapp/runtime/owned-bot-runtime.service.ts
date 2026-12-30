@@ -111,7 +111,7 @@ export class OwnedBotRuntimeService {
       // The persisted linked-device identity is the session-presence signal.
       if (!creds.me?.id) {
         throw new Error(
-          'OWN BOT credentials have no linked-device identity. Revoke this bot before starting a new pairing lifecycle.',
+          'OWN BOT credentials have no linked-device identity; a fresh pairing is required.',
         );
       }
       await this.sessionManager.startSession(botId);
