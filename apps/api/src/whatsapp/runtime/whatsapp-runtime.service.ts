@@ -127,13 +127,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         await outboundDeliveryReceiptRepository.attachProviderMessageId(update.attemptId, update.providerMessageId);
       }
       if (update.failureReason) {
+        const failureReason = safeOperationalError(new Error(update.failureReason));
         await outboundDeliveryReceiptRepository.recordAttemptFailure({
           id: update.attemptId,
           ...(update.failureCode ? { failureCode: update.failureCode } : {}),
-          failureReason: update.failureReason,
+          failureReason,
         });
         this.logger.error(
-          `Outbound attempt outcome unknown: attempt=${update.attemptId} reason=${update.failureReason}${update.failureCode ? ` code=${update.failureCode}` : ''}`,
+          `Outbound attempt outcome unknown: attempt=${update.attemptId} reason=${failureReason}${update.failureCode ? ` code=${update.failureCode}` : ''}`,
         );
       }
     };
