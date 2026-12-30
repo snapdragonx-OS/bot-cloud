@@ -9,12 +9,14 @@ export type OutboundDeliveryStatus = 'UNKNOWN' | 'SERVER_ACK' | 'DELIVERED' | 'R
 export interface OutboundDeliveryReceiptRecord {
   readonly id: string;
   readonly botId: string;
+  readonly userAccountId: string | null;
   readonly messageType: OutboundMessageType;
   readonly providerMessageId: string | null;
   readonly status: OutboundDeliveryStatus;
   readonly failureCode: string | null;
   readonly failureReason: string | null;
   readonly attemptedAt: Date;
+  readonly outcomeAt: Date | null;
   readonly updatedAt: Date;
 }
 
@@ -39,14 +41,36 @@ export class DrizzleOutboundDeliveryReceiptRepository {
       failureCode: null,
       failureReason: null,
       attemptedAt: now,
+      outcomeAt: null,
       updatedAt: now,
     });
   }
 
-  async attachProviderMessageId(id: string, providerMessageId: string, now: Date = new Date()): Promise<void> {
+  async attachProviderMessageId(
+    id: string,
+    providerMessageId: string,
+    options: { readonly outcomeAt?: Date; readonly now?: Date } = {},
+  ): Promise<void> {
+    const now = options.now ?? new Date();
     await this.db
       .update(outboundDeliveryReceipts)
-      .set({ providerMessageId, updatedAt: now })
+      .set({
+        providerMessageId,
+        ...(options.outcomeAt
+          ? { outcomeAt: sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${options.outcomeAt})` }
+          : {}),
+        updatedAt: now,
+      })
+      .where(eq(outboundDeliveryReceipts.id, id));
+  }
+
+  async recordAttemptOutcome(id: string, outcomeAt: Date = new Date()): Promise<void> {
+    await this.db
+      .update(outboundDeliveryReceipts)
+      .set({
+        outcomeAt: sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outcomeAt})`,
+        updatedAt: outcomeAt,
+      })
       .where(eq(outboundDeliveryReceipts.id, id));
   }
 
@@ -56,6 +80,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
     readonly failureReason: string;
     readonly now?: Date;
   }): Promise<void> {
+    const now = input.now ?? new Date();
     await this.db
       .update(outboundDeliveryReceipts)
       .set({
@@ -65,7 +90,8 @@ export class DrizzleOutboundDeliveryReceiptRepository {
           THEN ${input.failureCode ?? null} ELSE ${outboundDeliveryReceipts.failureCode} END`,
         failureReason: sql`CASE WHEN ${outboundDeliveryReceipts.status} IN ('UNKNOWN', 'SERVER_ACK')
           THEN ${input.failureReason.slice(0, 120)} ELSE ${outboundDeliveryReceipts.failureReason} END`,
-        updatedAt: input.now ?? new Date(),
+        outcomeAt: sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${now})`,
+        updatedAt: now,
       })
       .where(eq(outboundDeliveryReceipts.id, input.id));
   }
@@ -91,10 +117,12 @@ export class DrizzleOutboundDeliveryReceiptRepository {
               : incoming === 'PLAYED'
                 ? sql`CASE WHEN ${current} <> 'FAILED' THEN 'PLAYED' ELSE ${current} END`
                 : sql`${current}`;
+    const now = input.now ?? new Date();
     await this.db
       .update(outboundDeliveryReceipts)
       .set({
         status: statusExpression,
+        outcomeAt: sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${now})`,
         ...(input.failureCode
           ? {
               failureCode: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN ${input.failureCode} ELSE ${outboundDeliveryReceipts.failureCode} END`,
@@ -105,7 +133,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
               failureReason: sql`CASE WHEN ${current} IN ('UNKNOWN', 'SERVER_ACK') THEN 'Provider reported a delivery error.' ELSE ${outboundDeliveryReceipts.failureReason} END`,
             }
           : {}),
-        updatedAt: input.now ?? new Date(),
+        updatedAt: now,
       })
       .where(
         and(
@@ -118,7 +146,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
   async deleteExpired(before: Date): Promise<number> {
     const rows = await this.db
       .delete(outboundDeliveryReceipts)
-      .where(lt(outboundDeliveryReceipts.attemptedAt, before))
+      .where(lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before))
       .returning({ id: outboundDeliveryReceipts.id });
     return rows.length;
   }
