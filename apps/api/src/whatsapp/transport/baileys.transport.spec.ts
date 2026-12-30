@@ -76,6 +76,37 @@ describe('Baileys transport inbound lifecycle gates', () => {
   });
 
 
+
+  it('closes the socket and reports the cause when credential persistence fails', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const failure = new Error('database write failed');
+    const onCredentialsPersistenceError = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onCredentialsUpdated: vi.fn().mockRejectedValue(failure),
+        onCredentialsPersistenceError,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('creds.update');
+    await vi.waitFor(() => expect(onCredentialsPersistenceError).toHaveBeenCalledWith(failure));
+    expect(socket.end).toHaveBeenCalledOnce();
+  });
+
   it('forwards asynchronous connection lifecycle failures to operational diagnostics', async () => {
     const ev = new EventEmitter();
     const socket = {
