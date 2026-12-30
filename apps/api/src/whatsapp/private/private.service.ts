@@ -178,6 +178,7 @@ export class OnboardingPrivateService {
         if (snapshot.imageCount < 2) {
           await this.sendInputError(
             to,
+            userAccountId,
             locale,
             locale === 'en'
               ? 'Collage Maker needs at least two images. Send another image or cancel.'
@@ -198,6 +199,7 @@ export class OnboardingPrivateService {
         if (reportedSize > DEFAULT_IMAGE_MAX_FILE_BYTES) {
           await this.sendInputError(
             to,
+            userAccountId,
             locale,
             locale === 'en'
               ? 'The image exceeds the 10 MB size limit. Please send a smaller image.'
@@ -208,6 +210,7 @@ export class OnboardingPrivateService {
         if (!supportedImageMimeTypes.has(mimeType)) {
           await this.sendInputError(
             to,
+            userAccountId,
             locale,
             locale === 'en'
               ? 'Unsupported image type. Use JPEG, PNG, WEBP, GIF, or TIFF.'
@@ -218,6 +221,7 @@ export class OnboardingPrivateService {
         if (!downloadImage) {
           await this.sendInputError(
             to,
+            userAccountId,
             locale,
             locale === 'en'
               ? 'The image could not be downloaded. Please send it again.'
@@ -245,6 +249,7 @@ export class OnboardingPrivateService {
         if (image.length > DEFAULT_IMAGE_MAX_FILE_BYTES) {
           await this.sendInputError(
             to,
+            userAccountId,
             locale,
             locale === 'en'
               ? 'The downloaded image exceeds the 10 MB size limit. Please send a smaller image.'
@@ -304,6 +309,7 @@ export class OnboardingPrivateService {
 
       await this.sendInputError(
         to,
+        userAccountId,
         locale,
         locale === 'en'
           ? 'Please follow the requested input for this tool.'
