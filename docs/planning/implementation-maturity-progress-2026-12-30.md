@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Branch:** `foundation/implementation-maturity-2026-12-30`  
 **Parent:** `docs/owner-decision-reconciliation-2026-12-30`  
-**Recorded branch HEAD at this update:** `c734cecd95d67a333b706c7452792826c5d49ef7`  
+**Recorded branch HEAD at this update:** `f3a0b7038c9ae433118d4d29f6bac97a682c3fb4`  
 **Purpose:** Record concrete implementation corrections made against settled OWNER decisions. This is not a Foundation Readiness Gate acceptance.
 
 ## 1. Completed code correction
@@ -66,7 +66,25 @@
 - `apps/api/src/whatsapp/auth/baileys-auth-state.ts`
 - `apps/api/src/whatsapp/auth/baileys-auth-state.spec.ts`
 
-## 4. Verification status
+## 4. Completed code correction — Private Bot operation-state responses
+
+**Decision coverage:** OD-023.
+
+**Defects observed at source:** Private Bot image-tool execution began without a PROCESSING response. Failures were sent to the user using raw internal exception text and then swallowed, preventing the inbound runtime's operational logger from receiving the failure.
+
+**Corrections made:**
+- Send a localized PROCESSING response before starting the image operation.
+- Deliver successful output through the existing result path.
+- Replace raw exception details with the approved user-facing ERROR response.
+- Rethrow the original failure after the user-facing response so the inbound runtime can record internal diagnostics.
+- Add tests for PROCESSING-before-success and safe ERROR response with diagnostic propagation.
+
+**Files changed:**
+- `apps/api/src/whatsapp/private/private.service.ts`
+- `apps/api/src/whatsapp/private/private.service.spec.ts`
+- `apps/api/src/whatsapp/onboarding/onboarding.service.ts`
+
+## 5. Verification status
 
 | Evidence | Status |
 |---|---|
@@ -78,7 +96,7 @@
 
 Do not report this correction as CI-VERIFIED or integration-verified until those steps actually pass.
 
-## 5. Work deliberately held
+## 6. Work deliberately held
 
 The following must not be filled in by assumption. They remain engineering verification or require missing technical facts:
 - Alibaba capability-specific model/endpoint/region selection and live provider contract: provider direction is already approved, but the exact service availability and data-processing implications must be verified before choosing a concrete model/endpoint.
@@ -90,7 +108,7 @@ The following must not be filled in by assumption. They remain engineering verif
 
 These are not Owner policy questions where the relevant policy is already settled. They are held because implementation details or environment evidence are not sufficiently grounded.
 
-## 6. Next verification sequence
+## 7. Next verification sequence
 
 1. Run clean install and the repository's full CI-equivalent commands on this exact branch HEAD.
 2. Run the OWN BOT runtime and Baileys transport test suites, including the new LID regression cases.
@@ -98,6 +116,6 @@ These are not Owner policy questions where the relevant policy is already settle
 4. Run a controlled Baileys test confirming the provider exposes the expected canonical identity and verified phone number separately.
 5. Record exact commit SHA, command, result and sanitized evidence. Do not reuse test evidence from another branch or SHA.
 
-## 7. Scope guard
+## 8. Scope guard
 
 No OWNER decision was changed. No production credentials, production database, real production WhatsApp account, or live destructive operation was used. No ambiguous data schema, billing, backup/PITR, inbound receipt/replay, or new user-facing product capability was introduced.
