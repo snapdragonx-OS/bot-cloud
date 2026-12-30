@@ -60,7 +60,6 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, u1));
   });
 
-
   it('permanently cascades USER account deletion through identities and all OWN BOT data', async () => {
     const userAccountId = `u-delete-${randomUUID()}`;
     const botId = `own-delete-${randomUUID()}`;
@@ -119,7 +118,9 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     await userAccountsRepository.deleteById(userAccountId);
 
     expect(await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userAccountId))).toHaveLength(0);
-    expect(await handle.db.select().from(userIdentities).where(eq(userIdentities.userAccountId, userAccountId))).toHaveLength(0);
+    expect(
+      await handle.db.select().from(userIdentities).where(eq(userIdentities.userAccountId, userAccountId)),
+    ).toHaveLength(0);
     expect(await handle.db.select().from(botIdentities).where(eq(botIdentities.id, botId))).toHaveLength(0);
     expect(await handle.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.id, botId))).toHaveLength(0);
     expect(await handle.db.select().from(botAuthStates).where(eq(botAuthStates.botId, botId))).toHaveLength(0);
@@ -364,13 +365,15 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     ).rejects.toThrow();
     await expect(
       handle.pool.query(
-        'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, provider_identity_value = $4 WHERE id = $1',
+        'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, ' +
+          'provider_identity_value = $4 WHERE id = $1',
         [botId, 'other-provider', 'jid', '628123456789@s.whatsapp.net'],
       ),
     ).rejects.toThrow();
 
     await handle.pool.query(
-      'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, provider_identity_value = $4 WHERE id = $1',
+      'UPDATE owned_bot_connections SET provider_identity_provider = $2, provider_identity_kind = $3, ' +
+        'provider_identity_value = $4 WHERE id = $1',
       [botId, 'baileys', 'jid', '628123456789@s.whatsapp.net'],
     );
     await expect(
