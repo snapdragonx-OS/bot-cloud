@@ -9,12 +9,14 @@ import {
   groupConfigs,
   outboundDeliveryReceipts,
   ownedBotConnection,
+  pendingOwnBotInteractions,
   privateBotSessions,
   userIdentities,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
   DrizzleOutboundDeliveryReceiptRepository,
+  DrizzlePendingOwnBotInteractionRepository,
   DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   runMigrations,
@@ -124,6 +126,14 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       createdAt: now,
       updatedAt: now,
     });
+    await handle.db.insert(pendingOwnBotInteractions).values({
+      botId: 'master-bot',
+      userAccountId,
+      action: 'REVOKE_CONFIRM',
+      targetBotId: botId,
+      createdAt: now,
+      updatedAt: now,
+    });
 
     const userAccountsRepository = new DrizzleUserAccountRepository(handle.db);
     await userAccountsRepository.deleteById(userAccountId);
@@ -137,6 +147,12 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
     expect(await handle.db.select().from(botAuthStates).where(eq(botAuthStates.botId, botId))).toHaveLength(0);
     expect(await handle.db.select().from(groupConfigs).where(eq(groupConfigs.botId, botId))).toHaveLength(0);
     expect(await handle.db.select().from(privateBotSessions).where(eq(privateBotSessions.userAccountId, userAccountId))).toHaveLength(0);
+    expect(
+      await handle.db
+        .select()
+        .from(pendingOwnBotInteractions)
+        .where(eq(pendingOwnBotInteractions.userAccountId, userAccountId)),
+    ).toHaveLength(0);
   });
 
   it('persists only active BOT PRIVATE tool metadata and restores it by bot and USER account', async () => {
@@ -168,6 +184,39 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
     await repository.deleteActive('master-bot', userAccountId);
     expect(await repository.findActive('master-bot', userAccountId)).toBeUndefined();
+    await handle.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
+  });
+
+  it('persists pending OWN BOT confirmation metadata and scopes it to the account and sender bot', async () => {
+    const userAccountId = `u-pending-${randomUUID()}`;
+    const now = new Date();
+    await handle.db.insert(userAccounts).values({
+      id: userAccountId,
+      role: 'USER',
+      locale: 'en',
+      enrolledAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const repository = new DrizzlePendingOwnBotInteractionRepository(handle.db);
+    await repository.upsertPending({
+      botId: 'master-bot',
+      userAccountId,
+      action: 'REVOKE_CONFIRM',
+      targetBotId: `own-${randomUUID()}`,
+      now,
+    });
+
+    expect(await repository.findPending('master-bot', userAccountId)).toMatchObject({
+      botId: 'master-bot',
+      userAccountId,
+      action: 'REVOKE_CONFIRM',
+      targetBotId: expect.any(String),
+    });
+    expect(await repository.findPending('other-bot', userAccountId)).toBeUndefined();
+
+    await repository.deletePending('master-bot', userAccountId);
+    expect(await repository.findPending('master-bot', userAccountId)).toBeUndefined();
     await handle.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
   });
 
