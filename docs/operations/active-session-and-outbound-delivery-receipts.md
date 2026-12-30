@@ -69,7 +69,7 @@ A resolved send promise alone does not mean the recipient received the message. 
 
 ### Retention and revocation
 
-- Outbound receipt records are deleted after seven days by the hourly registered retention cleanup job.
+- Outbound receipt records are deleted seven days after the first provider outcome. If the outcome remains `UNKNOWN`, the seven-day clock starts when the local send attempt resolves or fails. The hourly registered retention cleanup job applies this boundary.
 - OWN BOT revocation deletes that bot's outbound receipts immediately; revocation takes precedence over the ordinary TTL.
 - Inbound message IDs/receipts are not written to this table.
 
