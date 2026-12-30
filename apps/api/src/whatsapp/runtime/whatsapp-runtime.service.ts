@@ -15,7 +15,13 @@ import {
 import { GroupAuthorizationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
 import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
-import { startBaileysTransport, type BaileysTransport } from '../transport/baileys.transport.js';
+import {
+  startBaileysTransport,
+  type BaileysTransport,
+  type OutboundAttemptStarted,
+  type OutboundAttemptUpdated,
+  type OutboundProviderStatus,
+} from '../transport/baileys.transport.js';
 import { AuthStateIntegrityError, EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
@@ -103,6 +109,42 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
     const privateBotSessionRepository = new DrizzlePrivateBotSessionRepository(this.database.db);
     const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
+
+    const onOutboundAttemptStarted = async (attempt: OutboundAttemptStarted): Promise<void> => {
+      await outboundDeliveryReceiptRepository.createUnknownAttempt({
+        id: attempt.attemptId,
+        botId: attempt.botId,
+        recipient: attempt.recipient,
+        messageType: attempt.messageType,
+      });
+      this.logger.log(
+        `Outbound attempt recorded: attempt=${attempt.attemptId} bot=${attempt.botId} type=${attempt.messageType} status=UNKNOWN`,
+      );
+    };
+    const onOutboundAttemptUpdated = async (update: OutboundAttemptUpdated): Promise<void> => {
+      if (update.providerMessageId) {
+        await outboundDeliveryReceiptRepository.attachProviderMessageId(update.attemptId, update.providerMessageId);
+      }
+      if (update.failureReason) {
+        await outboundDeliveryReceiptRepository.recordAttemptFailure({
+          id: update.attemptId,
+          ...(update.failureCode ? { failureCode: update.failureCode } : {}),
+          failureReason: update.failureReason,
+        });
+        this.logger.error(
+          `Outbound attempt outcome unknown: attempt=${update.attemptId} reason=${update.failureReason}${update.failureCode ? ` code=${update.failureCode}` : ''}`,
+        );
+      }
+    };
+    const onOutboundProviderStatus = async (status: OutboundProviderStatus): Promise<void> => {
+      await outboundDeliveryReceiptRepository.recordProviderStatus(status);
+      this.logger.log(
+        `Outbound provider status: bot=${status.botId} message=${status.providerMessageId} status=${status.status}${status.failureCode ? ` code=${status.failureCode}` : ''}`,
+      );
+    };
+    const onOutboundReceiptProcessingError = (error: unknown): void => {
+      this.logger.error(`Outbound receipt persistence failed: ${safeOperationalError(error)}`);
+    };
     const authKey = Buffer.from(this.environment.BOT_AUTH_ENCRYPTION_KEY, 'hex');
     const authStore = new EncryptedBotAuthStore(authStateRepository, authKey, 'runtime-v1');
     const ownBotRegistry = new BotTransportRegistry();
@@ -167,6 +209,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       onInboundProcessingError: ({ botId, error }) =>
         this.logger.error(`WhatsApp inbound processing failed for OWN BOT ${botId}: ${safeOperationalError(error)}`),
+      onOutboundAttemptStarted,
+      onOutboundAttemptUpdated,
+      onOutboundProviderStatus,
+      onOutboundReceiptProcessingError,
     });
     const ownBotSessionManager = new OwnedBotSessionManager(ownBotAdapter, {
       onExpired: (pairing) => runtimeRef.current?.handlePairingExpired(pairing) ?? Promise.resolve(),
@@ -298,6 +344,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           }),
           onInboundProcessingError: ({ error }) =>
             this.logger.error(`Master Bot inbound processing failed: ${safeOperationalError(error)}`),
+          onOutboundAttemptStarted,
+          onOutboundAttemptUpdated,
+          onOutboundProviderStatus,
+          onOutboundReceiptProcessingError,
           onConnectionProcessingError: (error) =>
             this.logger.error(`WhatsApp connection lifecycle callback failed: ${safeOperationalError(error)}`),
           onCredentialsUpdated: masterAuthState.saveState,
