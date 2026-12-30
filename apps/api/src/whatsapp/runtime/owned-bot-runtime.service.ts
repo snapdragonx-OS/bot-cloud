@@ -117,7 +117,12 @@ export class OwnedBotRuntimeService {
           'OWN BOT credentials have no linked-device identity; a fresh pairing is required.',
         );
       }
-      await this.sessionManager.startSession(botId);
+      try {
+        await this.sessionManager.startSession(botId);
+      } catch (error) {
+        if (!(error instanceof AuthStateIntegrityError)) this.scheduleReconnectRetry(botId);
+        throw error;
+      }
     });
   }
 
