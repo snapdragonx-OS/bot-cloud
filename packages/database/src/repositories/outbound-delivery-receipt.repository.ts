@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { and, eq, lt, sql } from 'drizzle-orm';
 
 import { outboundDeliveryReceipts } from '../schema/outbound-delivery-receipt.js';
@@ -26,16 +25,13 @@ export class DrizzleOutboundDeliveryReceiptRepository {
   async createUnknownAttempt(input: {
     readonly id: string;
     readonly botId: string;
-    readonly recipient: string;
     readonly messageType: OutboundMessageType;
     readonly now?: Date;
   }): Promise<void> {
     const now = input.now ?? new Date();
-    const recipientHash = createHash('sha256').update(input.recipient).digest('hex');
     await this.db.insert(outboundDeliveryReceipts).values({
       id: input.id,
       botId: input.botId,
-      recipientHash,
       messageType: input.messageType,
       providerMessageId: null,
       status: 'UNKNOWN',
