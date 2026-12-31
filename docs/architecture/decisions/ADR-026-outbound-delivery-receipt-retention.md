@@ -51,4 +51,4 @@ The OWNER approved reducing durable outbound receipt retention while preserving 
 
 ## Implementation status
 
-This ADR records the approved policy only. It does not claim that source changes, automated tests, CI, production database changes, or deployment have been completed. Track implementation and verification separately in WP-03.
+**Source implementation committed on the working branch; CI verification pending.** The repository now deletes provider-confirmed `DELIVERED`, `READ`, and `PLAYED` receipts, and the retention repository limits each FAILED/UNKNOWN deletion pass to 1,000 rows with status/cutoff rechecks. Worker integration coverage was added for success deletion, recent/expired FAILED retention, and a 1,005-row backlog across multiple passes. This is not yet VERIFIED until current-branch CI completes successfully. No production database mutation or deployment has been performed.
