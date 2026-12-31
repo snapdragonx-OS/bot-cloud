@@ -356,3 +356,35 @@ The website build completed compilation, TypeScript validation, page-data collec
 5. No application source, migration, runtime configuration, production data, or deployment target was changed by this documentation update.
 
 **Branch:** `sanjidewe/audit-worklog-2026-12-31`. Keep subsequent Development Engineering implementation and documentation work on this branch.
+## 12. WP-01 Development Engineering audit — schema/migration parity
+
+**Scope:** WP-01 only. This section records repository source and automated-test changes. It does not combine Development Engineering evidence with real-system testing or production deployment.
+
+### Source audit result
+
+- The active Drizzle migration chain is packages/database/drizzle, selected by the migration runner. Migrations 0001–0010 are registered in the journal in matching order.
+- packages/database/migrations/0000_owned_bot_connections.sql is outside the active migration directory and is not selected by the current runner.
+- Migration 0010 already supplies the four bot-scoped foreign keys, supporting indexes, fail-closed reference preflight, and MASTER identity deletion trigger. These were not recreated.
+- The Drizzle declarations were missing six CHECK constraints already present in migrations 0008 and 0009: one private-session selected-tool check, three outbound-receipt checks, and two pending-interaction checks.
+
+### Development Engineering corrections committed
+
+| File | Change |
+|---|---|
+| packages/database/src/schema/private-bot-session.ts | Added the existing selected-tool CHECK declaration. |
+| packages/database/src/schema/outbound-delivery-receipt.ts | Added existing message-type, status, and failure-code CHECK declarations. |
+| packages/database/src/schema/pending-own-bot-interaction.ts | Added existing action and action/target-shape CHECK declarations. |
+| packages/database/src/schema/phase1-schema.spec.ts | Added assertions for all six Drizzle CHECK declarations. |
+| packages/database/src/database.integration.spec.ts | Added PostgreSQL rejection cases for invalid private-session tool, receipt message type, receipt failure code, pending action, and pairing target shape. |
+
+No SQL migration, foreign key, product behavior, or database data was changed by these corrections.
+
+### Evidence and remaining work
+
+- **SOURCE-CONFIRMED:** all six CHECK declarations are now present in the corresponding Drizzle schema files on this branch.
+- **SOURCE-CONFIRMED:** matching schema-level assertions and PostgreSQL integration test cases have been added.
+- **NOT YET TEST-CONFIRMED:** this turn did not execute the updated tests. Do not report them as passing until the OWNER supplies the new command output.
+- **OPEN:** isolated migration-upgrade/preflight fixtures for design matrix T18–T22 are still missing. They must exercise clean upgrade and invalid historical reference cases without using a shared/live database.
+- **OPEN:** physical schema parity must be verified by applying the active migration chain to a disposable PostgreSQL database and inspecting FK/check/index definitions and delete actions.
+
+**WP-01 status:** implementation corrections committed; WP-01 remains OPEN pending local Development Engineering checks and migration-upgrade/preflight coverage. No real-system testing or production deployment was performed or claimed.
