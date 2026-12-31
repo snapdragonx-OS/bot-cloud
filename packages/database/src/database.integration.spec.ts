@@ -501,11 +501,41 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
         botId: 'master-bot',
         userAccountId: ownerId,
         action: 'REVOKE_CONFIRM',
+        targetBotId: `missing-target-${randomUUID()}`,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      handle.db.insert(pendingOwnBotInteractions).values({
+        botId: 'master-bot',
+        userAccountId: ownerId,
+        action: 'REVOKE_CONFIRM',
+        targetBotId: 'master-bot',
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      handle.db.insert(pendingOwnBotInteractions).values({
+        botId: 'master-bot',
+        userAccountId: ownerId,
+        action: 'REVOKE_CONFIRM',
         targetBotId: otherTargetBotId,
         createdAt: now,
         updatedAt: now,
       }),
     ).rejects.toThrow();
+
+    await handle.db.insert(pendingOwnBotInteractions).values({
+      botId: 'master-bot',
+      userAccountId: ownerId,
+      action: 'PAIRING_CODE',
+      targetBotId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await handle.db.delete(pendingOwnBotInteractions).where(eq(pendingOwnBotInteractions.botId, 'master-bot'));
 
     await handle.db.insert(privateBotSessions).values({
       botId: targetBotId,
@@ -521,6 +551,14 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       userAccountId: ownerId,
       messageType: 'TEXT',
       now,
+    });
+    await handle.db.insert(pendingOwnBotInteractions).values({
+      botId: targetBotId,
+      userAccountId: ownerId,
+      action: 'PAIRING_CODE',
+      targetBotId: null,
+      createdAt: now,
+      updatedAt: now,
     });
     await handle.db.insert(pendingOwnBotInteractions).values({
       botId: 'master-bot',
