@@ -259,19 +259,9 @@ Documentation was updated on this branch in:
 
 ## 9. OWNER-reported local verification and current-branch evidence update — 2026-12-31
 
-### Local checks reported by OWNER
+### Initial local checks reported by OWNER — historical, superseded
 
-The following were run by OWNER on the local Windows/PowerShell environment and are recorded as **OWNER-REPORTED**, not independently reproduced during this documentation update:
-
-| Command | Result | Evidence boundary |
-|---|---|---|
-| `npm run format:check` | PASS | Local formatting check. |
-| `npm run typecheck` | Initial FAIL | Error at `apps/worker/src/worker.integration.spec.ts:243`: `string[]` was not assignable to UUID array type. |
-| `npm run build` | Initial FAIL | Affected by the same integration-spec type error. This record does not assert a later successful local rerun. |
-| `npm exec vitest run` | 242 passed, 20 skipped | DB/Worker integration tests were among those skipped because the database environment was not loaded in that session. |
-| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | Executed in a new PowerShell session after both `TEST_DATABASE_URL` and `DATABASE_DIRECT_URL` were loaded (OWNER reported both present); duration 13.48s. |
-
-The focused Worker integration run emitted SSL-mode warnings and expected failure logs from tests that deliberately exercise failed Worker jobs. OWNER reported these as non-fatal. This local evidence does not establish Hostless behavior, live WhatsApp behavior, or production readiness.
+The initial Windows/PowerShell run recorded a typecheck failure at `apps/worker/src/worker.integration.spec.ts:243`, an initial build failure attributed to that type error, and 242 passed / 20 skipped in a test run where the database environment was not loaded. A focused Worker integration rerun later passed 6/6 after the database environment was loaded. These are historical results only; see Section 10 for the latest rerun. They must not be presented as the current verification state.
 
 ### Current source and CI evidence at the recorded HEAD
 
@@ -285,3 +275,45 @@ The focused Worker integration run emitted SSL-mode warnings and expected failur
 ### Documentation update scope and limits
 
 This update corrects the README's stale Worker, BullMQ, PostgreSQL, and branch statements and records OWNER-reported local checks without upgrading them to independently verified evidence. No application source, migration, product decision, production database, deployment, or live WhatsApp session was changed or exercised by this documentation update. WP-01 through WP-05 remain open until their own acceptance evidence is met.
+
+## 10. Latest OWNER-reported local verification rerun — 2026-12-31
+
+### Checkout and environment
+
+OWNER supplied the latest Windows/PowerShell terminal output after running `git pull --ff-only` on `sanjidewe/audit-worklog-2026-12-31`. The local HEAD reported by `git rev-parse HEAD` was:
+
+`295264a2b770ad3e391f23bc5570bd8f5cf5dff0`
+
+Both `TEST_DATABASE_URL` and `DATABASE_DIRECT_URL` were reported loaded in the PowerShell session used for the PostgreSQL integration tests. The final `git status -sb` showed the local branch aligned with its upstream and no reported working-tree changes.
+
+### Latest command results
+
+All results below are **OWNER-REPORTED** from the supplied terminal output. They were not independently executed by the documentation updater.
+
+| Command | Latest result | Evidence detail |
+|---|---|---|
+| `npm run typecheck` | **PASS** | Command completed and PowerShell proceeded to the next command, `npm run lint`, without a reported typecheck error. |
+| `npm run lint` | **PASS** | ESLint completed without a reported error. |
+| `npm run format:check` | **PASS** | Prettier reported: “All matched files use Prettier code style!” |
+| `npm run build` | **FAIL** | Shared packages, API, and Worker build stages completed. The website `next build` stage failed while `NODE_ENV=development` was set in the environment. Next.js warned that this value is non-standard and inconsistent with a production build. The supplied terminal excerpt does not expose a more specific underlying build error, so the exact cause beyond the environment warning remains to be established. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | **PASS — 6 passed, 0 skipped** | Worker PostgreSQL integration tests completed; reported duration 7.84 seconds. |
+| `npm exec vitest run` | **PASS — 41 test files, 262 tests passed, 0 skipped** | Full suite completed in 39.02 seconds. Database integration spec ran 14 tests; Worker integration spec ran 6 tests. |
+
+### Interpretation and status correction
+
+1. The latest `npm run typecheck` result supersedes the earlier initial typecheck failure. Current local status is **PASS**.
+2. The latest full Vitest run supersedes the earlier 242 passed / 20 skipped run. Current local suite result is **262 passed, 0 skipped**.
+3. The Worker integration tests passed in both the focused run and the full suite.
+4. The latest `npm run build` remains **FAIL**. Do not mark the complete build as PASS. The failure occurred at the website production build stage with `NODE_ENV=development`; the full underlying Next.js error was not included in the supplied excerpt.
+5. SSL-mode warnings and `[WORKER JOB FAILED]` log entries appear in the test output, but the test runner reported successful completion. The Worker failure logs are consistent with the explicitly exercised failure-path tests; they did not cause this test run to fail.
+
+### Current local verification snapshot
+
+- Typecheck: **PASS** (OWNER-REPORTED)
+- Lint: **PASS** (OWNER-REPORTED)
+- Format: **PASS** (OWNER-REPORTED)
+- Full test suite: **PASS — 262/262, zero skipped** (OWNER-REPORTED)
+- Worker PostgreSQL integration: **PASS — 6/6** (OWNER-REPORTED)
+- Full repository build: **FAIL — website `next build` stage** (OWNER-REPORTED; cause requires further diagnosis)
+
+These results are local verification evidence only. They do not close WP-01 through WP-05, establish Hostless deployment behavior, prove live WhatsApp behavior, or satisfy the Foundation Readiness Gate. No application source, migration, production database, deployment, or live WhatsApp session was changed or exercised by this documentation update.
