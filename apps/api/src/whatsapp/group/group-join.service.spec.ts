@@ -170,4 +170,61 @@ describe('GroupJoinService', () => {
     expect(ownBotAClient.acceptGroupInvite).toHaveBeenCalledWith('InviteCodeForBotA123');
     expect(ownBotBClient.acceptGroupInvite).toHaveBeenCalledWith('InviteCodeForBotB456');
   });
+  it('keeps the per-bot lock after caller timeout until the underlying join settles', async () => {
+    let resolveInviteInfo!: (value: { id: string; joinApprovalMode: boolean }) => void;
+    const pendingInviteInfo = new Promise<{ id: string; joinApprovalMode: boolean }>((resolve) => {
+      resolveInviteInfo = resolve;
+    });
+    const client = createMockClient('master-bot', {
+      getGroupInviteInfo: vi.fn(() => pendingInviteInfo),
+    });
+    const service = new GroupJoinService(10);
+    const input = {
+      userId: 'timeout-user',
+      botIdentity: 'master-bot' as const,
+      targetSessionId: 'master-bot',
+      chatId: 'timeout-user@s.whatsapp.net',
+      messageId: 'timeout-1',
+      rawInviteLink: 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv',
+      receivedAt: new Date(),
+      client,
+    };
+
+    const first = service.joinGroup(input);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await expect(first).resolves.toMatchObject({ status: 'TIMEOUT' });
+
+    const second = await service.joinGroup({ ...input, userId: 'second-user', messageId: 'timeout-2' });
+    expect(second.status).toBe('FAILED');
+    expect(client.getGroupInviteInfo).toHaveBeenCalledTimes(1);
+
+    resolveInviteInfo({ id: '120363000000000000@g.us', joinApprovalMode: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    const third = await service.joinGroup({ ...input, userId: 'third-user', messageId: 'timeout-3' });
+    expect(third.status).toBe('JOINED');
+    expect(client.getGroupInviteInfo).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears the timeout timer when the join completes before the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const service = new GroupJoinService(30_000);
+      const result = await service.joinGroup({
+        userId: 'fast-user',
+        botIdentity: 'master-bot',
+        targetSessionId: 'master-bot',
+        chatId: 'fast-user@s.whatsapp.net',
+        messageId: 'fast-1',
+        rawInviteLink: 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv',
+        receivedAt: new Date(),
+        client: createMockClient('master-bot'),
+      });
+      expect(result.status).toBe('JOINED');
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });
