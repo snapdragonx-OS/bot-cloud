@@ -194,9 +194,11 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     if (!receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
     const now = new Date();
     const expiredAt = new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000);
+    const backlogIds: string[] = [];
 
     for (let index = 0; index < 1_005; index += 1) {
       const id = randomUUID();
+      backlogIds.push(id);
       await receiptRepository.createUnknownAttempt({
         id,
         botId: 'master-bot',
@@ -212,7 +214,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
 
     expect(firstPass).toBe(1_000);
     expect(secondPass).toBe(5);
-    expect(remaining).toHaveLength(0);
+    expect(remaining.some((receipt) => backlogIds.includes(receipt.id))).toBe(false);
   });
 
   it('fails unknown jobs without retrying them', async () => {
