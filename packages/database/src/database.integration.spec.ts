@@ -545,6 +545,48 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       createdAt: now,
       updatedAt: now,
     });
+    await expect(
+      handle.pool.query(
+        'INSERT INTO private_bot_sessions (bot_id, user_account_id, selected_tool, created_at, updated_at) ' +
+          'VALUES ($1, $2, $3, $4, $4)',
+        [targetBotId, ownerId, 'unsupported-tool', now],
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      handle.pool.query(
+        'INSERT INTO outbound_delivery_receipts ' +
+          '(id, bot_id, message_type, status, attempted_at, updated_at) ' +
+          "VALUES ($1, $2, 'INVALID', 'UNKNOWN', $3, $3)",
+        [randomUUID(), targetBotId, now],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      handle.pool.query(
+        'INSERT INTO outbound_delivery_receipts ' +
+          '(id, bot_id, message_type, status, failure_code, attempted_at, updated_at) ' +
+          "VALUES ($1, $2, 'TEXT', 'FAILED', 'invalid-code', $3, $3)",
+        [randomUUID(), targetBotId, now],
+      ),
+    ).rejects.toThrow();
+
+    await expect(
+      handle.pool.query(
+        'INSERT INTO pending_own_bot_interactions ' +
+          '(bot_id, user_account_id, action, target_bot_id, created_at, updated_at) ' +
+          "VALUES ('master-bot', $1, 'UNSUPPORTED_ACTION', NULL, $2, $2)",
+        [ownerId, now],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      handle.pool.query(
+        'INSERT INTO pending_own_bot_interactions ' +
+          '(bot_id, user_account_id, action, target_bot_id, created_at, updated_at) ' +
+          "VALUES ('master-bot', $1, 'PAIRING_CODE', $2, $3, $3)",
+        [ownerId, targetBotId, now],
+      ),
+    ).rejects.toThrow();
+
     const receiptId = randomUUID();
     await receipts.createUnknownAttempt({
       id: receiptId,
