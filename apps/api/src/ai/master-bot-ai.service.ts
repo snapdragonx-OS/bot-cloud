@@ -206,31 +206,6 @@ export function isPrivateOrReservedHostname(hostname: string): boolean {
   return false;
 }
 
-async function readStreamWithLimit(
-  body: ReadableStream<Uint8Array>,
-  maxBytes: number,
-): Promise<{ readonly buffer: Buffer; readonly exceeded: boolean }> {
-  const reader = body.getReader();
-  const chunks: Buffer[] = [];
-  let totalBytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      totalBytes += value.byteLength;
-      if (totalBytes > maxBytes) {
-        await reader.cancel();
-        return { buffer: Buffer.alloc(0), exceeded: true };
-      }
-      chunks.push(Buffer.from(value));
-    }
-    return { buffer: Buffer.concat(chunks, totalBytes), exceeded: false };
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 async function pinnedHttpGet(
   parsed: URL,
   pinnedAddress: string,
@@ -244,11 +219,11 @@ async function pinnedHttpGet(
 }> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
     const finish = (action: () => void) => {
       if (settled) return;
       settled = true;
-      if (deadline !== undefined) clearTimeout(deadline);
+      clearTimeout(deadline);
       action();
     };
     const isHttps = parsed.protocol === 'https:';
@@ -294,7 +269,6 @@ async function pinnedHttpGet(
         res.on('error', (error) => finish(() => reject(error)));
       },
     );
-    deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
     deadline.unref?.();
     req.on('error', (error) => finish(() => reject(error)));
     req.end();
@@ -344,21 +318,9 @@ export async function fetchSafeLinkSummary(
   const pinned = resolvedRecords[0]!;
 
   try {
-    let status: number;
-    let contentType: string;
-    let bodyBuffer: Buffer;
-    let exceeded: boolean;
-
-    const result = await (options.httpGetImpl ?? pinnedHttpGet)(
-      parsed,
-      pinned.address,
-      pinned.family,
-      LINK_FETCH_TIMEOUT_MS,
-    );
-    status = result.status;
-    contentType = result.contentType;
-    bodyBuffer = result.body;
-    exceeded = result.exceeded;
+    const { status, contentType, body: bodyBuffer, exceeded } = await (
+      options.httpGetImpl ?? pinnedHttpGet
+    )(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
 
     if (status >= 300 && status < 400) {
       return `[Link ditolak karena redirect tidak diizinkan (HTTP ${status}): ${parsed.toString()}]`;
