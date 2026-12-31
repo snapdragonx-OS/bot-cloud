@@ -68,7 +68,7 @@ The following packages are the approved audit organization, not permission to ch
 ### WP-01 — Database Referential Integrity and Data Lifecycle
 
 **Priority:** P1 — audit finding  
-**Status:** OPEN — source-level issue identified; no correction made.
+**Status:** DESIGN PREPARED — full bot-identifier map and FK remediation proposal recorded; schema mutation has not started.
 
 **Finding:** The repository method `owned-bot.repository.ts` `deleteByBotId()` describes deleting a canonical bot identity as cascading all bot-scoped database records. However, the inspected schemas for the following tables do not declare a foreign key from their bot identity columns to the canonical `bot_identities` table:
 
@@ -85,7 +85,7 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 4. Add migration and repository/integration tests covering valid references, invalid references, deletion/cascade behavior, and any intentionally retained records.
 5. Update the repository deletion comment only when the actual cascade contract is proven.
 
-**Closure evidence:** reviewed identifier map; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
+**Design artifact:** [WP-01 Database Referential Integrity and Data Lifecycle Design](wp-01-database-referential-integrity-design-2026-12-31.md). It maps all persisted canonical bot-ID columns, proposes four FKs and two supporting indexes, defines migration preflight, and records PostgreSQL test cases T01–T22. The design is source-confirmed only; no live database data was inspected and no migration has been authored or applied.\n\n**Closure evidence:** reviewed identifier map; approved migration design; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
 
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
@@ -204,4 +204,4 @@ A package is not closed merely because code was changed. It closes only when its
 
 ## 8. Immediate next action
 
-Begin WP-01 as a single cohesive investigation: produce the complete bot-identifier semantic map and migration-safe FK remediation design, including tests and deletion semantics. Present that design for review before modifying schema or migration files if the correction affects approved lifecycle behavior.
+Review the WP-01 design artifact and resolve the explicit design checklist, especially the composite target-owner FK and MASTER identity deletion guard. Only after review/authorization, implement the forward-only migration and matching Drizzle declarations/tests on this branch; do not change applied migrations or touch a live database.
