@@ -34,6 +34,9 @@ export class OwnedBotRuntimeService {
   private readonly readyBoundariesMs = new Map<string, number>();
   private readonly generationVersions = new Map<string, Map<number, number>>();
   private readonly lifecycleQueues = new Map<string, Promise<unknown>>();
+  private readonly pendingCredentialWrites = new Map<string, number>();
+  private readonly readyAfterCredentialPersistence = new Map<string, number>();
+  private shuttingDown = false;
 
   constructor(
     private readonly ownedBotService: OwnedBotService,
@@ -524,6 +527,29 @@ export class OwnedBotRuntimeService {
     }
   }
 
+  handleCredentialsPersistencePending(botId: string, generation: number): void {
+    if (!this.hasRuntimeLease(botId) || !this.isActiveGeneration(botId, generation)) return;
+    const count = this.pendingCredentialWrites.get(botId) ?? 0;
+    this.pendingCredentialWrites.set(botId, count + 1);
+    if (this.readyGenerations.get(botId) === generation) {
+      this.readyAfterCredentialPersistence.set(botId, generation);
+      this.readyGenerations.delete(botId);
+      this.readyBoundariesMs.delete(botId);
+    }
+  }
+
+  handleCredentialsPersisted(botId: string, generation: number): void {
+    if (!this.hasRuntimeLease(botId) || !this.isActiveGeneration(botId, generation)) return;
+    const remaining = Math.max(0, (this.pendingCredentialWrites.get(botId) ?? 1) - 1);
+    if (remaining > 0) this.pendingCredentialWrites.set(botId, remaining);
+    else this.pendingCredentialWrites.delete(botId);
+    if (remaining > 0 || this.readyAfterCredentialPersistence.get(botId) !== generation) return;
+    this.readyAfterCredentialPersistence.delete(botId);
+    if (this.sessionManager.getSession(botId)?.status !== 'CONNECTED') return;
+    this.readyBoundariesMs.set(botId, Date.now());
+    this.readyGenerations.set(botId, generation);
+  }
+
   async handleConnection(
     botId: string,
     generation: number,
@@ -619,8 +645,12 @@ export class OwnedBotRuntimeService {
           expectedLifecycleVersion: lifecycleVersion,
         });
         if (!this.isActiveGeneration(botId, generation)) return;
-        this.readyBoundariesMs.set(botId, Date.now());
-        this.readyGenerations.set(botId, generation);
+        if ((this.pendingCredentialWrites.get(botId) ?? 0) > 0) {
+          this.readyAfterCredentialPersistence.set(botId, generation);
+        } else {
+          this.readyBoundariesMs.set(botId, Date.now());
+          this.readyGenerations.set(botId, generation);
+        }
         this.reconnectAttempts.delete(botId);
         this.clearReconnectRetry(botId);
       } catch (error) {
@@ -763,6 +793,7 @@ export class OwnedBotRuntimeService {
   }
 
   private async enqueueLifecycle<T>(botId: string, operation: () => Promise<T>): Promise<T> {
+    if (this.shuttingDown) throw new Error('OWN BOT runtime is shutting down.');
     const previous = this.lifecycleQueues.get(botId) ?? Promise.resolve();
     const current = previous.catch(() => undefined).then(operation);
     this.lifecycleQueues.set(botId, current);
@@ -782,12 +813,18 @@ export class OwnedBotRuntimeService {
   }
 
   async shutdown(): Promise<void> {
+    if (this.shuttingDown) return;
+    this.shuttingDown = true;
     for (const timer of this.reconnectRetryTimers.values()) clearTimeout(timer);
     this.reconnectRetryTimers.clear();
     this.readyGenerations.clear();
     this.readyBoundariesMs.clear();
     this.activeGenerations.clear();
+    // Let lifecycle operations already accepted finish while ownership is still held.
+    await Promise.allSettled([...this.lifecycleQueues.values()]);
     this.registry.stopAll();
+    this.pendingCredentialWrites.clear();
+    this.readyAfterCredentialPersistence.clear();
     await this.runtimeLease?.releaseAll();
   }
 }
