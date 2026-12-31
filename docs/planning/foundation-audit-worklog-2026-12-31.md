@@ -388,3 +388,32 @@ No SQL migration, foreign key, product behavior, or database data was changed by
 - **OPEN:** physical schema parity must be verified by applying the active migration chain to a disposable PostgreSQL database and inspecting FK/check/index definitions and delete actions.
 
 **WP-01 status:** implementation corrections committed; WP-01 remains OPEN pending local Development Engineering checks and migration-upgrade/preflight coverage. No real-system testing or production deployment was performed or claimed.
+
+
+---
+
+## 9. Current-HEAD reconciliation — 2027-01-01
+
+**Supersedes stale implementation/verification statements in earlier sections where they conflict with this addendum.** The current audit evidence is recorded in [Branch Implementation Audit and Documentation Reconciliation](branch-implementation-audit-reconciliation-2027-01-01.md).
+
+Audited HEAD: `73873a484c3627ec6ab007a0ce466ccd66d5cc69`.
+
+Exact-HEAD GitHub Actions evidence:
+- [Push CI run 53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997) — SUCCESS, all listed steps passed.
+- [Pull request CI run 53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407) — SUCCESS, all listed steps passed.
+
+The successful workflow includes dependency installation, shared package build, package/application type-check, unit and integration tests, lint, formatting, application builds, and BullMQ PostgreSQL verification.
+
+### Updated work-package dispositions
+
+| Work package | Implementation disposition | Verification / remaining work |
+|---|---|---|
+| WP-01 | IMPLEMENTED — canonical bot FKs, composite ownership FK, indexes, MASTER BOT deletion protection, migration 0010, Drizzle parity, and regression tests are present. | Exact-HEAD CI passed. Isolated migration-upgrade/preflight fixtures T18–T22 and full disposable physical-schema verification remain OPEN. |
+| WP-02 | IMPLEMENTED — advisory lease paths, generation/READY guards, credential persistence barrier, encrypted auth state, and lifecycle shutdown handling are present. | Exact-HEAD CI passed. Multi-process contention, live lease-loss, and live Baileys verification remain OPEN. |
+| WP-03 | IMPLEMENTED for the registered retention capability — bounded receipt deletion (maximum 1,000 per execution), hourly cleanup, status-aware retention, and integration coverage are present. | Exact-HEAD CI passed. Partial failure, cross-instance overlap/restart evidence, Neon connection budget, and Hostless runtime/log evidence remain OPEN. |
+| WP-04 | Existing source and acceptance scope must be assessed against its own approved product requirements; this audit does not declare the entire product capability set complete. | Product acceptance and any runtime-only scenarios remain separately tracked. |
+| WP-05 | PARTIAL — provider/tool boundaries, role/schema checks, and SSRF controls are implemented. | Exact-HEAD CI passed. Security review remains NOT APPROVED; actor provenance, full tenant isolation, universal strict-schema policy, redaction, and independent SSRF evidence remain OPEN. |
+
+**Evidence separation:** the OWNER local report under `docs/owner_note` identifies a different branch. Its local test totals are not evidence for this branch. Use exact-HEAD CI above for repository verification.
+
+Implementation must not be downgraded to “not implemented” because a work-package document was stale. Keep **IMPLEMENTED**, **CI-CONFIRMED**, **RUNTIME-VERIFIED**, and **SECURITY APPROVED** as separate claims.
