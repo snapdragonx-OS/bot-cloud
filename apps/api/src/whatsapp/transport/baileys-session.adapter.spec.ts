@@ -88,5 +88,4 @@ describe('BaileysBotSessionAdapter operational callbacks', () => {
     expect(onCredentialsPersistencePending).toHaveBeenCalledWith('own-1', 1);
     expect(onCredentialsPersisted).toHaveBeenCalledWith('own-1', 1);
   });
-
 });

@@ -436,7 +436,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       }
       if (!(await this.masterRuntimeLease?.acquire(MASTER_BOT_ID))) {
         this.healthState.setMasterBotReady(false);
-        this.logger.warn('Master Bot socket ownership is held by another API instance; reconnect will retry lease acquisition.');
+        this.logger.warn(
+          'Master Bot socket ownership is held by another API instance; reconnect will retry lease acquisition.',
+        );
         scheduleMasterReconnect();
         return;
       }
@@ -483,7 +485,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                   }
                   input = input.trim().toLowerCase();
                   const pending = await pendingOwnBotInteractionRepository.findPending(MASTER_BOT_ID, account.id);
-                  if (input === 'own-bot:qr' || input === 'own-bot:pairing-code' || pending?.action === 'PAIRING_CODE') {
+                  if (
+                    input === 'own-bot:qr' ||
+                    input === 'own-bot:pairing-code' ||
+                    pending?.action === 'PAIRING_CODE'
+                  ) {
                     pairingReplyTargets.set(account.id, message.quotedMessage);
                   }
                 }

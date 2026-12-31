@@ -72,11 +72,8 @@ describe('PostgresOwnedBotRuntimeLease', () => {
     );
 
     await lease.release('master-bot');
-    expect(client.query).toHaveBeenNthCalledWith(
-      2,
-      'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
-      ['bot-cloud:master-bot:master-bot'],
-    );
+    expect(client.query).toHaveBeenNthCalledWith(2, 'SELECT pg_advisory_unlock(hashtextextended($1, 0))', [
+      'bot-cloud:master-bot:master-bot',
+    ]);
   });
-
 });

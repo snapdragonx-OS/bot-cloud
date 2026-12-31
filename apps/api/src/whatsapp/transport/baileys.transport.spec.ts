@@ -224,7 +224,6 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(socket.end).toHaveBeenCalledOnce();
   });
 
-
   it('revokes readiness synchronously while credential persistence is pending and restores it after durable save', async () => {
     const ev = new EventEmitter();
     const socket = {
@@ -237,7 +236,12 @@ describe('Baileys transport inbound lifecycle gates', () => {
       groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
     } as unknown as ReturnType<typeof makeWASocket>;
     let finishSave!: () => void;
-    const save = vi.fn().mockImplementation(() => new Promise<void>((resolve) => { finishSave = resolve; }));
+    const save = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
     const onCredentialsPersistencePending = vi.fn();
     const onCredentialsPersisted = vi.fn();
     startBaileysTransport(
