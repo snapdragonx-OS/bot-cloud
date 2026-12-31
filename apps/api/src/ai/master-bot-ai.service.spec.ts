@@ -150,11 +150,29 @@ describe('MasterBotAiService', () => {
 
   it('blocks special-use IPv4/IPv6 destinations and IPv4-mapped IPv6 forms', () => {
     for (const address of [
-      '0.1.2.3', '10.0.0.1', '100.64.0.1', '127.0.0.1', '169.254.1.1',
-      '172.16.0.1', '192.0.2.1', '192.168.1.1', '198.18.0.1', '198.51.100.1',
-      '203.0.113.1', '224.0.0.1', '240.0.0.1', '::', '::1', 'fc00::1',
-      'fe80::1', 'ff02::1', '2001:db8::1', '::ffff:7f00:1', '::ffff:127.0.0.1',
-    ]) expect(isPrivateOrReservedHostname(address), address).toBe(true);
+      '0.1.2.3',
+      '10.0.0.1',
+      '100.64.0.1',
+      '127.0.0.1',
+      '169.254.1.1',
+      '172.16.0.1',
+      '192.0.2.1',
+      '192.168.1.1',
+      '198.18.0.1',
+      '198.51.100.1',
+      '203.0.113.1',
+      '224.0.0.1',
+      '240.0.0.1',
+      '::',
+      '::1',
+      'fc00::1',
+      'fe80::1',
+      'ff02::1',
+      '2001:db8::1',
+      '::ffff:7f00:1',
+      '::ffff:127.0.0.1',
+    ])
+      expect(isPrivateOrReservedHostname(address), address).toBe(true);
     expect(isPrivateOrReservedHostname('93.184.216.34')).toBe(false);
     expect(isPrivateOrReservedHostname('2606:4700:4700::1111')).toBe(false);
   });
@@ -174,21 +192,25 @@ describe('MasterBotAiService', () => {
 
   it('passes only the validated DNS address to the pinned transport', async () => {
     const httpGetImpl = vi.fn().mockResolvedValue({
-      status: 200, contentType: 'text/plain', body: Buffer.from('safe content'), exceeded: false,
+      status: 200,
+      contentType: 'text/plain',
+      body: Buffer.from('safe content'),
+      exceeded: false,
     });
     const result = await fetchSafeLinkSummary('https://safe.example.com/', {
       dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
       httpGetImpl,
     });
     expect(result).toContain('safe content');
-    expect(httpGetImpl).toHaveBeenCalledWith(
-      new URL('https://safe.example.com/'), '93.184.216.34', 4, 5_000,
-    );
+    expect(httpGetImpl).toHaveBeenCalledWith(new URL('https://safe.example.com/'), '93.184.216.34', 4, 5_000);
   });
 
   it('does not follow redirects and enforces the transport byte limit', async () => {
     const redirectTransport = vi.fn().mockResolvedValue({
-      status: 302, contentType: 'text/html', body: Buffer.alloc(0), exceeded: false,
+      status: 302,
+      contentType: 'text/html',
+      body: Buffer.alloc(0),
+      exceeded: false,
     });
     const redirectResult = await fetchSafeLinkSummary('https://example.com/redir', {
       dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
@@ -197,7 +219,10 @@ describe('MasterBotAiService', () => {
     expect(redirectResult).toContain('redirect tidak diizinkan');
 
     const oversizedTransport = vi.fn().mockResolvedValue({
-      status: 200, contentType: 'text/html', body: Buffer.alloc(0), exceeded: true,
+      status: 200,
+      contentType: 'text/html',
+      body: Buffer.alloc(0),
+      exceeded: true,
     });
     const oversizedResult = await fetchSafeLinkSummary('https://example.com/huge', {
       dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
@@ -212,5 +237,4 @@ describe('MasterBotAiService', () => {
     });
     expect(result).toContain('gagal di-resolve DNS');
   }, 6_000);
-
 });

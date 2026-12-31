@@ -152,10 +152,9 @@ describe('ToolExecutionRegistry', () => {
       inputSchema: z.object({ query: z.string() }).strict(),
       execute,
     });
-    await expect(registry.execute('user.lookup', { query: 'hello', accountId: 'other-tenant' }, context)).rejects.toThrow(
-      'does not match',
-    );
+    await expect(
+      registry.execute('user.lookup', { query: 'hello', accountId: 'other-tenant' }, context),
+    ).rejects.toThrow('does not match');
     expect(execute).not.toHaveBeenCalled();
   });
-
 });

@@ -118,11 +118,13 @@ function ipv6ToBigInt(address: string): bigint | undefined {
   if (net.isIP(address) !== 6) return undefined;
   let input = address.toLowerCase();
   if (input.includes('.')) {
-    const i = input.lastIndexOf(':'); const n = ipv4ToNumber(input.slice(i + 1));
+    const i = input.lastIndexOf(':');
+    const n = ipv4ToNumber(input.slice(i + 1));
     if (n === undefined) return undefined;
     input = input.slice(0, i + 1) + (n >>> 16).toString(16) + ':' + (n & 65535).toString(16);
   }
-  const halves = input.split('::'); if (halves.length > 2) return undefined;
+  const halves = input.split('::');
+  if (halves.length > 2) return undefined;
   const left = halves[0] ? halves[0].split(':') : [];
   const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
   const missing = 8 - left.length - right.length;
@@ -132,33 +134,72 @@ function ipv6ToBigInt(address: string): bigint | undefined {
   return words.reduce((v, word) => (v << 16n) | BigInt(parseInt(word, 16)), 0n);
 }
 function in4(address: number, network: string, prefix: number): boolean {
-  const base = ipv4ToNumber(network); if (base === undefined) return false;
+  const base = ipv4ToNumber(network);
+  if (base === undefined) return false;
   const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
   return (address & mask) === (base & mask);
 }
 function in6(address: bigint, network: string, prefix: number): boolean {
-  const base = ipv6ToBigInt(network); if (base === undefined) return false;
-  const shift = BigInt(128 - prefix); return (address >> shift) === (base >> shift);
+  const base = ipv6ToBigInt(network);
+  if (base === undefined) return false;
+  const shift = BigInt(128 - prefix);
+  return address >> shift === base >> shift;
 }
 /** Reject non-global, special-use, and local destinations before connecting. */
 export function isPrivateOrReservedHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (!lower || lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local') ||
-      lower.endsWith('.internal') || lower.endsWith('.test') || lower.endsWith('.invalid') ||
-      lower.endsWith('.example')) return true;
+  const lower = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
+  if (
+    !lower ||
+    lower === 'localhost' ||
+    lower.endsWith('.localhost') ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal') ||
+    lower.endsWith('.test') ||
+    lower.endsWith('.invalid') ||
+    lower.endsWith('.example')
+  )
+    return true;
   const v4 = ipv4ToNumber(lower);
-  if (v4 !== undefined) return [
-    ['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],
-    ['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],['192.168.0.0',16],
-    ['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',4],['240.0.0.0',4],
-  ].some(([network,prefix]) => in4(v4, String(network), Number(prefix)));
+  if (v4 !== undefined)
+    return [
+      ['0.0.0.0', 8],
+      ['10.0.0.0', 8],
+      ['100.64.0.0', 10],
+      ['127.0.0.0', 8],
+      ['169.254.0.0', 16],
+      ['172.16.0.0', 12],
+      ['192.0.0.0', 24],
+      ['192.0.2.0', 24],
+      ['192.88.99.0', 24],
+      ['192.168.0.0', 16],
+      ['198.18.0.0', 15],
+      ['198.51.100.0', 24],
+      ['203.0.113.0', 24],
+      ['224.0.0.0', 4],
+      ['240.0.0.0', 4],
+    ].some(([network, prefix]) => in4(v4, String(network), Number(prefix)));
   const v6 = ipv6ToBigInt(lower);
   if (v6 !== undefined) {
-    if ([['::',128],['::1',128],['64:ff9b:1::',48],['100::',64],['2001:db8::',32],
-      ['fc00::',7],['fe80::',10],['ff00::',8],['2001::',23]].some(([network,prefix]) => in6(v6,String(network),Number(prefix)))) return true;
-    if (in6(v6,'::ffff:0:0',96)) {
+    if (
+      [
+        ['::', 128],
+        ['::1', 128],
+        ['64:ff9b:1::', 48],
+        ['100::', 64],
+        ['2001:db8::', 32],
+        ['fc00::', 7],
+        ['fe80::', 10],
+        ['ff00::', 8],
+        ['2001::', 23],
+      ].some(([network, prefix]) => in6(v6, String(network), Number(prefix)))
+    )
+      return true;
+    if (in6(v6, '::ffff:0:0', 96)) {
       const n = Number(v6 & 0xffffffffn);
-      return isPrivateOrReservedHostname([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'));
+      return isPrivateOrReservedHostname([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.'));
     }
     return false;
   }
@@ -240,9 +281,16 @@ async function pinnedHttpGet(
           }
           chunks.push(chunk);
         });
-        res.on('end', () => finish(() => resolve({
-          status, contentType, body: Buffer.concat(chunks, totalBytes), exceeded: false,
-        })));
+        res.on('end', () =>
+          finish(() =>
+            resolve({
+              status,
+              contentType,
+              body: Buffer.concat(chunks, totalBytes),
+              exceeded: false,
+            }),
+          ),
+        );
         res.on('error', (error) => finish(() => reject(error)));
       },
     );
@@ -301,7 +349,12 @@ export async function fetchSafeLinkSummary(
     let bodyBuffer: Buffer;
     let exceeded: boolean;
 
-    const result = await (options.httpGetImpl ?? pinnedHttpGet)(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
+    const result = await (options.httpGetImpl ?? pinnedHttpGet)(
+      parsed,
+      pinned.address,
+      pinned.family,
+      LINK_FETCH_TIMEOUT_MS,
+    );
     status = result.status;
     contentType = result.contentType;
     bodyBuffer = result.body;
