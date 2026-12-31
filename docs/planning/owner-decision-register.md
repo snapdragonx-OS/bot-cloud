@@ -11,8 +11,8 @@
 
 ## 1. Decision Summary
 
-The register contains 23 Owner decisions (OD-001 through OD-023), in addition to the separately numbered Product Decisions (PD).
-- All 23 OD decisions are recorded. Their policy status is authoritative; implementation and verification status must be tracked separately.
+The register contains 24 Owner decisions (OD-001 through OD-024), in addition to the separately numbered Product Decisions (PD).
+- All 24 OD decisions are recorded. Their policy status is authoritative; implementation and verification status must be tracked separately.
 - No previously approved decision may be presented as pending merely because its implementation evidence remains incomplete.
 
 **Governance rule:** A technical recommendation is not an Owner decision until explicitly approved. No approved policy may be changed without Owner approval.
@@ -151,7 +151,7 @@ The register contains 23 Owner decisions (OD-001 through OD-023), in addition to
   - Historical OD-010 allowance for event receipts is superseded for inbound WhatsApp messages by OD-018 / ADR-025. Do not retain inbound message IDs or receipts; only bounded in-memory duplicate suppression while READY is permitted.
   - Do not store message payloads permanently without a defined need.
   - Cleanup must account for active processes and data dependencies.
-  - Exact operational metadata retention durations are approved in OD-022: application logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts 7 days. Implementation and verification remain outstanding.
+  - Exact operational metadata retention durations are approved in OD-022: application logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts: SUCCESS deleted after confirmation; FAILED and UNKNOWN retained for a maximum of 7 days, with hourly cleanup in batches of at most 1,000 rows. Implementation and verification remain outstanding.
 
 ### E. AI PROVIDER AND OPERATIONS
 
@@ -285,7 +285,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 
 **Document Owner:** Project Owner  
 **Document:** Bot Cloud — Owner Decision Register  
-**Version:** 1.6  
+**Version:** 1.7  
 **Status:** Recorded for Engineering Reference
 
 ## OD-018 — Inbound messages require a ready server and bot
@@ -396,3 +396,20 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 - **Separation:** Do not apply Private Bot's Click First response contract to Group Bot. Group Bot's Command Registry interaction contract remains distinct.
 - **Relationship to OD-005:** No automatic retry or manual resend of failed/UNKNOWN outbound messages remains in force. Group Bot's silent user-facing behavior does not remove internal delivery-failure observability.
 - **Authority:** This decision defines response behavior only. It does not authorize production deployment, live WhatsApp E2E testing, or changes to the existing inbound readiness rules.
+
+
+## OD-024 — Outbound delivery receipt minimization and bounded cleanup
+
+- **Owner decision:** APPROVED — FINAL.
+- **Decision:** Do not retain successful outbound delivery receipts permanently. Delete a `SUCCESS` receipt after successful delivery is confirmed. Retain `FAILED` and `UNKNOWN` receipts for a maximum of seven days, then delete them automatically.
+- **Cleanup schedule:** Run the registered cleanup every hour, deleting no more than 1,000 eligible receipt rows per batch. Repeated scheduled runs must make bounded progress until the eligible backlog is cleared.
+- **Implementation boundaries:**
+  - Preserve an initial minimal `UNKNOWN` receipt where required to represent an ambiguous outbound attempt and prevent sending when the initial receipt write fails.
+  - Remove durable `SUCCESS` receipts after success is confirmed; do not retain successful delivery history permanently.
+  - Retain `FAILED` and `UNKNOWN` records for no longer than seven days.
+  - Keep cleanup bounded to 1,000 rows per batch; do not issue an unbounded receipt deletion.
+  - Preserve OD-005: no automatic retry, manual resend, or recovery of failed or UNKNOWN outbound attempts. Failures must remain diagnosable during their retention window.
+  - Do not change inbound message handling or persist inbound message receipts.
+  - OWN BOT revocation and account deletion continue to take precedence over ordinary retention.
+  - Implementation, regression tests, and CI verification must be tracked separately; this approval does not authorize production database mutation or deployment.
+- **Authority:** OWNER approval on 2026-12-31; see ADR-026.
