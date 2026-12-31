@@ -83,6 +83,21 @@ The map below covers all bot-identity columns in the checked-in Drizzle schema a
 - `pending_own_bot_interactions.target_bot_id` is populated with `ownBot.id` when a USER initiates OWN BOT revocation. The existing action check requires a target for `REVOKE_CONFIRM` and requires NULL for `PAIRING_CODE`.
 - `onRevoked` currently deletes pending interactions by their `bot_id`, not by `target_bot_id`. A pending record created in a different source-bot context can therefore outlive deletion of its target OWN BOT unless the target relationship is also enforced.
 
+### 4.2 Runtime and contract identifiers (not additional persisted bot columns)
+
+The runtime passes the same canonical bot ID through the transport, execution, and session layers:
+
+- `BotOutboundSender.botId` is the sender's bot identity in the shared contracts.
+- `BotExecutionContext.botId` is validated against `outboundSender.botId`; cross-bot sender/context mismatches are rejected.
+- `BotTransportRegistry` keys isolated Baileys transports by bot ID and checks that the registered transport has the same ID.
+- `OwnedBotSessionManager` keys sessions, pairings, generation counters, expiry timers, and pending operations by bot ID.
+- `OwnedBotRuntimeService` uses bot ID for lifecycle queues, runtime lease ownership, generations, reconnect state, and revoke operations.
+- `PostgresOwnedBotRuntimeLease` coordinates runtime ownership using the OWN BOT ID; it is a lease/control record, not a second canonical identity.
+- Inbound WhatsApp messages carry `botId` from the transport into onboarding and execution context. Master Bot and OWN BOT messages must retain their originating sender ID.
+- `MASTER_BOT_ID = 'master-bot'` is currently declared in both `apps/api/src/ai/master-bot-ai.service.ts` and `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`. The values currently match. This duplicated literal is a source-consistency risk to review separately; it does not change the FK design.
+
+These runtime maps and message/context fields do not need database FKs themselves. Their invariant is that they carry the canonical ID represented by `bot_identities.id`, and transport/context validation prevents cross-bot substitution. Runtime/cache cleanup remains part of the OD-019 revocation workflow in addition to database cascades.
+
 ## 5. Source-confirmed integrity gaps
 
 ### DB-WP01-01 — Private bot sessions lack canonical bot FK
