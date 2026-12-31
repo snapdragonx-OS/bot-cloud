@@ -3,7 +3,7 @@
 **Project:** BOT CLOUD  
 **Work package:** WP-02 — WhatsApp Transport and Runtime Lifecycle  
 **Priority:** P1  
-**Status:** OWNER DECISIONS APPROVED — D01 and D02 approved on 2026-12-31; implementation and verification in progress  
+**Status:** IMPLEMENTATION IN PROGRESS — D01 and D02 approved; first source changes and focused tests committed; full verification pending  
 **Audit date:** 2026-12-31  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
@@ -93,7 +93,7 @@ Lifecycle operations are serialized per bot, but `shutdown()` clears timers/maps
 
 **Impact:** a shutdown race could leave an operation incomplete or allow an in-flight operation to continue after the process has relinquished ownership. No runtime incident is established by the source observation.
 
-**Proposed correction:** define a shutdown barrier: reject new lifecycle work once shutdown begins, clear retry timers, await all already-enqueued lifecycle operations to settle, dispose remaining transports, then release leases and close the lease pool. Add deterministic race tests for blocked start/reconnect/revoke against shutdown.
+**Implementation:** initial shutdown barrier committed: shutdown rejects new lifecycle queue work, clears retry timers and readiness, waits for already-enqueued lifecycle promises to settle, stops registered transports, then releases leases. Pending credential-generation state is also cleared. **Verification pending:** deterministic blocked start/reconnect/revoke race tests and CI have not yet been run against current HEAD.
 
 **OWNER disposition required:** no product decision is implicated. Engineering can implement after confirming the intended graceful-shutdown invariant remains consistent with ADR-018.
 
@@ -109,7 +109,7 @@ The transport invokes auth persistence asynchronously for each `creds.update`. I
 
 **Proposed correction:** test ordering and failure behavior under delayed/rejected credential writes. If the invariant is that the latest credential snapshot must be durable before further inbound work, add a generation-scoped persistence barrier and revoke READY while it is unresolved. Preserve serialized writes and fail-closed behavior.
 
-**OWNER decision:** APPROVED on 2026-12-31. Implement the generation-scoped fail-closed READY barrier while credential persistence is pending; restore readiness only after the current serialized persistence operation succeeds.
+**OWNER decision:** APPROVED on 2026-12-31. Initial implementation committed: Baileys transport emits synchronous persistence-pending and post-save callbacks; Master Bot and OWN BOT revoke inbound READY while writes are pending and restore it only after successful serialized persistence, scoped to the active socket generation. Persistence failure retains the existing close/fail-closed path. Focused transport and adapter tests were added. **Verification pending:** tests/CI have not yet been run against the current HEAD.
 
 ### WP02-F04 — Current tests establish many lifecycle branches but do not establish live Baileys behavior or multi-process Master Bot exclusivity
 
@@ -166,4 +166,4 @@ WP-02 cannot close until:
 - lifecycle tests pass on the current branch;
 - controlled live WhatsApp verification is either explicitly authorized and completed, or clearly recorded as an OWNER-deferred item without claiming runtime success.
 
-**Current disposition:** OWNER approved WP02-D01 and WP02-D02 on 2026-12-31. The Master Bot lease and credential-persistence READY barrier are authorized for implementation. WP02-F02 shutdown draining is an engineering correction within the existing graceful-shutdown invariant. The OWNER-selected Baileys transport and ready-only inbound policy remain unchanged. No live WhatsApp test or production operation has been performed.
+**Current disposition:** OWNER approved WP02-D01 and WP02-D02 on 2026-12-31. Initial source changes and focused unit tests are committed on the working branch: namespaced advisory leases; Master Bot lease acquisition/release and lock-loss handling; credential-persistence READY barrier for both Master Bot and OWN BOT; OWN BOT lifecycle queue drain before lease release. The current HEAD has no verified CI run yet, and the newly added/changed tests have not been executed in this environment. Multi-process runtime contention, shutdown race behavior, and live Baileys behavior remain OPEN / UNVERIFIED. No live WhatsApp test or production operation has been performed.
