@@ -17,6 +17,7 @@ This directory contains the maintained product, planning, requirements, architec
 11. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 12. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
 13. [Foundation Audit Work Log and Execution Control — 2026-12-31](planning/foundation-audit-worklog-2026-12-31.md) — current branch-scoped audit findings, evidence labels, consolidated work packages, sequencing, and closure criteria.
+14. [Branch Implementation Audit and Documentation Reconciliation — 2027-01-01](planning/branch-implementation-audit-reconciliation-2027-01-01.md) — exact-HEAD source/CI evidence and reconciled WP-01, WP-02, WP-03, and WP-05 implementation statuses.
 14. [WP-01 Database Referential Integrity and Data Lifecycle Design — 2026-12-31](planning/wp-01-database-referential-integrity-design-2026-12-31.md) — canonical bot-ID semantic map, proposed foreign keys/indexes, migration preflight, cascade behavior, and PostgreSQL test matrix; design only, not an applied migration.
 15. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
 16. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
@@ -27,6 +28,13 @@ This directory contains the maintained product, planning, requirements, architec
 21. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
 22. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
 23. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
+
+
+## Current branch audit records
+
+- [WP-02 WhatsApp Transport and Runtime Lifecycle Audit — 2026-12-31](planning/wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md) — source implementation and exact-HEAD CI reconciliation; multi-process/live runtime evidence remains open.
+- [WP-03 Worker, Queue, and Retention Audit — 2026-12-31](planning/wp-03-worker-queue-retention-audit-2026-12-31.md) — bounded retention implementation and exact-HEAD CI reconciliation; selected failure-path and deployment evidence remains open.
+- [WP-05 AI Boundary and Security Engineering Review — 2027-01-01](security/wp-05-ai-boundary-security-engineering-review-2027-01-01.md) — implemented controls, exact-HEAD CI, and remaining security approval blockers.
 
 ## Product specifications
 
