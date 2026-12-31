@@ -3,7 +3,7 @@
 **Project:** BOT CLOUD  
 **Work package:** WP-02 — WhatsApp Transport and Runtime Lifecycle  
 **Priority:** P1  
-**Status:** SOURCE AUDIT IN PROGRESS — one cross-instance ownership gap requires OWNER disposition before implementation  
+**Status:** OWNER DECISIONS APPROVED — D01 and D02 approved on 2026-12-31; implementation and verification in progress  
 **Audit date:** 2026-12-31  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
@@ -81,7 +81,7 @@ This does not establish that multiple Master Bot sockets are currently running i
 
 **Proposed correction:** reuse a PostgreSQL session-level advisory lease for the canonical `master-bot` identity. Acquire before starting the socket; fail closed or remain not-ready if another instance owns it; release only after socket shutdown. The lock must remain held for the complete Master Bot transport lifetime. Add two-runtime contention, lock-loss, startup-failure, and graceful-shutdown tests.
 
-**OWNER disposition required:** see Section 6. No source implementation has been changed for this finding.
+**OWNER decision:** APPROVED on 2026-12-31. Implement the PostgreSQL session-level advisory lease for canonical `master-bot` using the established OWN BOT lease pattern. No source implementation is recorded as complete until code and tests are committed.
 
 ### WP02-F02 — OWN BOT shutdown does not explicitly drain per-bot lifecycle queues before releasing leases
 
@@ -109,7 +109,7 @@ The transport invokes auth persistence asynchronously for each `creds.update`. I
 
 **Proposed correction:** test ordering and failure behavior under delayed/rejected credential writes. If the invariant is that the latest credential snapshot must be durable before further inbound work, add a generation-scoped persistence barrier and revoke READY while it is unresolved. Preserve serialized writes and fail-closed behavior.
 
-**OWNER disposition required:** see Section 6.
+**OWNER decision:** APPROVED on 2026-12-31. Implement the generation-scoped fail-closed READY barrier while credential persistence is pending; restore readiness only after the current serialized persistence operation succeeds.
 
 ### WP02-F04 — Current tests establish many lifecycle branches but do not establish live Baileys behavior or multi-process Master Bot exclusivity
 
@@ -136,25 +136,23 @@ No live WhatsApp test was run as part of this audit.
 5. Verify the exact pinned Baileys 7.2.4 event behavior in a controlled non-production test account only after explicit authorization to connect that account.
 6. Record any runtime verification with environment, exact commit, test identity redacted, and actual evidence. CI alone must not be labelled runtime verification.
 
-## 6. OWNER decisions / clarifications requested
+## 6. OWNER decisions and recorded dispositions
 
 ### Decision WP02-D01 — Master Bot cross-instance ownership
 
-**Question:** Approve using the existing PostgreSQL session-level advisory-lock mechanism for the canonical `master-bot` identity as well as OWN BOT, so that only one API process can own the Master Bot Baileys socket at a time?
+**OWNER decision: APPROVED — 2026-12-31.** Use the existing PostgreSQL session-level advisory-lock mechanism for canonical `master-bot`, so only one API process can own the Master Bot Baileys socket at a time.
 
 **Recommendation:** APPROVE. This directly enforces the already-approved ADR-018 single-active-owner requirement and does not change product behavior or the selected transport.
 
-- [ ] APPROVE — implement a Master Bot advisory lease using the existing runtime lease database connection.
-- [ ] REJECT — provide a different OWNER-approved mechanism or explicitly accept that multiple API processes may attempt to own the Master Bot socket.
+**Implementation scope:** acquire the lease before starting the Master Bot socket; remain not-ready if another instance owns it; retain the lock for the full transport lifetime; release only after transport shutdown. Add contention, lock-loss, startup-failure, and graceful-shutdown tests.
 
 ### Decision WP02-D02 — READY behavior during auth-state persistence
 
-**Question:** Should Master Bot and OWN BOT immediately revoke inbound READY eligibility while any `creds.update` persistence operation is pending, and restore READY only after the current credential snapshot is durably saved?
+**OWNER decision: APPROVED — 2026-12-31.** Master Bot and OWN BOT must revoke inbound READY eligibility while a `creds.update` persistence operation is pending, and restore READY only after the current credential snapshot is durably saved.
 
 **Recommendation:** APPROVE. This is the safer fail-closed interpretation of the credential durability boundary. A failed write already causes the transport to close; the additional barrier prevents inbound processing during an unresolved write.
 
-- [ ] APPROVE — credential persistence pending means inbound is not READY.
-- [ ] REJECT — current behavior is acceptable; READY may remain active while the write is pending, with socket close only on persistence failure.
+**Implementation scope:** use a generation-scoped pending-persistence barrier shared by transport lifecycle readiness; preserve serialized auth writes and existing close-on-failure behavior. Tests must cover delayed success, rejection, overlapping writes, and stale-generation completion.
 
 ## 7. Acceptance criteria
 
@@ -168,4 +166,4 @@ WP-02 cannot close until:
 - lifecycle tests pass on the current branch;
 - controlled live WhatsApp verification is either explicitly authorized and completed, or clearly recorded as an OWNER-deferred item without claiming runtime success.
 
-**Current disposition:** source audit has identified one P1 ownership enforcement gap and two P2 lifecycle/durability risks. The OWNER-selected Baileys transport and ready-only inbound policy remain unchanged. No live WhatsApp test or production operation has been performed.
+**Current disposition:** OWNER approved WP02-D01 and WP02-D02 on 2026-12-31. The Master Bot lease and credential-persistence READY barrier are authorized for implementation. WP02-F02 shutdown draining is an engineering correction within the existing graceful-shutdown invariant. The OWNER-selected Baileys transport and ready-only inbound policy remain unchanged. No live WhatsApp test or production operation has been performed.
