@@ -14,7 +14,14 @@ export class PostgresOwnedBotRuntimeLease {
   private readonly held = new Map<string, HeldLease>();
   private onLost: (botId: string, error: Error) => void | Promise<void> = () => undefined;
 
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly namespace = 'own-bot',
+  ) {}
+
+  private lockKey(botId: string): string {
+    return `bot-cloud:${this.namespace}:${botId}`;
+  }
 
   setOnLost(handler: (botId: string, error: Error) => void | Promise<void>): void {
     this.onLost = handler;
@@ -32,7 +39,7 @@ export class PostgresOwnedBotRuntimeLease {
     try {
       const result = await client.query<{ acquired: boolean }>(
         'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired',
-        [`bot-cloud:own-bot:${botId}`],
+        [this.lockKey(botId)],
       );
       acquired = result.rows[0]?.acquired === true;
     } catch (error) {
