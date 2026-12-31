@@ -33,7 +33,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** The injected-fetch path can resolve the hostname independently after the validation lookup. If this option is used outside controlled tests, DNS rebinding protection is not guaranteed by the preflight lookup. Existing tests use this path for redirect and streaming checks, so those tests do not prove that the actual network connection is pinned.
 
-**Required action:** Replace the ambiguous fetch injection seam with a transport abstraction that can prove the connected address is the validated address, or make the injectable fetch path explicitly test-only and impossible to enable in production. Add a rebinding regression test against the real transport path. Do not treat current fetch-injection tests as proof of DNS pinning.
+**Engineering change:** The arbitrary `fetchImpl` seam was removed. The only injectable seam is now the pinned transport signature, which receives the exact validated address and address family. Production requests use `pinnedHttpGet` with a custom DNS lookup that returns only that address. Regression tests assert the validated address is passed to the transport and mixed public/private DNS answers are rejected before transport invocation. This closes the previously identified fetch-injection bypass in the application interface. A real network-level rebinding test is still required for full closure.
 
 ### WP05-F-003 — SSRF address classification is incomplete for some special-use IP ranges
 
@@ -42,7 +42,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** Some non-public/special-use destinations may not be rejected by the current hand-written classifier.
 
-**Required action:** Use a maintained IP address classification implementation or a complete, reviewed CIDR policy covering IPv4 and IPv6 special-purpose ranges. Normalize IPv4-mapped IPv6 forms before classification. Add test vectors for all denied ranges and public control addresses.
+**Engineering change:** Added CIDR-based IPv4 and IPv6 classification, including private, loopback, link-local, carrier-grade NAT, documentation, benchmarking, multicast, reserved, IPv6 transition/special-use, and IPv4-mapped IPv6 handling. Added deny vectors and public IPv4/IPv6 controls. The range table still requires independent security review against the current IANA special-purpose registries before calling coverage exhaustive.
 
 ### WP05-F-004 — DNS resolution has no explicit deadline
 
@@ -51,7 +51,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** A slow or stalled resolver can hold a request beyond the documented link-fetch timeout.
 
-**Required action:** Bound DNS resolution with a deadline and ensure timeout cleanup does not leave an unobserved resolver rejection. Test delayed and failed DNS resolution.
+**Engineering change:** DNS resolution is now bounded by a five-second deadline using a helper that clears its timer on either outcome. The OS resolver operation itself is not cancellable through Node's `dns.lookup`; the caller is bounded, but an underlying resolver request may complete after the deadline.
 
 ### WP05-F-005 — HTTP socket timeout is an inactivity timeout, not a total request deadline
 
@@ -60,7 +60,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** The stated five-second timeout is not proven as a strict wall-clock upper bound for the full link fetch.
 
-**Required action:** Add an absolute deadline covering DNS, connection, headers, and body consumption; destroy the request/response on expiry. Test a slow-drip response and stalled DNS.
+**Engineering change:** The pinned HTTP transport now has an absolute five-second request deadline and destroys the request on expiry. DNS is separately deadline-bounded. A slow-drip integration test against a local controlled server remains outstanding.
 
 ### WP05-F-006 — Tool registry does not itself establish trusted actor context or universal strict-object schemas
 
@@ -73,7 +73,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** A future caller that constructs context from untrusted request fields could undermine role/tenant authorization. Future tool authors may unintentionally accept or silently strip unexpected fields.
 
-**Required action:** Ensure every entry point builds context from authenticated server-side identity only. Add a trusted-context construction boundary and tests proving caller-supplied role/account fields cannot override it. Establish an explicit registry policy for strict schemas (or require each tool to declare and test its input policy). Do not claim registry-level authentication that is not present.
+**Engineering change:** Registry execution now rejects blank account IDs and correlation IDs before role/schema checks. Strict Zod schema behavior is covered by a regression test. This is fail-closed input hardening, not proof of identity authentication: the registry still relies on the application caller to supply account and role from a trusted server-side authentication/identity-resolution boundary. Full provenance proof remains open; do not describe the registry itself as authenticating the actor.
 
 ### WP05-F-007 — Tenant isolation evidence is narrow and incomplete
 
@@ -82,7 +82,7 @@ The review did **not** establish that all security requirements are satisfied. T
 
 **Impact:** Tenant isolation cannot be generalized from one tool to the whole application or repository layer.
 
-**Required action:** Inventory every user-owned repository method and side-effecting tool; require account scope in query predicates and mutation predicates; add two-account negative tests for read, update, disconnect, and delete. Verify database constraints and ownership joins against migrations.
+**Engineering change:** OWN BOT lifecycle updates now include `userAccountId` in the SQL predicate. Added `deleteByUserAccountId(userAccountId, botId)`, which deletes only the canonical bot identity matching both values, preserving the existing cascade path. Existing account-scoped lookup/status checks remain in place. Full repository inventory and two-account negative tests for all read/update/disconnect/delete paths remain outstanding.
 
 ### WP05-F-008 — Secret redaction evidence is incomplete
 
@@ -134,3 +134,15 @@ The following evidence is still required before closing WP-05:
 - Runtime/build/test verification: **PENDING**.
 - OWNER residual-risk acceptance: **PENDING**.
 - Production security approval: **NOT GRANTED**.
+
+
+## Follow-up engineering evidence (2027-01-01)
+
+Commits on this branch after the initial review:
+- `ab3545ac855237a1b000ac4e61302a7768b54cc` — initial ownership mutation scoping (superseded by corrected cascade-safe implementation).
+- `3cbe05462c50eb1690ce271f3deaf23439eeac9c` — owner-scoped bot deletion and update predicate.
+- `3f154296ed5daad691d6e191a3b4c8b1a34058a8`, `3ea1bb67ef7975315ae3cc3e86d0348d33854c34`, `106ff27b28a2ae0835be04963ad99e87e72a578a`, `1aa4be61c4b71b89078ed1ce9ae5d557344dc8a4` — SSRF transport, address classification, deadline, and hostname normalization changes.
+- `51da891acb44ae711ea9179457acfbd86901a1c3` — SSRF regression tests.
+- `8200e5d78e2c58caf96a5713e50c54afe44f2b41`, `f4cc12b465c3fb4c74cf420b0600ed59ced79945` — tool context and strict-schema regression coverage/hardening.
+
+The CI run associated with the latest commit was observed as **pending** at review time. No build/test pass is claimed. Remaining closure blockers include live-network SSRF tests, complete repository ownership coverage, and a trusted identity provenance boundary that cannot be established solely by the generic tool registry.
