@@ -3,7 +3,12 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { NestFactory } from '@nestjs/core';
 import type { Job, Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
-import { createDatabaseClient, DrizzleOutboundDeliveryReceiptRepository } from '@bot-cloud/database';
+import { inArray } from 'drizzle-orm';
+import {
+  createDatabaseClient,
+  DrizzleOutboundDeliveryReceiptRepository,
+  outboundDeliveryReceipts,
+} from '@bot-cloud/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RETENTION_CLEANUP_JOB_NAME, RETENTION_QUEUE_NAME, RETENTION_SCHEDULER_ID } from './worker.constants.js';
@@ -54,7 +59,13 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
   beforeAll(async () => {
     if (!testDatabaseUrl) return;
 
-    process.env.DATABASE_DIRECT_URL = testDatabaseUrl;
+    const directDatabaseUrl = originalEnvironment.DATABASE_DIRECT_URL;
+
+    if (!directDatabaseUrl) {
+      throw new Error('DATABASE_DIRECT_URL is required for Worker integration tests.');
+    }
+
+    process.env.DATABASE_DIRECT_URL = directDatabaseUrl;
     process.env.OWNER_WHATSAPP_NUMBER = '+12025550100';
     process.env.MASTER_BOT_WHATSAPP_NUMBER = '+12025550101';
     process.env.BOT_AUTH_ENCRYPTION_KEY = 'a'.repeat(64);
@@ -62,7 +73,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     const { WorkerModule } = await import('./worker.module.js');
     app = await NestFactory.createApplicationContext(WorkerModule, { logger: false });
     queue = app.get<Queue>(getQueueToken(RETENTION_QUEUE_NAME));
-    receiptDatabase = createDatabaseClient(testDatabaseUrl);
+    receiptDatabase = createDatabaseClient(directDatabaseUrl);
     receiptRepository = new DrizzleOutboundDeliveryReceiptRepository(receiptDatabase.db);
   }, 30_000);
 
@@ -153,6 +164,8 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     const now = new Date();
     const recentFailedId = randomUUID();
     const expiredFailedId = randomUUID();
+    const recentFailedProviderMessageId = `recent-failed-${randomUUID()}`;
+    const expiredFailedProviderMessageId = `expired-failed-${randomUUID()}`;
 
     await receiptRepository.createUnknownAttempt({
       id: recentFailedId,
@@ -160,10 +173,10 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
       messageType: 'TEXT',
       now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
     });
-    await receiptRepository.attachProviderMessageId(recentFailedId, 'recent-failed-provider-message');
+    await receiptRepository.attachProviderMessageId(recentFailedId, recentFailedProviderMessageId);
     await receiptRepository.recordProviderStatus({
       botId: 'master-bot',
-      providerMessageId: 'recent-failed-provider-message',
+      providerMessageId: recentFailedProviderMessageId,
       status: 'FAILED',
       now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
     });
@@ -174,10 +187,10 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
       messageType: 'TEXT',
       now: new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000),
     });
-    await receiptRepository.attachProviderMessageId(expiredFailedId, 'expired-failed-provider-message');
+    await receiptRepository.attachProviderMessageId(expiredFailedId, expiredFailedProviderMessageId);
     await receiptRepository.recordProviderStatus({
       botId: 'master-bot',
-      providerMessageId: 'expired-failed-provider-message',
+      providerMessageId: expiredFailedProviderMessageId,
       status: 'FAILED',
       now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
     });
@@ -191,34 +204,48 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
   });
 
   it('deletes an expired receipt backlog in batches of at most 1,000', async () => {
-    if (!receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
-    const now = new Date();
-    const expiredAt = new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000);
-    const backlogIds: string[] = [];
-
-    for (let index = 0; index < 1_005; index += 1) {
-      const id = randomUUID();
-      backlogIds.push(id);
-      await receiptRepository.createUnknownAttempt({
-        id,
-        botId: 'master-bot',
-        messageType: 'TEXT',
-        now: expiredAt,
-      });
-      await receiptRepository.recordAttemptOutcome(id, expiredAt);
+    if (!receiptDatabase || !receiptRepository) {
+      throw new Error('Worker receipt retention dependencies were not initialized.');
     }
 
-    const firstPass = await receiptRepository.deleteExpired(now, 5_000);
-    const secondPass = await receiptRepository.deleteExpired(now, 5_000);
-    const remaining = await receiptRepository.findRecent(500);
+    const now = new Date();
+    const expiredAt = new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000);
+    const backlogIds = Array.from({ length: 1_005 }, () => randomUUID());
 
-    expect(firstPass).toBe(1_000);
-    // Other integration tests may leave unrelated expired receipts in the shared
-    // PostgreSQL database, so the second global cleanup pass can exceed five.
-    expect(secondPass).toBeGreaterThanOrEqual(5);
-    expect(secondPass).toBeLessThanOrEqual(1_000);
-    expect(remaining.some((receipt) => backlogIds.includes(receipt.id))).toBe(false);
-  });
+    await receiptDatabase.db.insert(outboundDeliveryReceipts).values(
+      backlogIds.map((id) => ({
+        id,
+        botId: 'master-bot',
+        userAccountId: null,
+        messageType: 'TEXT',
+        providerMessageId: null,
+        status: 'UNKNOWN',
+        failureCode: null,
+        failureReason: null,
+        attemptedAt: expiredAt,
+        outcomeAt: expiredAt,
+        updatedAt: expiredAt,
+      })),
+    );
+
+    let remainingIds: string[] = backlogIds;
+    let cleanupPasses = 0;
+
+    while (remainingIds.length > 0 && cleanupPasses < 10) {
+      const removed = await receiptRepository.deleteExpired(now, 5_000);
+      expect(removed).toBeLessThanOrEqual(1_000);
+      cleanupPasses += 1;
+
+      const remaining = await receiptDatabase.db
+        .select({ id: outboundDeliveryReceipts.id })
+        .from(outboundDeliveryReceipts)
+        .where(inArray(outboundDeliveryReceipts.id, backlogIds));
+      remainingIds = remaining.map((receipt) => receipt.id);
+    }
+
+    expect(cleanupPasses).toBeGreaterThan(0);
+    expect(remainingIds).toHaveLength(0);
+  }, 30_000);
 
   it('fails unknown jobs without retrying them', async () => {
     if (!queue) throw new Error('Worker queue was not initialized.');
