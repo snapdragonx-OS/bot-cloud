@@ -42,6 +42,23 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
     expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
 
+    expect(getTableConfig(privateBotSessions).checks.map((c) => c.name)).toContain(
+      'private_bot_sessions_selected_tool_ck',
+    );
+    expect(getTableConfig(outboundDeliveryReceipts).checks.map((c) => c.name)).toEqual(
+      expect.arrayContaining([
+        'outbound_delivery_receipts_message_type_ck',
+        'outbound_delivery_receipts_status_ck',
+        'outbound_delivery_receipts_failure_code_ck',
+      ]),
+    );
+    expect(getTableConfig(pendingOwnBotInteractions).checks.map((c) => c.name)).toEqual(
+      expect.arrayContaining([
+        'pending_own_bot_interactions_action_ck',
+        'pending_own_bot_interactions_target_ck',
+      ]),
+    );
+
     expect(getTableConfig(botIdentities).name).toBe('bot_identities');
     expect(getTableConfig(botIdentities).indexes.map((i) => i.config.name)).toEqual(
       expect.arrayContaining(['bot_identities_owner_uq', 'bot_identities_master_singleton_uq']),
