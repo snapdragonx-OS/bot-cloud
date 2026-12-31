@@ -94,7 +94,7 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
 **Priority:** P1 — readiness validation  
-**Status:** IMPLEMENTATION IN PROGRESS — OWNER decisions WP02-D01 and WP02-D02 approved; initial source changes and focused tests committed; CI and runtime verification pending.
+**Status:** IMPLEMENTED IN WORKING BRANCH — OWNER decisions WP02-D01 and WP02-D02 approved; source changes and focused tests committed; OWNER reports current CI is green. Live/multi-process runtime verification remains pending.
 
 **Confirmed boundaries:** inbound processing rejects non-eligible upserts and checks socket generation, process/bot READY state, and freshness before downstream handling. Canonical JID/LID identity must remain distinct from a verified E.164 phone number. OWNER decisions on no offline catch-up/replay and independent OWN BOT session ownership remain controlling.
 
@@ -115,19 +115,30 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 **Priority:** P1 — operational readiness  
 **Status:** OPEN — registered cleanup consumer confirmed; retention coverage incomplete.
 
-**Confirmed implementation:** a registered job registry/processor exists; `retention.cleanup` is registered; outbound delivery receipt cleanup is bounded (batch size 1,000) and scheduled hourly. Completed and failed BullMQ job retention settings exist. These facts do not prove all OD-022 retention requirements are implemented.
+**Status:** OPEN — source audit baseline recorded; remediation and operational verification remain pending.
 
-**Known gap:** application log retention (7 days) and security-event retention (7 days) are not established by the inspected implementation. Do not claim these are implemented. The README's claim that no Worker consumer exists is stale and must be corrected in the documentation pass.
+**Source audit:** [WP-03 Worker, Queue, and Retention Audit](wp-03-worker-queue-retention-audit-2026-12-31.md), baseline `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`. ADR-008 and OD-022 remain controlling. OD-022 already approves logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts 7 days; no retention-duration decision needs to be reopened.
+
+**Confirmed implementation:** BullMQ PostgreSQL backend, registered-job registry/processor, one `retention.cleanup` job, hourly scheduler, completed/failed job age settings, and BullMQ cleanup batches of 1,000. Outbound receipt expiry logic exists and a PostgreSQL integration test covers basic age-boundary behavior.
+
+**Findings:**
+- WP03-F01 P1 — seven-day application-log and security-event retention is not evidenced by an approved sink/store configuration and deployment verification.
+- WP03-F02 P2 — outbound receipt deletion is unbounded; `deleteExpired()` deletes/returns all expired rows. The 1,000 limit applies only to BullMQ completed/failed job cleanup.
+- WP03-F03 P2 — total PostgreSQL connection budget is unknown. BullMQ backend pool is capped at one, but receipt cleanup creates a separate `createDatabaseClient()` pool with default max 10, plus BullMQ listener demand and other runtime pools.
+- WP03-F04 P2 — tests do not yet establish >1,000 receipt backlog recovery, partial failure, interruption/restart, or cleanup overlap behavior. Registry idempotency keys are process-local; current cleanup is naturally repeatable, but future side-effecting jobs need operation-specific durable idempotency.
+- WP03-F05 P3 — README incorrectly says no Worker consumer exists and describes BullMQ 6.8.0/PostgreSQL 17, while current source pins BullMQ 6.9.3 and CI uses PostgreSQL 18.
 
 **Required sequence:**
-1. Inventory actual stores, timestamp fields, owners, and deletion dependencies for every OD-022 retention category.
-2. Verify outbound receipt retention end-to-end, including bounded backlog processing and partial failure.
-3. Verify BullMQ completed/failed job retention and queue behavior under restart, shutdown, and backlog.
-4. Calculate total API/Worker/queue/listener database connection demand against the selected Neon capacity; per-process pool caps alone are insufficient.
-5. Implement only approved retention requirements against existing justified data. Do not invent tables or collect additional data solely to make a retention feature appear complete.
-6. Add operational visibility and recovery instructions consistent with the approved observability scope.
+1. Confirm the actual approved log sink, security-event source, TTL enforcement, and access controls; do not invent a provider or new data store.
+2. Implement bounded, repeatable outbound receipt deletion without changing the approved seven-day cutoff; test backlog greater than one batch and partial failure.
+3. Verify BullMQ retention/scheduler behavior under backlog, restart, interruption, and repeated execution.
+4. Calculate the complete API/Worker/BullMQ/listener connection budget against the selected Neon compute limit and intended replica counts.
+5. Correct README claims and add operational backlog/failure/recovery instructions within the approved observability scope.
+6. Keep all queue payloads metadata-only and prohibit inbound/message-dependent deferred work.
 
-**Closure evidence:** category-to-store inventory; measured connection budget; automated retention tests; failure/backlog tests; documented runbook; OD-022 traceability.
+**OWNER input needed for operational verification (not a new policy decision):** identify the intended deployment log destination/sink and, when available, the selected Neon compute connection limit plus API/Worker replica counts. If those have not been selected, record the related verification as BLOCKED rather than inventing values.
+
+**Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; seven-day log/security retention evidence or explicit OWNER disposition; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
 
 ### WP-04 — Product Interaction and Capability Acceptance
 
@@ -211,4 +222,4 @@ A package is not closed merely because code was changed. It closes only when its
 
 ## 8. Immediate next action
 
-Run and fix the current-branch automated tests/CI, add deterministic OWN BOT shutdown race coverage and Master Bot ownership contention coverage, then complete WP-02 verification. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
+WP-02 source changes and formatting correction are committed on the same working branch; OWNER reports CI green. WP-03 source audit is recorded in `wp-03-worker-queue-retention-audit-2026-12-31.md`. Next: implement and test bounded outbound receipt cleanup, then address WP-03 operational visibility, capacity evidence, and README consistency. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
