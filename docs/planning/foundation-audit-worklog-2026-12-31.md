@@ -68,7 +68,7 @@ The following packages are the approved audit organization, not permission to ch
 ### WP-01 — Database Referential Integrity and Data Lifecycle
 
 **Priority:** P1 — audit finding  
-**Status:** DESIGN PREPARED — full bot-identifier map and FK remediation proposal recorded; schema mutation has not started.
+**Status:** IMPLEMENTED IN WORKING BRANCH — OWNER-approved FK constraints, indexes, and MASTER BOT deletion guard committed; automated/PostgreSQL verification pending.
 
 **Finding:** The repository method `owned-bot.repository.ts` `deleteByBotId()` describes deleting a canonical bot identity as cascading all bot-scoped database records. However, the inspected schemas for the following tables do not declare a foreign key from their bot identity columns to the canonical `bot_identities` table:
 
@@ -85,7 +85,7 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 4. Add migration and repository/integration tests covering valid references, invalid references, deletion/cascade behavior, and any intentionally retained records.
 5. Update the repository deletion comment only when the actual cascade contract is proven.
 
-**Design artifact:** [WP-01 Database Referential Integrity and Data Lifecycle Design](wp-01-database-referential-integrity-design-2026-12-31.md). It maps all persisted canonical bot-ID columns, proposes four FKs and two supporting indexes, defines migration preflight, and records PostgreSQL test cases T01–T22. The design is source-confirmed only; no live database data was inspected and no migration has been authored or applied.\n\n**Closure evidence:** reviewed identifier map; approved migration design; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
+**Design artifact:** [WP-01 Database Referential Integrity and Data Lifecycle Design](wp-01-database-referential-integrity-design-2026-12-31.md). It maps all persisted canonical bot-ID columns, proposes four FKs and two supporting indexes, defines migration preflight, and records PostgreSQL test cases T01–T22. OWNER approved the composite target-owner FK and MASTER BOT deletion protection on 2026-12-31. Migration 0010, Drizzle schema declarations, journal registration, and focused test updates are committed. No live database data was inspected and no migration has been applied.\n\n**Closure evidence:** reviewed identifier map; approved migration design; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
 
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
@@ -198,10 +198,10 @@ A package is not closed merely because code was changed. It closes only when its
 
 - Created working branch `sanjidewe/audit-worklog-2026-12-31` from `sanjidewe/continue-development`.
 - This commit records audit findings and work sequencing only.
-- No application source, schema, migration, product decision, or runtime configuration has been changed as part of this record.
+- WP-01 now includes a forward-only migration, matching Drizzle schema declarations, migration journal registration, and database test updates. No unrelated product decision or runtime configuration has been changed.
 - No production deployment, production database mutation, or live WhatsApp test has been performed as part of this record.
 - Do not merge this branch into the base branch without OWNER review.
 
 ## 8. Immediate next action
 
-Review the WP-01 design artifact and resolve the explicit design checklist, especially the composite target-owner FK and MASTER identity deletion guard. Only after review/authorization, implement the forward-only migration and matching Drizzle declarations/tests on this branch; do not change applied migrations or touch a live database.
+Run and inspect the WP-01 database/schema test suite and PostgreSQL 18 integration/upgrade checks on this branch. Resolve any failures, record exact CI/test evidence, and verify the fail-closed preflight against representative clean and invalid fixtures. Do not apply migration 0010 to a live database or deploy without separate explicit authorization.
