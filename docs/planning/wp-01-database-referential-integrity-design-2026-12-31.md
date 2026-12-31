@@ -1,0 +1,257 @@
+# WP-01 — Database Referential Integrity and Data Lifecycle Design
+
+**Project:** BOT CLOUD  
+**Work package:** WP-01 — Database Referential Integrity and Data Lifecycle  
+**Priority:** P1  
+**Status:** DESIGN PREPARED — review required before schema or migration changes  
+**Prepared:** 2026-12-31  
+**Repository:** `snapdragonx-OS/bot-cloud`  
+**Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
+**Branch HEAD at start of this review:** `b604963a0217f1d1ccfaafa458d118629ae86a1c`  
+**Parent implementation baseline:** `02aec0614cd4ee996c2dc722506f6b31d45c581e`
+
+---
+
+## 1. Purpose and boundary
+
+This document records the complete source-level semantic map of persisted bot identifiers and proposes a forward-only database integrity migration. It is a design proposal, not an applied migration.
+
+**No schema declaration, SQL migration, repository implementation, or application source was changed while preparing this design.** No live Neon database was queried and no existing database rows were inspected. The migration must therefore include a fail-closed preflight and must be tested against representative upgrade data before it is considered safe.
+
+The design preserves approved OWNER behavior. It does not create a new product lifecycle, alter ownership cardinality, or change the meaning of revocation.
+
+## 2. Controlling decisions
+
+- **OD-019 — Canonical bot identity and irreversible OWN BOT revocation:** Master Bot and every OWN BOT have distinct canonical bot identities. Every bot-scoped persisted record must reference the canonical identity. REVOKED permanently deletes all bot-scoped data; the USER account and separate USER WhatsApp identity remain.
+- **OD-020 — Persistent OWN BOT session:** temporary transport interruption does not terminate the logical bot; REVOKED is the only terminal lifecycle action.
+- **OD-021 — Same-number re-registration:** after revocation, a reused WhatsApp number starts a new lifecycle with a new canonical bot ID and no old bot data.
+- **ADR-024:** Master Bot remains the sender for BOT PRIVATE/BOT GRUP; OWN BOT is a separate USER-owned WhatsApp session; canonical identity is the parent for bot-scoped records.
+- **DB-REVIEW-001, Sections 10–11:** canonical identity and ownership implementation is present at source and prior CI evidence exists, while actual database reconciliation and full revocation dependency proof remain distinct activities.
+
+These decisions are already approved. This document does not ask to reopen them.
+
+## 3. Canonical identity model
+
+### 3.1 Master Bot
+
+- Canonical bot ID: `master-bot` (defined in the API runtime).
+- Canonical row: `bot_identities` with `kind = 'MASTER'` and `owner_user_account_id IS NULL`.
+- BOT PRIVATE and BOT GRUP use this identity as their sender/runtime context.
+- It is a platform identity, not a USER account identity.
+
+### 3.2 OWN BOT
+
+- Canonical ID is generated for each OWN BOT lifecycle.
+- Canonical row: `bot_identities` with `kind = 'OWN'` and a non-null `owner_user_account_id`.
+- `owned_bot_connections.id` is the same canonical ID.
+- `owned_bot_connections.user_account_id` is the owner and is constrained by the existing composite FK to `bot_identities(id, owner_user_account_id)`.
+- Current schema enforces at most one OWN BOT identity per USER and at most one OWN BOT connection per USER.
+- A revoked lifecycle is deleted. Re-registration creates a different canonical ID.
+
+### 3.3 Identities that must not be conflated
+
+- `user_accounts.id`: Bot Cloud account identity.
+- `user_identities`: WhatsApp identity of a person/user, including JID/LID.
+- `bot_identities.id`: canonical platform bot identity.
+- `owned_bot_connections.phone_number`: verified E.164 phone number assigned to an OWN BOT; not its canonical bot ID.
+- `owned_bot_connections.provider_identity_value`: Baileys JID/LID identity of the paired WhatsApp bot; not the canonical Bot Cloud ID and not interchangeable with E.164.
+- `group_jid`: WhatsApp group identity.
+- `provider_message_id`: provider message identifier.
+
+Only columns that actually store a canonical Bot Cloud bot ID should reference `bot_identities`.
+
+## 4. Complete persisted bot-identifier map
+
+The map below covers all bot-identity columns in the checked-in Drizzle schema and active migration chain at the branch baseline.
+
+| Table / column | Semantic meaning | Valid target | Owner relationship | Required delete behavior |
+|---|---|---|---|---|
+| `bot_identities.id` | Canonical identity of a platform bot | Primary key; MASTER or OWN | MASTER has no owner; OWN has exactly one USER owner | Parent record |
+| `owned_bot_connections.id` | Canonical ID of the OWN BOT whose connection metadata is stored | `bot_identities.id` plus matching owner | Existing composite FK proves the connection belongs to the identity owner | Cascade with canonical OWN identity |
+| `bot_auth_states.bot_id` | Bot whose encrypted Baileys credentials/keys are stored | MASTER or OWN canonical ID | No USER owner relationship on this child row | Cascade with the bot identity |
+| `group_configs.bot_id` | Bot whose configuration applies to a WhatsApp group | MASTER or OWN canonical ID | No USER owner relationship on this child row | Cascade with the bot identity |
+| `private_bot_sessions.bot_id` | Bot runtime/sender context for an active private interaction | MASTER or OWN canonical ID | `user_account_id` is the interacting USER, not necessarily the bot owner | Cascade with the bot identity |
+| `outbound_delivery_receipts.bot_id` | Bot that attempted/sent the outbound message | MASTER or OWN canonical ID | Optional `user_account_id` is the recipient account, not necessarily the bot owner | Cascade with the bot identity |
+| `pending_own_bot_interactions.bot_id` | Bot/sender context in which a pending OWN BOT interaction is held | MASTER or OWN canonical ID | `user_account_id` is the initiating account; it need not own the source bot in every interaction context | Cascade with the source bot identity |
+| `pending_own_bot_interactions.target_bot_id` | OWN BOT being targeted by a pending revoke confirmation; NULL for pairing-code action | OWN canonical ID owned by the same `user_account_id` on the row | Must match `bot_identities.owner_user_account_id = user_account_id` | Cascade when the target OWN BOT is revoked |
+
+### 4.1 Evidence for contextual columns
+
+- `private_bot_sessions.bot_id` is populated from `PrivateBotSessionStore` using the onboarding messenger's `botId`. Master onboarding uses `master-bot`; each OWN BOT onboarding instance uses that OWN BOT's ID. The session is keyed by the bot context and interacting account.
+- `outbound_delivery_receipts.bot_id` is copied from the outbound attempt's `attempt.botId`; the runtime records sends from Master Bot and OWN BOT transports. The optional `user_account_id` is resolved from the recipient identity, so it is a recipient link rather than bot ownership.
+- `pending_own_bot_interactions.bot_id` is set from `this.messenger.botId`, identifying the sender/context in which the pending action is stored.
+- `pending_own_bot_interactions.target_bot_id` is populated with `ownBot.id` when a USER initiates OWN BOT revocation. The existing action check requires a target for `REVOKE_CONFIRM` and requires NULL for `PAIRING_CODE`.
+- `onRevoked` currently deletes pending interactions by their `bot_id`, not by `target_bot_id`. A pending record created in a different source-bot context can therefore outlive deletion of its target OWN BOT unless the target relationship is also enforced.
+
+## 5. Source-confirmed integrity gaps
+
+### DB-WP01-01 — Private bot sessions lack canonical bot FK
+
+**Evidence:** `packages/database/src/schema/private-bot-session.ts`; migration `0008_active_sessions_and_outbound_receipts.sql`.
+
+The table has a FK to `user_accounts` for `user_account_id`, but `bot_id` has no FK to `bot_identities.id`. It can therefore accept a nonexistent bot ID at the database boundary.
+
+### DB-WP01-02 — Outbound receipts lack canonical bot FK
+
+**Evidence:** `packages/database/src/schema/outbound-delivery-receipt.ts`; migration `0008_active_sessions_and_outbound_receipts.sql`.
+
+The table has an optional recipient-account FK, but `bot_id` is not constrained to the canonical bot registry. The current partial unique index on `(bot_id, provider_message_id)` does not replace referential integrity and does not cover rows whose provider message ID is NULL.
+
+### DB-WP01-03 — Pending interaction source and target bot IDs lack FKs
+
+**Evidence:** `packages/database/src/schema/pending-own-bot-interaction.ts`; migration `0009_pending_own_bot_interactions.sql`.
+
+- `bot_id` has no canonical source-bot FK.
+- `target_bot_id` has no canonical target-bot FK or owner consistency constraint.
+- The existing `user_account_id` FK only proves that the initiating account exists. It does not prove that the target bot belongs to that account.
+- The current revocation callback's `deleteByBotId()` cannot clean rows where the revoked bot appears only as `target_bot_id`.
+
+### DB-WP01-04 — Repository cascade statement is broader than current physical constraints
+
+**Evidence:** `packages/database/src/repositories/owned-bot.repository.ts`, `deleteByBotId()`.
+
+The method comment says deleting the canonical parent cascades every bot-scoped database record. At present, auth-state and group-config rows have canonical bot FKs, while the three tables above do not. Manual cleanup exists for some records in the runtime callback, but it does not provide database-enforced referential integrity and does not cover pending target references in all contexts.
+
+These are source-level constraint gaps. They do not prove that orphan rows currently exist in any database.
+
+## 6. Proposed forward-only FK and index design
+
+**Proposed migration file:** `packages/database/drizzle/0010_bot_scoped_canonical_identity_fks.sql`  
+**Proposed Drizzle journal tag:** `0010_bot_scoped_canonical_identity_fks`
+
+Do not create this migration until the design is reviewed.
+
+### 6.1 Proposed constraints
+
+| Proposed constraint | Columns | Referenced key | Delete action | Reason |
+|---|---|---|---|---|
+| `private_bot_sessions_bot_identity_fk` | `private_bot_sessions(bot_id)` | `bot_identities(id)` | ON DELETE CASCADE | Session metadata belongs to a bot context. |
+| `outbound_delivery_receipts_bot_identity_fk` | `outbound_delivery_receipts(bot_id)` | `bot_identities(id)` | ON DELETE CASCADE | Receipt belongs to the bot that sent/attempted the message. |
+| `pending_own_bot_interactions_bot_identity_fk` | `pending_own_bot_interactions(bot_id)` | `bot_identities(id)` | ON DELETE CASCADE | Pending action belongs to the source bot context. |
+| `pending_own_bot_interactions_target_owned_bot_fk` | `pending_own_bot_interactions(target_bot_id, user_account_id)` | `bot_identities(id, owner_user_account_id)` | ON DELETE CASCADE | A revoke target must be an OWN BOT owned by the initiating account. |
+
+The composite target FK uses the existing unique key `bot_identities_id_owner_uq`. Because `target_bot_id` is NULL for `PAIRING_CODE`, PostgreSQL's default MATCH SIMPLE behavior does not require a target row for that action. The existing action check continues to require a non-null target for `REVOKE_CONFIRM`. A MASTER identity has a NULL owner and cannot satisfy the non-null `user_account_id` component, so it cannot be used as a revoke target.
+
+### 6.2 Proposed supporting indexes
+
+| Index | Columns / predicate | Reason |
+|---|---|---|
+| `outbound_delivery_receipts_bot_id_idx` | `(bot_id)` | Supports cascade lookup across all receipt rows, including rows with NULL provider message IDs. |
+| `pending_own_bot_interactions_target_bot_user_idx` | `(target_bot_id, user_account_id) WHERE target_bot_id IS NOT NULL` | Supports target-bot cascade and composite ownership lookup. |
+
+No additional index is proposed for `private_bot_sessions.bot_id` or `pending_own_bot_interactions.bot_id`: each is the leading column of its existing composite primary key. No new index is required for `bot_auth_states.bot_id` or `group_configs.bot_id` because their primary/unique keys already lead with bot ID.
+
+### 6.3 Why the target relationship is composite
+
+A simple FK from `target_bot_id` to `bot_identities.id` would prevent missing target IDs but would not prevent one USER's pending revoke confirmation from pointing at another USER's OWN BOT. The composite FK binds the target bot identity to the same `user_account_id` stored on the pending interaction.
+
+This enforces an already-approved ownership rule; it does not add a new product restriction.
+
+## 7. Migration preflight and execution design
+
+The migration must be forward-only. Do not edit migrations 0001–0009 or the legacy migration file.
+
+Before adding any FK, run a read-only preflight inside the migration that fails with a clear exception if any of the following is found:
+
+1. The canonical Master Bot row `('master-bot', 'MASTER', NULL)` is absent or malformed.
+2. Any `private_bot_sessions.bot_id` has no matching `bot_identities.id`.
+3. Any `outbound_delivery_receipts.bot_id` has no matching `bot_identities.id`.
+4. Any `pending_own_bot_interactions.bot_id` has no matching `bot_identities.id`.
+5. Any non-null `pending_own_bot_interactions.target_bot_id` does not resolve to an `OWN` identity whose `owner_user_account_id` equals the pending row's `user_account_id`.
+
+The preflight must not delete, rewrite, infer, or silently repair historical rows. On failure, report the affected table/relationship and stop. Any existing invalid data must be inspected and reconciled through a separately reviewed, explicit plan.
+
+After preflight succeeds, add the four named constraints and two supporting indexes. The migration should be tested on a clean database and on an upgrade fixture that already contains representative valid Master/OWN records created by migrations 0001–0009.
+
+### 7.1 Existing data compatibility
+
+Expected valid cases:
+- Master Bot rows use canonical ID `master-bot`.
+- OWN BOT rows use the exact canonical ID already stored in `bot_identities`.
+- Pending pairing-code rows have `target_bot_id IS NULL`.
+- Pending revoke-confirmation rows target an OWN identity owned by the same account.
+- Outbound receipt `user_account_id`, when present, identifies the recipient account; it is not required to equal the OWN BOT owner.
+
+Any historical row outside these cases must cause a clear preflight failure pending reconciliation. Do not create placeholder identities for unknown IDs and do not infer ownership from phone numbers, JIDs, or LIDs.
+
+## 8. PostgreSQL test matrix
+
+The migration is not accepted based only on schema text assertions. The following matrix is required against the approved PostgreSQL 18 baseline.
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| T01 | Insert private session with valid MASTER bot ID and existing USER | Accepted |
+| T02 | Insert private session with valid OWN bot ID and existing USER | Accepted |
+| T03 | Insert private session with unknown bot ID | Rejected by canonical FK |
+| T04 | Insert outbound receipt with valid MASTER bot ID | Accepted |
+| T05 | Insert outbound receipt with valid OWN bot ID | Accepted |
+| T06 | Insert outbound receipt with unknown bot ID | Rejected by canonical FK |
+| T07 | Insert pending pairing action with valid source bot and NULL target | Accepted |
+| T08 | Insert pending revoke action with valid source bot and target OWN bot owned by same USER | Accepted |
+| T09 | Insert pending interaction with unknown source bot | Rejected by source FK |
+| T10 | Insert pending revoke action with unknown target bot | Rejected by target FK |
+| T11 | Insert pending revoke action targeting MASTER Bot | Rejected by composite ownership FK |
+| T12 | Insert pending revoke action targeting another USER's OWN BOT | Rejected by composite ownership FK |
+| T13 | Delete an OWN canonical identity with auth state, group config, private session, outbound receipt, pending source row, and pending target row | All bot-scoped child rows referencing that OWN identity are deleted |
+| T14 | Delete OWN Bot A while Master Bot and OWN Bot B have their own child rows | Master and Bot B records remain unchanged |
+| T15 | Delete a USER account with OWN BOT and account-scoped records | User identity, owned bot identity/connection, and all dependent records are deleted; unrelated Master records remain |
+| T16 | Delete an OWN bot identity a second time | Idempotent no-op at repository/service boundary; no residual bot rows |
+| T17 | Verify the two new supporting indexes and all four FK definitions | Present with exact names, columns, and ON DELETE actions |
+| T18 | Apply migration to a fixture with an orphan private-session bot ID | Migration fails closed; no silent row deletion |
+| T19 | Apply migration to a fixture with an orphan outbound receipt bot ID | Migration fails closed; no silent row deletion |
+| T20 | Apply migration to a fixture with an orphan pending source bot ID | Migration fails closed; no silent row deletion |
+| T21 | Apply migration to a fixture with a missing, MASTER, or wrong-owner target bot ID | Migration fails closed; no silent row deletion |
+| T22 | Apply migration to clean database after 0009 with valid records | Migration succeeds and all valid records remain |
+
+### 8.1 Existing test updates required
+
+- `packages/database/src/schema/phase1-schema.spec.ts`: import all three affected schema declarations; assert the four FK names and two index names; assert the 0010 migration is registered in `drizzle/meta/_journal.json`.
+- `packages/database/src/database.integration.spec.ts`: the existing pending-confirmation test currently uses a generated `targetBotId` without inserting a matching OWN canonical identity. It must create an OWN identity owned by the fixture account before inserting a `REVOKE_CONFIRM` row.
+- Extend integration coverage for T01–T17 using real PostgreSQL constraints. Avoid mocking the FK behavior.
+- Add migration upgrade/preflight coverage for T18–T22. A clean migration-only test cannot prove upgrade behavior when invalid historical rows exist.
+
+## 9. Deletion behavior after the proposed constraints
+
+### OWN BOT revocation
+
+1. Runtime verifies the USER owns the requested OWN BOT.
+2. Runtime eligibility is synchronously disabled, session/socket is stopped, and runtime state is cleared according to the existing lifecycle.
+3. `ownedBotService.revoke()` deletes the canonical `bot_identities` parent through `ownedBotRepository.deleteByBotId()`.
+4. PostgreSQL cascades to `owned_bot_connections`, `bot_auth_states`, `group_configs`, `private_bot_sessions`, `outbound_delivery_receipts`, pending interactions whose source `bot_id` is the revoked bot, and pending revoke interactions whose `target_bot_id` is the revoked bot.
+5. Existing explicit cleanup calls in the `onRevoked` callback may remain temporarily as idempotent defense, but they are not a substitute for database constraints. A later cleanup of redundant deletes should be a separate source change with tests.
+
+This preserves OD-019/OD-020/OD-021: permanent deletion, no retained bot data, and no reuse of the old canonical ID.
+
+### USER account deletion
+
+Deleting `user_accounts` cascades through `user_identities` and OWN canonical identities. The canonical bot FKs then cascade to bot-scoped records. Account-scoped records also retain their direct USER FK. A receipt's optional `user_account_id` remains the recipient account relationship, separate from the sending bot relationship.
+
+### Master Bot
+
+Master Bot is represented by the same canonical parent table but has no USER owner. Child records can reference it. The proposed FKs do not change its ID or sender role. Application deletion of Master Bot is not an approved product lifecycle action; the existing repository method should continue to be used only for OWN BOT lifecycle deletion. Consider whether an explicit database-level guard against deleting the MASTER identity is needed as a separate design question; do not add a trigger silently as part of this migration.
+
+## 10. Risks, assumptions, and non-goals
+
+- **No live data evidence:** actual Neon data may contain legacy orphan references. Migration preflight is mandatory.
+- **Cascade fan-out:** the proposed constraints deliberately make canonical bot deletion the database cleanup boundary. Tests must prove all dependent rows are deleted and unrelated bot rows survive.
+- **Composite target FK:** the target-owner invariant relies on the existing unique key `bot_identities_id_owner_uq`; verify the deployed physical database has that exact key through migration verification.
+- **Index maintenance:** new indexes add write/storage cost but support cascade and target lookups.
+- **No new retention:** this proposal does not add retention tables or retention periods.
+- **No new identity inference:** do not derive canonical bot IDs from E.164 phone numbers, JIDs, LIDs, or provider message IDs.
+- **No runtime changes:** session lease, auth-state encryption, inbound readiness, and transport behavior are outside this migration.
+- **No product changes:** no new user-facing states or actions are introduced.
+
+## 11. Review checklist and disposition
+
+Before implementing migration 0010, review and confirm:
+
+- [ ] Every persisted canonical bot-ID column in the current schema is included in the map.
+- [ ] `pending_own_bot_interactions.target_bot_id` is confirmed as an OWN BOT revoke target owned by the row's USER account.
+- [ ] The composite FK to `(bot_identities.id, owner_user_account_id)` is accepted as the ownership enforcement mechanism.
+- [ ] Cascade semantics for OWN BOT revocation and USER deletion match OD-019 and OD-020.
+- [ ] The MASTER identity deletion guard question is resolved or explicitly deferred.
+- [ ] Migration preflight and invalid-data handling are accepted.
+- [ ] Test matrix T01–T22 is accepted, including migration upgrade tests.
+- [ ] Implementation is authorized on `sanjidewe/audit-worklog-2026-12-31`.
+
+**Current disposition:** WP-01 mapping and FK design are prepared for review. No migration has been authored or applied. No schema code has been changed. Do not proceed to schema mutation until this design is reviewed.
