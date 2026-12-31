@@ -198,17 +198,27 @@ Start with the [Documentation Index](docs/README.md).
 5. Chat discussions are working inputs. Approved decisions must be reflected in the relevant canonical repository documents.
 
 
-## OWNER-reported local verification — 2026-12-31 (latest rerun)
+## OWNER-reported local verification — 2026-12-31 (latest available)
 
-The following results were reported by the OWNER from the local Windows/PowerShell environment after pulling branch HEAD `295264a2b770ad3e391f23bc5570bd8f5cf5dff0`. They are **OWNER-REPORTED**; this documentation update records the supplied terminal output and does not claim to have executed the commands independently.
+The following results were reported by the OWNER from the local Windows/PowerShell environment. They are **OWNER-REPORTED**; this documentation records the supplied terminal output and does not claim independent execution.
 
 | Check | Latest reported result | Qualification |
 |---|---|---|
-| `npm run typecheck` | PASS | Completed; the shell proceeded to `npm run lint` without a reported typecheck error. |
-| `npm run lint` | PASS | Completed without reported ESLint errors. |
-| `npm run format:check` | PASS | Prettier reported that all matched files use the required style. |
-| `npm run build` | FAIL | Package, API, and Worker builds completed; the website `next build` failed in the environment where `NODE_ENV=development`. Next.js warned that this non-standard value is inconsistent with a production build. The supplied excerpt does not include a more specific underlying build error. |
-| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | PostgreSQL integration environment variables were loaded. |
-| `npm exec vitest run` | PASS — 41 files, 262 tests passed, 0 skipped | Full suite completed in 39.02 seconds with database integration tests enabled. |
+| `npm run typecheck` | PASS | Latest previously reported result; no newer typecheck run was included with the build rerun. |
+| `npm run lint` | PASS | Latest previously reported result; no newer lint run was included with the build rerun. |
+| `npm run format:check` | PASS | Latest previously reported result; no newer formatting run was included with the build rerun. |
+| `npm run build` | **PASS** | Latest rerun after removing the inherited `NODE_ENV` value. Shared packages, API, Worker, and website `next build` all completed successfully. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | Previous OWNER-reported PostgreSQL integration run. |
+| `npm exec vitest run` | PASS — 41 files, 262 tests passed, 0 skipped | Previous OWNER-reported full suite; no newer test run was included with the build rerun. |
 
-The latest full-suite output includes the Worker integration tests and `packages/database/src/database.integration.spec.ts` (14 tests). SSL-mode warnings and Worker failure logs are emitted by test scenarios that intentionally exercise failure handling; the supplied run completed successfully. The earlier 242-pass/20-skipped run and the initial typecheck failure are historical results superseded by this later run. The build remains FAIL and must not be described as passing. These local results do not establish deployment or production readiness.
+### Latest build evidence
+
+The OWNER reran the build after checking and clearing `$env:NODE_ENV` in PowerShell. Both the before and after values were empty. The command `npm run build` completed all stages:
+
+- Contracts, config, database, and server-core TypeScript builds: PASS.
+- API TypeScript build: PASS.
+- Worker TypeScript build: PASS.
+- Website `next build` using Next.js 16.5.3 (Turbopack): PASS — compilation, TypeScript, page-data collection, static-page generation, and final optimization completed.
+- Static routes generated: `/` and `/_not-found`.
+
+This supersedes the previous OWNER-reported website build failure, which occurred with `NODE_ENV=development` present. The current local Development Engineering build status is **PASS**. The result is local build evidence only; it is not evidence of real-system testing or production deployment.
