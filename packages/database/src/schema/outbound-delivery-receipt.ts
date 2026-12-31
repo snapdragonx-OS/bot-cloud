@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { foreignKey, index, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
+import { botIdentities } from './bot-identity.js';
 import { userAccounts } from './user-account.js';
 
 export const outboundDeliveryReceipts = pgTable(
@@ -20,11 +21,17 @@ export const outboundDeliveryReceipts = pgTable(
   },
   (table) => [
     foreignKey({
+      name: 'outbound_delivery_receipts_bot_identity_fk',
+      columns: [table.botId],
+      foreignColumns: [botIdentities.id],
+    }).onDelete('cascade'),
+    foreignKey({
       name: 'outbound_delivery_receipts_user_account_fk',
       columns: [table.userAccountId],
       foreignColumns: [userAccounts.id],
     }).onDelete('cascade'),
     index('outbound_delivery_receipts_user_account_idx').on(table.userAccountId),
+    index('outbound_delivery_receipts_bot_id_idx').on(table.botId),
     uniqueIndex('outbound_delivery_receipts_bot_provider_message_uq')
       .on(table.botId, table.providerMessageId)
       .where(sql`${table.providerMessageId} IS NOT NULL`),
