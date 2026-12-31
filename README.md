@@ -6,7 +6,7 @@ Bot Cloud is a WhatsApp-integrated platform for operating user-configured bot ex
 
 **Development stage:** Foundation implementation and early capability slices are in progress.  
 **Production status:** Not production-ready. Foundation Readiness Gate acceptance and live operational verification are still pending.  
-**Current branch:** `sanjidewe/continue-development`  
+**Current working branch:** `sanjidewe/audit-worklog-2026-12-31` (audit/remediation work; not yet merged into the integration branch)  
 **Documentation language:** English
 
 The repository has moved beyond an empty bootstrap. It contains the seven-workspace monorepo, NestJS API foundation, worker process shell, Next.js informational website, shared TypeScript packages, Drizzle/PostgreSQL database layer, Baileys transport foundation, AI provider adapter boundary, and automated verification scripts.
@@ -15,7 +15,7 @@ The repository has moved beyond an empty bootstrap. It contains the seven-worksp
 
 - npm Workspaces monorepo with the approved seven workspaces.
 - NestJS API application with live/readiness health endpoints.
-- Worker process shell. No queue consumers are registered yet.
+- Worker application with a registered `retention.cleanup` consumer and hourly scheduler. This is a bounded retention capability, not evidence that all planned background jobs are implemented.
 - Next.js informational website foundation.
 - Shared contracts, typed configuration, server-core domain/application layer, and database package.
 - Drizzle schema/repositories for platform identity and related records, including OWN BOT, group configuration, and bot authentication-state records.
@@ -42,7 +42,7 @@ The OWN BOT foundation includes QR/pairing orchestration, per-user database repo
 
 - Production-grade Master Bot / OWN BOT session lifecycle, including cross-process ownership, key management, rotation, revocation, backup/recovery, and live WhatsApp verification.
 - Complete database schema/migration and operational retention review.
-- Full queue integration and approved worker job consumers. CI currently smoke-tests BullMQ 6.8.0 with its PostgreSQL backend against isolated PostgreSQL 17; Neon capacity and production job handlers remain unverified.
+- Complete queue/job capability coverage and production operations remain open. The current Worker registers the `retention.cleanup` job; BullMQ 6.9.3 uses its PostgreSQL backend, and CI provisions PostgreSQL 18. Neon capacity, production job handlers, interruption/restart recovery, and Hostless runtime behavior remain unverified.
 - Complete OWN BOT multi-session inbound/outbound routing.
 - Live end-to-end WhatsApp verification, including group behavior and reconnect/recovery.
 - Hostless deployment verification, production security review, compliance review, monitoring, and recovery runbooks.
@@ -71,7 +71,7 @@ ADR-021 defines the authoritative workspace layout. Do not add workspace members
 bot-cloud/
 ├── apps/
 │   ├── api/                 # NestJS API and Baileys transport/runtime
-│   ├── worker/              # Background worker process shell
+│   ├── worker/              # BullMQ PostgreSQL worker and registered retention job
 │   └── website/             # Next.js informational website
 ├── packages/
 │   ├── server-core/         # Shared server-side domain/application capabilities
@@ -151,7 +151,7 @@ CI results apply to the exact commit and workflow run being checked. A green CI 
 
 GitHub Actions runs once per pushed commit on `main` and `dev/**` (or by manual `workflow_dispatch`). It intentionally does not subscribe to both `push` and `pull_request`, which would verify the same branch commit twice. Concurrent runs for the same branch share a concurrency group; a newer run cancels the older one.
 
-The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 17 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
+The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 18 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
 
 
 ## DOCUMENTATION MAP
@@ -196,3 +196,18 @@ Start with the [Documentation Index](docs/README.md).
 3. Obtain explicit OWNER approval before changing approved product behavior, architecture boundaries, or implementation scope.
 4. Keep implementation status, test evidence, known limitations, and deferred work accurate. Do not claim a capability is production-ready based only on code presence or CI success.
 5. Chat discussions are working inputs. Approved decisions must be reflected in the relevant canonical repository documents.
+
+
+## OWNER-reported local verification — 2026-12-31
+
+The following results were reported by the OWNER from the local Windows/PowerShell environment. They are recorded as **OWNER-REPORTED** and are not independently reproducible from this documentation update:
+
+| Check | Reported result | Qualification |
+|---|---|---|
+| `npm run format:check` | PASS | Formatting check completed successfully. |
+| `npm run typecheck` | Initial FAIL | The initial run failed at `apps/worker/src/worker.integration.spec.ts:243` because a `string[]` was not assignable to the UUID array type. Do not treat that initial run as a pass. |
+| `npm run build` | Initial FAIL | The initial run was affected by the same Worker integration spec type error. No later successful local rerun is asserted here. |
+| `npm exec vitest run` | 242 passed, 20 skipped | The skipped tests included database/Worker integration tests when the required database environment was not loaded. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6/6, 0 skipped | Run from a new PowerShell session after both `TEST_DATABASE_URL` and `DATABASE_DIRECT_URL` were loaded (both reported present). Duration reported: 13.48 seconds. |
+
+The Worker integration run emitted SSL-mode warnings and expected logs from tests that intentionally exercise failed Worker jobs; these were reported as non-fatal. The successful focused run establishes the six integration cases in that local environment, not full deployment/runtime readiness. The record does not claim that typecheck or build were rerun successfully after the initial type error.
