@@ -117,26 +117,26 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 
 **Status:** OPEN — source audit baseline recorded; remediation and operational verification remain pending.
 
-**Source audit:** [WP-03 Worker, Queue, and Retention Audit](wp-03-worker-queue-retention-audit-2026-12-31.md), baseline `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`. ADR-008 and OD-022 remain controlling. OD-022 already approves logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts 7 days; no retention-duration decision needs to be reopened.
+**Source audit:** [WP-03 Worker, Queue, and Retention Audit](wp-03-worker-queue-retention-audit-2026-12-31.md), baseline `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`. ADR-008 and OD-022 remains controlling, as amended by OWNER on 2026-12-31: application logs 14 days and security-event logs 14 days (Hostless-aligned), completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts 7 days.
 
 **Confirmed implementation:** BullMQ PostgreSQL backend, registered-job registry/processor, one `retention.cleanup` job, hourly scheduler, completed/failed job age settings, and BullMQ cleanup batches of 1,000. Outbound receipt expiry logic exists and a PostgreSQL integration test covers basic age-boundary behavior.
 
 **Findings:**
-- WP03-F01 P1 — OWNER confirms Hostless as the deployment platform. Hostless documents stdout/stderr collection for apps, workers, and cron jobs, plus 14 days of log/metrics/traces history. This identifies the sink but does not prove OD-022's seven-day retention: the documented platform history is longer, and security-event emission/redaction still needs source and runtime verification. No external log provider or new event store is authorized.
+- WP03-F01 P1 — OWNER confirms Hostless as the deployment platform. Hostless documents stdout/stderr collection for apps, workers, and cron jobs, plus 14 days of log/metrics/traces history. OWNER amended OD-022 on 2026-12-31 to align application-log and security-event-log retention with this 14-day platform history. Security-event emission, redaction, structured logging, and actual project access controls still need source/runtime verification. No external log provider or new event store is authorized.
 - WP03-F02 P2 — outbound receipt deletion is unbounded; `deleteExpired()` deletes/returns all expired rows. The 1,000 limit applies only to BullMQ completed/failed job cleanup.
 - WP03-F03 P2 — total PostgreSQL connection budget is unknown. BullMQ backend pool is capped at one, but receipt cleanup creates a separate `createDatabaseClient()` pool with default max 10, plus BullMQ listener demand and other runtime pools.
 - WP03-F04 P2 — tests do not yet establish >1,000 receipt backlog recovery, partial failure, interruption/restart, or cleanup overlap behavior. Registry idempotency keys are process-local; current cleanup is naturally repeatable, but future side-effecting jobs need operation-specific durable idempotency.
 - WP03-F05 P3 — README incorrectly says no Worker consumer exists and describes BullMQ 6.8.0/PostgreSQL 17, while current source pins BullMQ 6.9.3 and CI uses PostgreSQL 18.
 
 **Required sequence:**
-1. Verify Hostless project access controls, whether a configurable seven-day retention control exists, and API/Worker structured-log plus security-event coverage. Hostless is the confirmed destination; do not add an external provider or new data store. If only 14-day platform history is available, obtain an explicit OWNER disposition against OD-022 before closure.
+1. Verify Hostless project access controls and API/Worker structured-log plus security-event coverage/redaction against the OWNER-approved 14-day platform history. Hostless is the confirmed destination; do not add an external provider or new data store.
 2. Implement bounded, repeatable outbound receipt deletion without changing the approved seven-day cutoff; test backlog greater than one batch and partial failure.
 3. Verify BullMQ retention/scheduler behavior under backlog, restart, interruption, and repeated execution.
 4. Calculate the complete API/Worker/BullMQ/listener connection budget against the selected Neon compute limit and intended replica counts.
 5. Correct README claims and add operational backlog/failure/recovery instructions within the approved observability scope.
 6. Keep all queue payloads metadata-only and prohibit inbound/message-dependent deferred work.
 
-**OWNER input needed for operational verification:** Hostless is confirmed as the deployment platform. The remaining OWNER decision is how to disposition Hostless's documented 14-day log history against OD-022's already-approved seven-day application-log/security-event retention if no configurable seven-day TTL exists. This is not a request to re-approve the seven-day durations; do not change OD-022 without explicit approval. The selected Neon compute connection limit plus API/Worker replica counts are still needed when available. Record unverified items as BLOCKED rather than inventing values.
+**OWNER input needed for operational verification:** No further retention-duration decision is pending: OWNER amended OD-022 on 2026-12-31 to align application logs and security-event logs with Hostless's documented 14-day history. Hostless project access controls, structured log emission, security-event coverage, and redaction still require verification. The selected Neon compute connection limit plus API/Worker replica counts are still needed when available. Record unverified items as BLOCKED rather than inventing values.
 
 **Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; Hostless access/log-emission/security-event evidence plus enforceable seven-day retention or explicit OWNER disposition of the documented 14-day platform history; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
 
