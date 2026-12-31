@@ -2,7 +2,7 @@
 
 **Work package:** WP-03  
 **Priority:** P1 — operational readiness  
-**Status:** OPEN — source audit baseline recorded; remediation and operational verification remain pending  
+**Status:** IN PROGRESS — bounded receipt cleanup is implemented; interruption/recovery behavior is source-reviewed; remaining overlap and deployment verification are explicitly tracked  
 **Audit baseline branch:** `sanjidewe/audit-worklog-2026-12-31`  
 **Baseline commit:** `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`  
 **Date:** 2026-12-31  
@@ -63,10 +63,11 @@ The schedule is OWNER-approved. The inventory document explicitly records applic
 
 ### 3.3 Outbound receipt retention
 
-- A Worker service calculates the seven-day cutoff for FAILED and UNKNOWN receipts. Under OD-024, confirmed SUCCESS receipts must be deleted after confirmation rather than retained for the ordinary seven-day period.
-- The cutoff uses `COALESCE(outcome_at, attempted_at)`, so receipts with a recorded outcome are anchored to outcome time; unresolved records without an outcome timestamp fall back to attempt time.
-- The PostgreSQL Worker integration test covers expired/recent provider outcomes and an old UNKNOWN attempt.
-- The source-level repository operation is not batch-limited; see WP03-F02. The currently inspected implementation predates OD-024 and therefore does not yet establish the approved SUCCESS deletion or bounded 1,000-row receipt cleanup.
+- Provider-confirmed `DELIVERED`, `READ`, and `PLAYED` receipts are deleted immediately after the provider status update. `FAILED` and `UNKNOWN` receipts remain subject to the seven-day cutoff.
+- The cutoff uses `COALESCE(outcome_at, attempted_at)`: recorded outcomes use outcome time; unresolved attempts without an outcome timestamp use attempt time.
+- `deleteExpired(before, limit)` clamps the requested limit to 1–1,000, selects only eligible `FAILED`/`UNKNOWN` IDs in oldest-first order, and rechecks both status and cutoff in the DELETE. The Worker passes the 1,000-row constant; the 1,005-row integration test exercises multi-pass backlog drainage.
+- The hourly scheduled cleanup also removes completed/failed BullMQ jobs in bounded batches. Receipt cleanup is one bounded batch per execution; remaining receipt backlog is left for later hourly runs.
+- The two-step select/delete is restart-safe and idempotent: a process interruption before DELETE leaves rows eligible for a later run; interruption during the PostgreSQL DELETE is transactionally rolled back or committed; repeating a pass does not delete non-eligible rows. Concurrent passes may select the same IDs, but DELETE rechecks eligibility and returns only rows actually deleted. Cross-instance overlap is not prevented by a dedicated receipt-cleanup lock and remains a tracked operational consideration.
 
 ### 3.4 Existing tests
 
@@ -96,20 +97,18 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 3. Verify the actual Hostless project access controls, API/Worker structured-log emission, security-event coverage, and redaction against the OWNER-approved 14-day platform history.
 4. Record the 14-day Hostless alignment as the amended OD-022 policy; do not describe it as a configurable seven-day TTL or as evidence of a separate application-side deletion job.
 
-### WP03-F02 — Outbound receipt cleanup is unbounded
+### WP03-F02 — Outbound receipt cleanup was unbounded
 
 **Priority:** P2 — Medium  
-**Status:** IMPLEMENTED IN WORKING BRANCH — CI VERIFICATION PENDING  
+**Status:** IMPLEMENTED — current-branch CI and additional failure-path verification pending  
 **Evidence:**
-- `packages/database/src/repositories/outbound-delivery-receipt.repository.ts`, `deleteExpired`, executes a single delete with `RETURNING id` for every expired receipt.
-- `apps/worker/src/worker.constants.ts` defines `RETENTION_CLEANUP_BATCH_LIMIT = 1_000`, but that limit is only passed to BullMQ's `queue.clean` calls in `apps/worker/src/worker.module.ts`.
-- `OutboundReceiptRetentionService.cleanupExpired` calls `deleteExpired(cutoff)` without a limit.
+- Historical baseline at the audit commit used an unbounded DELETE/RETURNING operation. The current branch implementation now bounds the receipt repository operation itself.
 
-**Impact:** A large expired-receipt backlog can create an unbounded delete/returning operation, increasing lock duration, database work, memory use, and cleanup latency. The current documentation/worklog description of bounded receipt cleanup is stronger than the implementation supports.
+**Impact:** The original finding is remediated in source. A large backlog is drained over repeated bounded runs instead of one unbounded DELETE/RETURNING operation.
 
 **Implementation committed:** Provider-confirmed `DELIVERED` / `READ` / `PLAYED` receipts are deleted immediately. `deleteExpired(before, limit)` selects at most 1,000 expired `FAILED` / `UNKNOWN` rows, then rechecks status and cutoff in the DELETE. The Worker cleanup calls this once per hourly scheduled run, so larger backlogs drain over later runs. Integration tests cover success deletion, recent/expired FAILED retention, and a 1,005-row backlog requiring two passes.
 
-**Remaining verification:** Await current-branch CI; verify test execution, typecheck, lint, formatting, and full build. Add further interruption/restart tests if the current suite does not sufficiently establish those cases.
+**Remaining verification:** Confirm current-branch CI, typecheck, lint, formatting, and full build. Add deterministic interruption/restart coverage if integration infrastructure can inject a failure at the database boundary. Provider-success update and subsequent delete are separate statements, so a DELETE failure can leave a success-status row until a later provider status event; this partial-failure path needs explicit treatment.
 
 ### WP03-F03 — Total PostgreSQL connection budget is not established
 
@@ -125,18 +124,19 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 **Required action:** Inventory every process and pool, including replicas, BullMQ listener connections, API/runtime lease connections, and receipt cleanup. Confirm the selected Neon compute connection limit and calculate peak plus operational headroom before production. Consider a smaller explicit receipt-cleanup pool only as an implementation change after confirming its concurrency requirements.
 
-### WP03-F04 — Backlog, partial-failure, and recovery evidence is incomplete
+### WP03-F04 — Cross-instance overlap and partial-failure evidence is incomplete
 
 **Priority:** P2 — Medium  
-**Status:** OPEN  
+**Status:** OPEN — bounded repeat/recovery behavior source-reviewed; targeted failure-path tests remain  
 **Evidence:**
-- `apps/worker/src/worker.integration.spec.ts` verifies a cleanup execution, basic seven-day receipt expiry behavior, and unknown/invalid job failure.
-- The inspected integration tests do not exercise a receipt backlog exceeding 1,000, partial deletion followed by a later scheduled pass, database interruption during cleanup, scheduler restart/reconciliation, or cleanup overlap across Worker instances.
-- The registry's active idempotency-key set is process-local. The current cleanup job is naturally repeatable, but this is not a durable cross-process idempotency facility for future business jobs.
+- `apps/worker/src/worker.integration.spec.ts` verifies a cleanup execution, seven-day receipt expiry, and a 1,005-row backlog drained through repeated calls with each pass asserted at no more than 1,000 deletions.
+- Receipt deletion is idempotent and restart-safe at the database operation boundary: selection does not mutate rows, and the DELETE statement is atomic. A process crash before DELETE leaves rows eligible for the next pass; a crash during DELETE is handled by PostgreSQL transaction atomicity.
+- The Worker queue's job lock coordinates execution of a single BullMQ job across Worker instances. The registry's idempotency-key set is process-local, however, and does not provide a durable cross-process uniqueness guarantee for arbitrary jobs or manually enqueued duplicates.
+- No deterministic test currently injects database failure between selection and deletion, scheduler restart/reconciliation, or overlapping independent cleanup jobs across Worker instances. Confirmed-success status update and deletion are separate statements, leaving a partial-failure window if the DELETE fails after the UPDATE.
 
-**Impact:** Existing tests demonstrate a basic Worker integration but do not establish bounded backlog recovery or operational behavior through interruptions/restarts. The process-local idempotency set must not be mistaken for a durable multi-instance guarantee.
+**Impact:** The bounded backlog path and repeatability are covered, but the separate success-update/delete sequence and cross-instance duplicate cleanup execution are not fully failure-injection tested. Process-local registry idempotency must not be mistaken for durable cross-process idempotency.
 
-**Required action:** Add deterministic backlog, partial-failure, retry, restart, and repeat-execution tests for the current cleanup job. Keep future side-effecting job admission blocked until its operation-specific durable idempotency requirements are defined and approved.
+**Required action:** Add deterministic database-failure injection for success deletion and receipt cleanup, and verify scheduler restart/reconciliation and cross-instance overlapping cleanup behavior. Keep future side-effecting job admission blocked until its operation-specific durable idempotency requirements are defined and approved.
 
 ### WP03-F05 — README Worker and CI claims are stale
 
@@ -163,8 +163,8 @@ The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operation
 
 ## 6. Closure evidence required
 
-- OD-024 implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 rows per batch; tests for backlog greater than one batch and repeat execution. CI verification remains pending.
-- BullMQ job-retention and scheduler behavior verified under restart, backlog, and interruption.
+- OD-024 source implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 receipt rows per execution; integration coverage for backlog greater than one batch and repeat execution. Current-branch CI verification remains pending.
+- BullMQ job-retention and scheduler behavior verified under restart, backlog, interruption, and cross-instance overlap.
 - Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; 14-day amended OD-022 alignment confirmed.
 - Deployment-wide PostgreSQL connection budget against the selected Neon capacity with adequate headroom.
 - Operational visibility and recovery instructions for queue backlog and cleanup failure.
