@@ -183,7 +183,8 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
       now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
     });
 
-    const removed = await receiptRepository.deleteExpired(now);
+    const sevenDayCutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1_000);
+    const removed = await receiptRepository.deleteExpired(sevenDayCutoff);
     const receipts = await receiptRepository.findRecent(500);
     expect(removed).toBeGreaterThanOrEqual(1);
     expect(receipts.some((receipt) => receipt.id === recentFailedId)).toBe(true);
