@@ -203,11 +203,11 @@ async function pinnedHttpGet(
 }> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
+    let deadline: ReturnType<typeof setTimeout> | undefined;
     const finish = (action: () => void) => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
+      if (deadline !== undefined) clearTimeout(deadline);
       action();
     };
     const isHttps = parsed.protocol === 'https:';
@@ -219,10 +219,7 @@ async function pinnedHttpGet(
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
-        headers: {
-          host: parsed.host,
-          'user-agent': 'BotCloud-LinkReader/1.0',
-        },
+        headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
         ...(isHttps ? { servername: parsed.hostname } : {}),
         lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
       },
@@ -231,28 +228,26 @@ async function pinnedHttpGet(
         const contentType = String(res.headers['content-type'] ?? '');
         const chunks: Buffer[] = [];
         let totalBytes = 0;
-        let settled = false;
-
         res.on('data', (chunk: Buffer) => {
           if (settled) return;
           totalBytes += chunk.length;
           if (totalBytes > MAX_LINK_BYTES) {
             finish(() => {
-            res.destroy();
-            resolve({ status, contentType, body: Buffer.alloc(0), exceeded: true });
-          });
+              res.destroy();
+              resolve({ status, contentType, body: Buffer.alloc(0), exceeded: true });
+            });
             return;
           }
           chunks.push(chunk);
         });
-        res.on('end', () => {
-          finish(() => resolve({ status, contentType, body: Buffer.concat(chunks, totalBytes), exceeded: false }));
-        });
-        res.on('error', (err) => {
-          finish(() => reject(err));
-        });
+        res.on('end', () => finish(() => resolve({
+          status, contentType, body: Buffer.concat(chunks, totalBytes), exceeded: false,
+        })));
+        res.on('error', (error) => finish(() => reject(error)));
       },
     );
+    deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
+    deadline.unref?.();
     req.on('error', (error) => finish(() => reject(error)));
     req.end();
   });
