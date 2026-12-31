@@ -198,16 +198,17 @@ Start with the [Documentation Index](docs/README.md).
 5. Chat discussions are working inputs. Approved decisions must be reflected in the relevant canonical repository documents.
 
 
-## OWNER-reported local verification — 2026-12-31
+## OWNER-reported local verification — 2026-12-31 (latest rerun)
 
-The following results were reported by the OWNER from the local Windows/PowerShell environment. They are recorded as **OWNER-REPORTED** and are not independently reproducible from this documentation update:
+The following results were reported by the OWNER from the local Windows/PowerShell environment after pulling branch HEAD `295264a2b770ad3e391f23bc5570bd8f5cf5dff0`. They are **OWNER-REPORTED**; this documentation update records the supplied terminal output and does not claim to have executed the commands independently.
 
-| Check | Reported result | Qualification |
+| Check | Latest reported result | Qualification |
 |---|---|---|
-| `npm run format:check` | PASS | Formatting check completed successfully. |
-| `npm run typecheck` | Initial FAIL | The initial run failed at `apps/worker/src/worker.integration.spec.ts:243` because a `string[]` was not assignable to the UUID array type. Do not treat that initial run as a pass. |
-| `npm run build` | Initial FAIL | The initial run was affected by the same Worker integration spec type error. No later successful local rerun is asserted here. |
-| `npm exec vitest run` | 242 passed, 20 skipped | The skipped tests included database/Worker integration tests when the required database environment was not loaded. |
-| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6/6, 0 skipped | Run from a new PowerShell session after both `TEST_DATABASE_URL` and `DATABASE_DIRECT_URL` were loaded (both reported present). Duration reported: 13.48 seconds. |
+| `npm run typecheck` | PASS | Completed; the shell proceeded to `npm run lint` without a reported typecheck error. |
+| `npm run lint` | PASS | Completed without reported ESLint errors. |
+| `npm run format:check` | PASS | Prettier reported that all matched files use the required style. |
+| `npm run build` | FAIL | Package, API, and Worker builds completed; the website `next build` failed in the environment where `NODE_ENV=development`. Next.js warned that this non-standard value is inconsistent with a production build. The supplied excerpt does not include a more specific underlying build error. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | PostgreSQL integration environment variables were loaded. |
+| `npm exec vitest run` | PASS — 41 files, 262 tests passed, 0 skipped | Full suite completed in 39.02 seconds with database integration tests enabled. |
 
-The Worker integration run emitted SSL-mode warnings and expected logs from tests that intentionally exercise failed Worker jobs; these were reported as non-fatal. The successful focused run establishes the six integration cases in that local environment, not full deployment/runtime readiness. The record does not claim that typecheck or build were rerun successfully after the initial type error.
+The latest full-suite output includes the Worker integration tests and `packages/database/src/database.integration.spec.ts` (14 tests). SSL-mode warnings and Worker failure logs are emitted by test scenarios that intentionally exercise failure handling; the supplied run completed successfully. The earlier 242-pass/20-skipped run and the initial typecheck failure are historical results superseded by this later run. The build remains FAIL and must not be described as passing. These local results do not establish deployment or production readiness.
