@@ -59,11 +59,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
   beforeAll(async () => {
     if (!testDatabaseUrl) return;
 
-    const directDatabaseUrl = originalEnvironment.DATABASE_DIRECT_URL;
-
-    if (!directDatabaseUrl) {
-      throw new Error('DATABASE_DIRECT_URL is required for Worker integration tests.');
-    }
+    const directDatabaseUrl = originalEnvironment.DATABASE_DIRECT_URL ?? testDatabaseUrl;
 
     process.env.DATABASE_DIRECT_URL = directDatabaseUrl;
     process.env.OWNER_WHATSAPP_NUMBER = '+12025550100';
