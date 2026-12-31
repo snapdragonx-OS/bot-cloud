@@ -266,3 +266,45 @@ Implementation and verification checklist:
 - [x] Implementation is authorized on `sanjidewe/audit-worklog-2026-12-31`.
 
 **Current disposition:** OWNER decisions are recorded and implementation is committed on the working branch. Migration 0010 and matching Drizzle schema declarations are present, the journal is registered, and schema/integration test coverage has been updated. No migration has been applied to a live database. Local test execution and PostgreSQL 18 CI/integration verification have not yet been confirmed. WP-01 remains OPEN pending actual test results, migration preflight/upgrade verification, and evidence review.
+## 12. Development Engineering audit update — schema and migration parity
+
+**Branch:** sanjidewe/audit-worklog-2026-12-31  
+**Evidence label:** SOURCE-CONFIRMED for repository contents; automated execution remains pending.
+
+### 12.1 Active migration chain
+
+- The active Drizzle migration directory is packages/database/drizzle, as configured by packages/database/drizzle.config.ts and the default path in packages/database/src/migrate.ts.
+- The active SQL chain contains migrations 0001 through 0010; all ten tags are registered in packages/database/drizzle/meta/_journal.json in matching index order.
+- packages/database/migrations/0000_owned_bot_connections.sql is outside the active Drizzle migration directory and is not selected by the current migration runner. It is a legacy artifact, not an additional active migration.
+- Existing migrations 0001–0010 were not rewritten or recreated.
+
+### 12.2 Schema declaration mismatch found and corrected
+
+The following SQL CHECK constraints existed in the active migrations but were absent from the corresponding Drizzle declarations:
+
+| Table | Existing migration constraint | Correction |
+|---|---|---|
+| private_bot_sessions | private_bot_sessions_selected_tool_ck (0008) | Added matching Drizzle check() declaration. |
+| outbound_delivery_receipts | outbound_delivery_receipts_message_type_ck (0008) | Added matching Drizzle check() declaration. |
+| outbound_delivery_receipts | outbound_delivery_receipts_status_ck (0008) | Added matching Drizzle check() declaration. |
+| outbound_delivery_receipts | outbound_delivery_receipts_failure_code_ck (0008) | Added matching Drizzle check() declaration. |
+| pending_own_bot_interactions | pending_own_bot_interactions_action_ck (0009) | Added matching Drizzle check() declaration. |
+| pending_own_bot_interactions | pending_own_bot_interactions_target_ck (0009) | Added matching Drizzle check() declaration. |
+
+No new migration or foreign key was created. The existing database constraints remain authoritative and unchanged.
+
+### 12.3 Regression coverage added
+
+- phase1-schema.spec.ts now asserts that all six CHECK constraint names are represented by the Drizzle schema.
+- database.integration.spec.ts now includes PostgreSQL rejection cases for an unsupported private-session tool, invalid outbound message type, invalid outbound failure code, unsupported pending-interaction action, and invalid pairing-action target shape.
+- Existing WP-01 integration coverage already exercises missing bot references, missing/cross-owner/MASTER revoke targets, OWN identity cascades, and MASTER identity deletion rejection.
+
+### 12.4 Remaining WP-01 engineering work
+
+1. Execute the updated schema unit tests and PostgreSQL integration suite in the OWNER's local Development Engineering environment.
+2. Add isolated migration-upgrade/preflight fixtures for the fail-closed cases T18–T22. These tests must not use a live or production database and must not mutate an existing shared database.
+3. Verify the physical schema produced by applying the active migration chain to a disposable PostgreSQL database, including exact FK/check/index names and delete actions.
+4. Review the migration preflight's fail-closed behavior for malformed canonical Master Bot identity, orphan source references, and wrong-owner/non-OWN targets.
+5. Update this disposition only after command output and migration-fixture evidence are available.
+
+**Current disposition:** The source-level schema declaration mismatch found in this audit has been corrected and regression assertions have been added. WP-01 remains OPEN because the updated tests have not yet been executed in this turn and the migration-upgrade/preflight test cases T18–T22 remain outstanding. No migration was applied to a shared/live database; no production database or deployment was accessed.
