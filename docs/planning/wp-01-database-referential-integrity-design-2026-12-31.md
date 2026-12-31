@@ -3,11 +3,11 @@
 **Project:** BOT CLOUD  
 **Work package:** WP-01 — Database Referential Integrity and Data Lifecycle  
 **Priority:** P1  
-**Status:** DESIGN PREPARED — review required before schema or migration changes  
+**Status:** IMPLEMENTED IN WORKING BRANCH — automated and PostgreSQL verification pending  
 **Prepared:** 2026-12-31  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
-**Branch HEAD at start of this review:** `b604963a0217f1d1ccfaafa458d118629ae86a1c`  
+**Implementation authorization:** OWNER approved the composite target-owner FK and required MASTER BOT deletion protection on 2026-12-31.  
 **Parent implementation baseline:** `02aec0614cd4ee996c2dc722506f6b31d45c581e`
 
 ---
@@ -131,12 +131,12 @@ These are source-level constraint gaps. They do not prove that orphan rows curre
 
 ## 6. Proposed forward-only FK and index design
 
-**Proposed migration file:** `packages/database/drizzle/0010_bot_scoped_canonical_identity_fks.sql`  
-**Proposed Drizzle journal tag:** `0010_bot_scoped_canonical_identity_fks`
+**Implemented migration file:** `packages/database/drizzle/0010_bot_scoped_canonical_identity_fks.sql`  
+**Registered Drizzle journal tag:** `0010_bot_scoped_canonical_identity_fks`
 
 Do not create this migration until the design is reviewed.
 
-### 6.1 Proposed constraints
+### 6.1 Implemented constraints
 
 | Proposed constraint | Columns | Referenced key | Delete action | Reason |
 |---|---|---|---|---|
@@ -147,7 +147,7 @@ Do not create this migration until the design is reviewed.
 
 The composite target FK uses the existing unique key `bot_identities_id_owner_uq`. Because `target_bot_id` is NULL for `PAIRING_CODE`, PostgreSQL's default MATCH SIMPLE behavior does not require a target row for that action. The existing action check continues to require a non-null target for `REVOKE_CONFIRM`. A MASTER identity has a NULL owner and cannot satisfy the non-null `user_account_id` component, so it cannot be used as a revoke target.
 
-### 6.2 Proposed supporting indexes
+### 6.2 Implemented supporting indexes
 
 | Index | Columns / predicate | Reason |
 |---|---|---|
@@ -176,7 +176,7 @@ Before adding any FK, run a read-only preflight inside the migration that fails 
 
 The preflight must not delete, rewrite, infer, or silently repair historical rows. On failure, report the affected table/relationship and stop. Any existing invalid data must be inspected and reconciled through a separately reviewed, explicit plan.
 
-After preflight succeeds, add the four named constraints and two supporting indexes. The migration should be tested on a clean database and on an upgrade fixture that already contains representative valid Master/OWN records created by migrations 0001–0009.
+After preflight succeeds, migration 0010 adds the four named constraints, two supporting indexes, and the MASTER BOT delete-protection trigger. It must be tested on a clean database and on an upgrade fixture that already contains representative valid Master/OWN records created by migrations 0001–0009.
 
 ### 7.1 Existing data compatibility
 
@@ -216,7 +216,7 @@ The migration is not accepted based only on schema text assertions. The followin
 | T19 | Apply migration to a fixture with an orphan outbound receipt bot ID | Migration fails closed; no silent row deletion |
 | T20 | Apply migration to a fixture with an orphan pending source bot ID | Migration fails closed; no silent row deletion |
 | T21 | Apply migration to a fixture with a missing, MASTER, or wrong-owner target bot ID | Migration fails closed; no silent row deletion |
-| T22 | Apply migration to clean database after 0009 with valid records | Migration succeeds and all valid records remain |
+| T22 | Apply migration to clean database after 0009 with valid records | Migration succeeds and all valid records remain |\n| T23 | Delete canonical MASTER identity directly through SQL/Drizzle | Rejected by database trigger; MASTER row remains |\n| T24 | Delete an OWN identity through normal repository lifecycle | Allowed; only dependent rows for that OWN identity cascade |
 
 ### 8.1 Existing test updates required
 
@@ -243,7 +243,11 @@ Deleting `user_accounts` cascades through `user_identities` and OWN canonical id
 
 ### Master Bot
 
-Master Bot is represented by the same canonical parent table but has no USER owner. Child records can reference it. The proposed FKs do not change its ID or sender role. Application deletion of Master Bot is not an approved product lifecycle action; the existing repository method should continue to be used only for OWN BOT lifecycle deletion. Consider whether an explicit database-level guard against deleting the MASTER identity is needed as a separate design question; do not add a trigger silently as part of this migration.
+Master Bot is represented by the canonical parent row `('master-bot', 'MASTER', NULL)`. OWNER explicitly approved including database-level deletion protection in WP-01.
+
+Migration 0010 creates the `protect_master_bot_identity_delete()` trigger function and `bot_identities_protect_master_delete_trg` BEFORE DELETE trigger. It rejects deletion when the OLD row is a MASTER identity or has the reserved canonical ID `master-bot`, using SQLSTATE `55000`. This protection applies to direct SQL and any cascading delete path that attempts to remove the MASTER parent. It does not prevent deletion of OWN identities.
+
+The MASTER row remains a platform identity and is not part of the OWN BOT revoke lifecycle. Any future intentional platform-level MASTER retirement would require a separately designed, explicitly authorized maintenance path; it must not bypass the guard as part of ordinary bot deletion.
 
 ## 10. Risks, assumptions, and non-goals
 
@@ -261,12 +265,12 @@ Master Bot is represented by the same canonical parent table but has no USER own
 Before implementing migration 0010, review and confirm:
 
 - [ ] Every persisted canonical bot-ID column in the current schema is included in the map.
-- [ ] `pending_own_bot_interactions.target_bot_id` is confirmed as an OWN BOT revoke target owned by the row's USER account.
-- [ ] The composite FK to `(bot_identities.id, owner_user_account_id)` is accepted as the ownership enforcement mechanism.
-- [ ] Cascade semantics for OWN BOT revocation and USER deletion match OD-019 and OD-020.
-- [ ] The MASTER identity deletion guard question is resolved or explicitly deferred.
-- [ ] Migration preflight and invalid-data handling are accepted.
-- [ ] Test matrix T01–T22 is accepted, including migration upgrade tests.
-- [ ] Implementation is authorized on `sanjidewe/audit-worklog-2026-12-31`.
+- [x] `pending_own_bot_interactions.target_bot_id` is confirmed as an OWN BOT revoke target owned by the row's USER account (OWNER approved 2026-12-31).
+- [x] The composite FK to `(bot_identities.id, owner_user_account_id)` is approved as the ownership enforcement mechanism (OWNER approved 2026-12-31).
+- [x] Cascade semantics for OWN BOT revocation and USER deletion match OD-019 and OD-020.
+- [x] MASTER identity deletion protection is included in WP-01 (OWNER approved 2026-12-31).
+- [x] Migration preflight and fail-closed invalid-data handling are included.
+- [x] Test matrix T01–T24 is accepted as the verification target; real PostgreSQL execution and migration-upgrade preflight cases remain pending.
+- [x] Implementation is authorized on `sanjidewe/audit-worklog-2026-12-31`.
 
-**Current disposition:** WP-01 mapping and FK design are prepared for review. No migration has been authored or applied. No schema code has been changed. Do not proceed to schema mutation until this design is reviewed.
+**Current disposition:** OWNER decisions are recorded and implementation is committed on the working branch. Migration 0010 and matching Drizzle schema declarations are present, the journal is registered, and schema/integration test coverage has been updated. No migration has been applied to a live database. Local test execution and PostgreSQL 18 CI/integration verification have not yet been confirmed. WP-01 remains OPEN pending actual test results, migration preflight/upgrade verification, and evidence review.
