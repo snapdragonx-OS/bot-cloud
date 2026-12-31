@@ -31,8 +31,8 @@ OD-022 approves the following operational retention schedule:
 
 | Category | Approved retention | Anchor |
 |---|---:|---|
-| Application logs | 7 days | Event timestamp |
-| Security events | 7 days | Event timestamp |
+| Application logs | 14 days | Hostless platform log history window |
+| Security events | 14 days | Hostless platform log history window |
 | Completed BullMQ jobs | 24 hours | Completion timestamp |
 | Failed BullMQ jobs | 7 days | Terminal failure timestamp |
 | Outbound delivery receipts | 7 days | Delivery outcome timestamp |
@@ -76,7 +76,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 ## 4. Findings
 
-### WP03-F01 — Hostless logging is identified, but OD-022 seven-day retention is not yet matched
+### WP03-F01 — Hostless logging destination and 14-day retention alignment
 
 **Priority:** P1 — High  
 **Status:** OPEN — deployment platform identified; retention-policy alignment and event coverage remain unverified  
@@ -86,15 +86,15 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 - **PLATFORM-DOCUMENTED:** Hostless currently documents 14 days of logs, metrics, request analytics, and traces on every account plan. See [Hostless account plans](https://docs.hostless.cloud/billing/account-plans).
 - **SOURCE-CONFIRMED:** `apps/api/src/main.ts` writes a sanitized startup error to `stderr`; repository source still needs a complete review of all API/Worker log emission and security-event coverage.
 - **SOURCE-CONFIRMED:** The current database schema inventory contains no dedicated security-event store. No new store is authorized by this finding.
-- **OWNER-APPROVED:** OD-022 specifies 7 days for Application Logs and 7 days for Security Events, each anchored to the event timestamp.
+- **OWNER-APPROVED:** OWNER amended OD-022 on 2026-12-31: Application Logs and Security Events each follow Hostless's documented 14-day platform log history.
 
-**Impact:** Hostless supplies the previously unidentified log destination, so a third-party logging provider is not currently justified. However, the documented 14-day platform history is longer than OD-022's seven-day retention. The available Hostless documentation reviewed for this audit does not establish a configurable seven-day per-resource log TTL. Therefore, Hostless availability does not by itself prove OD-022 compliance. Security events are also not automatically guaranteed merely because stdout/stderr collection exists; the application must emit the approved, sanitized event types. This is a policy-alignment and implementation-evidence gap, not authorization to introduce new persisted event data.
+**Impact:** Hostless supplies the deployment logging destination and its documented 14-day platform history is now the OWNER-approved retention boundary for application and security-event logs. This removes the previous seven-versus-14-day policy mismatch without introducing another logging provider or a database event store. Hostless stdout/stderr collection does not itself emit security events; approved sanitized event types must be emitted by application paths. Source coverage, redaction, and actual project access controls still require verification.
 
 **Required action:**
 1. Keep Hostless as the deployment logging destination; do not add an external provider or database table as part of this finding.
 2. Inspect and test API/Worker structured log output and security-event coverage. Keep logs content-free: no message bodies/media, credentials, auth state, authorization headers, connection strings, full JIDs/LIDs, or phone numbers.
-3. Verify whether the actual Hostless project offers a configurable retention control that can enforce seven days. Do not assume the documented 14-day history can be shortened.
-4. If Hostless cannot enforce seven days, obtain an explicit OWNER disposition on the 14-day platform-history mismatch before claiming the OD-022 log/security retention requirement is closed. Do not silently change OD-022 or represent 14 days as seven-day deletion.
+3. Verify the actual Hostless project access controls, API/Worker structured-log emission, security-event coverage, and redaction against the OWNER-approved 14-day platform history.
+4. Record the 14-day Hostless alignment as the amended OD-022 policy; do not describe it as a configurable seven-day TTL or as evidence of a separate application-side deletion job.
 
 ### WP03-F02 — Outbound receipt cleanup is unbounded
 
@@ -150,20 +150,20 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 ## 5. Decision and input register
 
-No new retention-duration decision is required; OD-022 already approves the durations above.
+No further retention-duration decision is required; OWNER amended OD-022 on 2026-12-31 to align log categories with Hostless.
 
 The following deployment facts are needed to close verification gaps, not to reopen approved policy:
-1. Hostless project-level retention controls and access permissions, plus evidence of the actual configured resources. Hostless is the OWNER-confirmed destination; the remaining question is whether its documented 14-day history can be aligned with OD-022's seven-day requirement.
+1. Hostless project-level access permissions and actual configured resources; verify structured API/Worker log emission, security-event coverage, and redaction against the amended 14-day policy.
 2. API/Worker structured-log emission and security-event coverage, including redaction tests.
 3. The selected Neon compute/connection limit and intended API/Worker replica counts, when those deployment choices are available.
 
-Until these facts are verified and the 14-day versus seven-day mismatch receives an explicit OWNER disposition, log/security retention remains BLOCKED/NOT VERIFIED. Total connection capacity also remains BLOCKED/NOT VERIFIED. Do not invent a provider, compute size, or replica count.
+The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operational log/security coverage and Hostless project access controls remain BLOCKED/NOT VERIFIED. Total connection capacity also remains BLOCKED/NOT VERIFIED.
 
 ## 6. Closure evidence required
 
 - Bounded outbound receipt cleanup with tests for backlog greater than one batch, repeat execution, and partial failure.
 - BullMQ job-retention and scheduler behavior verified under restart, backlog, and interruption.
-- Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; seven-day OD-022 retention enforced or the 14-day platform-history mismatch explicitly dispositioned by OWNER.
+- Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; 14-day amended OD-022 alignment confirmed.
 - Deployment-wide PostgreSQL connection budget against the selected Neon capacity with adequate headroom.
 - Operational visibility and recovery instructions for queue backlog and cleanup failure.
 - README and related worklog consistency corrections.
