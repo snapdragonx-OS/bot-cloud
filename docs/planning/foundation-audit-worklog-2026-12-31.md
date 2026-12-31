@@ -94,18 +94,19 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
 **Priority:** P1 — readiness validation  
-**Status:** SOURCE AUDIT IN PROGRESS — source-level foundations present; Master Bot cross-instance ownership gap and lifecycle verification gaps identified.
+**Status:** OWNER DECISIONS APPROVED — WP02-D01 and WP02-D02 approved on 2026-12-31; implementation and verification in progress.
 
 **Confirmed boundaries:** inbound processing rejects non-eligible upserts and checks socket generation, process/bot READY state, and freshness before downstream handling. Canonical JID/LID identity must remain distinct from a verified E.164 phone number. OWNER decisions on no offline catch-up/replay and independent OWN BOT session ownership remain controlling.
 
 **Source audit and findings:** [WP-02 WhatsApp Transport and Runtime Lifecycle Audit](wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md). At commit `8f4e80b0a968893d72260039b47b22924715b2f3`, source confirms the pinned Baileys adapter, ready-only Master/OWN BOT inbound gates, encrypted serialized auth-state writes, and PostgreSQL advisory leases for OWN BOT. The audit identifies WP02-F01 (P1): Master Bot has no cross-process socket-owner lease despite ADR-018's single-owner requirement; WP02-F02 (P2): shutdown does not explicitly drain queued lifecycle operations before releasing OWN BOT leases; WP02-F03 (P2): pending credential writes are not themselves a READY barrier. No live WhatsApp account was connected.
 
+**OWNER decisions:** WP02-D01 APPROVED — enforce a single Master Bot API owner with a PostgreSQL session-level advisory lease keyed to canonical `master-bot`. WP02-D02 APPROVED — pending `creds.update` persistence revokes inbound READY eligibility until the current credential snapshot is durably saved. Both decisions were explicitly approved by OWNER on 2026-12-31 and recorded in the WP-02 audit document.
+
 **Required sequence:**
-1. Resolve OWNER decisions WP02-D01 and WP02-D02 in the WP-02 audit document.
-2. Implement the approved Master Bot single-owner lease and test two-instance contention/lease loss.
-3. Add an OWN BOT shutdown barrier and deterministic lifecycle race tests.
-4. Add credential persistence ordering tests and implement the approved READY behavior.
-5. Verify Baileys 7.2.4 callbacks against a dedicated non-production test account only if separately authorized.
+1. Implement the approved Master Bot single-owner lease and test two-instance contention/lease loss.
+2. Add an OWN BOT shutdown barrier and deterministic lifecycle race tests.
+3. Add credential persistence ordering tests and implement the approved READY behavior.
+4. Verify Baileys 7.2.4 callbacks against a dedicated non-production test account only if separately authorized.
 
 **Closure evidence:** lifecycle state-transition matrix; passing automated tests; exactly one active owner for Master Bot and each OWN BOT; shutdown race tests; credential persistence ordering evidence; controlled runtime evidence with environment and identity redacted; no unauthorized replay or duplicate logical session; no live test unless separately authorized.
 
@@ -210,4 +211,4 @@ A package is not closed merely because code was changed. It closes only when its
 
 ## 8. Immediate next action
 
-Continue WP-02 from the source audit and resolve OWNER decisions WP02-D01 and WP02-D02 before changing the Master Bot ownership and auth-persistence readiness behavior. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
+Implement the OWNER-approved WP02-D01 Master Bot advisory lease and WP02-D02 credential-persistence READY barrier, alongside the WP02-F02 shutdown-drain correction. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
