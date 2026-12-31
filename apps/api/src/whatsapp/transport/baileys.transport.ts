@@ -391,20 +391,20 @@ export function startBaileysTransport(
       .then(() => callbacks.onCredentialsUpdated?.())
       .then(() => callbacks.onCredentialsPersisted?.())
       .catch((error: unknown) => {
-      // Do not keep processing with credentials that were not durably persisted.
-      callbacks.onCredentialsPersistenceError?.(error);
-      // Revoke READY synchronously before closing the socket; do not process
-      // inbound messages while the latest credentials are not durable.
-      try {
-        const result = callbacks.onConnection?.('close', undefined, undefined);
-        void Promise.resolve(result).catch((callbackError: unknown) => {
+        // Do not keep processing with credentials that were not durably persisted.
+        callbacks.onCredentialsPersistenceError?.(error);
+        // Revoke READY synchronously before closing the socket; do not process
+        // inbound messages while the latest credentials are not durable.
+        try {
+          const result = callbacks.onConnection?.('close', undefined, undefined);
+          void Promise.resolve(result).catch((callbackError: unknown) => {
+            callbacks.onConnectionProcessingError?.(callbackError);
+          });
+        } catch (callbackError) {
           callbacks.onConnectionProcessingError?.(callbackError);
-        });
-      } catch (callbackError) {
-        callbacks.onConnectionProcessingError?.(callbackError);
-      }
-      socket.end(undefined);
-    });
+        }
+        socket.end(undefined);
+      });
   });
 
   socket.ev.on('messages.upsert', (event) => {
