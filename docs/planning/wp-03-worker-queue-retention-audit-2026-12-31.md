@@ -7,7 +7,7 @@
 **Baseline commit:** `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`  
 **Date:** 2026-12-31  
 **Decision authority:** OWNER  
-**Controlling decisions:** OD-004, OD-005, OD-016, OD-018, OD-019, OD-020, OD-022; ADR-008, ADR-012, ADR-022, ADR-025
+**Controlling decisions:** OD-004, OD-005, OD-016, OD-018, OD-019, OD-020, OD-022, OD-024; ADR-008, ADR-012, ADR-022, ADR-025, ADR-026
 
 ## 1. Scope and boundaries
 
@@ -35,7 +35,7 @@ OD-022 approves the following operational retention schedule:
 | Security events | 14 days | Hostless platform log history window |
 | Completed BullMQ jobs | 24 hours | Completion timestamp |
 | Failed BullMQ jobs | 7 days | Terminal failure timestamp |
-| Outbound delivery receipts | 7 days | Delivery outcome timestamp |
+| Outbound delivery receipts | SUCCESS: delete after confirmation; FAILED/UNKNOWN: maximum 7 days | Status-specific timestamp |
 
 The schedule is OWNER-approved. The inventory document explicitly records application-log and security-event implementation as pending actual log-sink contract and deployment verification. Inbound receipt persistence remains prohibited. OWN BOT revocation and account-deletion rules take precedence over ordinary TTL.
 
@@ -63,10 +63,10 @@ The schedule is OWNER-approved. The inventory document explicitly records applic
 
 ### 3.3 Outbound receipt retention
 
-- A Worker service calculates a seven-day cutoff.
+- A Worker service calculates the seven-day cutoff for FAILED and UNKNOWN receipts. Under OD-024, confirmed SUCCESS receipts must be deleted after confirmation rather than retained for the ordinary seven-day period.
 - The cutoff uses `COALESCE(outcome_at, attempted_at)`, so receipts with a recorded outcome are anchored to outcome time; unresolved records without an outcome timestamp fall back to attempt time.
 - The PostgreSQL Worker integration test covers expired/recent provider outcomes and an old UNKNOWN attempt.
-- The source-level repository operation is not batch-limited; see WP03-F02.
+- The source-level repository operation is not batch-limited; see WP03-F02. The currently inspected implementation predates OD-024 and therefore does not yet establish the approved SUCCESS deletion or bounded 1,000-row receipt cleanup.
 
 ### 3.4 Existing tests
 
@@ -107,7 +107,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 **Impact:** A large expired-receipt backlog can create an unbounded delete/returning operation, increasing lock duration, database work, memory use, and cleanup latency. The current documentation/worklog description of bounded receipt cleanup is stronger than the implementation supports.
 
-**Required action:** Implement a bounded, repeatable receipt-deletion operation using a database-safe batch strategy, preserve the approved seven-day cutoff semantics, and add backlog/partial-progress tests. Do not change the retention duration.
+**Required action:** Implement a bounded, repeatable receipt-deletion operation using a database-safe batch strategy, implement OD-024: delete SUCCESS receipts after confirmation, retain FAILED/UNKNOWN for at most seven days, and delete at most 1,000 eligible receipt rows per hourly cleanup pass. Add backlog/partial-progress tests.
 
 ### WP03-F03 — Total PostgreSQL connection budget is not established
 
@@ -150,7 +150,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 ## 5. Decision and input register
 
-No further retention-duration decision is required; OWNER amended OD-022 on 2026-12-31 to align log categories with Hostless.
+No further retention-duration decision is required. OWNER approved OD-024 on 2026-12-31: SUCCESS receipts are deleted after confirmation; FAILED/UNKNOWN receipts are retained for at most seven days; cleanup runs hourly in batches of at most 1,000 rows. OD-022 log categories remain aligned with Hostless.
 
 The following deployment facts are needed to close verification gaps, not to reopen approved policy:
 1. Hostless project-level access permissions and actual configured resources; verify structured API/Worker log emission, security-event coverage, and redaction against the amended 14-day policy.
@@ -161,7 +161,7 @@ The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operation
 
 ## 6. Closure evidence required
 
-- Bounded outbound receipt cleanup with tests for backlog greater than one batch, repeat execution, and partial failure.
+- OD-024 implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 rows per batch; tests for backlog greater than one batch, repeat execution, and partial failure.
 - BullMQ job-retention and scheduler behavior verified under restart, backlog, and interruption.
 - Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; 14-day amended OD-022 alignment confirmed.
 - Deployment-wide PostgreSQL connection budget against the selected Neon capacity with adequate headroom.
