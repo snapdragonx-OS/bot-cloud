@@ -343,7 +343,7 @@ export class MasterBotAiService {
   constructor(
     private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'>,
     private readonly linkOptions: {
-      readonly fetchImpl?: typeof fetch;
+      readonly httpGetImpl?: typeof pinnedHttpGet;
       readonly dnsLookup?: DnsLookupFn;
       readonly requestTimeoutMs?: number;
     } = {},
