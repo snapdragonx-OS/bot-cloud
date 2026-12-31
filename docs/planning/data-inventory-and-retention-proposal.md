@@ -1,7 +1,7 @@
 # Data Inventory and Retention Proposal
 
 **Document ID:** DATA-INVENTORY-001  
-**Status:** DRAFT — engineering inventory; OWNER retention approval required  
+**Status:** DRAFT — engineering inventory; OD-022 operational retention schedule OWNER-approved (amended 2026-12-31)  
 **Version:** 0.1  
 **Last updated:** 2026-12-28  
 **Decision authority:** OWNER  
