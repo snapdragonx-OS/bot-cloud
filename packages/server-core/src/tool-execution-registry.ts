@@ -72,6 +72,9 @@ export class ToolExecutionRegistry {
   }
 
   async execute(name: string, input: unknown, context: ToolExecutionContext): Promise<unknown> {
+    if (!context.accountId.trim() || !context.correlationId.trim()) {
+      throw new Error('Tool execution requires authenticated account context and correlation ID.');
+    }
     const tool = this.tools.get(name);
     if (!tool) throw new Error('Tool is not registered.');
 
