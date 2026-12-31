@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { foreignKey, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
+import { botIdentities } from './bot-identity.js';
 import { userAccounts } from './user-account.js';
 
 export const pendingOwnBotInteractions = pgTable(
@@ -15,10 +17,23 @@ export const pendingOwnBotInteractions = pgTable(
   (table) => [
     primaryKey({ name: 'pending_own_bot_interactions_pk', columns: [table.botId, table.userAccountId] }),
     foreignKey({
+      name: 'pending_own_bot_interactions_bot_identity_fk',
+      columns: [table.botId],
+      foreignColumns: [botIdentities.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'pending_own_bot_interactions_target_owned_bot_fk',
+      columns: [table.targetBotId, table.userAccountId],
+      foreignColumns: [botIdentities.id, botIdentities.ownerUserAccountId],
+    }).onDelete('cascade'),
+    foreignKey({
       name: 'pending_own_bot_interactions_user_account_fk',
       columns: [table.userAccountId],
       foreignColumns: [userAccounts.id],
     }).onDelete('cascade'),
     index('pending_own_bot_interactions_user_account_idx').on(table.userAccountId),
+    index('pending_own_bot_interactions_target_bot_user_idx')
+      .on(table.targetBotId, table.userAccountId)
+      .where(sql\`${table.targetBotId} IS NOT NULL\`),
   ],
 );
