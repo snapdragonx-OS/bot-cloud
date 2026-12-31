@@ -93,7 +93,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     });
   });
 
-  it('anchors seven-day receipt retention to provider outcome, or attempt completion when UNKNOWN', async () => {
+  it('deletes confirmed successful receipts and retains recent UNKNOWN receipts', async () => {
     if (!queue || !receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
     const now = new Date();
     const oldOutcomeId = randomUUID();
@@ -144,8 +144,71 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
 
     const receipts = await receiptRepository.findRecent(500);
     expect(receipts.some((receipt) => receipt.id === oldOutcomeId)).toBe(false);
-    expect(receipts.some((receipt) => receipt.id === recentOutcomeId)).toBe(true);
+    expect(receipts.some((receipt) => receipt.id === recentOutcomeId)).toBe(false);
     expect(receipts.some((receipt) => receipt.id === oldUnknownId)).toBe(false);
+  });
+
+
+  it('retains FAILED receipts within seven days and expires them after the boundary', async () => {
+    if (!receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
+    const now = new Date();
+    const recentFailedId = randomUUID();
+    const expiredFailedId = randomUUID();
+
+    await receiptRepository.createUnknownAttempt({
+      id: recentFailedId,
+      botId: 'master-bot',
+      messageType: 'TEXT',
+      now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
+    });
+    await receiptRepository.recordAttemptFailure({
+      id: recentFailedId,
+      failureReason: 'Provider delivery failed.',
+      now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
+    });
+
+    await receiptRepository.createUnknownAttempt({
+      id: expiredFailedId,
+      botId: 'master-bot',
+      messageType: 'TEXT',
+      now: new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000),
+    });
+    await receiptRepository.recordAttemptFailure({
+      id: expiredFailedId,
+      failureReason: 'Provider delivery failed.',
+      now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
+    });
+
+    const removed = await receiptRepository.deleteExpired(now);
+    const receipts = await receiptRepository.findRecent(500);
+    expect(removed).toBeGreaterThanOrEqual(1);
+    expect(receipts.some((receipt) => receipt.id === recentFailedId)).toBe(true);
+    expect(receipts.some((receipt) => receipt.id === expiredFailedId)).toBe(false);
+  });
+
+  it('deletes an expired receipt backlog in batches of at most 1,000', async () => {
+    if (!receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
+    const now = new Date();
+    const expiredAt = new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000);
+
+    for (let index = 0; index < 1_005; index += 1) {
+      const id = randomUUID();
+      await receiptRepository.createUnknownAttempt({
+        id,
+        botId: 'master-bot',
+        messageType: 'TEXT',
+        now: expiredAt,
+      });
+      await receiptRepository.recordAttemptOutcome(id, expiredAt);
+    }
+
+    const firstPass = await receiptRepository.deleteExpired(now, 5_000);
+    const secondPass = await receiptRepository.deleteExpired(now, 5_000);
+    const remaining = await receiptRepository.findRecent(500);
+
+    expect(firstPass).toBe(1_000);
+    expect(secondPass).toBe(5);
+    expect(remaining).toHaveLength(0);
   });
 
   it('fails unknown jobs without retrying them', async () => {
