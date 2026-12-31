@@ -94,13 +94,13 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
 **Priority:** P1 — readiness validation  
-**Status:** OWNER DECISIONS APPROVED — WP02-D01 and WP02-D02 approved on 2026-12-31; implementation and verification in progress.
+**Status:** IMPLEMENTATION IN PROGRESS — OWNER decisions WP02-D01 and WP02-D02 approved; initial source changes and focused tests committed; CI and runtime verification pending.
 
 **Confirmed boundaries:** inbound processing rejects non-eligible upserts and checks socket generation, process/bot READY state, and freshness before downstream handling. Canonical JID/LID identity must remain distinct from a verified E.164 phone number. OWNER decisions on no offline catch-up/replay and independent OWN BOT session ownership remain controlling.
 
 **Source audit and findings:** [WP-02 WhatsApp Transport and Runtime Lifecycle Audit](wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md). At commit `8f4e80b0a968893d72260039b47b22924715b2f3`, source confirms the pinned Baileys adapter, ready-only Master/OWN BOT inbound gates, encrypted serialized auth-state writes, and PostgreSQL advisory leases for OWN BOT. The audit identifies WP02-F01 (P1): Master Bot has no cross-process socket-owner lease despite ADR-018's single-owner requirement; WP02-F02 (P2): shutdown does not explicitly drain queued lifecycle operations before releasing OWN BOT leases; WP02-F03 (P2): pending credential writes are not themselves a READY barrier. No live WhatsApp account was connected.
 
-**OWNER decisions:** WP02-D01 APPROVED — enforce a single Master Bot API owner with a PostgreSQL session-level advisory lease keyed to canonical `master-bot`. WP02-D02 APPROVED — pending `creds.update` persistence revokes inbound READY eligibility until the current credential snapshot is durably saved. Both decisions were explicitly approved by OWNER on 2026-12-31 and recorded in the WP-02 audit document.
+**OWNER decisions:** WP02-D01 APPROVED — enforce a single Master Bot API owner with a PostgreSQL session-level advisory lease keyed to canonical `master-bot`. WP02-D02 APPROVED — pending `creds.update` persistence revokes inbound READY eligibility until the current credential snapshot is durably saved. Both decisions were explicitly approved by OWNER on 2026-12-31 and recorded in the WP-02 audit document. Initial implementation is committed: namespaced advisory lease support; Master Bot acquire-before-start, lease-loss handling, startup-failure release, and shutdown release; credential-persistence pending/success callbacks and generation-scoped READY gates for Master Bot and OWN BOT; OWN BOT lifecycle queue drain before lease release. Focused tests were added for namespaced lease behavior and transport/adapter persistence callbacks. The current HEAD has not yet been verified by CI; automated tests have not been executed in this environment. Deterministic shutdown race tests and multi-process Master Bot runtime verification remain outstanding.
 
 **Required sequence:**
 1. Implement the approved Master Bot single-owner lease and test two-instance contention/lease loss.
@@ -211,4 +211,4 @@ A package is not closed merely because code was changed. It closes only when its
 
 ## 8. Immediate next action
 
-Implement the OWNER-approved WP02-D01 Master Bot advisory lease and WP02-D02 credential-persistence READY barrier, alongside the WP02-F02 shutdown-drain correction. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
+Run and fix the current-branch automated tests/CI, add deterministic OWN BOT shutdown race coverage and Master Bot ownership contention coverage, then complete WP-02 verification. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
