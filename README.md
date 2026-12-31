@@ -32,7 +32,7 @@ Bot Cloud has three product options:
 |---|---|---|
 | **BOT PRIVATE** | Platform Master Bot WhatsApp Business number | Product behavior and feature implementation remain subject to the approved specifications and readiness gates. |
 | **BOT GRUP** | Platform Master Bot WhatsApp Business number | Group behavior and live WhatsApp verification remain separate validation items. |
-| **OWN BOT** | USER-owned WhatsApp number with an independent linked-device session | Initial domain contracts and capability model exist; full multi-session pairing, durable session persistence, routing, and production execution are incomplete. |
+| **OWN BOT** | USER-owned WhatsApp number with an independent linked-device session | Pairing orchestration, encrypted durable auth-state persistence, per-bot repositories/migrations, advisory-lease ownership paths, and lifecycle guards are implemented. Full inbound/outbound execution capability and live/multi-process production verification remain incomplete. |
 
 The shared capability model distinguishes **SHARED GRUP** and **SHARED PRIVATE**. SHARED GRUP is the initial enabled capability; SHARED PRIVATE remains disabled pending separate approval. Code-level progress does not imply that live WhatsApp group behavior or production execution has been verified.
 
