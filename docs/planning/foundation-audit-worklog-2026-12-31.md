@@ -223,3 +223,22 @@ A package is not closed merely because code was changed. It closes only when its
 ## 8. Immediate next action
 
 WP-02 source changes and formatting correction are committed on the same working branch; OWNER reports CI green. WP-03 source audit is recorded in `wp-03-worker-queue-retention-audit-2026-12-31.md`. Next: implement and test bounded outbound receipt cleanup, then address WP-03 operational visibility, capacity evidence, and README consistency. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
+
+
+## OWNER decision update — OD-024 / ADR-026 (2026-12-31)
+
+OWNER approved outbound delivery receipt minimization:
+- Delete `SUCCESS` receipts after successful delivery is confirmed.
+- Retain `FAILED` and `UNKNOWN` receipts for a maximum of seven days.
+- Run cleanup hourly, deleting at most 1,000 eligible receipt rows per batch.
+- Preserve OD-005: no automatic retry or manual resend/recovery for FAILED or UNKNOWN attempts.
+- Do not change inbound message handling or introduce inbound receipts.
+
+Documentation was updated on this branch in:
+- `docs/architecture/decisions/ADR-026-outbound-delivery-receipt-retention.md`
+- `docs/planning/owner-decision-register.md` (OD-024)
+- `docs/operations/active-session-and-outbound-delivery-receipts.md`
+- `docs/planning/data-inventory-and-retention-proposal.md`
+- `docs/planning/wp-03-worker-queue-retention-audit-2026-12-31.md`
+
+**Evidence status:** documentation-only change. Source implementation, regression tests, current-branch CI, and production behavior remain unverified. The current source still requires inspection and implementation against ADR-026; do not report this policy as implemented.
