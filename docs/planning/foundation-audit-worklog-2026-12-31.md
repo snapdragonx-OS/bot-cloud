@@ -242,3 +242,16 @@ Documentation was updated on this branch in:
 - `docs/planning/wp-03-worker-queue-retention-audit-2026-12-31.md`
 
 **Evidence status:** documentation-only change. Source implementation, regression tests, current-branch CI, and production behavior remain unverified. The current source still requires inspection and implementation against ADR-026; do not report this policy as implemented.
+
+
+## OD-024 implementation update — 2026-12-31
+
+**SOURCE-CHANGED on working branch; CI verification pending.**
+- `DrizzleOutboundDeliveryReceiptRepository.recordProviderStatus` now deletes provider-confirmed `DELIVERED` / `READ` / `PLAYED` receipts after confirmation; FAILED receipts are not deleted by the success path.
+- `deleteExpired(before, limit)` now selects and deletes at most 1,000 expired FAILED/UNKNOWN rows per pass, rechecking status and cutoff in the DELETE to protect against concurrent status changes.
+- The hourly Worker cleanup invokes one bounded receipt-deletion pass per scheduled run; larger backlogs continue across subsequent runs.
+- Worker PostgreSQL integration tests cover immediate success deletion, recent versus expired FAILED retention, and a 1,005-row backlog drained in two passes.
+- CI workflow push trigger now includes this audit branch so the current branch can receive a direct verification run.
+- No production database mutation, deployment, or live WhatsApp test was performed.
+
+**Verification status:** GitHub Actions run discovery is pending for the latest branch commit. Do not mark OD-024 implementation VERIFIED until the run passes all CI steps.
