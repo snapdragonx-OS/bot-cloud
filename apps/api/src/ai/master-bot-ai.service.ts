@@ -318,9 +318,12 @@ export async function fetchSafeLinkSummary(
   const pinned = resolvedRecords[0]!;
 
   try {
-    const { status, contentType, body: bodyBuffer, exceeded } = await (
-      options.httpGetImpl ?? pinnedHttpGet
-    )(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
+    const {
+      status,
+      contentType,
+      body: bodyBuffer,
+      exceeded,
+    } = await (options.httpGetImpl ?? pinnedHttpGet)(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
 
     if (status >= 300 && status < 400) {
       return `[Link ditolak karena redirect tidak diizinkan (HTTP ${status}): ${parsed.toString()}]`;
