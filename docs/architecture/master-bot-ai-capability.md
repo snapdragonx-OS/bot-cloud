@@ -11,10 +11,10 @@ Master Bot provides interactive, natural, and humorous AI responses over WhatsAp
   - OWN BOT retains access to authorized Shared Group Capabilities (e.g., `.gc open`, `.gc close`).
 
 ## 3. Mention Detection & Activation
-- AI only processes messages that explicitly mention Master Bot:
-  - WhatsApp JID/LID mention in `contextInfo.mentionedJid` matching Master Bot's normalized identity, or
-  - Explicit `@bot` / `@<botNumber>` text mention.
-- Messages without a mention are ignored by AI.
+- In Group Chat, AI only processes a message when WhatsApp supplies a matching bot identity in `contextInfo.mentionedJid` for a supported message type. The detector normalizes the configured bot JID/user identity before matching.
+- Typing literal `@bot`, `@<username>`, or `@<botNumber>` as ordinary text without matching WhatsApp mention metadata does **not** activate the current detector.
+- In Private Chat, mention metadata is not required; eligible messages are processed by the Master Bot AI path.
+- Messages in Group Chat without a matching WhatsApp mention metadata entry are ignored by AI.
 - Manual Commands using the `.` prefix (e.g., `.gc close`) remain a separate execution path via `GroupCommandRegistry`.
 
 ## 4. Multimodal Capabilities
