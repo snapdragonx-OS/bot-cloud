@@ -255,3 +255,33 @@ Documentation was updated on this branch in:
 - No production database mutation, deployment, or live WhatsApp test was performed.
 
 **Verification status:** GitHub Actions run discovery is pending for the latest branch commit. Do not mark OD-024 implementation VERIFIED until the run passes all CI steps.
+
+
+## 9. OWNER-reported local verification and current-branch evidence update — 2026-12-31
+
+### Local checks reported by OWNER
+
+The following were run by OWNER on the local Windows/PowerShell environment and are recorded as **OWNER-REPORTED**, not independently reproduced during this documentation update:
+
+| Command | Result | Evidence boundary |
+|---|---|---|
+| `npm run format:check` | PASS | Local formatting check. |
+| `npm run typecheck` | Initial FAIL | Error at `apps/worker/src/worker.integration.spec.ts:243`: `string[]` was not assignable to UUID array type. |
+| `npm run build` | Initial FAIL | Affected by the same integration-spec type error. This record does not assert a later successful local rerun. |
+| `npm exec vitest run` | 242 passed, 20 skipped | DB/Worker integration tests were among those skipped because the database environment was not loaded in that session. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | Executed in a new PowerShell session after both `TEST_DATABASE_URL` and `DATABASE_DIRECT_URL` were loaded (OWNER reported both present); duration 13.48s. |
+
+The focused Worker integration run emitted SSL-mode warnings and expected failure logs from tests that deliberately exercise failed Worker jobs. OWNER reported these as non-fatal. This local evidence does not establish Hostless behavior, live WhatsApp behavior, or production readiness.
+
+### Current source and CI evidence at the recorded HEAD
+
+- **SOURCE-CONFIRMED:** `apps/worker/src/worker.module.ts` registers the retention cleanup job and hourly scheduler; Worker is not merely an empty process shell.
+- **SOURCE-CONFIRMED:** `packages/database/src/repositories/outbound-delivery-receipt.repository.ts` deletes provider-confirmed successful receipts and bounds expired FAILED/UNKNOWN deletion to a maximum of 1,000 rows per pass. The integration spec covers a 1,005-row backlog.
+- **SOURCE-CONFIRMED:** the CI workflow provisions PostgreSQL 18 and sets `TEST_DATABASE_URL`. The repository dependency lock/source baseline uses BullMQ 6.9.3; README's former 6.8.0 / PostgreSQL 17 statements were stale.
+- **CI-CONFIRMED:** GitHub Actions run [#818](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53001040706) (run ID `53001040706`) passed 13/13 configured steps for commit `bfda402a86617d9b90caa5064cb8824b06c00a6a`. This validates only the configured CI checks for that commit.
+- **SOURCE-CONFIRMED / OPEN:** WP-04 group-join capability exists with input validation, per-bot isolation, status mapping, and tests. A timeout race remains a source-level concurrency risk: caller timeout may release the per-bot lock while the underlying join operation is still active. This is not documented as a production incident and has not been fixed in this documentation-only update.
+- **SOURCE-CONFIRMED / OPEN:** WP-05 AI provider gateway, registered tool orchestration, schema validation, role checks, bounded tool execution, and Master Bot AI path exist. Full tenant-isolation/security verification and deployment proof remain open. The textual `@bot` group-mention claim in `docs/architecture/master-bot-ai-capability.md` is not established by the inspected `mentionedJid`-based detector and remains a documentation/contract reconciliation item.
+
+### Documentation update scope and limits
+
+This update corrects the README's stale Worker, BullMQ, PostgreSQL, and branch statements and records OWNER-reported local checks without upgrading them to independently verified evidence. No application source, migration, product decision, production database, deployment, or live WhatsApp session was changed or exercised by this documentation update. WP-01 through WP-05 remain open until their own acceptance evidence is met.
