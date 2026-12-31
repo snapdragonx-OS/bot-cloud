@@ -167,3 +167,22 @@ WP-02 cannot close until:
 - controlled live WhatsApp verification is either explicitly authorized and completed, or clearly recorded as an OWNER-deferred item without claiming runtime success.
 
 **Current disposition:** OWNER approved WP02-D01 and WP02-D02 on 2026-12-31. Initial source changes and focused unit tests are committed on the working branch: namespaced advisory leases; Master Bot lease acquisition/release and lock-loss handling; credential-persistence READY barrier for both Master Bot and OWN BOT; OWN BOT lifecycle queue drain before lease release. The current HEAD has no verified CI run yet, and the newly added/changed tests have not been executed in this environment. Multi-process runtime contention, shutdown race behavior, and live Baileys behavior remain OPEN / UNVERIFIED. No live WhatsApp test or production operation has been performed.
+
+
+---
+
+## 8. Current-HEAD status reconciliation — 2027-01-01
+
+This section supersedes the older status statement that current HEAD had no verified CI run and that the committed lifecycle changes had not been tested.
+
+**Implementation status: IMPLEMENTED in source.** At HEAD `73873a484c3627ec6ab007a0ce466ccd66d5cc69`, source includes PostgreSQL advisory lease ownership paths, socket generation and READY/freshness guards, credential-persistence READY barriers, encrypted serialized auth-state writes, lease-loss handling, and OWN BOT lifecycle queue drain/shutdown handling. The associated tests are present in the branch.
+
+**Verification status: CI-CONFIRMED.** Exact-HEAD GitHub Actions runs [53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997) and [53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407) completed successfully, including automated tests, type-checking, lint, formatting, and builds.
+
+**Remaining OPEN runtime evidence:**
+1. Deterministic two-process contention and lease-loss verification for Master Bot and OWN BOT.
+2. Database/lease connectivity loss while an active Baileys socket exists.
+3. Additional deterministic race coverage for shutdown versus reconnect, pairing, revoke, and queued lifecycle operations.
+4. Live Baileys verification on a dedicated non-production account, only if separately authorized.
+
+Do not describe the implemented lease, credential barrier, or shutdown-drain code as missing. Keep source implementation, automated CI verification, and live/multi-process runtime verification as separate statuses. No live WhatsApp account or production environment was accessed by this audit.
