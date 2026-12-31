@@ -148,7 +148,6 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     expect(receipts.some((receipt) => receipt.id === oldUnknownId)).toBe(false);
   });
 
-
   it('retains FAILED receipts within seven days and expires them after the boundary', async () => {
     if (!receiptRepository) throw new Error('Worker receipt retention dependencies were not initialized.');
     const now = new Date();
