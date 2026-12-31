@@ -16,16 +16,16 @@ This directory contains the maintained product, planning, requirements, architec
 10. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
 11. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 12. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
-13. [Foundation Audit Work Log and Execution Control — 2026-12-31](planning/foundation-audit-worklog-2026-12-31.md) — current branch-scoped audit findings, evidence labels, consolidated work packages, sequencing, and closure criteria.
-14. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-15. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
-16. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
-17. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
-18. [Decision Log](planning/decision-log.md) — chronological product decision history.
-19. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — historical snapshot only; superseded as the current status by the 2026-12-29 Project Foundation Status.
-20. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
-21. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
-22. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
+13. [Foundation Audit Work Log and Execution Control — 2026-12-31](planning/foundation-audit-worklog-2026-12-31.md) — current branch-scoped audit findings, evidence labels, consolidated work packages, sequencing, and closure criteria.\n14. [WP-01 Database Referential Integrity and Data Lifecycle Design — 2026-12-31](planning/wp-01-database-referential-integrity-design-2026-12-31.md) — canonical bot-ID semantic map, proposed foreign keys/indexes, migration preflight, cascade behavior, and PostgreSQL test matrix; design only, not an applied migration.
+15. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+16. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
+17. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
+18. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
+19. [Decision Log](planning/decision-log.md) — chronological product decision history.
+20. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — historical snapshot only; superseded as the current status by the 2026-12-29 Project Foundation Status.
+21. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
+22. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
+23. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
 
 ## Product specifications
 
