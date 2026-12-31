@@ -87,6 +87,8 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 
 **Design artifact:** [WP-01 Database Referential Integrity and Data Lifecycle Design](wp-01-database-referential-integrity-design-2026-12-31.md). It maps all persisted canonical bot-ID columns, implements four FKs and two supporting indexes, adds MASTER BOT deletion protection, defines migration preflight, and records PostgreSQL test cases T01–T24. OWNER approved the composite target-owner FK and MASTER BOT deletion protection on 2026-12-31. Migration 0010, Drizzle schema declarations, journal registration, and focused test updates are committed. No live database data was inspected and no migration has been applied.
 
+**CI finding and correction:** The first WP-01 CI run (#763) failed one existing worker integration test because its fixture used `bot_id='retention-test'` without a canonical `bot_identities` row. The new FK correctly rejected it. The fixture was corrected to use the existing `master-bot` identity in commit `f6d944e2eb1a29e6d3f180305d251f851e11e02c`. The failure and correction are detailed in the WP-01 design. A fresh CI run for the correction is still required.
+
 **Closure evidence:** reviewed identifier map; approved migration design; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
 
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
