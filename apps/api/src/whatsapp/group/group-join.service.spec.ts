@@ -226,5 +226,4 @@ describe('GroupJoinService', () => {
       vi.useRealTimers();
     }
   });
-
 });
