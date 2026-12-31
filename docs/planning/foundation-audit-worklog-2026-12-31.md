@@ -138,7 +138,7 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 
 **OWNER input needed for operational verification:** No further retention-duration decision is pending: OWNER amended OD-022 on 2026-12-31 to align application logs and security-event logs with Hostless's documented 14-day history. Hostless project access controls, structured log emission, security-event coverage, and redaction still require verification. The selected Neon compute connection limit plus API/Worker replica counts are still needed when available. Record unverified items as BLOCKED rather than inventing values.
 
-**Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; Hostless access/log-emission/security-event evidence plus enforceable seven-day retention or explicit OWNER disposition of the documented 14-day platform history; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
+**Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; Hostless access/log-emission/security-event evidence plus verification of the OWNER-approved 14-day platform history; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
 
 ### WP-04 — Product Interaction and Capability Acceptance
 
