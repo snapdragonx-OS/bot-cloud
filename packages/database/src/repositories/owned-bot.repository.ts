@@ -124,12 +124,10 @@ export class DrizzleOwnedBotRepository {
    */
   async deleteByUserAccountId(userAccountId: string, botId: string): Promise<boolean> {
     const rows = await this.db
-      .delete(ownedBotConnection)
-      .where(and(eq(ownedBotConnection.id, botId), eq(ownedBotConnection.userAccountId, userAccountId)))
-      .returning({ id: ownedBotConnection.id });
-    if (rows.length === 0) return false;
-    await this.db.delete(botIdentities).where(eq(botIdentities.id, botId));
-    return true;
+      .delete(botIdentities)
+      .where(and(eq(botIdentities.id, botId), eq(botIdentities.ownerUserAccountId, userAccountId)))
+      .returning({ id: botIdentities.id });
+    return rows.length > 0;
   }
 
   /** Internal lifecycle cleanup; callers must already hold trusted bot ownership. */
