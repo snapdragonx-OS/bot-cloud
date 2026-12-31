@@ -299,13 +299,13 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       status: 'SERVER_ACK',
       now: firstOutcomeAt,
     });
-    await repository.recordProviderStatus({
-      botId: 'master-bot',
-      providerMessageId: 'provider-message-outcome-anchor',
-      status: 'DELIVERED',
+    await repository.recordAttemptFailure({
+      id: outcomeAnchorId,
+      failureReason: 'late local failure after server acknowledgement',
       now: new Date(),
     });
     const outcomeAnchor = (await repository.findRecent(500)).find((item) => item.id === outcomeAnchorId);
+    expect(outcomeAnchor?.status).toBe('SERVER_ACK');
     expect(outcomeAnchor?.outcomeAt?.getTime()).toBe(firstOutcomeAt.getTime());
 
     const serverAckId = randomUUID();
