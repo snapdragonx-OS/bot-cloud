@@ -444,8 +444,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.masterVerifiedPhoneNumber = undefined;
       this.masterCredentialWritesPending = 0;
       this.transport?.close();
-      this.transport = startBaileysTransport(
-        masterAuthState.state,
+      try {
+        this.transport = startBaileysTransport(
+          masterAuthState.state,
         {
           onInboundMessage: createMasterInboundHandler({
             expectedSocketGeneration: generation,
@@ -561,9 +562,13 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             }
           },
         },
-        MASTER_BOT_ID,
-        generation,
-      );
+          MASTER_BOT_ID,
+          generation,
+        );
+      } catch (error) {
+        await this.masterRuntimeLease?.release(MASTER_BOT_ID);
+        throw error;
+      }
       this.logger.log('Using encrypted Master Bot auth-state storage.');
     };
 
