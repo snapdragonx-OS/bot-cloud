@@ -4,7 +4,6 @@ import {
   fetchSafeLinkSummary,
   isPrivateOrReservedHostname,
   MasterBotAiService,
-  MAX_LINK_BYTES,
 } from './master-bot-ai.service.js';
 
 describe('MasterBotAiService', () => {
