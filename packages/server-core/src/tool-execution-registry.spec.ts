@@ -126,4 +126,36 @@ describe('ToolExecutionRegistry', () => {
       }),
     ]);
   });
+  it('fails closed when account identity is blank and never invokes the tool', async () => {
+    const registry = new ToolExecutionRegistry();
+    const execute = vi.fn(async () => 'ok');
+    registry.register({
+      name: 'user.lookup',
+      description: 'Look up a user.',
+      allowedRoles: ['USER'],
+      inputSchema: z.object({}).strict(),
+      execute,
+    });
+    await expect(registry.execute('user.lookup', {}, { ...context, accountId: ' ' })).rejects.toThrow(
+      'authenticated account context',
+    );
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects unknown properties when a tool registers a strict Zod object schema', async () => {
+    const registry = new ToolExecutionRegistry();
+    const execute = vi.fn(async () => 'ok');
+    registry.register({
+      name: 'user.lookup',
+      description: 'Look up a user.',
+      allowedRoles: ['USER'],
+      inputSchema: z.object({ query: z.string() }).strict(),
+      execute,
+    });
+    await expect(registry.execute('user.lookup', { query: 'hello', accountId: 'other-tenant' }, context)).rejects.toThrow(
+      'does not match',
+    );
+    expect(execute).not.toHaveBeenCalled();
+  });
+
 });
