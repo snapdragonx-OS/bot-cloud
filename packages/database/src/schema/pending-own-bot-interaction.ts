@@ -34,6 +34,6 @@ export const pendingOwnBotInteractions = pgTable(
     index('pending_own_bot_interactions_user_account_idx').on(table.userAccountId),
     index('pending_own_bot_interactions_target_bot_user_idx')
       .on(table.targetBotId, table.userAccountId)
-      .where(sql\`${table.targetBotId} IS NOT NULL\`),
+      .where(sql`${table.targetBotId} IS NOT NULL`),
   ],
 );
