@@ -95,29 +95,55 @@ export function extractUrlsFromText(text: string): readonly string[] {
   return [...new Set(matches)].slice(0, MAX_URLS_PER_MESSAGE);
 }
 
-export function isPrivateOrReservedHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (lower === 'localhost' || lower.endsWith('.local') || lower.endsWith('.internal')) return true;
-  const ipVersion = net.isIP(lower);
-  if (ipVersion === 4) {
-    const parts = lower.split('.').map(Number);
-    if (parts.length !== 4 || parts.some((p) => Number.isNaN(p))) return true;
-    const [a, b] = parts as [number, number, number, number];
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a >= 224) return true;
-    return false;
+function ipv4ToNumber(address: string): number | undefined {
+  if (net.isIP(address) !== 4) return undefined;
+  return address.split('.').reduce((value, part) => value * 256 + Number(part), 0);
+}
+function ipv6ToBigInt(address: string): bigint | undefined {
+  if (net.isIP(address) !== 6) return undefined;
+  let input = address.toLowerCase();
+  if (input.includes('.')) {
+    const i = input.lastIndexOf(':'); const n = ipv4ToNumber(input.slice(i + 1));
+    if (n === undefined) return undefined;
+    input = input.slice(0, i + 1) + (n >>> 16).toString(16) + ':' + (n & 65535).toString(16);
   }
-  if (ipVersion === 6) {
-    if (lower === '::1' || lower === '::') return true;
-    if (lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80:') || lower.startsWith('ff')) {
-      return true;
-    }
-    if (lower.startsWith('::ffff:')) {
-      return isPrivateOrReservedHostname(lower.slice('::ffff:'.length));
+  const halves = input.split('::'); if (halves.length > 2) return undefined;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return undefined;
+  const words = [...left, ...Array(missing).fill('0'), ...right];
+  if (words.length !== 8) return undefined;
+  return words.reduce((v, word) => (v << 16n) | BigInt(parseInt(word, 16)), 0n);
+}
+function in4(address: number, network: string, prefix: number): boolean {
+  const base = ipv4ToNumber(network); if (base === undefined) return false;
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  return (address & mask) === (base & mask);
+}
+function in6(address: bigint, network: string, prefix: number): boolean {
+  const base = ipv6ToBigInt(network); if (base === undefined) return false;
+  const shift = BigInt(128 - prefix); return (address >> shift) === (base >> shift);
+}
+/** Reject non-global, special-use, and local destinations before connecting. */
+export function isPrivateOrReservedHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\\[|\\]$/g, '').replace(/\\.$/, '');
+  if (!lower || lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local') ||
+      lower.endsWith('.internal') || lower.endsWith('.test') || lower.endsWith('.invalid') ||
+      lower.endsWith('.example')) return true;
+  const v4 = ipv4ToNumber(lower);
+  if (v4 !== undefined) return [
+    ['0.0.0.0',8],['10.0.0.0',8],['100.64.0.0',10],['127.0.0.0',8],['169.254.0.0',16],
+    ['172.16.0.0',12],['192.0.0.0',24],['192.0.2.0',24],['192.88.99.0',24],['192.168.0.0',16],
+    ['198.18.0.0',15],['198.51.100.0',24],['203.0.113.0',24],['224.0.0.0',4],['240.0.0.0',4],
+  ].some(([network,prefix]) => in4(v4, String(network), Number(prefix)));
+  const v6 = ipv6ToBigInt(lower);
+  if (v6 !== undefined) {
+    if ([['::',128],['::1',128],['64:ff9b:1::',48],['100::',64],['2001:db8::',32],
+      ['fc00::',7],['fe80::',10],['ff00::',8],['2001::',23]].some(([network,prefix]) => in6(v6,String(network),Number(prefix)))) return true;
+    if (in6(v6,'::ffff:0:0',96)) {
+      const n = Number(v6 & 0xffffffffn);
+      return isPrivateOrReservedHostname([(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.'));
     }
     return false;
   }
@@ -218,7 +244,7 @@ async function pinnedHttpGet(
 export async function fetchSafeLinkSummary(
   rawUrl: string,
   options: {
-    readonly fetchImpl?: typeof fetch;
+    readonly httpGetImpl?: typeof pinnedHttpGet;
     readonly dnsLookup?: DnsLookupFn;
   } = {},
 ): Promise<string> {
@@ -242,7 +268,7 @@ export async function fetchSafeLinkSummary(
     resolvedRecords = [{ address: parsed.hostname, family: net.isIP(parsed.hostname) }];
   } else {
     try {
-      resolvedRecords = await lookupFn(parsed.hostname, { all: true });
+      resolvedRecords = await Promise.race([lookupFn(parsed.hostname, { all: true }), new Promise<never>((_, reject) => { const timer = setTimeout(() => reject(new Error('DNS lookup timed out.')), LINK_FETCH_TIMEOUT_MS); timer.unref?.(); })]);
     } catch {
       return `[Link gagal di-resolve DNS: ${parsed.hostname}]`;
     }
@@ -259,33 +285,11 @@ export async function fetchSafeLinkSummary(
     let bodyBuffer: Buffer;
     let exceeded: boolean;
 
-    if (options.fetchImpl) {
-      const response = await options.fetchImpl(parsed.toString(), {
-        method: 'GET',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(LINK_FETCH_TIMEOUT_MS),
-        headers: { 'user-agent': 'BotCloud-LinkReader/1.0' },
-      });
-      status = response.status;
-      contentType = response.headers.get('content-type') ?? '';
-      if (status >= 300 && status < 400) {
-        return `[Link ditolak karena redirect tidak diizinkan (HTTP ${status}): ${parsed.toString()}]`;
-      }
-      if (!response.body) {
-        bodyBuffer = Buffer.alloc(0);
-        exceeded = false;
-      } else {
-        const streamed = await readStreamWithLimit(response.body, MAX_LINK_BYTES);
-        bodyBuffer = streamed.buffer;
-        exceeded = streamed.exceeded;
-      }
-    } else {
-      const result = await pinnedHttpGet(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
-      status = result.status;
-      contentType = result.contentType;
-      bodyBuffer = result.body;
-      exceeded = result.exceeded;
-    }
+    const result = await (options.httpGetImpl ?? pinnedHttpGet)(parsed, pinned.address, pinned.family, LINK_FETCH_TIMEOUT_MS);
+    status = result.status;
+    contentType = result.contentType;
+    bodyBuffer = result.body;
+    exceeded = result.exceeded;
 
     if (status >= 300 && status < 400) {
       return `[Link ditolak karena redirect tidak diizinkan (HTTP ${status}): ${parsed.toString()}]`;
@@ -374,7 +378,7 @@ export class MasterBotAiService {
           ? await Promise.all(
               urls.map((url) =>
                 fetchSafeLinkSummary(url, {
-                  ...(this.linkOptions.fetchImpl ? { fetchImpl: this.linkOptions.fetchImpl } : {}),
+                  ...(this.linkOptions.httpGetImpl ? { httpGetImpl: this.linkOptions.httpGetImpl } : {}),
                   ...(this.linkOptions.dnsLookup ? { dnsLookup: this.linkOptions.dnsLookup } : {}),
                 }),
               ),
