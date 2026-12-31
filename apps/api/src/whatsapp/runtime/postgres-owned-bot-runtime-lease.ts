@@ -57,7 +57,12 @@ export class PostgresOwnedBotRuntimeLease {
       if (current?.client !== client) return;
       this.held.delete(botId);
       client.release(true);
-      void this.onLost(botId, error);
+      // Lease loss is already authoritative: the database connection is gone and
+      // the local transport must be stopped. The notification is best-effort, but
+      // its rejection must never become an unhandled process-level rejection.
+      void Promise.resolve()
+        .then(() => this.onLost(botId, error))
+        .catch(() => undefined);
     };
     client.on('error', onError);
     this.held.set(botId, { client, onError });
