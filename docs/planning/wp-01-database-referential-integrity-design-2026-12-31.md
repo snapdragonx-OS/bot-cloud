@@ -14,9 +14,9 @@
 
 ## 1. Purpose and boundary
 
-This document records the complete source-level semantic map of persisted bot identifiers and proposes a forward-only database integrity migration. It is a design proposal, not an applied migration.
+This document records the source-level semantic map, OWNER-approved remediation, and implementation of a forward-only database integrity migration on the working branch. The migration and Drizzle schema declarations are committed, but the migration has not been applied to any live database.
 
-**No schema declaration, SQL migration, repository implementation, or application source was changed while preparing this design.** No live Neon database was queried and no existing database rows were inspected. The migration must therefore include a fail-closed preflight and must be tested against representative upgrade data before it is considered safe.
+No live Neon database was queried and no production rows were inspected. The migration includes a fail-closed preflight; PostgreSQL integration and upgrade verification remain required before closure.
 
 The design preserves approved OWNER behavior. It does not create a new product lifecycle, alter ownership cardinality, or change the meaning of revocation.
 
@@ -129,16 +129,16 @@ The method comment says deleting the canonical parent cascades every bot-scoped 
 
 These are source-level constraint gaps. They do not prove that orphan rows currently exist in any database.
 
-## 6. Proposed forward-only FK and index design
+## 6. Implemented forward-only FK and index design
 
 **Implemented migration file:** `packages/database/drizzle/0010_bot_scoped_canonical_identity_fks.sql`  
 **Registered Drizzle journal tag:** `0010_bot_scoped_canonical_identity_fks`
 
-Do not create this migration until the design is reviewed.
+OWNER approved implementation of this migration and the MASTER BOT deletion guard on 2026-12-31.
 
 ### 6.1 Implemented constraints
 
-| Proposed constraint | Columns | Referenced key | Delete action | Reason |
+| Implemented constraint | Columns | Referenced key | Delete action | Reason |
 |---|---|---|---|---|
 | `private_bot_sessions_bot_identity_fk` | `private_bot_sessions(bot_id)` | `bot_identities(id)` | ON DELETE CASCADE | Session metadata belongs to a bot context. |
 | `outbound_delivery_receipts_bot_identity_fk` | `outbound_delivery_receipts(bot_id)` | `bot_identities(id)` | ON DELETE CASCADE | Receipt belongs to the bot that sent/attempted the message. |
@@ -218,14 +218,14 @@ The migration is not accepted based only on schema text assertions. The followin
 | T21 | Apply migration to a fixture with a missing, MASTER, or wrong-owner target bot ID | Migration fails closed; no silent row deletion |
 | T22 | Apply migration to clean database after 0009 with valid records | Migration succeeds and all valid records remain |\n| T23 | Delete canonical MASTER identity directly through SQL/Drizzle | Rejected by database trigger; MASTER row remains |\n| T24 | Delete an OWN identity through normal repository lifecycle | Allowed; only dependent rows for that OWN identity cascade |
 
-### 8.1 Existing test updates required
+### 8.1 Test implementation and remaining verification
 
 - `packages/database/src/schema/phase1-schema.spec.ts`: import all three affected schema declarations; assert the four FK names and two index names; assert the 0010 migration is registered in `drizzle/meta/_journal.json`.
-- `packages/database/src/database.integration.spec.ts`: the existing pending-confirmation test currently uses a generated `targetBotId` without inserting a matching OWN canonical identity. It must create an OWN identity owned by the fixture account before inserting a `REVOKE_CONFIRM` row.
-- Extend integration coverage for T01–T17 using real PostgreSQL constraints. Avoid mocking the FK behavior.
-- Add migration upgrade/preflight coverage for T18–T22. A clean migration-only test cannot prove upgrade behavior when invalid historical rows exist.
+- `packages/database/src/database.integration.spec.ts`: the pending-confirmation fixture now creates a matching OWN canonical identity and connection before inserting a `REVOKE_CONFIRM` row.
+- Focused real-PostgreSQL integration scenarios have been added for missing source/target IDs, MASTER/cross-owner targets, NULL pairing targets, OWN deletion cascades, and MASTER deletion rejection. Execution is pending.
+- Migration upgrade/preflight coverage for T18–T22 remains pending. A clean migration-only test cannot prove upgrade behavior when invalid historical rows exist.
 
-## 9. Deletion behavior after the proposed constraints
+## 9. Deletion behavior after the implemented constraints
 
 ### OWN BOT revocation
 
@@ -262,15 +262,15 @@ The MASTER row remains a platform identity and is not part of the OWN BOT revoke
 
 ## 11. Review checklist and disposition
 
-Before implementing migration 0010, review and confirm:
+Implementation and verification checklist:
 
-- [ ] Every persisted canonical bot-ID column in the current schema is included in the map.
+- [x] Every persisted canonical bot-ID column in the current schema is included in the source-reviewed map.
 - [x] `pending_own_bot_interactions.target_bot_id` is confirmed as an OWN BOT revoke target owned by the row's USER account (OWNER approved 2026-12-31).
 - [x] The composite FK to `(bot_identities.id, owner_user_account_id)` is approved as the ownership enforcement mechanism (OWNER approved 2026-12-31).
 - [x] Cascade semantics for OWN BOT revocation and USER deletion match OD-019 and OD-020.
 - [x] MASTER identity deletion protection is included in WP-01 (OWNER approved 2026-12-31).
 - [x] Migration preflight and fail-closed invalid-data handling are included.
-- [x] Test matrix T01–T24 is accepted as the verification target; real PostgreSQL execution and migration-upgrade preflight cases remain pending.
+- [x] Test matrix T01–T24 is recorded as the verification target; real PostgreSQL execution and migration-upgrade preflight cases remain pending.
 - [x] Implementation is authorized on `sanjidewe/audit-worklog-2026-12-31`.
 
 **Current disposition:** OWNER decisions are recorded and implementation is committed on the working branch. Migration 0010 and matching Drizzle schema declarations are present, the journal is registered, and schema/integration test coverage has been updated. No migration has been applied to a live database. Local test execution and PostgreSQL 18 CI/integration verification have not yet been confirmed. WP-01 remains OPEN pending actual test results, migration preflight/upgrade verification, and evidence review.
