@@ -308,3 +308,21 @@ No new migration or foreign key was created. The existing database constraints r
 5. Update this disposition only after command output and migration-fixture evidence are available.
 
 **Current disposition:** The source-level schema declaration mismatch found in this audit has been corrected and regression assertions have been added. WP-01 remains OPEN because the updated tests have not yet been executed in this turn and the migration-upgrade/preflight test cases T18–T22 remain outstanding. No migration was applied to a shared/live database; no production database or deployment was accessed.
+
+
+---
+
+## 13. Current-HEAD status reconciliation — 2027-01-01
+
+This section supersedes older wording in this document that suggests the WP-01 implementation or all automated verification is still pending.
+
+**Implementation status: IMPLEMENTED.** The current branch contains migration 0010, canonical bot foreign keys, the composite target-owner FK, supporting indexes, MASTER BOT deletion protection, matching Drizzle schema declarations, journal registration, and regression coverage. These are source-confirmed at HEAD `73873a484c3627ec6ab007a0ce466ccd66d5cc69`.
+
+**Verification status: CI-CONFIRMED.** Exact-HEAD GitHub Actions runs [53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997) and [53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407) both completed successfully, including the unit/integration test step and PostgreSQL-backed CI setup.
+
+**Remaining OPEN work is narrower than implementation:**
+1. Add isolated migration-upgrade/preflight fixtures for T18–T22.
+2. Verify the physical schema produced by the complete migration chain on a disposable PostgreSQL database, including FK/check/index names and delete actions.
+3. Preserve fail-closed behavior for malformed canonical MASTER BOT identity, orphan references, and wrong-owner/non-OWN targets.
+
+No live or production database was inspected or migrated. The FK implementation itself must not be described as absent or unimplemented because these additional migration verification cases remain open.
