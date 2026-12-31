@@ -252,7 +252,7 @@ The MASTER row remains a platform identity and is not part of the OWN BOT revoke
 ## 10. Risks, assumptions, and non-goals
 
 - **No live data evidence:** actual Neon data may contain legacy orphan references. Migration preflight is mandatory.
-- **Cascade fan-out:** the proposed constraints deliberately make canonical bot deletion the database cleanup boundary. Tests must prove all dependent rows are deleted and unrelated bot rows survive.
+- **Cascade fan-out:** the implemented constraints deliberately make canonical bot deletion the database cleanup boundary. Tests must prove all dependent rows are deleted and unrelated bot rows survive.
 - **Composite target FK:** the target-owner invariant relies on the existing unique key `bot_identities_id_owner_uq`; verify the deployed physical database has that exact key through migration verification.
 - **Index maintenance:** new indexes add write/storage cost but support cascade and target lookups.
 - **No new retention:** this proposal does not add retention tables or retention periods.
