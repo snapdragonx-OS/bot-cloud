@@ -225,6 +225,18 @@ The migration is not accepted based only on schema text assertions. The followin
 - Focused real-PostgreSQL integration scenarios have been added for missing source/target IDs, MASTER/cross-owner targets, NULL pairing targets, OWN deletion cascades, and MASTER deletion rejection. Execution is pending.
 - Migration upgrade/preflight coverage for T18–T22 remains pending. A clean migration-only test cannot prove upgrade behavior when invalid historical rows exist.
 
+## 8.2 CI finding and fixture correction
+
+The first WP-01 CI run on commit `62a506aa148f1e67e0eb4594d2a424eb3ab93cac` failed in one existing worker integration test, not in the newly added WP-01 integration scenarios:
+
+- Workflow run: [GitHub Actions #763](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/52919779985)
+- Failing test: `apps/worker/src/worker.integration.spec.ts` — `anchors seven-day receipt retention to provider outcome, or attempt completion when UNKNOWN`.
+- Root cause: the fixture inserted outbound delivery receipts with the hard-coded `bot_id='retention-test'`, which has no canonical row in `bot_identities`. The newly approved outbound receipt FK correctly rejected that orphan reference (PostgreSQL SQLSTATE `23503`).
+- Test summary: 40 test files passed, 1 failed; 256 tests passed, 1 failed.
+- Corrective change: the fixture now uses the existing canonical `master-bot` identity, preserving the retention test's intent while satisfying the new FK. This is a test-fixture correction; no production behavior or product rule was relaxed.
+
+The CI run also confirmed that dependency installation, shared-package build, package type-check, and application type-check completed successfully before the test failure. A new CI run for the corrective commit is required; do not mark WP-01 verified until that run passes.
+
 ## 9. Deletion behavior after the implemented constraints
 
 ### OWN BOT revocation
