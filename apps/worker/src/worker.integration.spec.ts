@@ -161,9 +161,11 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
       messageType: 'TEXT',
       now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
     });
-    await receiptRepository.recordAttemptFailure({
-      id: recentFailedId,
-      failureReason: 'Provider delivery failed.',
+    await receiptRepository.attachProviderMessageId(recentFailedId, 'recent-failed-provider-message');
+    await receiptRepository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'recent-failed-provider-message',
+      status: 'FAILED',
       now: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1_000),
     });
 
@@ -173,9 +175,11 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
       messageType: 'TEXT',
       now: new Date(now.getTime() - 9 * 24 * 60 * 60 * 1_000),
     });
-    await receiptRepository.recordAttemptFailure({
-      id: expiredFailedId,
-      failureReason: 'Provider delivery failed.',
+    await receiptRepository.attachProviderMessageId(expiredFailedId, 'expired-failed-provider-message');
+    await receiptRepository.recordProviderStatus({
+      botId: 'master-bot',
+      providerMessageId: 'expired-failed-provider-message',
+      status: 'FAILED',
       now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
     });
 
