@@ -101,13 +101,13 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
     const oldUnknownId = randomUUID();
     await receiptRepository.createUnknownAttempt({
       id: oldOutcomeId,
-      botId: 'retention-test',
+      botId: 'master-bot',
       messageType: 'TEXT',
       now: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1_000),
     });
     await receiptRepository.attachProviderMessageId(oldOutcomeId, 'expired-provider-message');
     await receiptRepository.recordProviderStatus({
-      botId: 'retention-test',
+      botId: 'master-bot',
       providerMessageId: 'expired-provider-message',
       status: 'DELIVERED',
       now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
@@ -115,13 +115,13 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
 
     await receiptRepository.createUnknownAttempt({
       id: recentOutcomeId,
-      botId: 'retention-test',
+      botId: 'master-bot',
       messageType: 'TEXT',
       now: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1_000),
     });
     await receiptRepository.attachProviderMessageId(recentOutcomeId, 'recent-provider-message');
     await receiptRepository.recordProviderStatus({
-      botId: 'retention-test',
+      botId: 'master-bot',
       providerMessageId: 'recent-provider-message',
       status: 'DELIVERED',
       now: new Date(now.getTime() - 6 * 24 * 60 * 60 * 1_000),
@@ -129,7 +129,7 @@ workerIntegration('WorkerModule PostgreSQL integration', () => {
 
     await receiptRepository.createUnknownAttempt({
       id: oldUnknownId,
-      botId: 'retention-test',
+      botId: 'master-bot',
       messageType: 'TEXT',
       now: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1_000),
     });
