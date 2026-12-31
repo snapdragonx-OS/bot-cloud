@@ -1,5 +1,6 @@
 import { foreignKey, index, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 
+import { botIdentities } from './bot-identity.js';
 import { userAccounts } from './user-account.js';
 
 export const privateBotSessions = pgTable(
@@ -13,6 +14,11 @@ export const privateBotSessions = pgTable(
   },
   (table) => [
     primaryKey({ name: 'private_bot_sessions_pk', columns: [table.botId, table.userAccountId] }),
+    foreignKey({
+      name: 'private_bot_sessions_bot_identity_fk',
+      columns: [table.botId],
+      foreignColumns: [botIdentities.id],
+    }).onDelete('cascade'),
     foreignKey({
       name: 'private_bot_sessions_user_account_fk',
       columns: [table.userAccountId],
