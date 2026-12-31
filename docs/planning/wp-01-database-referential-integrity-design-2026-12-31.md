@@ -3,7 +3,7 @@
 **Project:** BOT CLOUD  
 **Work package:** WP-01 — Database Referential Integrity and Data Lifecycle  
 **Priority:** P1  
-**Status:** IMPLEMENTED IN WORKING BRANCH — automated and PostgreSQL verification pending  
+**Status:** IMPLEMENTED IN WORKING BRANCH — schema parity corrections added; local verification and migration-upgrade coverage pending  
 **Prepared:** 2026-12-31  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
@@ -98,36 +98,16 @@ The runtime passes the same canonical bot ID through the transport, execution, a
 
 These runtime maps and message/context fields do not need database FKs themselves. Their invariant is that they carry the canonical ID represented by `bot_identities.id`, and transport/context validation prevents cross-bot substitution. Runtime/cache cleanup remains part of the OD-019 revocation workflow in addition to database cascades.
 
-## 5. Source-confirmed integrity gaps
+## 5. Historical integrity gaps — resolved in migration 0010
 
-### DB-WP01-01 — Private bot sessions lack canonical bot FK
+The following gaps were identified before WP-01 migration 0010. They are retained here as the historical rationale for the forward-only migration and are **not current source gaps**:
 
-**Evidence:** `packages/database/src/schema/private-bot-session.ts`; migration `0008_active_sessions_and_outbound_receipts.sql`.
+- **DB-WP01-01 — Private bot sessions:** migration 0010 and the current Drizzle declaration add private_bot_sessions_bot_identity_fk.
+- **DB-WP01-02 — Outbound receipts:** migration 0010 and the current Drizzle declaration add outbound_delivery_receipts_bot_identity_fk and its supporting bot-ID index.
+- **DB-WP01-03 — Pending interactions:** migration 0010 and the current Drizzle declaration add the source-bot FK and the composite target/owner FK.
+- **DB-WP01-04 — Cascade behavior:** the canonical parent delete path is backed by the current bot-scoped FKs, subject to PostgreSQL integration coverage and the migration having been applied to the database under test.
 
-The table has a FK to `user_accounts` for `user_account_id`, but `bot_id` has no FK to `bot_identities.id`. It can therefore accept a nonexistent bot ID at the database boundary.
-
-### DB-WP01-02 — Outbound receipts lack canonical bot FK
-
-**Evidence:** `packages/database/src/schema/outbound-delivery-receipt.ts`; migration `0008_active_sessions_and_outbound_receipts.sql`.
-
-The table has an optional recipient-account FK, but `bot_id` is not constrained to the canonical bot registry. The current partial unique index on `(bot_id, provider_message_id)` does not replace referential integrity and does not cover rows whose provider message ID is NULL.
-
-### DB-WP01-03 — Pending interaction source and target bot IDs lack FKs
-
-**Evidence:** `packages/database/src/schema/pending-own-bot-interaction.ts`; migration `0009_pending_own_bot_interactions.sql`.
-
-- `bot_id` has no canonical source-bot FK.
-- `target_bot_id` has no canonical target-bot FK or owner consistency constraint.
-- The existing `user_account_id` FK only proves that the initiating account exists. It does not prove that the target bot belongs to that account.
-- The current revocation callback's `deleteByBotId()` cannot clean rows where the revoked bot appears only as `target_bot_id`.
-
-### DB-WP01-04 — Repository cascade statement is broader than current physical constraints
-
-**Evidence:** `packages/database/src/repositories/owned-bot.repository.ts`, `deleteByBotId()`.
-
-The method comment says deleting the canonical parent cascades every bot-scoped database record. At present, auth-state and group-config rows have canonical bot FKs, while the three tables above do not. Manual cleanup exists for some records in the runtime callback, but it does not provide database-enforced referential integrity and does not cover pending target references in all contexts.
-
-These are source-level constraint gaps. They do not prove that orphan rows currently exist in any database.
+The current review found a separate schema-representation gap: CHECK constraints already present in migrations 0008 and 0009 were not represented in three Drizzle table declarations. That gap is addressed by the latest Development Engineering changes recorded in Section 12 below. These were schema declaration/test corrections only; no new SQL migration or FK was added.
 
 ## 6. Implemented forward-only FK and index design
 
