@@ -197,3 +197,22 @@ The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operation
 ## 8. Safety and execution record
 
 This is a source/documentation audit baseline. No production database, production credentials, live WhatsApp account, or deployment was accessed or modified. No production migration or deployment was run. No new retention period, queue backend, job type, log provider, or security-event store was selected.
+
+
+---
+
+## 9. Current-HEAD status reconciliation — 2027-01-01
+
+This section supersedes stale statements in earlier sections that receipt deletion remains unbounded or that current-branch CI is pending.
+
+**Implementation status: IMPLEMENTED for the currently registered retention capability.** At HEAD `73873a484c3627ec6ab007a0ce466ccd66d5cc69`, source confirms the BullMQ PostgreSQL backend, registered `retention.cleanup` job, hourly scheduler, bounded BullMQ job cleanup, and outbound receipt deletion capped at 1,000 rows per execution. The repository rechecks eligibility in the DELETE. Provider-confirmed successful receipts are deleted; FAILED/UNKNOWN receipts are subject to the approved seven-day expiry. Integration coverage includes status/age behavior and a backlog larger than one batch.
+
+**Verification status: CI-CONFIRMED.** Exact-HEAD GitHub Actions runs [53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997) and [53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407) completed successfully, including unit/integration tests and BullMQ PostgreSQL verification.
+
+The original unbounded-receipt-deletion finding is remediated in source. Do not represent it as still unimplemented. The following narrower items remain OPEN:
+1. Partial failure after SUCCESS status update but before receipt deletion.
+2. Cross-Worker overlap, restart, and interruption verification under multi-instance deployment.
+3. Deployment-wide API/Worker/BullMQ/listener connection budget against selected Neon capacity and replica counts.
+4. Hostless access controls, structured content-free logs, security-event emission, and redaction verification against OWNER-approved 14-day platform history.
+
+The Worker currently registers the retention job; this does not imply that every future product/background job is implemented or authorized. No retention duration or queue backend is changed by this reconciliation.
