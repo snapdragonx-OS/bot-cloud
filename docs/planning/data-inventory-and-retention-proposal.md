@@ -79,11 +79,29 @@ These categories are architectural requirements or proposals, not confirmation t
 |---|---|---|---|---|---|
 | Outbound delivery receipt | Local attempt ID, bot ID, optional USER account ID, provider message ID if returned, message type, status (`UNKNOWN`, `SERVER_ACK`, `DELIVERED`, `READ`, `PLAYED`, `FAILED`), bounded failure code/reason, and timestamps. No recipient identifier or rendered message body. | Record provider-confirmed outcome and explain failures. | Operational metadata; API delivery path and restricted support. | No automatic retry, manual resend, or recovery action. OWN BOT revocation and USER account deletion remove associated records. | 7 days from first provider outcome; for unresolved `UNKNOWN`, 7 days from local attempt resolution. Implemented by the hourly Worker retention job. |
 | BullMQ job metadata | Allowlisted job type, internal IDs, bounded status/attempt metadata, due time, and approved scalar fields. No message content, auth state, arbitrary nested payload, or provider event. | Execute approved durable background work. | Operational metadata; worker and restricted operations. | Completed jobs: 24 hours from completion. Failed jobs: 7 days from terminal failure. Cleanup must not remove active work; inbound messages and message-dependent work are prohibited from BullMQ under OD-018. |
-| Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | Automatic cleanup after 7 days from event timestamp; exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. |
-| Security events | Minimum event type, actor/account reference where necessary, target reference, outcome, timestamp, and reason code. | Detect/triage unauthorized access and suspicious activity. | Security-sensitive; restricted security/OWNER access. | Automatic cleanup after 7 days from event timestamp. Account deletion and applicable legal retention obligations or specifically documented lawful holds require a documented process; avoid storing message bodies as evidence. |
+| Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | OD-022 requires 7 days from event timestamp. Hostless is the OWNER-confirmed deployment log destination and collects app/Worker/Cron stdout/stderr; its currently documented platform history is 14 days. Seven-day enforcement is NOT VERIFIED and requires either a Hostless retention control or explicit OWNER disposition of the mismatch. Exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. |
+| Security events | Minimum event type, actor/account reference where necessary, target reference, outcome, timestamp, and reason code. | Detect/triage unauthorized access and suspicious activity. | Security-sensitive; restricted security/OWNER access. | OD-022 requires 7 days from event timestamp. Hostless log collection is available, but application emission of the required security-event types, restricted access, and seven-day enforcement are NOT VERIFIED. Hostless currently documents 14 days of platform history; do not treat that as seven-day deletion. Account deletion and applicable legal retention obligations or specifically documented lawful holds require a documented process; avoid storing message bodies as evidence. |
 | Configuration/deployment secrets | Secret values only in approved deployment secret storage; repository contains placeholders only. | Runtime authentication and provider access. | Secret material; least-privilege deployment/runtime access. | Revoke/replace under an approved incident or rotation procedure; never place values in database metadata or logs. | Key rotation/revocation policy remains an open OWNER decision. |
 | In-memory inbound content | Current message only while synchronously processing the event. | Execute the current approved operation. | Highly sensitive; API process memory only. | Release references after processing/abandonment; never persist, enqueue, log, trace, or copy to an ephemeral content store. | No durable retention. OD-003 active context persists only content-free session metadata; prompts, message bodies, and media remain unpersisted. |
 | Temporary media/download artifacts | No category is currently approved for storage. If a future feature requires it, document source, location, encryption, access, cleanup trigger, and failure cleanup first. | Not applicable until a feature is approved. | Potentially highly sensitive. | Must be deleted after the approved operation and account/feature lifecycle. | No storage or retention period is approved. |
+
+## 4A. Hostless deployment logging — platform evidence and policy boundary
+
+**OWNER-REPORTED deployment target:** BOT CLOUD runs / is intended to run on Hostless. Hostless is therefore the identified deployment logging destination; this does not authorize an additional logging vendor or a new database-backed event store.
+
+**PLATFORM-DOCUMENTED capabilities (documentation checked 2026-12-31):**
+- Hostless collects output written by apps, workers, and cron jobs to standard output and standard error. Its Logs view supports time range, resource/process type, severity, and text filters. Hostless recommends one structured JSON event per line and warns against logging secrets or authorization headers. Source: [Hostless Application Logs](https://docs.hostless.cloud/app/logs).
+- Hostless currently documents 14 days of logs, resource metrics, request analytics, and traces on every account plan. Source: [Hostless account plans](https://docs.hostless.cloud/billing/account-plans).
+
+**Important distinction:** OD-022 remains unchanged and OWNER-APPROVED at 7 days for application logs and 7 days for security events. Hostless's documented 14-day platform history is not evidence of seven-day deletion. The Hostless documentation reviewed does not establish a configurable seven-day retention control. Unless the actual project exposes and verifies such a control, the mismatch requires an explicit OWNER disposition before the seven-day requirement can be marked compliant. Do not silently revise OD-022.
+
+**Implementation and verification requirements:**
+1. API and Worker must emit structured, content-free events to stdout/stderr; no message bodies/media, prompts, credentials, authorization headers, auth state, connection strings, full JIDs/LIDs, or phone numbers.
+2. Security events must be deliberately emitted by approved application paths; Hostless collection does not create security events automatically.
+3. Verify actual Hostless project membership/access controls and any available retention configuration in the deployed project. Documentation alone does not prove project settings.
+4. Test redaction and event coverage on a non-production deployment before claiming runtime verification.
+
+This section records the platform capability and the unresolved retention mismatch. It does not create a new retention policy, authorize new data collection, or approve production deployment.
 
 ## 5. Deletion lifecycle proposal
 
@@ -132,7 +150,8 @@ Before G0-14 or G0-13 can close, collect evidence for:
 - [ ] Account and bot deletion tests cover active sockets, in-flight work, dependent configuration, and failure during cleanup.
 - [ ] Restore/deletion behavior is tested only after backup/recovery is separately approved; no backup policy is implied here.
 - [x] Outbound delivery receipt retention: hourly cleanup, seven-day boundary, and PostgreSQL integration test.
-- [ ] Verify application-log and security-event seven-day cleanup against the actual configured log sink before production rollout.
+- [ ] Verify Hostless project access controls, API/Worker stdout/stderr structured event coverage, and security-event emission/redaction.
+- [ ] Verify whether the actual Hostless project can enforce seven-day log retention; if only the documented 14-day platform history applies, obtain explicit OWNER disposition before treating OD-022 as satisfied.
 
 ## 8. Open decisions and ownership
 
@@ -153,7 +172,7 @@ Before G0-14 or G0-13 can close, collect evidence for:
 - Engineering inventory: **DRAFT — prepared for review**.
 - Security/privacy review: **PENDING**.
 - OWNER retention schedule: **APPROVED — OD-022 (2026-12-29)**.
-- Production retention implementation: **PARTIALLY IMPLEMENTED AND CI-VERIFIED** — outbound receipt TTL is implemented and tested; application-log and security-event retention still require the actual configured log-sink contract and deployment verification. Approval does not authorize production rollout.
+- Production retention implementation: **PARTIALLY IMPLEMENTED** — outbound receipt TTL is implemented and CI-tested. **OWNER-REPORTED:** Hostless is the deployment platform. **PLATFORM-DOCUMENTED:** Hostless collects app/Worker/Cron stdout/stderr and provides 14 days of log/metrics/traces history. Application-log/security-event emission, project access controls, and seven-day enforcement remain NOT VERIFIED; the documented 14-day history does not match OD-022's seven-day schedule. Explicit OWNER disposition is required if no seven-day Hostless control exists. Approval does not authorize production rollout.
 - Approved durations: logs 7 days; security events 7 days; completed BullMQ jobs 24 hours; failed BullMQ jobs 7 days; outbound delivery receipts 7 days.
 
 Approval of this inventory does not approve new product features, message-content storage, backup/recovery, automatic outbound retries, or a change to any existing Owner decision.
@@ -196,4 +215,4 @@ OD-018 / ADR-025 continues to prohibit durable inbound message IDs/receipts and 
 
 OD-019 / OD-020 revocation takes precedence over normal retention: all OWN BOT-scoped data and runtime artifacts must be removed as part of permanent revocation, without waiting for the ordinary TTL. Account deletion and applicable legal obligations remain governed by OD-016. Any lawful hold must be specifically documented and narrowly scoped; no general indefinite retention exception is implied.
 
-The schedule is **OWNER-APPROVED**. Outbound receipt cleanup and its seven-day boundary are implemented and CI-tested; application-log/security-event retention and production deployment evidence remain engineering verification work.
+The schedule is **OWNER-APPROVED** and is not changed by this inventory. Outbound receipt cleanup and its seven-day boundary are implemented and CI-tested. Hostless is the OWNER-confirmed deployment logging destination; its currently documented 14-day platform history is not equivalent to OD-022's seven-day retention. Application-log/security-event emission, project access controls, and the retention mismatch remain engineering verification / OWNER-disposition work.
