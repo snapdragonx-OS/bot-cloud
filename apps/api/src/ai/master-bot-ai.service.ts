@@ -48,6 +48,21 @@ export type DnsLookupFn = (
   options: { readonly all: true },
 ) => Promise<readonly { readonly address: string; readonly family: number }[]>;
 
+async function withDeadline<T>(operation: Promise<T>, timeoutMs: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 function normalizeJidUser(jid: string): string {
   const atIndex = jid.indexOf('@');
   const local = atIndex >= 0 ? jid.slice(0, atIndex) : jid;
@@ -187,6 +202,14 @@ async function pinnedHttpGet(
   readonly exceeded: boolean;
 }> {
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
+    const finish = (action: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      action();
+    };
     const isHttps = parsed.protocol === 'https:';
     const transport = isHttps ? https : http;
     const req = transport.request(
@@ -214,29 +237,23 @@ async function pinnedHttpGet(
           if (settled) return;
           totalBytes += chunk.length;
           if (totalBytes > MAX_LINK_BYTES) {
-            settled = true;
+            finish(() => {
             res.destroy();
             resolve({ status, contentType, body: Buffer.alloc(0), exceeded: true });
+          });
             return;
           }
           chunks.push(chunk);
         });
         res.on('end', () => {
-          if (settled) return;
-          settled = true;
-          resolve({ status, contentType, body: Buffer.concat(chunks, totalBytes), exceeded: false });
+          finish(() => resolve({ status, contentType, body: Buffer.concat(chunks, totalBytes), exceeded: false }));
         });
         res.on('error', (err) => {
-          if (settled) return;
-          settled = true;
-          reject(err);
+          finish(() => reject(err));
         });
       },
     );
-    req.setTimeout(timeoutMs, () => {
-      req.destroy(new Error('Link fetch timed out.'));
-    });
-    req.on('error', reject);
+    req.on('error', (error) => finish(() => reject(error)));
     req.end();
   });
 }
@@ -268,7 +285,11 @@ export async function fetchSafeLinkSummary(
     resolvedRecords = [{ address: parsed.hostname, family: net.isIP(parsed.hostname) }];
   } else {
     try {
-      resolvedRecords = await Promise.race([lookupFn(parsed.hostname, { all: true }), new Promise<never>((_, reject) => { const timer = setTimeout(() => reject(new Error('DNS lookup timed out.')), LINK_FETCH_TIMEOUT_MS); timer.unref?.(); })]);
+      resolvedRecords = await withDeadline(
+        lookupFn(parsed.hostname, { all: true }),
+        LINK_FETCH_TIMEOUT_MS,
+        'DNS lookup timed out.',
+      );
     } catch {
       return `[Link gagal di-resolve DNS: ${parsed.hostname}]`;
     }
