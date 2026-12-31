@@ -255,6 +255,10 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       },
       onConnection: (botId, generation, state, identity, verifiedPhoneNumber) =>
         this.ownedBotRuntime?.handleConnection(botId, generation, state, identity, verifiedPhoneNumber),
+      onCredentialsPersistencePending: (botId, generation) =>
+        this.ownedBotRuntime?.handleCredentialsPersistencePending(botId, generation),
+      onCredentialsPersisted: (botId, generation) =>
+        this.ownedBotRuntime?.handleCredentialsPersisted(botId, generation),
       onCredentialsPersistenceError: (botId, error) =>
         this.logger.error(`OWN BOT credential persistence failed for ${botId}: ${safeOperationalError(error)}`),
       onConnectionProcessingError: (botId, error) =>
