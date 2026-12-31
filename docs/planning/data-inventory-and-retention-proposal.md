@@ -5,7 +5,7 @@
 **Version:** 0.1  
 **Last updated:** 2026-12-28  
 **Decision authority:** OWNER  
-**Related:** OD-008, OD-010, OD-016; ADR-012, ADR-022; G0-13, G0-14, G2-14; DATA-001, DATA-002
+**Related:** OD-008, OD-010, OD-016, OD-024; ADR-012, ADR-022, ADR-026; G0-13, G0-14, G2-14; DATA-001, DATA-002
 
 ## 1. Purpose and decision boundary
 
@@ -207,7 +207,7 @@ This is not a retention exception or a recovery mechanism. The old bot remains p
 | Security Events | 14 days | Hostless platform log history window |
 | Completed BullMQ Jobs | 24 hours | Completion timestamp |
 | Failed BullMQ Jobs | 7 days | Terminal failure timestamp |
-| Outbound Delivery Receipts | 7 days | Delivery outcome timestamp |
+| Outbound Delivery Receipts | SUCCESS: delete after confirmation; FAILED/UNKNOWN: maximum 7 days | Success confirmation or failure/unknown retention anchor |
 
 A configured retention value of `0` means do not retain the record after the event/operation completes and immediate operational use ends. It does not suppress necessary live processing or diagnostics while the operation is active.
 
