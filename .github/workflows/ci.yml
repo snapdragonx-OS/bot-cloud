@@ -7,10 +7,18 @@ concurrency:
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches:
       - main
       - 'dev/**'
+      - 'fix/**'
+      - 'sanjidewe/continue-development'
+  # Push CI runs on the integration target and the active Owner-authorized
+  # audit branch; other feature branches are verified through pull_request.
+  push:
+    branches:
+      - main
+      - 'sanjidewe/audit-worklog-2026-12-31'
 
 permissions:
   contents: read
@@ -21,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -69,9 +77,6 @@ jobs:
 
       - name: Build applications
         run: npm run build:apps
-
-      - name: Install BullMQ PostgreSQL smoke-test dependencies
-        run: npm install --ignore-scripts --no-save --package-lock=false --workspaces=false bullmq@6.8.0 pg@8.16.3
 
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs

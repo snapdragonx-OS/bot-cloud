@@ -33,6 +33,24 @@ describe('HealthController HTTP integration', () => {
     expect(JSON.parse(ready.payload)).toMatchObject({ status: 'not_ready', service: 'api' });
   });
 
+  it('keeps process readiness separate from Master Bot readiness and resets its boundary on shutdown', () => {
+    runtimeState = new HealthRuntimeState();
+    runtimeState.setProcessReady(true);
+    const boundary = runtimeState.getProcessReadyBoundaryMs();
+
+    expect(runtimeState.isProcessReady()).toBe(true);
+    expect(boundary).toEqual(expect.any(Number));
+    expect(runtimeState.isReady()).toBe(false);
+
+    runtimeState.setMasterBotReady(true);
+    expect(runtimeState.isReady()).toBe(true);
+
+    runtimeState.setProcessReady(false);
+    expect(runtimeState.isProcessReady()).toBe(false);
+    expect(runtimeState.getProcessReadyBoundaryMs()).toBeUndefined();
+    expect(runtimeState.isReady()).toBe(false);
+  });
+
   it('reports readiness only after the runtime is connected', async () => {
     runtimeState = new HealthRuntimeState();
     const moduleRef = await Test.createTestingModule({

@@ -1,6 +1,7 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { ProviderIdentityKind } from '@bot-cloud/contracts';
 
+import { botIdentities } from '../schema/bot-identity.js';
 import { ownedBotConnection } from '../schema/owned-bot.js';
 import type { DatabaseClient } from './types.js';
 
@@ -8,7 +9,7 @@ export interface OwnedBotRow {
   readonly id: string;
   readonly userAccountId: string;
   readonly phoneNumber?: string;
-  readonly status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED';
+  readonly status: 'PAIRING' | 'CONNECTED';
   readonly lifecycleVersion?: number;
   readonly providerIdentity?: {
     readonly provider: 'baileys';
@@ -17,7 +18,6 @@ export interface OwnedBotRow {
   };
   readonly createdAt: Date;
   readonly updatedAt: Date;
-  readonly disconnectedAt?: Date;
 }
 
 export type OwnedBotLifecycleConflictReason = 'VERSION_MISMATCH' | 'STATUS_MISMATCH' | 'NOT_FOUND';
@@ -54,7 +54,6 @@ function toRecord(row: typeof ownedBotConnection.$inferSelect): OwnedBotRow {
       : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    ...(row.disconnectedAt ? { disconnectedAt: row.disconnectedAt } : {}),
   };
 }
 
@@ -74,12 +73,12 @@ export class DrizzleOwnedBotRepository {
     const rows = await this.db
       .select()
       .from(ownedBotConnection)
-      .where(and(eq(ownedBotConnection.phoneNumber, phoneNumber), ne(ownedBotConnection.status, 'DISCONNECTED')))
+      .where(eq(ownedBotConnection.phoneNumber, phoneNumber))
       .limit(1);
     return rows[0] ? toRecord(rows[0]) : undefined;
   }
 
-  async listByStatus(status: 'PAIRING' | 'CONNECTED' | 'DISCONNECTED'): Promise<readonly OwnedBotRow[]> {
+  async listByStatus(status: 'PAIRING' | 'CONNECTED'): Promise<readonly OwnedBotRow[]> {
     const rows = await this.db.select().from(ownedBotConnection).where(eq(ownedBotConnection.status, status));
     return rows.map(toRecord);
   }
@@ -96,19 +95,44 @@ export class DrizzleOwnedBotRepository {
   }
 
   async insert(record: OwnedBotRow): Promise<void> {
-    await this.db.insert(ownedBotConnection).values({
-      id: record.id,
-      userAccountId: record.userAccountId,
-      phoneNumber: record.phoneNumber ?? null,
-      status: record.status,
-      lifecycleVersion: record.lifecycleVersion ?? 0,
-      providerIdentityProvider: record.providerIdentity?.provider ?? null,
-      providerIdentityKind: record.providerIdentity?.kind ?? null,
-      providerIdentityValue: record.providerIdentity?.value ?? null,
-      createdAt: record.createdAt,
-      updatedAt: record.updatedAt,
-      disconnectedAt: record.disconnectedAt ?? null,
+    await this.db.transaction(async (tx) => {
+      await tx.insert(botIdentities).values({
+        id: record.id,
+        kind: 'OWN',
+        ownerUserAccountId: record.userAccountId,
+        createdAt: record.createdAt,
+      });
+      await tx.insert(ownedBotConnection).values({
+        id: record.id,
+        userAccountId: record.userAccountId,
+        phoneNumber: record.phoneNumber ?? null,
+        status: record.status,
+        lifecycleVersion: record.lifecycleVersion ?? 0,
+        providerIdentityProvider: record.providerIdentity?.provider ?? null,
+        providerIdentityKind: record.providerIdentity?.kind ?? null,
+        providerIdentityValue: record.providerIdentity?.value ?? null,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+      });
     });
+  }
+
+  /**
+   * Owner-scoped deletion for request paths. The account ownership predicate is
+   * part of the DELETE itself, so a stale lookup cannot authorize another
+   * tenant's bot deletion.
+   */
+  async deleteByUserAccountId(userAccountId: string, botId: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(botIdentities)
+      .where(and(eq(botIdentities.id, botId), eq(botIdentities.ownerUserAccountId, userAccountId)))
+      .returning({ id: botIdentities.id });
+    return rows.length > 0;
+  }
+
+  /** Internal lifecycle cleanup; callers must already hold trusted bot ownership. */
+  async deleteByBotId(botId: string): Promise<void> {
+    await this.db.delete(botIdentities).where(eq(botIdentities.id, botId));
   }
 
   async update(
@@ -126,11 +150,11 @@ export class DrizzleOwnedBotRepository {
         providerIdentityKind: record.providerIdentity?.kind ?? null,
         providerIdentityValue: record.providerIdentity?.value ?? null,
         updatedAt: record.updatedAt,
-        disconnectedAt: record.disconnectedAt ?? null,
       })
       .where(
         and(
           eq(ownedBotConnection.id, record.id),
+          eq(ownedBotConnection.userAccountId, record.userAccountId),
           eq(ownedBotConnection.lifecycleVersion, expectedLifecycleVersion),
           eq(ownedBotConnection.status, expectedStatus),
         ),

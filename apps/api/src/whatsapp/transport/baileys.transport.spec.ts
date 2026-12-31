@@ -1,0 +1,570 @@
+import { EventEmitter } from 'node:events';
+import type makeWASocket from '@whiskeysockets/baileys';
+import { WAMessageStatus, type AuthenticationState } from '@whiskeysockets/baileys';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  extractNativeFlowResponseId,
+  isEligibleBaileysUpsert,
+  startBaileysTransport,
+  toProviderTimestampMs,
+} from './baileys.transport.js';
+
+describe('Baileys provider message timestamp', () => {
+  it('converts valid Unix-second timestamps to milliseconds', () => {
+    expect(toProviderTimestampMs(1_800_000_000)).toBe(1_800_000_000_000);
+    expect(toProviderTimestampMs('1800000000')).toBe(1_800_000_000_000);
+  });
+
+  it('fails closed for missing, malformed, zero, negative, or unsafe timestamps', () => {
+    expect(toProviderTimestampMs(undefined)).toBeUndefined();
+    expect(toProviderTimestampMs('not-a-timestamp')).toBeUndefined();
+    expect(toProviderTimestampMs(0)).toBeUndefined();
+    expect(toProviderTimestampMs(-1)).toBeUndefined();
+    expect(toProviderTimestampMs(Number.MAX_SAFE_INTEGER + 1)).toBeUndefined();
+  });
+});
+
+describe('Baileys transport quoted replies', () => {
+  it('rejects outbound messages without a matching inbound quote', async () => {
+    const { transport } = createTransportForQuotedReply();
+
+    await expect(transport.sendText('120363000000000000@g.us', 'unquoted output')).rejects.toThrow(
+      'Outbound WhatsApp messages must quote the inbound message that triggered them.',
+    );
+
+    const quotedMessage = {
+      key: { id: 'inbound-private-1', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'private input' },
+    } as never;
+    await expect(
+      transport.runWithQuotedMessage(quotedMessage, () =>
+        transport.sendText('120363000000000000@g.us', 'wrong chat output'),
+      ),
+    ).rejects.toThrow('Quoted inbound message chat does not match the outbound recipient.');
+  });
+
+  it('quotes buttons, lists, images, and documents with the same inbound message', async () => {
+    const { socket, transport } = createTransportForQuotedReply();
+    const quotedMessage = {
+      key: {
+        id: 'inbound-command-2',
+        remoteJid: '120363000000000000@g.us',
+        participant: '628222222222@s.whatsapp.net',
+      },
+      message: { conversation: '.gc close' },
+    } as never;
+
+    await transport.runWithQuotedMessage(quotedMessage, async () => {
+      await transport.sendButtons('120363000000000000@g.us', 'Choose', [{ id: 'yes', label: 'Yes' }]);
+      await transport.sendList('120363000000000000@g.us', 'Choose an option', {
+        buttonText: 'Select',
+        sections: [{ title: 'Options', rows: [{ id: 'one', title: 'One' }] }],
+      });
+      await transport.sendImage('120363000000000000@g.us', Buffer.from('image'), 'image/png', 'Image output');
+      await transport.sendDocument(
+        '120363000000000000@g.us',
+        Buffer.from('document'),
+        'result.pdf',
+        'application/pdf',
+        'Document output',
+      );
+    });
+
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      1,
+      '120363000000000000@g.us',
+      expect.objectContaining({ text: 'Choose' }),
+      { quoted: quotedMessage },
+    );
+    expect(socket.relayMessage).toHaveBeenCalledWith(
+      '120363000000000000@g.us',
+      expect.any(Object),
+      expect.objectContaining({ messageId: expect.any(String) }),
+    );
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      2,
+      '120363000000000000@g.us',
+      expect.objectContaining({ image: expect.any(Buffer) }),
+      { quoted: quotedMessage },
+    );
+    expect(socket.sendMessage).toHaveBeenNthCalledWith(
+      3,
+      '120363000000000000@g.us',
+      expect.objectContaining({ document: expect.any(Buffer) }),
+      { quoted: quotedMessage },
+    );
+  });
+
+  it('quotes outbound text with the exact inbound message supplied by the current async workflow', async () => {
+    const { socket, transport } = createTransportForQuotedReply();
+    const quotedMessage = {
+      key: {
+        id: 'inbound-command-1',
+        remoteJid: '120363000000000000@g.us',
+        participant: '628222222222@s.whatsapp.net',
+      },
+      message: { conversation: '.menu' },
+    } as never;
+
+    await transport.runWithQuotedMessage(quotedMessage, async () => {
+      await Promise.resolve();
+      await transport.sendText('120363000000000000@g.us', 'Bot response');
+    });
+
+    expect(socket.sendMessage).toHaveBeenCalledWith(
+      '120363000000000000@g.us',
+      { text: 'Bot response' },
+      { quoted: quotedMessage },
+    );
+  });
+});
+
+function createTransportForQuotedReply() {
+  const ev = new EventEmitter();
+  const socket = {
+    ev,
+    user: { id: '123456789@lid', phoneNumber: '628111111111' },
+    end: vi.fn(),
+    requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+    sendMessage: vi.fn().mockResolvedValue(undefined),
+    relayMessage: vi.fn().mockResolvedValue(undefined),
+    groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+    groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+  } as unknown as ReturnType<typeof makeWASocket>;
+  const transport = startBaileysTransport(
+    {} as AuthenticationState,
+    { onInboundMessage: vi.fn().mockResolvedValue(undefined) },
+    'test-bot',
+    7,
+    () => socket,
+  );
+  return { socket, transport };
+}
+
+describe('Baileys transport inbound lifecycle gates', () => {
+  function createTransport() {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '123456789@lid', phoneNumber: '628111111111' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onInboundMessage = vi.fn().mockResolvedValue(undefined);
+    const onConnection = vi.fn();
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      { onInboundMessage, onConnection },
+      'test-bot',
+      7,
+      () => socket,
+    );
+    return { ev, socket, transport, onInboundMessage, onConnection };
+  }
+
+  it('revokes readiness synchronously when a disconnect event is emitted', () => {
+    const { ev, onConnection } = createTransport();
+    let ready = true;
+    onConnection.mockImplementation(() => {
+      ready = false;
+    });
+
+    ev.emit('connection.update', { connection: 'close' });
+
+    expect(ready).toBe(false);
+    expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
+  });
+
+  it('exposes the verified phone number separately from the canonical LID identity', () => {
+    const { ev, onConnection } = createTransport();
+
+    ev.emit('connection.update', { connection: 'open' });
+
+    expect(onConnection).toHaveBeenCalledWith(
+      'open',
+      { provider: 'baileys', kind: 'lid', value: '123456789@lid' },
+      '+628111111111',
+    );
+  });
+
+  it('closes the socket and reports the cause when credential persistence fails', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const failure = new Error('database write failed');
+    const onCredentialsPersistenceError = vi.fn();
+    const onConnection = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onCredentialsUpdated: vi.fn().mockRejectedValue(failure),
+        onCredentialsPersistenceError,
+        onConnection,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('creds.update');
+    await vi.waitFor(() => expect(onCredentialsPersistenceError).toHaveBeenCalledWith(failure));
+    expect(onConnection).toHaveBeenCalledWith('close', undefined, undefined);
+    expect(socket.end).toHaveBeenCalledOnce();
+  });
+
+  it('revokes readiness synchronously while credential persistence is pending and restores it after durable save', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    let finishSave!: () => void;
+    const save = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const onCredentialsPersistencePending = vi.fn();
+    const onCredentialsPersisted = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onCredentialsUpdated: save,
+        onCredentialsPersistencePending,
+        onCredentialsPersisted,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('creds.update');
+    expect(onCredentialsPersistencePending).toHaveBeenCalledOnce();
+    expect(onCredentialsPersisted).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    finishSave();
+    await vi.waitFor(() => expect(onCredentialsPersisted).toHaveBeenCalledOnce());
+    expect(socket.end).not.toHaveBeenCalled();
+  });
+
+  it('forwards asynchronous connection lifecycle failures to operational diagnostics', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const failure = new Error('connection lifecycle persistence failed');
+    const onConnectionProcessingError = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onConnection: vi.fn().mockRejectedValue(failure),
+        onConnectionProcessingError,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('connection.update', { connection: 'open' });
+    await vi.waitFor(() => expect(onConnectionProcessingError).toHaveBeenCalledWith(failure));
+  });
+
+  it('does not dispatch offline append or phone-resend requestId events', () => {
+    const { ev, onInboundMessage } = createTransport();
+    const messages = [
+      {
+        key: { id: 'old-or-resend', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+        message: { conversation: 'must not dispatch' },
+        messageTimestamp: 1_800_000_000,
+      },
+    ];
+    ev.emit('messages.upsert', { type: 'append', messages });
+    ev.emit('messages.upsert', { type: 'notify', requestId: 'resend-1', messages });
+    expect(onInboundMessage).not.toHaveBeenCalled();
+  });
+
+  it('records an outbound attempt before sending and updates it only after provider acknowledgement', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue({ key: { id: 'outbound-1' } }),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundAttemptStarted = vi.fn().mockResolvedValue(undefined);
+    const onOutboundAttemptUpdated = vi.fn().mockResolvedValue(undefined);
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundAttemptStarted,
+        onOutboundAttemptUpdated,
+        onOutboundProviderStatus,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendText('628222222222@s.whatsapp.net', 'private message'),
+    );
+
+    expect(onOutboundAttemptStarted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        botId: 'test-bot',
+        messageType: 'TEXT',
+        attemptId: expect.any(String),
+      }),
+    );
+    expect(onOutboundAttemptUpdated).toHaveBeenCalledWith({
+      attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
+      providerMessageId: 'outbound-1',
+      outcomeAt: expect.any(Date),
+    });
+    expect(onOutboundProviderStatus).not.toHaveBeenCalled();
+
+    ev.emit('messages.update', [{ key: { id: 'outbound-1' }, update: { status: WAMessageStatus.DELIVERY_ACK } }]);
+    await vi.waitFor(() =>
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
+        botId: 'test-bot',
+        providerMessageId: 'outbound-1',
+        status: 'DELIVERED',
+      }),
+    );
+  });
+
+  it('accepts a late receipt update for an outbound message from a previous process', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundProviderStatus,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    ev.emit('message-receipt.update', [
+      {
+        key: { id: 'persisted-outbound-message' },
+        receipt: { receiptTimestamp: 1_800_000_000 },
+      },
+    ]);
+    await vi.waitFor(() =>
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
+        botId: 'test-bot',
+        providerMessageId: 'persisted-outbound-message',
+        status: 'DELIVERED',
+      }),
+    );
+  });
+
+  it('keeps an ambiguous failed send as UNKNOWN and does not retry it', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockRejectedValue(new Error('connection lost after write')),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundAttemptStarted = vi.fn().mockResolvedValue(undefined);
+    const onOutboundAttemptUpdated = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onOutboundAttemptStarted,
+        onOutboundAttemptUpdated,
+      },
+      'test-bot',
+      1,
+      () => socket,
+    );
+
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await expect(
+      transport.runWithQuotedMessage(quotedMessage, () =>
+        transport.sendText('628222222222@s.whatsapp.net', 'do not retry'),
+      ),
+    ).rejects.toThrow('connection lost after write');
+    expect(socket.sendMessage).toHaveBeenCalledOnce();
+    expect(onOutboundAttemptStarted).toHaveBeenCalledOnce();
+    expect(onOutboundAttemptUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attemptId: onOutboundAttemptStarted.mock.calls[0]?.[0].attemptId,
+        failureReason: 'connection lost after write',
+      }),
+    );
+  });
+
+  it('does not retry a failed outbound send', async () => {
+    const { socket, transport } = createTransport();
+    vi.mocked(socket.sendMessage).mockRejectedValueOnce(new Error('provider send failed'));
+
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await expect(
+      transport.runWithQuotedMessage(quotedMessage, () => transport.sendText('628222222222@s.whatsapp.net', 'hello')),
+    ).rejects.toThrow('provider send failed');
+
+    expect(socket.sendMessage).toHaveBeenCalledOnce();
+  });
+
+  it('dispatches an ordinary notify event and converts its provider timestamp once', async () => {
+    const { ev, onInboundMessage } = createTransport();
+    ev.emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        {
+          key: { id: 'new-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { conversation: 'new message' },
+          messageTimestamp: 1_800_000_000,
+        },
+      ],
+    });
+    expect(onInboundMessage).toHaveBeenCalledTimes(1);
+    expect(onInboundMessage.mock.calls[0]?.[0].providerTimestampMs).toBe(1_800_000_000_000);
+  });
+});
+
+describe('Baileys upsert classification', () => {
+  it('accepts only ordinary online notify events without a request ID', () => {
+    expect(isEligibleBaileysUpsert('notify')).toBe(true);
+    expect(isEligibleBaileysUpsert('append')).toBe(false);
+    expect(isEligibleBaileysUpsert('notify', 'resend-1')).toBe(false);
+    expect(isEligibleBaileysUpsert('notify', '')).toBe(false);
+    expect(isEligibleBaileysUpsert('unknown')).toBe(false);
+  });
+});
+
+describe('Baileys native-flow interactive list transport', () => {
+  it('relays a single-select list with stable row IDs', async () => {
+    const { socket, transport } = (() => {
+      const ev = new EventEmitter();
+      const socket = {
+        ev,
+        user: { id: '628111111111@s.whatsapp.net' },
+        end: vi.fn(),
+        requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+        sendMessage: vi.fn().mockResolvedValue(undefined),
+        relayMessage: vi.fn().mockResolvedValue(undefined),
+        groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+        groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+      } as unknown as ReturnType<typeof makeWASocket>;
+      const transport = startBaileysTransport(
+        {} as AuthenticationState,
+        {
+          onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        },
+        'test-bot',
+        1,
+        () => socket,
+      );
+      return { socket, transport };
+    })();
+
+    const quotedMessage = {
+      key: { id: 'inbound-test', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendList('628222222222@s.whatsapp.net', 'Choose a menu', {
+        buttonText: 'Pilih Menu',
+        sections: [
+          {
+            title: 'MAIN MENU',
+            rows: [{ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE', description: 'Private tools' }],
+          },
+        ],
+      }),
+    );
+
+    expect(socket.relayMessage).toHaveBeenCalledTimes(1);
+    expect((socket.relayMessage as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[2]).toEqual(
+      expect.objectContaining({ messageId: expect.any(String), additionalNodes: expect.any(Array) }),
+    );
+  });
+
+  it('extracts the selected native-flow row ID without requiring plain text', () => {
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:BOT_PRIVATE' }) },
+        },
+      }),
+    ).toBe('option:BOT_PRIVATE');
+
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ selectedRowId: 'option:OWN_BOT' }) },
+        },
+      }),
+    ).toBe('option:OWN_BOT');
+  });
+
+  it('rejects malformed native-flow response JSON', () => {
+    expect(
+      extractNativeFlowResponseId({
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: '{not-json' },
+        },
+      }),
+    ).toBeUndefined();
+  });
+});

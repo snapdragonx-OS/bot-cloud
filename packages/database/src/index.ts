@@ -1,4 +1,5 @@
 export { ownedBotConnection, ownedBotConnectionStatus } from './schema/owned-bot.js';
+export { botIdentities, botIdentityKind } from './schema/bot-identity.js';
 export {
   providerIdentityKindEnum,
   supportedLocaleEnum,
@@ -8,6 +9,9 @@ export {
 } from './schema/user-account.js';
 export { groupConfigs } from './schema/group-config.js';
 export { botAuthStates } from './schema/bot-auth-state.js';
+export { privateBotSessions } from './schema/private-bot-session.js';
+export { outboundDeliveryReceipts } from './schema/outbound-delivery-receipt.js';
+export { pendingOwnBotInteractions } from './schema/pending-own-bot-interaction.js';
 
 export {
   createDatabaseClient,
@@ -30,3 +34,18 @@ export {
 export { DrizzleUserAccountRepository, type UserAccountRecord } from './repositories/user-account.repository.js';
 export { DrizzleGroupConfigRepository, type GroupConfigRecord } from './repositories/group-config.repository.js';
 export { DrizzleBotAuthStateRepository, type BotAuthStateRecord } from './repositories/bot-auth-state.repository.js';
+export {
+  DrizzlePrivateBotSessionRepository,
+  type PrivateBotSessionRecord,
+} from './repositories/private-bot-session.repository.js';
+export {
+  DrizzlePendingOwnBotInteractionRepository,
+  type PendingOwnBotInteractionAction,
+  type PendingOwnBotInteractionRecord,
+} from './repositories/pending-own-bot-interaction.repository.js';
+export {
+  DrizzleOutboundDeliveryReceiptRepository,
+  type OutboundDeliveryReceiptRecord,
+  type OutboundDeliveryStatus,
+  type OutboundMessageType,
+} from './repositories/outbound-delivery-receipt.repository.js';

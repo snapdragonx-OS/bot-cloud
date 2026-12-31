@@ -88,6 +88,14 @@ export class DrizzleUserAccountRepository {
     await this.db.update(userAccounts).set({ locale, updatedAt: now }).where(eq(userAccounts.id, userAccountId));
   }
 
+  /**
+   * Permanently deletes the account and all FK-cascaded identities/bot data.
+   * The caller must stop and revoke any active OWN BOT runtime before invoking.
+   */
+  async deleteById(userAccountId: string): Promise<void> {
+    await this.db.delete(userAccounts).where(eq(userAccounts.id, userAccountId));
+  }
+
   async markEnrolled(userAccountId: string, now: Date = new Date()): Promise<void> {
     await this.db
       .update(userAccounts)

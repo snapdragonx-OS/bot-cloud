@@ -6,7 +6,7 @@ Bot Cloud is a WhatsApp-integrated platform for operating user-configured bot ex
 
 **Development stage:** Foundation implementation and early capability slices are in progress.  
 **Production status:** Not production-ready. Foundation Readiness Gate acceptance and live operational verification are still pending.  
-**Current branch:** `dev/sanjidewe`  
+**Current working branch:** `sanjidewe/audit-worklog-2026-12-31` (audit/remediation work; not yet merged into the integration branch)  
 **Documentation language:** English
 
 The repository has moved beyond an empty bootstrap. It contains the seven-workspace monorepo, NestJS API foundation, worker process shell, Next.js informational website, shared TypeScript packages, Drizzle/PostgreSQL database layer, Baileys transport foundation, AI provider adapter boundary, and automated verification scripts.
@@ -15,7 +15,7 @@ The repository has moved beyond an empty bootstrap. It contains the seven-worksp
 
 - npm Workspaces monorepo with the approved seven workspaces.
 - NestJS API application with live/readiness health endpoints.
-- Worker process shell. No queue consumers are registered yet.
+- Worker application with a registered `retention.cleanup` consumer and hourly scheduler. This is a bounded retention capability, not evidence that all planned background jobs are implemented.
 - Next.js informational website foundation.
 - Shared contracts, typed configuration, server-core domain/application layer, and database package.
 - Drizzle schema/repositories for platform identity and related records, including OWN BOT, group configuration, and bot authentication-state records.
@@ -32,23 +32,31 @@ Bot Cloud has three product options:
 |---|---|---|
 | **BOT PRIVATE** | Platform Master Bot WhatsApp Business number | Product behavior and feature implementation remain subject to the approved specifications and readiness gates. |
 | **BOT GRUP** | Platform Master Bot WhatsApp Business number | Group behavior and live WhatsApp verification remain separate validation items. |
-| **OWN BOT** | USER-owned WhatsApp number with an independent linked-device session | Initial domain contracts and capability model exist; full multi-session pairing, durable session persistence, routing, and production execution are incomplete. |
+| **OWN BOT** | USER-owned WhatsApp number with an independent linked-device session | Pairing orchestration, encrypted durable auth-state persistence, per-bot repositories/migrations, advisory-lease ownership paths, and lifecycle guards are implemented. Full inbound/outbound execution capability and live/multi-process production verification remain incomplete. |
 
 The shared capability model distinguishes **SHARED GRUP** and **SHARED PRIVATE**. SHARED GRUP is the initial enabled capability; SHARED PRIVATE remains disabled pending separate approval. Code-level progress does not imply that live WhatsApp group behavior or production execution has been verified.
 
-The OWN BOT foundation includes QR/pairing orchestration, per-user database repositories/migrations, and encrypted per-bot auth-state persistence. Master Bot legacy multi-file sessions are migrated into the same encrypted database store; plaintext files are removed only after decrypt-and-byte-for-byte verification. Auth-state writes are serialized so concurrent key updates cannot overwrite a newer snapshot. Remaining gaps are distributed socket ownership, the full OWN BOT inbound execution pipeline (which currently fails closed because no approved execution tools are registered), outbound delivery/retry semantics, key rotation/revocation, and production recovery. In-memory lifecycle queues do not provide cross-process ownership.
+The OWN BOT foundation includes QR/pairing orchestration, per-user database repositories/migrations, encrypted per-bot auth-state persistence, PostgreSQL advisory-lease ownership paths, generation-scoped READY/freshness guards, serialized credential writes, and lifecycle shutdown handling. Master Bot legacy multi-file sessions are migrated into the same encrypted database store; plaintext files are removed only after decrypt-and-byte-for-byte verification. Current-branch source and exact-HEAD CI confirm these implementations and their configured automated checks. Remaining gaps are multi-process/live lease-contention verification, full OWN BOT inbound execution capability (which remains fail-closed where no approved execution tools are registered), outbound delivery/retry semantics, key rotation/revocation, and production recovery.
 
-### Explicitly not production-ready
+### Current branch implementation and verification
 
-- Production-grade Master Bot / OWN BOT session lifecycle, including cross-process ownership, key management, rotation, revocation, backup/recovery, and live WhatsApp verification.
-- Complete database schema/migration and operational retention review.
-- Full queue integration and approved worker job consumers. CI currently smoke-tests BullMQ 6.8.0 with its PostgreSQL backend against isolated PostgreSQL 17; Neon capacity and production job handlers remain unverified.
-- Complete OWN BOT multi-session inbound/outbound routing.
-- Live end-to-end WhatsApp verification, including group behavior and reconnect/recovery.
-- Hostless deployment verification, production security review, compliance review, monitoring, and recovery runbooks.
-- OWNER acceptance of the Foundation Readiness Gate.
+The branch-scoped audit at [HEAD 73873a4](docs/planning/branch-implementation-audit-reconciliation-2027-01-01.md) confirms substantive implementation in WP-01, WP-02, and WP-03, and partial security controls in WP-05. Do not label these implementations absent because older documentation had not yet been synchronized.
 
-Passing CI confirms the configured repository checks pass for that commit; it does not establish production readiness or prove live WhatsApp behavior.
+GitHub Actions passed for the exact audited HEAD:
+- [Push CI run 53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997)
+- [Pull request CI run 53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407)
+
+Both runs passed dependency installation, shared package build, type checks, unit/integration tests, lint, formatting, application builds, and BullMQ PostgreSQL verification.
+
+### Remaining production-readiness boundaries
+
+- WP-01 implementation is present; isolated migration-upgrade/preflight fixtures and complete disposable physical-schema verification remain open.
+- WP-02 lease, auth-state, READY barrier, and shutdown lifecycle implementations are present; multi-process contention and live WhatsApp verification remain open.
+- WP-03 retention cleanup is implemented with a 1,000-row receipt deletion cap and CI integration coverage; partial-failure, cross-instance recovery, Neon connection budget, and Hostless runtime/log verification remain open.
+- WP-05 has meaningful AI/tool and SSRF controls, but security review is **not approved**. Actor identity provenance, full tenant-isolation review, strict-schema consistency, redaction, and independent SSRF evidence remain open.
+- Full product capability acceptance, live end-to-end WhatsApp behavior, compliance, production monitoring/recovery, and OWNER Foundation Readiness Gate acceptance remain outstanding.
+
+Passing CI confirms the configured repository checks pass for the exact commit; it does not establish production readiness, live WhatsApp behavior, or security approval.
 
 ## Product and architecture principles
 
@@ -71,7 +79,7 @@ ADR-021 defines the authoritative workspace layout. Do not add workspace members
 bot-cloud/
 ├── apps/
 │   ├── api/                 # NestJS API and Baileys transport/runtime
-│   ├── worker/              # Background worker process shell
+│   ├── worker/              # BullMQ PostgreSQL worker and registered retention job
 │   └── website/             # Next.js informational website
 ├── packages/
 │   ├── server-core/         # Shared server-side domain/application capabilities
@@ -151,7 +159,7 @@ CI results apply to the exact commit and workflow run being checked. A green CI 
 
 GitHub Actions runs once per pushed commit on `main` and `dev/**` (or by manual `workflow_dispatch`). It intentionally does not subscribe to both `push` and `pull_request`, which would verify the same branch commit twice. Concurrent runs for the same branch share a concurrency group; a newer run cancels the older one.
 
-The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 17 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
+The CI job builds shared packages once, reuses that output for package/application type-checking and tests, then builds the applications. A disposable PostgreSQL 18 service is provided through `TEST_DATABASE_URL`, so database integration tests run in CI rather than being skipped. CI never pairs or contacts a real WhatsApp account.
 
 
 ## DOCUMENTATION MAP
@@ -196,3 +204,29 @@ Start with the [Documentation Index](docs/README.md).
 3. Obtain explicit OWNER approval before changing approved product behavior, architecture boundaries, or implementation scope.
 4. Keep implementation status, test evidence, known limitations, and deferred work accurate. Do not claim a capability is production-ready based only on code presence or CI success.
 5. Chat discussions are working inputs. Approved decisions must be reflected in the relevant canonical repository documents.
+
+
+## OWNER-reported local verification — 2026-12-31 (latest available)
+
+The following results were reported by the OWNER from the local Windows/PowerShell environment. They are **OWNER-REPORTED**; this documentation records the supplied terminal output and does not claim independent execution.
+
+| Check | Latest reported result | Qualification |
+|---|---|---|
+| `npm run typecheck` | PASS | Latest previously reported result; no newer typecheck run was included with the build rerun. |
+| `npm run lint` | PASS | Latest previously reported result; no newer lint run was included with the build rerun. |
+| `npm run format:check` | PASS | Latest previously reported result; no newer formatting run was included with the build rerun. |
+| `npm run build` | **PASS** | Latest rerun after removing the inherited `NODE_ENV` value. Shared packages, API, Worker, and website `next build` all completed successfully. |
+| `npm exec vitest run apps/worker/src/worker.integration.spec.ts` | PASS — 6 passed, 0 skipped | Previous OWNER-reported PostgreSQL integration run. |
+| `npm exec vitest run` | PASS — 41 files, 262 tests passed, 0 skipped | Previous OWNER-reported full suite; no newer test run was included with the build rerun. |
+
+### Latest build evidence
+
+The OWNER reran the build after checking and clearing `$env:NODE_ENV` in PowerShell. Both the before and after values were empty. The command `npm run build` completed all stages:
+
+- Contracts, config, database, and server-core TypeScript builds: PASS.
+- API TypeScript build: PASS.
+- Worker TypeScript build: PASS.
+- Website `next build` using Next.js 16.5.3 (Turbopack): PASS — compilation, TypeScript, page-data collection, static-page generation, and final optimization completed.
+- Static routes generated: `/` and `/_not-found`.
+
+This supersedes the previous OWNER-reported website build failure, which occurred with `NODE_ENV=development` present. The current local Development Engineering build status is **PASS**. The result is local build evidence only; it is not evidence of real-system testing or production deployment.

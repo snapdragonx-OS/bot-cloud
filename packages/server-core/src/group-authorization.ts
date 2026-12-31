@@ -47,8 +47,10 @@ export class GroupAuthorizationService {
     let participants;
     try {
       participants = await this.metadataProvider.getGroupParticipants(context.botId, context.chatJid);
-    } catch {
-      throw new GroupAuthorizationError('Group metadata is unavailable.');
+    } catch (error) {
+      // Provider/transport failures are operational errors, not authorization
+      // denials. Preserve the cause so the inbound runtime can log diagnostics.
+      throw new Error('Group metadata is unavailable.', { cause: error });
     }
 
     const match = participants.find(

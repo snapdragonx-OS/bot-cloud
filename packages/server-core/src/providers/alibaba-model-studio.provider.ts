@@ -61,7 +61,19 @@ export class AlibabaModelStudioProvider implements AiProvider {
     if (request.instructions?.trim()) {
       messages.push({ role: 'system', content: request.instructions });
     }
-    messages.push({ role: 'user', content: request.input });
+    messages.push({
+      role: 'user',
+      content:
+        request.images && request.images.length > 0
+          ? [
+              { type: 'text', text: request.input },
+              ...request.images.map((img) => ({
+                type: 'image_url',
+                image_url: { url: `data:${img.mimeType};base64,${img.data.toString('base64')}` },
+              })),
+            ]
+          : request.input,
+    });
 
     for (const item of request.continuation ?? []) {
       if (item.role === 'assistant-tool-calls') {
@@ -95,6 +107,8 @@ export class AlibabaModelStudioProvider implements AiProvider {
       }));
     }
 
+    const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
+    const signal = request.signal ? AbortSignal.any([timeoutSignal, request.signal]) : timeoutSignal;
     const response = await this.fetchImpl(this.endpoint, {
       method: 'POST',
       headers: {
@@ -102,7 +116,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
         'content-type': 'application/json',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs),
+      signal,
     });
 
     if (!response.ok) {

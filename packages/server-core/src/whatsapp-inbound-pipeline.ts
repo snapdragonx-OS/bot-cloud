@@ -44,19 +44,24 @@ export class WhatsAppInboundPipeline<TContent> {
   private readonly maxRememberedMessageIds: number;
 
   constructor(private readonly dependencies: InboundPipelineDependencies<TContent>) {
-    this.maxRememberedMessageIds = Math.max(1, dependencies.maxRememberedMessageIds ?? 10_000);
+    const maxRememberedMessageIds = dependencies.maxRememberedMessageIds ?? 10_000;
+    if (!Number.isSafeInteger(maxRememberedMessageIds) || maxRememberedMessageIds < 1) {
+      throw new Error('Maximum remembered inbound message IDs must be a positive safe integer.');
+    }
+    this.maxRememberedMessageIds = maxRememberedMessageIds;
   }
 
   async handle(message: InboundPipelineMessage<TContent>): Promise<{
     readonly status: 'dispatched' | 'duplicate';
     readonly interaction?: InitialInteraction;
   }> {
-    const deduplicationKey = [
+    const deduplicationKey = JSON.stringify([
       message.sender.provider,
       message.sender.kind,
       message.sender.value,
+      message.chatJid ?? '',
       message.providerMessageId,
-    ].join(':');
+    ]);
 
     if (this.seenMessageIds.has(deduplicationKey) || this.pendingMessageIds.has(deduplicationKey)) {
       return { status: 'duplicate' };
@@ -83,15 +88,24 @@ export class WhatsAppInboundPipeline<TContent> {
         receivedAt: message.receivedAt,
       });
 
-      this.seenMessageIds.add(deduplicationKey);
-      if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
-        const oldest = this.seenMessageIds.values().next().value;
-        if (oldest !== undefined) this.seenMessageIds.delete(oldest);
-      }
-
+      this.rememberMessageId(deduplicationKey);
       return { status: 'dispatched', interaction };
+    } catch (error) {
+      // Once an inbound event has been accepted for processing, never replay it
+      // after a failed dispatch. Duplicate suppression remains bounded and
+      // process-local; no durable inbound receipt is created.
+      this.rememberMessageId(deduplicationKey);
+      throw error;
     } finally {
       this.pendingMessageIds.delete(deduplicationKey);
+    }
+  }
+
+  private rememberMessageId(key: string): void {
+    this.seenMessageIds.add(key);
+    if (this.seenMessageIds.size > this.maxRememberedMessageIds) {
+      const oldest = this.seenMessageIds.values().next().value;
+      if (oldest !== undefined) this.seenMessageIds.delete(oldest);
     }
   }
 }

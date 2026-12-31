@@ -1,0 +1,239 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  detectMasterBotGroupMention,
+  fetchSafeLinkSummary,
+  isPrivateOrReservedHostname,
+  MasterBotAiService,
+} from './master-bot-ai.service.js';
+
+describe('MasterBotAiService', () => {
+  it('enforces strict WhatsApp JID mention in groups and rejects literal @bot text', () => {
+    expect(
+      detectMasterBotGroupMention({ conversation: '@bot udah ngopi belum?' }, '@bot udah ngopi belum?', [
+        '628111111111',
+      ]).mentioned,
+    ).toBe(false);
+
+    const byJid = detectMasterBotGroupMention(
+      {
+        extendedTextMessage: {
+          text: '@628111111111 jelaskan ini',
+          contextInfo: { mentionedJid: ['628111111111@s.whatsapp.net'] },
+        },
+      },
+      '@628111111111 jelaskan ini',
+      ['628111111111'],
+    );
+    expect(byJid.mentioned).toBe(true);
+    expect(byJid.mentionedByJid).toBe(true);
+    expect(byJid.cleanedText).toBe('jelaskan ini');
+  });
+
+  it('processes Private Chat messages without requiring mention metadata', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('Udah dong! 😂');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+
+    const reply = await service.handleMention({
+      botId: 'master-bot',
+      chatId: '628222222222@s.whatsapp.net',
+      chatType: 'private',
+      messageId: 'm-priv-1',
+      senderId: '628222222222@s.whatsapp.net',
+      receivedAt: new Date(),
+      text: 'udah ngopi belum?',
+      mentionMetadata: { mentionedByJid: false },
+    });
+
+    expect(reply).toBe('Udah dong! 😂');
+    expect(runMasterChat).toHaveBeenCalledTimes(1);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('denies AI access for OWN BOTs', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('ok');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+
+    await expect(
+      service.handleMention({
+        botId: 'own-bot-123',
+        chatId: '120363000000000000@g.us',
+        chatType: 'group',
+        messageId: 'm-1',
+        senderId: '628222222222@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'halo',
+        mentionMetadata: { mentionedByJid: true },
+      }),
+    ).rejects.toThrow('AI capability is restricted to Master Bot.');
+    expect(runMasterChat).not.toHaveBeenCalled();
+  });
+
+  it('aborts in-flight provider requests on timeout via AbortSignal and cleans up RAM context', async () => {
+    let observedAbort = false;
+    const runMasterChat = vi.fn(
+      (_input: string, _correlationId: string, _images?: unknown, signal?: AbortSignal) =>
+        new Promise<string>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            observedAbort = true;
+            reject(signal.reason ?? new Error('aborted'));
+          });
+        }),
+    );
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat }, { requestTimeoutMs: 25 });
+
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        chatId: '628222222222@s.whatsapp.net',
+        chatType: 'private',
+        messageId: 'm-timeout',
+        senderId: '628222222222@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'halo',
+        mentionMetadata: { mentionedByJid: false },
+      }),
+    ).rejects.toThrow('AI request timed out.');
+
+    expect(observedAbort).toBe(true);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('isolates concurrent requests across different groups and different users', async () => {
+    const runMasterChat = vi.fn(async (input: string, correlationId: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return `${correlationId}:${input}`;
+    });
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+
+    const [groupAUser1, groupAUser2, groupB] = await Promise.all([
+      service.handleMention({
+        botId: 'master-bot',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-a1',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'jelaskan foto ini',
+        mentionMetadata: { mentionedByJid: true },
+        downloadImage: async () => Buffer.from('img-a1'),
+        imageMimeType: 'image/png',
+      }),
+      service.handleMention({
+        botId: 'master-bot',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-a2',
+        senderId: 'user-2@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'sudah makan belum?',
+        mentionMetadata: { mentionedByJid: true },
+      }),
+      service.handleMention({
+        botId: 'master-bot',
+        chatId: 'group-b@g.us',
+        chatType: 'group',
+        messageId: 'm-b1',
+        senderId: 'user-3@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'apa itu AI?',
+        mentionMetadata: { mentionedByJid: true },
+      }),
+    ]);
+
+    expect(groupAUser1).toContain('jelaskan foto ini');
+    expect(groupAUser2).toContain('sudah makan belum?');
+    expect(groupB).toContain('apa itu AI?');
+    expect(runMasterChat).toHaveBeenCalledTimes(3);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('blocks special-use IPv4/IPv6 destinations and IPv4-mapped IPv6 forms', () => {
+    for (const address of [
+      '0.1.2.3',
+      '10.0.0.1',
+      '100.64.0.1',
+      '127.0.0.1',
+      '169.254.1.1',
+      '172.16.0.1',
+      '192.0.2.1',
+      '192.168.1.1',
+      '198.18.0.1',
+      '198.51.100.1',
+      '203.0.113.1',
+      '224.0.0.1',
+      '240.0.0.1',
+      '::',
+      '::1',
+      'fc00::1',
+      'fe80::1',
+      'ff02::1',
+      '2001:db8::1',
+      '::ffff:7f00:1',
+      '::ffff:127.0.0.1',
+    ])
+      expect(isPrivateOrReservedHostname(address), address).toBe(true);
+    expect(isPrivateOrReservedHostname('93.184.216.34')).toBe(false);
+    expect(isPrivateOrReservedHostname('2606:4700:4700::1111')).toBe(false);
+  });
+
+  it('rejects mixed public/private DNS answers and never calls the transport', async () => {
+    const httpGetImpl = vi.fn();
+    const result = await fetchSafeLinkSummary('https://mixed.example.com/', {
+      dnsLookup: async () => [
+        { address: '93.184.216.34', family: 4 },
+        { address: '10.0.0.2', family: 4 },
+      ],
+      httpGetImpl,
+    });
+    expect(result).toContain('proteksi SSRF/DNS');
+    expect(httpGetImpl).not.toHaveBeenCalled();
+  });
+
+  it('passes only the validated DNS address to the pinned transport', async () => {
+    const httpGetImpl = vi.fn().mockResolvedValue({
+      status: 200,
+      contentType: 'text/plain',
+      body: Buffer.from('safe content'),
+      exceeded: false,
+    });
+    const result = await fetchSafeLinkSummary('https://safe.example.com/', {
+      dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      httpGetImpl,
+    });
+    expect(result).toContain('safe content');
+    expect(httpGetImpl).toHaveBeenCalledWith(new URL('https://safe.example.com/'), '93.184.216.34', 4, 5_000);
+  });
+
+  it('does not follow redirects and enforces the transport byte limit', async () => {
+    const redirectTransport = vi.fn().mockResolvedValue({
+      status: 302,
+      contentType: 'text/html',
+      body: Buffer.alloc(0),
+      exceeded: false,
+    });
+    const redirectResult = await fetchSafeLinkSummary('https://example.com/redir', {
+      dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      httpGetImpl: redirectTransport,
+    });
+    expect(redirectResult).toContain('redirect tidak diizinkan');
+
+    const oversizedTransport = vi.fn().mockResolvedValue({
+      status: 200,
+      contentType: 'text/html',
+      body: Buffer.alloc(0),
+      exceeded: true,
+    });
+    const oversizedResult = await fetchSafeLinkSummary('https://example.com/huge', {
+      dnsLookup: async () => [{ address: '93.184.216.34', family: 4 }],
+      httpGetImpl: oversizedTransport,
+    });
+    expect(oversizedResult).toContain('melebihi batas ukuran maksimum');
+  });
+
+  it('bounds DNS resolution by the link-fetch deadline', async () => {
+    const result = await fetchSafeLinkSummary('https://slow-dns.example.com/', {
+      dnsLookup: () => new Promise(() => undefined),
+    });
+    expect(result).toContain('gagal di-resolve DNS');
+  }, 6_000);
+});

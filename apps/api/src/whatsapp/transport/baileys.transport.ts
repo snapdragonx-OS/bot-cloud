@@ -1,0 +1,659 @@
+import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import pino from 'pino';
+import makeWASocket, {
+  DisconnectReason,
+  downloadContentFromMessage,
+  WAMessageStatus,
+  jidNormalizedUser,
+  generateWAMessageFromContent,
+  proto,
+  type AuthenticationState,
+  type WAMessage,
+} from '@whiskeysockets/baileys';
+
+import type {
+  BotOutboundSender,
+  GroupAdministration,
+  GroupMetadataProvider,
+  GroupParticipant,
+  GroupMessagingMode,
+  ProviderIdentity,
+  WhatsAppList,
+} from '@bot-cloud/contracts';
+import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
+
+export async function collectMediaWithinLimit(
+  stream: AsyncIterable<Uint8Array> & { destroy?: () => unknown },
+  maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
+): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of stream) {
+    const buffer = Buffer.from(chunk);
+    totalBytes += buffer.length;
+    if (totalBytes > maxBytes) {
+      stream.destroy?.();
+      throw new Error('Inbound image exceeds the maximum allowed size.');
+    }
+    chunks.push(buffer);
+  }
+
+  return Buffer.concat(chunks, totalBytes);
+}
+
+export interface InboundWhatsAppMessage {
+  readonly botId: string;
+  /** Socket generation that emitted this event; required by OWN BOT readiness checks. */
+  readonly socketGeneration?: number;
+  readonly providerMessageId: string;
+  readonly chatJid: string;
+  readonly isGroup: boolean;
+  readonly sender: ProviderIdentity;
+  readonly participantIdentity?: ProviderIdentity;
+  readonly content: proto.IMessage;
+  /** Original provider envelope retained as the reply target across asynchronous processing. */
+  readonly quotedMessage: WAMessage;
+  /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
+  readonly providerTimestampMs?: number;
+  readonly receivedAt: Date;
+  readonly downloadImage?: () => Promise<Buffer>;
+}
+
+/**
+ * Baileys uses `notify` for online deliveries and `append` for messages that
+ * waited while offline. A requestId marks a phone-resend event, not a new
+ * independently received message. Both cases fail closed for inbound execution.
+ */
+export function isEligibleBaileysUpsert(type: string, requestId?: string): boolean {
+  return type === 'notify' && requestId === undefined;
+}
+
+/** Convert Baileys' provider message timestamp (Unix seconds) to milliseconds. */
+export function toProviderTimestampMs(value: unknown): number | undefined {
+  const seconds = Number(value);
+  if (!Number.isSafeInteger(seconds) || seconds <= 0) return undefined;
+  return seconds * 1_000;
+}
+
+export function toProviderIdentity(jid: string): ProviderIdentity {
+  return {
+    provider: 'baileys',
+    kind: jid.endsWith('@lid') ? 'lid' : 'jid',
+    value: jid,
+  };
+}
+
+/** Returns a verified phone number only when Baileys exposes a phone JID or raw number. */
+export function extractPhoneNumberFromBaileysIdentity(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const separator = value.indexOf('@');
+  if (separator >= 0) {
+    if (value.slice(separator + 1) !== 's.whatsapp.net') return undefined;
+    const localPart = value.slice(0, separator).split(':')[0] ?? '';
+    const digits = localPart.replace(/\D/g, '');
+    return /^\d{8,15}$/.test(digits) ? `+${digits}` : undefined;
+  }
+  const digits = value.replace(/\D/g, '');
+  return /^\d{8,15}$/.test(digits) ? `+${digits}` : undefined;
+}
+
+export function extractInboundIdentity(
+  botId: string,
+  key: { readonly remoteJid?: string | null; readonly participant?: string | null },
+): {
+  readonly botId: string;
+  readonly chatJid: string;
+  readonly isGroup: boolean;
+  readonly sender: ProviderIdentity;
+  readonly participantIdentity?: ProviderIdentity;
+} | null {
+  const chatJid = key.remoteJid;
+  if (!chatJid) return null;
+
+  const isGroup = chatJid.endsWith('@g.us');
+  const actorJid = isGroup ? key.participant : chatJid;
+  if (!actorJid) return null;
+
+  const sender = toProviderIdentity(actorJid);
+  return {
+    botId,
+    chatJid,
+    isGroup,
+    sender,
+    ...(isGroup ? { participantIdentity: sender } : {}),
+  };
+}
+
+export type OutboundReceiptStatus = 'SERVER_ACK' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED';
+export type OutboundReceiptMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' | 'DOCUMENT';
+
+export interface OutboundAttemptStarted {
+  readonly attemptId: string;
+  readonly botId: string;
+  readonly recipient: string;
+  readonly messageType: OutboundReceiptMessageType;
+}
+
+export interface OutboundAttemptUpdated {
+  readonly attemptId: string;
+  readonly providerMessageId?: string;
+  readonly outcomeAt?: Date;
+  readonly failureCode?: string;
+  readonly failureReason?: string;
+}
+
+export interface OutboundProviderStatus {
+  readonly botId: string;
+  readonly providerMessageId: string;
+  readonly status: OutboundReceiptStatus;
+  readonly failureCode?: string;
+}
+
+export interface BaileysTransportCallbacks {
+  readonly onQr?: (qr: string) => void;
+  readonly onConnection?: (
+    state: 'connecting' | 'open' | 'close' | 'auth_failed',
+    identity?: ProviderIdentity,
+    phoneNumber?: string,
+  ) => void | Promise<void>;
+  readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
+  /** Called when an asynchronous connection lifecycle callback rejects. */
+  readonly onConnectionProcessingError?: (error: unknown) => void;
+  readonly onCredentialsUpdated?: () => Promise<void>;
+  readonly onCredentialsPersistencePending?: () => void;
+  readonly onCredentialsPersisted?: () => void;
+  readonly onCredentialsPersistenceError?: (error: unknown) => void;
+  readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
+  readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
+}
+
+export function extractNativeFlowResponseId(message: proto.IMessage): string | undefined {
+  const paramsJson = message.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (!paramsJson) return undefined;
+  try {
+    const params = JSON.parse(paramsJson) as { id?: unknown; selectedRowId?: unknown; selectedRowID?: unknown };
+    const selected = params.id ?? params.selectedRowId ?? params.selectedRowID;
+    return typeof selected === 'string' && selected.trim() ? selected.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvider, GroupAdministration {
+  requestPairingCode(phoneNumber: string): Promise<string>;
+  getGroupInviteInfo(
+    code: string,
+  ): Promise<{ readonly id?: string; readonly subject?: string; readonly joinApprovalMode?: boolean }>;
+  acceptGroupInvite(code: string): Promise<string | undefined>;
+  sendCopyCode(to: string, text: string, buttonText: string, copyCode: string): Promise<void>;
+  runWithQuotedMessage<T>(message: WAMessage, operation: () => Promise<T>): Promise<T>;
+  close(): void;
+}
+
+/**
+ * Starts a Baileys socket with an auth state supplied by the caller.
+ * Auth loading and persistence remain outside this transport adapter.
+ */
+export function startBaileysTransport(
+  auth: AuthenticationState,
+  callbacks: BaileysTransportCallbacks,
+  botId = 'master-bot',
+  socketGeneration?: number,
+  socketFactory: typeof makeWASocket = makeWASocket,
+): BaileysTransport {
+  const socket = socketFactory({
+    auth,
+    logger: pino({ level: 'silent' }),
+    syncFullHistory: false,
+    markOnlineOnConnect: false,
+  });
+
+  const replyContext = new AsyncLocalStorage<WAMessage>();
+  const requireQuotedMessage = (recipient: string): WAMessage => {
+    const quoted = replyContext.getStore();
+    if (!quoted) throw new Error('Outbound WhatsApp messages must quote the inbound message that triggered them.');
+    if (quoted.key.remoteJid !== recipient) {
+      throw new Error('Quoted inbound message chat does not match the outbound recipient.');
+    }
+    return quoted;
+  };
+  const trackedOutbound = new Map<string, string>();
+  const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
+  const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
+  const reportReceiptError = (error: unknown): void => callbacks.onOutboundReceiptProcessingError?.(error);
+  const persistProviderStatus = (status: OutboundProviderStatus): void => {
+    void callbacks.onOutboundProviderStatus?.(status).catch(reportReceiptError);
+  };
+  const rememberProviderStatus = (status: OutboundProviderStatus): void => {
+    const key = outboundKey(status.providerMessageId);
+    if (!trackedOutbound.has(key)) {
+      // Persist against existing receipts too, so late ACKs after a process restart are not lost.
+      persistProviderStatus(status);
+      earlyOutboundStatuses.set(key, status);
+      if (earlyOutboundStatuses.size > 10_000) {
+        const oldest = earlyOutboundStatuses.keys().next().value;
+        if (oldest !== undefined) earlyOutboundStatuses.delete(oldest);
+      }
+      return;
+    }
+    persistProviderStatus(status);
+  };
+  const attachProviderMessageId = async (
+    attemptId: string,
+    providerMessageId: string,
+    outcomeAt?: Date,
+  ): Promise<void> => {
+    const key = outboundKey(providerMessageId);
+    trackedOutbound.set(key, attemptId);
+    try {
+      await callbacks.onOutboundAttemptUpdated?.({
+        attemptId,
+        providerMessageId,
+        ...(outcomeAt ? { outcomeAt } : {}),
+      });
+    } catch (error) {
+      reportReceiptError(error);
+    }
+    const early = earlyOutboundStatuses.get(key);
+    if (early) {
+      earlyOutboundStatuses.delete(key);
+      persistProviderStatus(early);
+    }
+    if (trackedOutbound.size > 10_000) {
+      const oldest = trackedOutbound.keys().next().value;
+      if (oldest !== undefined) trackedOutbound.delete(oldest);
+    }
+  };
+  const trackOutbound = async <T>(
+    to: string,
+    messageType: OutboundReceiptMessageType,
+    send: () => Promise<T>,
+    providerMessageIdHint?: string,
+  ): Promise<T> => {
+    const attemptId = randomUUID();
+    await callbacks.onOutboundAttemptStarted?.({ attemptId, botId, recipient: to, messageType });
+    if (providerMessageIdHint) await attachProviderMessageId(attemptId, providerMessageIdHint);
+    try {
+      const result = await send();
+      const providerMessageId =
+        providerMessageIdHint ??
+        (result && typeof result === 'object' && 'key' in result
+          ? (result as { key?: { id?: string } }).key?.id
+          : undefined);
+      const outcomeAt = new Date();
+      if (providerMessageId) {
+        await attachProviderMessageId(attemptId, providerMessageId, outcomeAt);
+      } else {
+        try {
+          await callbacks.onOutboundAttemptUpdated?.({ attemptId, outcomeAt });
+        } catch (error) {
+          reportReceiptError(error);
+        }
+      }
+      return result;
+    } catch (error) {
+      try {
+        const candidate = error as { code?: unknown; statusCode?: unknown; output?: { statusCode?: unknown } };
+        const code = [candidate.code, candidate.statusCode, candidate.output?.statusCode].find(
+          (value): value is number | string =>
+            (typeof value === 'number' && Number.isInteger(value)) ||
+            (typeof value === 'string' && /^\d{1,8}$/.test(value)),
+        );
+        await callbacks.onOutboundAttemptUpdated?.({
+          attemptId,
+          ...(code !== undefined ? { failureCode: String(code) } : {}),
+          failureReason: error instanceof Error ? error.message : 'Unknown error',
+        });
+      } catch (receiptError) {
+        reportReceiptError(receiptError);
+      }
+      throw error;
+    }
+  };
+  const statusFromBaileys = (status: number | null | undefined): OutboundReceiptStatus | undefined => {
+    if (status === WAMessageStatus.SERVER_ACK) return 'SERVER_ACK';
+    if (status === WAMessageStatus.DELIVERY_ACK) return 'DELIVERED';
+    if (status === WAMessageStatus.READ) return 'READ';
+    if (status === WAMessageStatus.PLAYED) return 'PLAYED';
+    if (status === WAMessageStatus.ERROR) return 'FAILED';
+    return undefined;
+  };
+  socket.ev.on('messages.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      const status = statusFromBaileys(item.update.status);
+      if (!providerMessageId || !status) continue;
+      const failureCode = item.update.messageStubParameters?.find((value: string) => /^\d{1,8}$/.test(value));
+      rememberProviderStatus({
+        botId,
+        providerMessageId,
+        status,
+        ...(failureCode ? { failureCode } : {}),
+      });
+    }
+  });
+  socket.ev.on('message-receipt.update', (updates) => {
+    for (const item of updates) {
+      const providerMessageId = item.key.id;
+      if (!providerMessageId) continue;
+      const receipt = item.receipt;
+      const status = receipt.playedTimestamp
+        ? 'PLAYED'
+        : receipt.readTimestamp
+          ? 'READ'
+          : receipt.receiptTimestamp
+            ? 'DELIVERED'
+            : undefined;
+      if (!status) continue;
+      rememberProviderStatus({ botId, providerMessageId, status });
+    }
+  });
+
+  socket.ev.on('connection.update', (update) => {
+    if (update.qr) callbacks.onQr?.(update.qr);
+    const connection = update.connection;
+    if (connection) {
+      const identity = connection === 'open' && socket.user?.id ? toProviderIdentity(socket.user.id) : undefined;
+      const phoneNumber =
+        connection === 'open'
+          ? (extractPhoneNumberFromBaileysIdentity(socket.user?.phoneNumber) ??
+            extractPhoneNumberFromBaileysIdentity(socket.user?.id))
+          : undefined;
+      const reason =
+        update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
+          ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
+          : undefined;
+      try {
+        // Invoke the lifecycle callback in this event turn. Its synchronous prefix
+        // revokes READY before any queued inbound callback can pass the gate.
+        const result = callbacks.onConnection?.(
+          reason === DisconnectReason.loggedOut || reason === DisconnectReason.badSession ? 'auth_failed' : connection,
+          identity,
+          phoneNumber,
+        );
+        void Promise.resolve(result).catch((error: unknown) => {
+          callbacks.onConnectionProcessingError?.(error);
+        });
+      } catch (error) {
+        callbacks.onConnectionProcessingError?.(error);
+      }
+    }
+  });
+
+  socket.ev.on('creds.update', () => {
+    callbacks.onCredentialsPersistencePending?.();
+    void Promise.resolve()
+      .then(() => callbacks.onCredentialsUpdated?.())
+      .then(() => callbacks.onCredentialsPersisted?.())
+      .catch((error: unknown) => {
+        // Do not keep processing with credentials that were not durably persisted.
+        callbacks.onCredentialsPersistenceError?.(error);
+        // Revoke READY synchronously before closing the socket; do not process
+        // inbound messages while the latest credentials are not durable.
+        try {
+          const result = callbacks.onConnection?.('close', undefined, undefined);
+          void Promise.resolve(result).catch((callbackError: unknown) => {
+            callbacks.onConnectionProcessingError?.(callbackError);
+          });
+        } catch (callbackError) {
+          callbacks.onConnectionProcessingError?.(callbackError);
+        }
+        socket.end(undefined);
+      });
+  });
+
+  socket.ev.on('messages.upsert', (event) => {
+    if (!isEligibleBaileysUpsert(event.type, event.requestId)) return;
+
+    for (const message of event.messages) {
+      if (message.key.fromMe || !message.message) continue;
+
+      const providerMessageId = message.key.id;
+      const identity = extractInboundIdentity(botId, message.key);
+      if (!identity || !providerMessageId) continue;
+
+      const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
+      const inbound: InboundWhatsAppMessage = {
+        ...identity,
+        providerMessageId,
+        content: message.message,
+        quotedMessage: message,
+        ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
+        ...(socketGeneration !== undefined ? { socketGeneration } : {}),
+        receivedAt: new Date(),
+        downloadImage: async () => {
+          if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
+          const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
+          return collectMediaWithinLimit(stream);
+        },
+      };
+
+      void callbacks.onInboundMessage(inbound).catch((error: unknown) => {
+        // Do not log or persist provider payloads or message content. Report only
+        // bounded operational metadata so failures are observable without leaking
+        // the inbound WhatsApp content.
+        callbacks.onInboundProcessingError?.({ botId, error });
+      });
+    }
+  });
+
+  return {
+    botId,
+    requestPairingCode: async (phoneNumber: string) => {
+      const normalized = phoneNumber.replace(/\D/g, '');
+      return socket.requestPairingCode(normalized);
+    },
+    getGroupInviteInfo: async (code: string) => {
+      const info = await socket.groupGetInviteInfo(code);
+      return {
+        ...(info.id ? { id: info.id } : {}),
+        ...(info.subject ? { subject: info.subject } : {}),
+        ...(typeof info.joinApprovalMode === 'boolean' ? { joinApprovalMode: info.joinApprovalMode } : {}),
+      };
+    },
+    acceptGroupInvite: async (code: string) => socket.groupAcceptInvite(code),
+    sendText: async (to, text) => {
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }, { quoted }));
+    },
+    runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
+    getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
+      if (targetBotId !== botId) {
+        throw new Error(`Cross-bot metadata mismatch: expected "${botId}", got "${targetBotId}".`);
+      }
+      const metadata = await socket.groupMetadata(groupJid);
+      return metadata.participants.map((p) => ({
+        identity: toProviderIdentity(p.id),
+        isAdmin: p.admin === 'admin' || p.admin === 'superadmin',
+      }));
+    },
+    setGroupMessagingMode: async (groupJid: string, mode: GroupMessagingMode) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      const botIdentities = [socket.user?.id, socket.user?.lid, socket.user?.phoneNumber]
+        .filter((identity): identity is string => Boolean(identity))
+        .map((identity) => jidNormalizedUser(identity));
+      if (botIdentities.length === 0) throw new Error('WhatsApp bot identity is not available.');
+      const metadata = await socket.groupMetadata(groupJid);
+      const botParticipant = metadata.participants.find((participant) =>
+        botIdentities.includes(jidNormalizedUser(participant.id)),
+      );
+      if (!botParticipant || (botParticipant.admin !== 'admin' && botParticipant.admin !== 'superadmin')) {
+        throw new Error('Bot Cloud must be a WhatsApp group administrator.');
+      }
+      await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
+    },
+    sendList: async (to: string, text: string, list: WhatsAppList) => {
+      const quoted = requireQuotedMessage(to);
+      const rows = list.sections.flatMap((section) => section.rows);
+      if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
+      if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
+      const buttonParamsJson = JSON.stringify({
+        title: list.buttonText,
+        sections: list.sections.map((section) => ({
+          title: section.title,
+          rows: section.rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            ...(row.description ? { description: row.description } : {}),
+          })),
+        })),
+      });
+      const content = {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: {
+              deviceListMetadata: {},
+              deviceListMetadataVersion: 2,
+            },
+            interactiveMessage: proto.Message.InteractiveMessage.create({
+              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                buttons: [{ name: 'single_select', buttonParamsJson }],
+                messageParamsJson: '{}',
+                messageVersion: 1,
+              }),
+            }),
+          },
+        },
+      };
+      const userJid = socket.user?.id;
+      if (!userJid) {
+        throw new Error('WhatsApp socket identity is not available.');
+      }
+      const generated = generateWAMessageFromContent(to, content, {
+        userJid,
+        ...(quoted ? { quoted } : {}),
+      });
+      if (!generated.message) {
+        throw new Error('Failed to generate WhatsApp interactive list message.');
+      }
+      const messageId = generated.key.id;
+      if (!messageId) {
+        throw new Error('Failed to generate WhatsApp interactive list message ID.');
+      }
+      const additionalNodes = [
+        {
+          tag: 'biz',
+          attrs: {},
+          content: [
+            {
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+            },
+          ],
+        },
+      ];
+      await trackOutbound(
+        to,
+        'LIST',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
+        messageId,
+      );
+    },
+    sendCopyCode: async (to: string, text: string, buttonText: string, copyCode: string) => {
+      const quoted = requireQuotedMessage(to);
+      const userJid = socket.user?.id;
+      if (!userJid) {
+        throw new Error('WhatsApp socket identity is not available.');
+      }
+      const content = {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: {
+              deviceListMetadata: {},
+              deviceListMetadataVersion: 2,
+            },
+            interactiveMessage: proto.Message.InteractiveMessage.create({
+              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+                buttons: [
+                  {
+                    name: 'cta_copy',
+                    buttonParamsJson: JSON.stringify({ display_text: buttonText, copy_code: copyCode }),
+                  },
+                ],
+                messageParamsJson: '{}',
+                messageVersion: 1,
+              }),
+            }),
+          },
+        },
+      };
+      const generated = generateWAMessageFromContent(to, content, {
+        userJid,
+        ...(quoted ? { quoted } : {}),
+      });
+      if (!generated.message || !generated.key.id) {
+        throw new Error('Failed to generate WhatsApp copy-code message.');
+      }
+      const messageId = generated.key.id;
+      const additionalNodes = [
+        {
+          tag: 'biz',
+          attrs: {},
+          content: [
+            {
+              tag: 'interactive',
+              attrs: { type: 'native_flow', v: '1' },
+              content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }],
+            },
+          ],
+        },
+      ];
+      await trackOutbound(
+        to,
+        'BUTTONS',
+        () => socket.relayMessage(to, generated.message!, { messageId, additionalNodes }),
+        messageId,
+      );
+    },
+    sendButtons: async (to, text, buttons) => {
+      const quoted = requireQuotedMessage(to);
+      const payload = {
+        text,
+        footer: 'BOT CLOUD',
+        buttons: buttons.map((button) => ({
+          buttonId: button.id,
+          buttonText: { displayText: button.label },
+          type: 1,
+        })),
+        headerType: 1,
+      };
+      await trackOutbound(to, 'BUTTONS', () => socket.sendMessage(to, payload as never, { quoted }));
+    },
+    sendImage: async (to, image, mimeType, caption) => {
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'IMAGE', () =>
+        socket.sendMessage(
+          to,
+          { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
+          quoted ? { quoted } : undefined,
+        ),
+      );
+    },
+    sendDocument: async (to, document, fileName, mimeType, caption) => {
+      const quoted = requireQuotedMessage(to);
+      await trackOutbound(to, 'DOCUMENT', () =>
+        socket.sendMessage(
+          to,
+          {
+            document,
+            fileName,
+            mimetype: mimeType,
+            ...(caption ? { caption } : {}),
+          },
+          quoted ? { quoted } : undefined,
+        ),
+      );
+    },
+    close: () => socket.end(undefined),
+  };
+}
