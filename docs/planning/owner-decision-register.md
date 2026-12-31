@@ -372,7 +372,7 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   | Security Events | 7 days |
   | Completed BullMQ Jobs | 24 hours |
   | Failed BullMQ Jobs | 7 days |
-  | Outbound Delivery Receipts | 7 days |
+  | Outbound Delivery Receipts | SUCCESS: delete after confirmation; FAILED/UNKNOWN: maximum 7 days |
 - **Zero-retention interpretation:** A duration of `0` means the record is not retained after the event/operation completes and its immediate operational use ends. It does not mean suppress required live processing or diagnostics while an operation is in progress.
 - **Implementation boundaries:**
   - Apply bounded automatic cleanup using the approved durations; retention age is measured from the relevant event/completion timestamp, with the precise timestamp field documented per store.
