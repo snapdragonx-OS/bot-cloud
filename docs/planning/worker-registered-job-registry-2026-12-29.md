@@ -1,8 +1,9 @@
 # Worker Registered Job Registry — 2026-12-29
 
-**Status:** IN PROGRESS — registry, BullMQ consumer, and BullMQ retention cleanup implemented; acceptance verification remains open  
+**Status:** IN PROGRESS — registry, BullMQ consumer, and bounded BullMQ/outbound-receipt retention implemented; acceptance verification remains open  
 **Repository:** `snapdragonx-OS/bot-cloud`  
-**Working branch:** `sanjidewe/foundation-remediation`  
+**Original implementation branch:** `sanjidewe/foundation-remediation`  
+**Current WP-03 review branch:** `sanjidewe/audit-worklog-2026-12-31`  
 **Decision authority:** OWNER  
 **Controlling decisions:** OD-004, OD-018, OD-022, OD-023; ADR-008, ADR-022, ADR-025
 
@@ -53,7 +54,7 @@ The BullMQ processor maps registry validation/registration failures to BullMQ's 
 | Completed jobs | 24 hours |
 | Failed jobs | 7 days |
 
-The queue defaults apply BullMQ's age-based removal settings. A recurring scheduler also runs explicit cleanup in bounded batches. The cleanup operation is safe to repeat. No identity-sync, connection-health, message-processing, or other unapproved business job is registered.
+The queue defaults apply BullMQ's age-based removal settings. A recurring scheduler also runs explicit cleanup in bounded batches. The same `retention.cleanup` execution removes no more than 1,000 completed BullMQ jobs, 1,000 failed BullMQ jobs, and 1,000 eligible FAILED/UNKNOWN outbound receipts. Confirmed SUCCESS receipts are deleted after provider confirmation. Outbound receipt cleanup is idempotent and can drain larger backlogs across later hourly executions. No identity-sync, connection-health, message-processing, or other unapproved business job is registered.
 
 ## 3. Verification present
 
@@ -65,8 +66,8 @@ The queue defaults apply BullMQ's age-based removal settings. A recurring schedu
 ## 4. Remaining before FND-02 can close
 
 1. Validate the total API/worker/queue/listener connection budget against the selected Neon compute limit in a non-production environment. A per-backend pool cap is not a substitute for the total deployment connection budget.
-3. Verify cleanup behavior under backlog and partial failure, including the bounded batch limit and recurring recovery.
-4. Implement OD-022 retention for application logs (7 days), security events (7 days), and outbound delivery receipts (7 days) only after inventorying their actual approved stores and timestamp fields. These are separate from BullMQ job retention.
+3. Verify cleanup behavior under injected database interruption, scheduler restart/reconciliation, and overlapping cleanup executions across Worker instances. The existing integration test covers a 1,005-row backlog and asserts no pass removes more than 1,000 receipts.
+4. Outbound receipt retention is now implemented under OD-024: SUCCESS is deleted after confirmation; FAILED/UNKNOWN are retained for at most seven days and cleaned hourly in batches of at most 1,000. Application-log and security-event emission/access/redaction remain separate operational verification items under amended OD-022 (14 days, Hostless-aligned).
 5. Define durable, operation-specific idempotency for any future business job. The registry's active-key set is process-local; it is not a cross-process durable idempotency store. The current cleanup operation is idempotent by nature.
 6. Complete queue backlog visibility, failure monitoring, recovery runbooks, and OWNER review.
 
@@ -74,6 +75,6 @@ Do not invent storage tables or start collecting new data merely to implement re
 
 ## 5. Operational boundaries
 
-All work remains on `sanjidewe/foundation-remediation`. The Worker has not been started against production, and no production database was migrated or mutated by this code change. No merge, production deployment, or live WhatsApp operation is implied.
+WP-03 review/remediation is being tracked on `sanjidewe/audit-worklog-2026-12-31`. The Worker has not been started against production, and no production database was migrated or mutated by this code change. No merge, production deployment, or live WhatsApp operation is implied.
 
 The CI workflow must remain read-only (`contents: read`); it must not auto-format, auto-commit, or push changes. Formatting is a developer/branch change, not a CI write operation.

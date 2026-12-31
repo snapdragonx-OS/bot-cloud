@@ -11,6 +11,9 @@ import {
   DrizzleOwnedBotRepository,
   DrizzleUserAccountRepository,
   groupConfigs,
+  outboundDeliveryReceipts,
+  pendingOwnBotInteractions,
+  privateBotSessions,
   ownedBotConnection,
   ownedBotConnectionStatus,
   userAccounts,
@@ -39,6 +42,20 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(ownedBotIndexes).toContain('owned_bot_connections_user_account_id_uq');
     expect(ownedBotIndexes).toContain('owned_bot_connections_active_phone_number_uq');
 
+    expect(getTableConfig(privateBotSessions).checks.map((c) => c.name)).toContain(
+      'private_bot_sessions_selected_tool_ck',
+    );
+    expect(getTableConfig(outboundDeliveryReceipts).checks.map((c) => c.name)).toEqual(
+      expect.arrayContaining([
+        'outbound_delivery_receipts_message_type_ck',
+        'outbound_delivery_receipts_status_ck',
+        'outbound_delivery_receipts_failure_code_ck',
+      ]),
+    );
+    expect(getTableConfig(pendingOwnBotInteractions).checks.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['pending_own_bot_interactions_action_ck', 'pending_own_bot_interactions_target_ck']),
+    );
+
     expect(getTableConfig(botIdentities).name).toBe('bot_identities');
     expect(getTableConfig(botIdentities).indexes.map((i) => i.config.name)).toEqual(
       expect.arrayContaining(['bot_identities_owner_uq', 'bot_identities_master_singleton_uq']),
@@ -53,6 +70,24 @@ describe('Phase 1 Database Schemas & Migration', () => {
     );
     expect(getTableConfig(groupConfigs).foreignKeys.map((fk) => fk.getName())).toContain(
       'group_configs_bot_identity_fk',
+    );
+    expect(getTableConfig(privateBotSessions).foreignKeys.map((fk) => fk.getName())).toContain(
+      'private_bot_sessions_bot_identity_fk',
+    );
+    expect(getTableConfig(outboundDeliveryReceipts).foreignKeys.map((fk) => fk.getName())).toContain(
+      'outbound_delivery_receipts_bot_identity_fk',
+    );
+    expect(getTableConfig(outboundDeliveryReceipts).indexes.map((i) => i.config.name)).toContain(
+      'outbound_delivery_receipts_bot_id_idx',
+    );
+    expect(getTableConfig(pendingOwnBotInteractions).foreignKeys.map((fk) => fk.getName())).toEqual(
+      expect.arrayContaining([
+        'pending_own_bot_interactions_bot_identity_fk',
+        'pending_own_bot_interactions_target_owned_bot_fk',
+      ]),
+    );
+    expect(getTableConfig(pendingOwnBotInteractions).indexes.map((i) => i.config.name)).toContain(
+      'pending_own_bot_interactions_target_bot_user_idx',
     );
   });
 
@@ -133,6 +168,25 @@ describe('Phase 1 Database Schemas & Migration', () => {
     expect(migration).toContain('owned_bot_connections_provider_identity_ck');
     expect(migration).toContain('RAISE EXCEPTION');
     expect(journal).toContain('0007_owned_bot_provider_identity_guard');
+  });
+
+  it('registers WP-01 bot-scoped identity constraints and MASTER deletion protection', () => {
+    const migration = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', '0010_bot_scoped_canonical_identity_fks.sql'),
+      'utf8',
+    );
+    const journal = readFileSync(
+      join(process.cwd(), 'packages', 'database', 'drizzle', 'meta', '_journal.json'),
+      'utf8',
+    );
+    expect(migration).toContain('private_bot_sessions_bot_identity_fk');
+    expect(migration).toContain('outbound_delivery_receipts_bot_identity_fk');
+    expect(migration).toContain('pending_own_bot_interactions_bot_identity_fk');
+    expect(migration).toContain('pending_own_bot_interactions_target_owned_bot_fk');
+    expect(migration).toContain('protect_master_bot_identity_delete');
+    expect(migration).toContain('bot_identities_protect_master_delete_trg');
+    expect(migration).toContain('target must be an OWN BOT owned by the interaction user');
+    expect(journal).toContain('0010_bot_scoped_canonical_identity_fks');
   });
 
   it('constructs Drizzle repositories and delegates queries cleanly', async () => {

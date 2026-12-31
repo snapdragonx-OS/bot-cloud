@@ -224,6 +224,48 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(socket.end).toHaveBeenCalledOnce();
   });
 
+  it('revokes readiness synchronously while credential persistence is pending and restores it after durable save', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    let finishSave!: () => void;
+    const save = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    const onCredentialsPersistencePending = vi.fn();
+    const onCredentialsPersisted = vi.fn();
+    startBaileysTransport(
+      {} as AuthenticationState,
+      {
+        onInboundMessage: vi.fn().mockResolvedValue(undefined),
+        onCredentialsUpdated: save,
+        onCredentialsPersistencePending,
+        onCredentialsPersisted,
+      },
+      'test-bot',
+      7,
+      () => socket,
+    );
+
+    ev.emit('creds.update');
+    expect(onCredentialsPersistencePending).toHaveBeenCalledOnce();
+    expect(onCredentialsPersisted).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    finishSave();
+    await vi.waitFor(() => expect(onCredentialsPersisted).toHaveBeenCalledOnce());
+    expect(socket.end).not.toHaveBeenCalled();
+  });
+
   it('forwards asynchronous connection lifecycle failures to operational diagnostics', async () => {
     const ev = new EventEmitter();
     const socket = {

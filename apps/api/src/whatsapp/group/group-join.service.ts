@@ -217,22 +217,40 @@ export class GroupJoinService {
         };
       };
 
+      // Keep the per-bot lock until the underlying provider operation settles.
+      // The caller may receive TIMEOUT earlier, but a timed-out join must not
+      // allow a second join to overlap the still-running WhatsApp operation.
+      const operation = execute()
+        .then((result) => {
+          context.requestStatus = result.status;
+          return result;
+        })
+        .catch((error: unknown) => {
+          const mapped = mapJoinError(error, requestId);
+          context.requestStatus = mapped.status;
+          return mapped;
+        })
+        .finally(() => {
+          this.activeJoinsByBot.delete(lockKey);
+        });
+
+      let timer: ReturnType<typeof setTimeout> | undefined;
       const timeoutPromise = new Promise<GroupJoinResult>((resolve) => {
-        const timer = setTimeout(() => {
+        timer = setTimeout(() => {
           resolve({ status: 'TIMEOUT', message: 'Proses melewati batas waktu', requestId });
         }, this.timeoutMs);
         timer.unref?.();
       });
 
-      const result = await Promise.race([execute(), timeoutPromise]);
-      context.requestStatus = result.status;
-      return result;
+      try {
+        return await Promise.race([operation, timeoutPromise]);
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
     } catch (error) {
       const mapped = mapJoinError(error, requestId);
       context.requestStatus = mapped.status;
       return mapped;
-    } finally {
-      this.activeJoinsByBot.delete(lockKey);
     }
   }
 }

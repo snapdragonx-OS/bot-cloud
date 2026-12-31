@@ -13,11 +13,12 @@ on:
       - 'dev/**'
       - 'fix/**'
       - 'sanjidewe/continue-development'
-  # Push CI is reserved for the integration target. Feature/development
-  # branches are verified by pull_request to avoid duplicate runs per commit.
+  # Push CI runs on the integration target and the active Owner-authorized
+  # audit branch; other feature branches are verified through pull_request.
   push:
     branches:
       - main
+      - 'sanjidewe/audit-worklog-2026-12-31'
 
 permissions:
   contents: read

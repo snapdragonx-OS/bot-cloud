@@ -14,7 +14,14 @@ export class PostgresOwnedBotRuntimeLease {
   private readonly held = new Map<string, HeldLease>();
   private onLost: (botId: string, error: Error) => void | Promise<void> = () => undefined;
 
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly namespace = 'own-bot',
+  ) {}
+
+  private lockKey(botId: string): string {
+    return `bot-cloud:${this.namespace}:${botId}`;
+  }
 
   setOnLost(handler: (botId: string, error: Error) => void | Promise<void>): void {
     this.onLost = handler;
@@ -32,7 +39,7 @@ export class PostgresOwnedBotRuntimeLease {
     try {
       const result = await client.query<{ acquired: boolean }>(
         'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired',
-        [`bot-cloud:own-bot:${botId}`],
+        [this.lockKey(botId)],
       );
       acquired = result.rows[0]?.acquired === true;
     } catch (error) {
@@ -50,7 +57,12 @@ export class PostgresOwnedBotRuntimeLease {
       if (current?.client !== client) return;
       this.held.delete(botId);
       client.release(true);
-      void this.onLost(botId, error);
+      // Lease loss is already authoritative: the database connection is gone and
+      // the local transport must be stopped. The notification is best-effort, but
+      // its rejection must never become an unhandled process-level rejection.
+      void Promise.resolve()
+        .then(() => this.onLost(botId, error))
+        .catch(() => undefined);
     };
     client.on('error', onError);
     this.held.set(botId, { client, onError });
@@ -64,7 +76,7 @@ export class PostgresOwnedBotRuntimeLease {
     lease.client.removeListener('error', lease.onError);
     let discard = false;
     try {
-      await lease.client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [`bot-cloud:own-bot:${botId}`]);
+      await lease.client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [this.lockKey(botId)]);
     } catch (error) {
       discard = true;
       throw error;

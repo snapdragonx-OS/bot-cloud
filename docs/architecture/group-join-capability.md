@@ -18,9 +18,9 @@ The `JOIN GRUP` capability allows users to instruct either **Master Bot** (`BOT 
 ## 5. Request Isolation & Security
 - Each join creates an isolated `GroupJoinRequestContext` (`requestId`, `userId`, `botIdentity`, `ownBotId`, `targetSessionId`, `chatId`, `messageId`, `inviteCode`, `receivedAt`, `requestStatus`).
 - Per-bot concurrency lock (`activeJoinsByBot`) prevents concurrent joins on the same bot without blocking other bots/users.
-- Per-user rate limiting (5 attempts/minute) and 30s timeout with `finally` cleanup.
+- Per-user rate limiting (5 attempts/minute) and 30s caller-facing timeout. A timeout does not cancel the underlying Baileys request: the per-bot lock remains held until the actual provider operation settles, preventing a second join from overlapping it. The timeout timer is cleared whenever the operation or timeout race completes.
 - Ownership (`findByIdForUser`) and connection state (`isOwnedBotConnected`) are verified before execution.
 
 ## 6. Verification
-- Unit and isolation tests in `apps/api/src/whatsapp/group/group-join.service.spec.ts`.
+- Unit and isolation tests in `apps/api/src/whatsapp/group/group-join.service.spec.ts`, including regression coverage that a timed-out provider operation retains the per-bot lock until settlement and that a fast join clears its timeout timer.
 - Full test suite (`npm test`) and API build (`npm run build -w @bot-cloud/api`).

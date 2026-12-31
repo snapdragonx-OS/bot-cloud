@@ -1,4 +1,4 @@
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 
 import { outboundDeliveryReceipts } from '../schema/outbound-delivery-receipt.js';
 import type { DatabaseClient } from './types.js';
@@ -141,14 +141,51 @@ export class DrizzleOutboundDeliveryReceiptRepository {
           eq(outboundDeliveryReceipts.providerMessageId, input.providerMessageId),
         ),
       );
+
+    // Successful delivery no longer needs a durable receipt. Keep FAILED and
+    // UNKNOWN rows for diagnosis, but remove confirmed delivery/read/play states.
+    if (incoming === 'DELIVERED' || incoming === 'READ' || incoming === 'PLAYED') {
+      await this.db
+        .delete(outboundDeliveryReceipts)
+        .where(
+          and(
+            eq(outboundDeliveryReceipts.botId, input.botId),
+            eq(outboundDeliveryReceipts.providerMessageId, input.providerMessageId),
+            inArray(outboundDeliveryReceipts.status, ['DELIVERED', 'READ', 'PLAYED']),
+          ),
+        );
+    }
   }
 
-  async deleteExpired(before: Date): Promise<number> {
-    const rows = await this.db
+  async deleteExpired(before: Date, limit = 1_000): Promise<number> {
+    const safeLimit = Math.max(1, Math.min(1_000, Math.trunc(limit)));
+    const expired = await this.db
+      .select({ id: outboundDeliveryReceipts.id })
+      .from(outboundDeliveryReceipts)
+      .where(
+        and(
+          inArray(outboundDeliveryReceipts.status, ['FAILED', 'UNKNOWN']),
+          lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before),
+        ),
+      )
+      .orderBy(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt}) ASC`)
+      .limit(safeLimit);
+    const ids = expired.map((row) => row.id);
+    if (ids.length === 0) return 0;
+
+    // Re-check status and cutoff in the DELETE so a concurrent provider update
+    // cannot cause a newly changed/non-expired receipt to be removed.
+    const deleted = await this.db
       .delete(outboundDeliveryReceipts)
-      .where(lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before))
+      .where(
+        and(
+          inArray(outboundDeliveryReceipts.id, ids),
+          inArray(outboundDeliveryReceipts.status, ['FAILED', 'UNKNOWN']),
+          lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before),
+        ),
+      )
       .returning({ id: outboundDeliveryReceipts.id });
-    return rows.length;
+    return deleted.length;
   }
 
   async deleteByBotId(botId: string): Promise<number> {

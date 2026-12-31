@@ -1,7 +1,7 @@
 # Active Session and Outbound Delivery Receipt Operations
 
 **Date:** 2026-12-30  
-**Decision coverage:** OD-003, OD-005, OD-019, OD-022, PD-008, PD-010  
+**Decision coverage:** OD-003, OD-005, OD-019, OD-022, OD-024, PD-008, PD-010  
 **Status:** Implementation reference for the current branch
 
 ## 1. Active interaction context (OD-003)
@@ -35,7 +35,7 @@ The system does not use an inactivity TTL for active sessions. Inbound message d
 
 ## 2. Outbound delivery receipts (OD-005)
 
-Every Baileys outbound attempt is recorded before the provider send method is invoked. If the initial receipt write fails, the send is not attempted.
+A minimal receipt is initially recorded before the provider send method is invoked so an ambiguous outcome can be represented. If the initial receipt write fails, the send is not attempted. A confirmed successful outcome is removed from durable receipt storage; success history is not retained permanently.
 
 ### Stored metadata
 
@@ -57,7 +57,7 @@ Recipient identifiers and message content are not stored in the receipt table.
 | `PLAYED` | Provider played receipt was observed. |
 | `FAILED` | Provider explicitly reported a message delivery error. |
 
-A resolved send promise alone does not mean the recipient received the message. A receipt remains `UNKNOWN` until an appropriate provider acknowledgement is observed. Late acknowledgements can update a stored receipt after an API process restart. Status transitions are monotonic and do not downgrade a confirmed delivery/read state.
+A resolved send promise alone does not mean the recipient received the message. A receipt remains `UNKNOWN` until an appropriate provider acknowledgement is observed. Late acknowledgements can update a stored receipt while the receipt remains available. Status transitions are monotonic and do not downgrade a confirmed delivery/read state. Once success is confirmed, the durable receipt is deleted.
 
 ### Failure and retry rules
 
@@ -69,7 +69,10 @@ A resolved send promise alone does not mean the recipient received the message. 
 
 ### Retention and revocation
 
-- Outbound receipt records are deleted seven days after the first provider outcome. If the outcome remains `UNKNOWN`, the seven-day clock starts when the local send attempt resolves or fails. The hourly registered retention cleanup job applies this boundary.
+- `SUCCESS` receipts are deleted after success is confirmed; they are not retained permanently.
+- `FAILED` and `UNKNOWN` receipts are retained for a maximum of seven days, then deleted automatically.
+- The registered retention cleanup runs hourly and deletes at most 1,000 receipt rows per batch, repeating on later runs until the eligible backlog is cleared.
+- `UNKNOWN` retention is anchored to the local attempt/outcome timestamp used by the implementation; the implementation must preserve a clear, deterministic seven-day cutoff.
 - OWN BOT revocation deletes that bot's outbound receipts immediately; revocation takes precedence over the ordinary TTL.
 - Inbound message IDs/receipts are not written to this table.
 
@@ -80,6 +83,6 @@ The repository CI suite verifies:
 - Pending pairing-code and revocation-confirmation restoration after a service restart.
 - Account-scoped persistence and foreign-key cascade deletion.
 - Outbound attempt creation before sending, provider acknowledgement mapping, late receipt handling, and ambiguous failure remaining `UNKNOWN` without a second send attempt.
-- Monotonic receipt status transitions and the seven-day retention boundary.
+- Monotonic receipt status transitions and the SUCCESS deletion plus seven-day FAILED/UNKNOWN retention boundary, including hourly cleanup with a maximum batch of 1,000.
 
 CI does not authorize live WhatsApp account testing or production rollout. Those remain separate OWNER-controlled verification activities.

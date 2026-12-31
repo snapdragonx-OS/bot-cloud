@@ -16,15 +16,25 @@ This directory contains the maintained product, planning, requirements, architec
 10. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
 11. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 12. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
-13. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
-14. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
-15. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
-16. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
-17. [Decision Log](planning/decision-log.md) — chronological product decision history.
-18. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — historical snapshot only; superseded as the current status by the 2026-12-29 Project Foundation Status.
-19. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
-20. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
-21. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
+13. [Foundation Audit Work Log and Execution Control — 2026-12-31](planning/foundation-audit-worklog-2026-12-31.md) — current branch-scoped audit findings, evidence labels, consolidated work packages, sequencing, and closure criteria.
+14. [Branch Implementation Audit and Documentation Reconciliation — 2027-01-01](planning/branch-implementation-audit-reconciliation-2027-01-01.md) — exact-HEAD source/CI evidence and reconciled WP-01, WP-02, WP-03, and WP-05 implementation statuses.
+14. [WP-01 Database Referential Integrity and Data Lifecycle Design — 2026-12-31](planning/wp-01-database-referential-integrity-design-2026-12-31.md) — canonical bot-ID semantic map, proposed foreign keys/indexes, migration preflight, cascade behavior, and PostgreSQL test matrix; design only, not an applied migration.
+15. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
+16. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
+17. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
+18. [Traceability Matrix](planning/traceability-matrix.md) — links product decisions, ADRs, specifications, requirements, and tests.
+19. [Decision Log](planning/decision-log.md) — chronological product decision history.
+20. [Project Status Report — 2026-11-27](planning/project-status-2026-11-27.md) — historical snapshot only; superseded as the current status by the 2026-12-29 Project Foundation Status.
+21. [Real WhatsApp Trial Runbook](planning/real-whatsapp-trial-runbook.md) — controlled non-production pairing and behavior verification.
+22. [Data Inventory and Retention Proposal](planning/data-inventory-and-retention-proposal.md) — field-level data purpose, sensitivity, access, deletion dependencies, and OWNER retention decisions.
+23. [Foundation Security Threat Model](security/foundation-threat-model.md) — threat scenarios, trust boundaries, required controls, and verification evidence; draft pending review.
+
+
+## Current branch audit records
+
+- [WP-02 WhatsApp Transport and Runtime Lifecycle Audit — 2026-12-31](planning/wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md) — source implementation and exact-HEAD CI reconciliation; multi-process/live runtime evidence remains open.
+- [WP-03 Worker, Queue, and Retention Audit — 2026-12-31](planning/wp-03-worker-queue-retention-audit-2026-12-31.md) — bounded retention implementation and exact-HEAD CI reconciliation; selected failure-path and deployment evidence remains open.
+- [WP-05 AI Boundary and Security Engineering Review — 2027-01-01](security/wp-05-ai-boundary-security-engineering-review-2027-01-01.md) — implemented controls, exact-HEAD CI, and remaining security approval blockers.
 
 ## Product specifications
 
@@ -62,7 +72,7 @@ This directory contains the maintained product, planning, requirements, architec
 20. [ADR-020 — npm Scripts for Initial Build and Task Orchestration](architecture/decisions/ADR-020-npm-scripts-orchestration.md) — approved initial orchestration using npm scripts without Turborepo.
 21. [ADR-021 — Repository Workspace Structure](architecture/decisions/ADR-021-repository-workspace-structure.md) — authoritative workspace members and package responsibilities.
 22. [ADR-022 — OWNER Identity and Runtime Boundaries](architecture/decisions/ADR-022-foundation-bootstrap-runtime-boundaries.md) — deployment-configured OWNER/Master Bot identities, synchronous message processing, test isolation, and CI/CD split.
-23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
+23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-engineering-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
 25. [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](architecture/decisions/ADR-025-inbound-ready-runtime-only.md) — final OWNER decision: downtime messages are invalid permanently; no inbound receipt persistence, queueing, replay, catch-up, or delayed replies.
 

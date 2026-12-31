@@ -117,7 +117,20 @@ export class DrizzleOwnedBotRepository {
     });
   }
 
-  /** Deleting the canonical parent cascades every bot-scoped database record. */
+  /**
+   * Owner-scoped deletion for request paths. The account ownership predicate is
+   * part of the DELETE itself, so a stale lookup cannot authorize another
+   * tenant's bot deletion.
+   */
+  async deleteByUserAccountId(userAccountId: string, botId: string): Promise<boolean> {
+    const rows = await this.db
+      .delete(botIdentities)
+      .where(and(eq(botIdentities.id, botId), eq(botIdentities.ownerUserAccountId, userAccountId)))
+      .returning({ id: botIdentities.id });
+    return rows.length > 0;
+  }
+
+  /** Internal lifecycle cleanup; callers must already hold trusted bot ownership. */
   async deleteByBotId(botId: string): Promise<void> {
     await this.db.delete(botIdentities).where(eq(botIdentities.id, botId));
   }
@@ -141,6 +154,7 @@ export class DrizzleOwnedBotRepository {
       .where(
         and(
           eq(ownedBotConnection.id, record.id),
+          eq(ownedBotConnection.userAccountId, record.userAccountId),
           eq(ownedBotConnection.lifecycleVersion, expectedLifecycleVersion),
           eq(ownedBotConnection.status, expectedStatus),
         ),
