@@ -122,23 +122,23 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 **Confirmed implementation:** BullMQ PostgreSQL backend, registered-job registry/processor, one `retention.cleanup` job, hourly scheduler, completed/failed job age settings, and BullMQ cleanup batches of 1,000. Outbound receipt expiry logic exists and a PostgreSQL integration test covers basic age-boundary behavior.
 
 **Findings:**
-- WP03-F01 P1 — seven-day application-log and security-event retention is not evidenced by an approved sink/store configuration and deployment verification.
+- WP03-F01 P1 — OWNER confirms Hostless as the deployment platform. Hostless documents stdout/stderr collection for apps, workers, and cron jobs, plus 14 days of log/metrics/traces history. This identifies the sink but does not prove OD-022's seven-day retention: the documented platform history is longer, and security-event emission/redaction still needs source and runtime verification. No external log provider or new event store is authorized.
 - WP03-F02 P2 — outbound receipt deletion is unbounded; `deleteExpired()` deletes/returns all expired rows. The 1,000 limit applies only to BullMQ completed/failed job cleanup.
 - WP03-F03 P2 — total PostgreSQL connection budget is unknown. BullMQ backend pool is capped at one, but receipt cleanup creates a separate `createDatabaseClient()` pool with default max 10, plus BullMQ listener demand and other runtime pools.
 - WP03-F04 P2 — tests do not yet establish >1,000 receipt backlog recovery, partial failure, interruption/restart, or cleanup overlap behavior. Registry idempotency keys are process-local; current cleanup is naturally repeatable, but future side-effecting jobs need operation-specific durable idempotency.
 - WP03-F05 P3 — README incorrectly says no Worker consumer exists and describes BullMQ 6.8.0/PostgreSQL 17, while current source pins BullMQ 6.9.3 and CI uses PostgreSQL 18.
 
 **Required sequence:**
-1. Confirm the actual approved log sink, security-event source, TTL enforcement, and access controls; do not invent a provider or new data store.
+1. Verify Hostless project access controls, whether a configurable seven-day retention control exists, and API/Worker structured-log plus security-event coverage. Hostless is the confirmed destination; do not add an external provider or new data store. If only 14-day platform history is available, obtain an explicit OWNER disposition against OD-022 before closure.
 2. Implement bounded, repeatable outbound receipt deletion without changing the approved seven-day cutoff; test backlog greater than one batch and partial failure.
 3. Verify BullMQ retention/scheduler behavior under backlog, restart, interruption, and repeated execution.
 4. Calculate the complete API/Worker/BullMQ/listener connection budget against the selected Neon compute limit and intended replica counts.
 5. Correct README claims and add operational backlog/failure/recovery instructions within the approved observability scope.
 6. Keep all queue payloads metadata-only and prohibit inbound/message-dependent deferred work.
 
-**OWNER input needed for operational verification (not a new policy decision):** identify the intended deployment log destination/sink and, when available, the selected Neon compute connection limit plus API/Worker replica counts. If those have not been selected, record the related verification as BLOCKED rather than inventing values.
+**OWNER input needed for operational verification:** Hostless is confirmed as the deployment platform. The remaining OWNER decision is how to disposition Hostless's documented 14-day log history against OD-022's already-approved seven-day application-log/security-event retention if no configurable seven-day TTL exists. This is not a request to re-approve the seven-day durations; do not change OD-022 without explicit approval. The selected Neon compute connection limit plus API/Worker replica counts are still needed when available. Record unverified items as BLOCKED rather than inventing values.
 
-**Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; seven-day log/security retention evidence or explicit OWNER disposition; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
+**Closure evidence:** category-to-store inventory; bounded cleanup and failure/backlog tests; BullMQ restart/recovery evidence; measured connection budget; Hostless access/log-emission/security-event evidence plus enforceable seven-day retention or explicit OWNER disposition of the documented 14-day platform history; runbook; OD-022 traceability; passing CI for the final WP-03 commit.
 
 ### WP-04 — Product Interaction and Capability Acceptance
 
