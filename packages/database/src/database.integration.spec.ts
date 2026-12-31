@@ -267,14 +267,15 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       providerMessageId: 'provider-message-1',
       status: 'DELIVERED',
     });
+    record = (await repository.findRecent(500)).find((item) => item.id === id);
+    expect(record).toBeUndefined();
+
+    // Late or out-of-order provider updates must not recreate a deleted success receipt.
     await repository.recordProviderStatus({
       botId: 'master-bot',
       providerMessageId: 'provider-message-1',
       status: 'SERVER_ACK',
     });
-    record = (await repository.findRecent(500)).find((item) => item.id === id);
-    expect(record?.status).toBe('DELIVERED');
-
     await repository.recordProviderStatus({
       botId: 'master-bot',
       providerMessageId: 'provider-message-1',
@@ -282,7 +283,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
       failureCode: '500',
     });
     record = (await repository.findRecent(500)).find((item) => item.id === id);
-    expect(record?.status).toBe('DELIVERED');
+    expect(record).toBeUndefined();
 
     const outcomeAnchorId = randomUUID();
     const firstOutcomeAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1_000);
