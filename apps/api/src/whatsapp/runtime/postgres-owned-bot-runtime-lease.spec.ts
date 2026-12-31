@@ -59,4 +59,24 @@ describe('PostgresOwnedBotRuntimeLease', () => {
     expect(onLost).toHaveBeenCalledWith('own-2', expect.any(Error));
     expect(client.release).toHaveBeenCalledWith(true);
   });
+  it('uses the configured namespace consistently for Master Bot ownership', async () => {
+    const client = fakeClient(true);
+    const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
+    const lease = new PostgresOwnedBotRuntimeLease(pool, 'master-bot');
+
+    await expect(lease.acquire('master-bot')).resolves.toBe(true);
+    expect(client.query).toHaveBeenNthCalledWith(
+      1,
+      'SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS acquired',
+      ['bot-cloud:master-bot:master-bot'],
+    );
+
+    await lease.release('master-bot');
+    expect(client.query).toHaveBeenNthCalledWith(
+      2,
+      'SELECT pg_advisory_unlock(hashtextextended($1, 0))',
+      ['bot-cloud:master-bot:master-bot'],
+    );
+  });
+
 });
