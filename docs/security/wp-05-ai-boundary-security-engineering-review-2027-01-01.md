@@ -146,3 +146,26 @@ Commits on this branch after the initial review:
 - `8200e5d78e2c58caf96a5713e50c54afe44f2b41`, `f4cc12b465c3fb4c74cf420b0600ed59ced79945` — tool context and strict-schema regression coverage/hardening.
 
 The CI run associated with the latest commit was observed as **pending** at review time. No build/test pass is claimed. Remaining closure blockers include live-network SSRF tests, complete repository ownership coverage, and a trusted identity provenance boundary that cannot be established solely by the generic tool registry.
+
+
+---
+
+## Current-HEAD verification reconciliation — 2027-01-01
+
+This section supersedes the older statement that current-branch runtime/build/test verification is wholly pending.
+
+At HEAD `73873a484c3627ec6ab007a0ce466ccd66d5cc69`, the source contains the provider/tool boundary, registered-tool requirement, role checks, Zod input parsing, bounded orchestration, Master Bot identity restriction, authentic WhatsApp mention-metadata check, provider error handling, and SSRF-oriented DNS/address/pinned-transport/redirect/size/deadline controls.
+
+**CI-CONFIRMED:** GitHub Actions runs [53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997) and [53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407) both passed for the exact HEAD, including tests, type checks, lint, formatting, and builds.
+
+This does not change the review disposition: **ENGINEERING REVIEW IN PROGRESS — NOT SECURITY APPROVED.**
+
+The following remain OPEN:
+- trusted provenance of actor identity at the tool-execution boundary;
+- complete tenant-isolation review across all repositories/tools;
+- consistent strict-schema enforcement for all registered tools;
+- end-to-end secret and diagnostic redaction coverage;
+- independent live-network SSRF verification for special-use IPv4/IPv6 ranges, DNS edge cases, and timeout/pinning behavior; and
+- OWNER review/acceptance of P0/P1 residual risks where required.
+
+Do not describe the controls already present in source as absent. Do not treat green CI as security approval, penetration-test evidence, or production authorization.
