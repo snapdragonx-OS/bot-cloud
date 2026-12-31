@@ -94,6 +94,8 @@ export class OwnedBotRuntimeService {
   async handleSessionCreated(botId: string, generation: number): Promise<void> {
     if (!this.hasRuntimeLease(botId)) throw new Error(`OWN BOT runtime lease is not held for "${botId}".`);
     this.activeGenerations.set(botId, generation);
+    this.pendingCredentialWrites.delete(botId);
+    this.readyAfterCredentialPersistence.delete(botId);
     this.readyGenerations.delete(botId);
     this.readyBoundariesMs.delete(botId);
     try {
@@ -759,6 +761,8 @@ export class OwnedBotRuntimeService {
     this.readyBoundariesMs.delete(botId);
     this.generationVersions.delete(botId);
     this.reconnectAttempts.delete(botId);
+    this.pendingCredentialWrites.delete(botId);
+    this.readyAfterCredentialPersistence.delete(botId);
     try {
       await this.sessionManager.disposeSession(botId);
     } catch (error) {
