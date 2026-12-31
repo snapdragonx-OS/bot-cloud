@@ -15,10 +15,7 @@ export const pendingOwnBotInteractions = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
   },
   (table) => [
-    check(
-      'pending_own_bot_interactions_action_ck',
-      sql`${table.action} IN ('PAIRING_CODE', 'REVOKE_CONFIRM')`,
-    ),
+    check('pending_own_bot_interactions_action_ck', sql`${table.action} IN ('PAIRING_CODE', 'REVOKE_CONFIRM')`),
     check(
       'pending_own_bot_interactions_target_ck',
       sql`(${table.action} = 'PAIRING_CODE' AND ${table.targetBotId} IS NULL) OR

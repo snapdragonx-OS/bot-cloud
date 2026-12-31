@@ -53,10 +53,7 @@ describe('Phase 1 Database Schemas & Migration', () => {
       ]),
     );
     expect(getTableConfig(pendingOwnBotInteractions).checks.map((c) => c.name)).toEqual(
-      expect.arrayContaining([
-        'pending_own_bot_interactions_action_ck',
-        'pending_own_bot_interactions_target_ck',
-      ]),
+      expect.arrayContaining(['pending_own_bot_interactions_action_ck', 'pending_own_bot_interactions_target_ck']),
     );
 
     expect(getTableConfig(botIdentities).name).toBe('bot_identities');
