@@ -59,6 +59,23 @@ describe('PostgresOwnedBotRuntimeLease', () => {
     expect(onLost).toHaveBeenCalledWith('own-2', expect.any(Error));
     expect(client.release).toHaveBeenCalledWith(true);
   });
+  it('contains a rejected lease-loss notification without retaining ownership', async () => {
+    const client = fakeClient(true);
+    const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
+    const lease = new PostgresOwnedBotRuntimeLease(pool);
+    const onLost = vi.fn().mockRejectedValue(new Error('runtime cleanup failed'));
+    lease.setOnLost(onLost);
+
+    await lease.acquire('own-callback-failure');
+    client.emit('error', new Error('connection lost'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(lease.isHeld('own-callback-failure')).toBe(false);
+    expect(onLost).toHaveBeenCalledWith('own-callback-failure', expect.any(Error));
+    expect(client.release).toHaveBeenCalledWith(true);
+  });
+
   it('uses the configured namespace consistently for Master Bot ownership', async () => {
     const client = fakeClient(true);
     const pool = { connect: vi.fn().mockResolvedValue(client) } as unknown as Pool;
