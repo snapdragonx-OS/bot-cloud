@@ -219,7 +219,6 @@ async function pinnedHttpGet(
 }> {
   return new Promise((resolve, reject) => {
     let settled = false;
-    const deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
     const finish = (action: () => void) => {
       if (settled) return;
       settled = true;
@@ -269,6 +268,7 @@ async function pinnedHttpGet(
         res.on('error', (error) => finish(() => reject(error)));
       },
     );
+    const deadline = setTimeout(() => req.destroy(new Error('Link fetch timed out.')), timeoutMs);
     deadline.unref?.();
     req.on('error', (error) => finish(() => reject(error)));
     req.end();
