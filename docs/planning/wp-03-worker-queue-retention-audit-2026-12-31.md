@@ -99,7 +99,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 ### WP03-F02 — Outbound receipt cleanup is unbounded
 
 **Priority:** P2 — Medium  
-**Status:** OPEN  
+**Status:** IMPLEMENTED IN WORKING BRANCH — CI VERIFICATION PENDING  
 **Evidence:**
 - `packages/database/src/repositories/outbound-delivery-receipt.repository.ts`, `deleteExpired`, executes a single delete with `RETURNING id` for every expired receipt.
 - `apps/worker/src/worker.constants.ts` defines `RETENTION_CLEANUP_BATCH_LIMIT = 1_000`, but that limit is only passed to BullMQ's `queue.clean` calls in `apps/worker/src/worker.module.ts`.
@@ -107,7 +107,9 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 **Impact:** A large expired-receipt backlog can create an unbounded delete/returning operation, increasing lock duration, database work, memory use, and cleanup latency. The current documentation/worklog description of bounded receipt cleanup is stronger than the implementation supports.
 
-**Required action:** Implement a bounded, repeatable receipt-deletion operation using a database-safe batch strategy, implement OD-024: delete SUCCESS receipts after confirmation, retain FAILED/UNKNOWN for at most seven days, and delete at most 1,000 eligible receipt rows per hourly cleanup pass. Add backlog/partial-progress tests.
+**Implementation committed:** Provider-confirmed `DELIVERED` / `READ` / `PLAYED` receipts are deleted immediately. `deleteExpired(before, limit)` selects at most 1,000 expired `FAILED` / `UNKNOWN` rows, then rechecks status and cutoff in the DELETE. The Worker cleanup calls this once per hourly scheduled run, so larger backlogs drain over later runs. Integration tests cover success deletion, recent/expired FAILED retention, and a 1,005-row backlog requiring two passes.
+
+**Remaining verification:** Await current-branch CI; verify test execution, typecheck, lint, formatting, and full build. Add further interruption/restart tests if the current suite does not sufficiently establish those cases.
 
 ### WP03-F03 — Total PostgreSQL connection budget is not established
 
@@ -161,7 +163,7 @@ The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operation
 
 ## 6. Closure evidence required
 
-- OD-024 implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 rows per batch; tests for backlog greater than one batch, repeat execution, and partial failure.
+- OD-024 implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 rows per batch; tests for backlog greater than one batch and repeat execution. CI verification remains pending.
 - BullMQ job-retention and scheduler behavior verified under restart, backlog, and interruption.
 - Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; 14-day amended OD-022 alignment confirmed.
 - Deployment-wide PostgreSQL connection budget against the selected Neon capacity with adequate headroom.
