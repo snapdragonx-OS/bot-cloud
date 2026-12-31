@@ -36,19 +36,27 @@ Bot Cloud has three product options:
 
 The shared capability model distinguishes **SHARED GRUP** and **SHARED PRIVATE**. SHARED GRUP is the initial enabled capability; SHARED PRIVATE remains disabled pending separate approval. Code-level progress does not imply that live WhatsApp group behavior or production execution has been verified.
 
-The OWN BOT foundation includes QR/pairing orchestration, per-user database repositories/migrations, and encrypted per-bot auth-state persistence. Master Bot legacy multi-file sessions are migrated into the same encrypted database store; plaintext files are removed only after decrypt-and-byte-for-byte verification. Auth-state writes are serialized so concurrent key updates cannot overwrite a newer snapshot. Remaining gaps are distributed socket ownership, the full OWN BOT inbound execution pipeline (which currently fails closed because no approved execution tools are registered), outbound delivery/retry semantics, key rotation/revocation, and production recovery. In-memory lifecycle queues do not provide cross-process ownership.
+The OWN BOT foundation includes QR/pairing orchestration, per-user database repositories/migrations, encrypted per-bot auth-state persistence, PostgreSQL advisory-lease ownership paths, generation-scoped READY/freshness guards, serialized credential writes, and lifecycle shutdown handling. Master Bot legacy multi-file sessions are migrated into the same encrypted database store; plaintext files are removed only after decrypt-and-byte-for-byte verification. Current-branch source and exact-HEAD CI confirm these implementations and their configured automated checks. Remaining gaps are multi-process/live lease-contention verification, full OWN BOT inbound execution capability (which remains fail-closed where no approved execution tools are registered), outbound delivery/retry semantics, key rotation/revocation, and production recovery.
 
-### Explicitly not production-ready
+### Current branch implementation and verification
 
-- Production-grade Master Bot / OWN BOT session lifecycle, including cross-process ownership, key management, rotation, revocation, backup/recovery, and live WhatsApp verification.
-- Complete database schema/migration and operational retention review.
-- Complete queue/job capability coverage and production operations remain open. The current Worker registers the `retention.cleanup` job; BullMQ 6.9.3 uses its PostgreSQL backend, and CI provisions PostgreSQL 18. Neon capacity, production job handlers, interruption/restart recovery, and Hostless runtime behavior remain unverified.
-- Complete OWN BOT multi-session inbound/outbound routing.
-- Live end-to-end WhatsApp verification, including group behavior and reconnect/recovery.
-- Hostless deployment verification, production security review, compliance review, monitoring, and recovery runbooks.
-- OWNER acceptance of the Foundation Readiness Gate.
+The branch-scoped audit at [HEAD 73873a4](docs/planning/branch-implementation-audit-reconciliation-2027-01-01.md) confirms substantive implementation in WP-01, WP-02, and WP-03, and partial security controls in WP-05. Do not label these implementations absent because older documentation had not yet been synchronized.
 
-Passing CI confirms the configured repository checks pass for that commit; it does not establish production readiness or prove live WhatsApp behavior.
+GitHub Actions passed for the exact audited HEAD:
+- [Push CI run 53016900997](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016900997)
+- [Pull request CI run 53016908407](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53016908407)
+
+Both runs passed dependency installation, shared package build, type checks, unit/integration tests, lint, formatting, application builds, and BullMQ PostgreSQL verification.
+
+### Remaining production-readiness boundaries
+
+- WP-01 implementation is present; isolated migration-upgrade/preflight fixtures and complete disposable physical-schema verification remain open.
+- WP-02 lease, auth-state, READY barrier, and shutdown lifecycle implementations are present; multi-process contention and live WhatsApp verification remain open.
+- WP-03 retention cleanup is implemented with a 1,000-row receipt deletion cap and CI integration coverage; partial-failure, cross-instance recovery, Neon connection budget, and Hostless runtime/log verification remain open.
+- WP-05 has meaningful AI/tool and SSRF controls, but security review is **not approved**. Actor identity provenance, full tenant-isolation review, strict-schema consistency, redaction, and independent SSRF evidence remain open.
+- Full product capability acceptance, live end-to-end WhatsApp behavior, compliance, production monitoring/recovery, and OWNER Foundation Readiness Gate acceptance remain outstanding.
+
+Passing CI confirms the configured repository checks pass for the exact commit; it does not establish production readiness, live WhatsApp behavior, or security approval.
 
 ## Product and architecture principles
 
