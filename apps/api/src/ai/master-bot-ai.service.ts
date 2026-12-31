@@ -142,7 +142,7 @@ function in6(address: bigint, network: string, prefix: number): boolean {
 }
 /** Reject non-global, special-use, and local destinations before connecting. */
 export function isPrivateOrReservedHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase().replace(/^\\[|\\]$/g, '').replace(/\\.$/, '');
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!lower || lower === 'localhost' || lower.endsWith('.localhost') || lower.endsWith('.local') ||
       lower.endsWith('.internal') || lower.endsWith('.test') || lower.endsWith('.invalid') ||
       lower.endsWith('.example')) return true;
