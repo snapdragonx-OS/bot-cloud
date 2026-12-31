@@ -72,7 +72,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterRuntimeLease?: PostgresOwnedBotRuntimeLease;
   private masterCredentialWritesPending = 0;
   private masterSocketOpen = false;
-  private masterVerifiedPhoneNumber?: string;
+  private masterVerifiedPhoneNumber: string | undefined;
   private ownedBotRuntime?: OwnedBotRuntimeService;
   private masterReconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private masterStopRequested = false;
