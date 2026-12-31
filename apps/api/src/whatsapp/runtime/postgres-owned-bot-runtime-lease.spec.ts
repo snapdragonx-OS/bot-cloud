@@ -54,6 +54,10 @@ describe('PostgresOwnedBotRuntimeLease', () => {
 
     await lease.acquire('own-2');
     client.emit('error', new Error('connection lost'));
+    // Lease-loss notifications are deliberately dispatched asynchronously so a
+    // rejected runtime callback cannot escape as an unhandled rejection.
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(lease.isHeld('own-2')).toBe(false);
     expect(onLost).toHaveBeenCalledWith('own-2', expect.any(Error));
