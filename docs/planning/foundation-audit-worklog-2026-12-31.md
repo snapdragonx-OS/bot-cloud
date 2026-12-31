@@ -1,0 +1,207 @@
+# BOT CLOUD — Foundation Audit Work Log and Execution Control
+
+**Record date:** 2026-12-31  
+**Repository:** `snapdragonx-OS/bot-cloud`  
+**Base branch:** `sanjidewe/continue-development`  
+**Audit baseline:** `02aec0614cd4ee996c2dc722506f6b31d45c581e`  
+**Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
+**Record status:** OPEN — audit findings recorded; remediation not yet authorized or performed  
+**Document purpose:** Keep the engineering sequence, evidence, decisions, and closure criteria consistent across subsequent work.
+
+---
+
+## 1. Governance and scope
+
+This work log is the control record for the current foundation audit and its follow-up. It supplements, and does not replace, the OWNER Decision Register, approved product specifications, ADRs, requirements, or security/operations documents.
+
+1. The OWNER Decision Register and approved product specifications remain authoritative for product behavior.
+2. No approved OWNER decision, product behavior, architecture boundary, or scope may be changed without explicit OWNER approval.
+3. A technical recommendation, audit finding, or implementation proposal is not an OWNER decision.
+4. Do not infer implementation from documentation, and do not infer runtime success from code presence or CI success.
+5. Every status claim must identify its evidence type and exact commit/branch where relevant.
+6. Do not claim production readiness, live WhatsApp success, or runtime verification unless the corresponding test was actually executed and recorded.
+7. Keep related work together in the five work packages below. Do not fragment a single concern into unrelated micro-tasks or parallel changes that can conflict.
+8. Before source changes, define the intended correction, affected files/data, migration and compatibility implications, tests, rollback/recovery implications, and acceptance criteria. Obtain OWNER approval wherever a product or policy decision is implicated.
+9. Do not modify production data, connect a live WhatsApp account, deploy, or rotate secrets as part of repository remediation without separate explicit authorization.
+10. Record each completed change with commit SHA, tests actually run, results, limitations, and links to the relevant evidence.
+
+## 2. Evidence labels
+
+Use these labels consistently in all future status reports:
+
+- **SOURCE-CONFIRMED:** directly established by code, schema, migration, or configuration at the named commit.
+- **CI-CONFIRMED:** established by a named workflow run for the exact commit.
+- **TEST-CONFIRMED:** established by a named automated test and its actual execution result.
+- **RUNTIME-VERIFIED:** established by an explicitly executed runtime scenario, with environment and evidence recorded.
+- **OWNER-REPORTED:** reported by the OWNER but not independently verified in the current branch.
+- **DOCUMENTATION-ONLY:** stated in a document but not yet corroborated by current implementation or test evidence.
+- **OPEN / UNVERIFIED:** evidence is absent, incomplete, stale, or not applicable to the current branch.
+
+Evidence from another branch must never be represented as evidence for this branch unless the exact relevant commit is shown to be an ancestor or the implementation is independently re-verified here.
+
+## 3. Baseline snapshot
+
+The audit was performed against the base branch snapshot recorded as:
+
+`02aec0614cd4ee996c2dc722506f6b31d45c581e`
+
+The new working branch is created from `sanjidewe/continue-development`. It is intended for audit records and controlled follow-up work; it does not replace or modify the base branch.
+
+### Verified foundation observations
+
+- **SOURCE-CONFIRMED:** the repository contains the API, Worker, website, shared packages, PostgreSQL/Drizzle layer, Baileys transport/runtime foundations, and AI provider boundary.
+- **SOURCE-CONFIRMED:** the Worker registers a retention cleanup job through the registered-job mechanism. The README statement that no queue consumers are registered is stale.
+- **SOURCE-CONFIRMED:** the canonical bot identity model and several bot-scoped foreign keys exist, including auth-state and group-configuration relationships.
+- **SOURCE-CONFIRMED:** inbound Baileys processing has guards for notify events, request/resend markers, socket generation, READY state, and freshness before downstream processing.
+- **SOURCE-CONFIRMED:** the AI gateway has a provider adapter boundary and an Alibaba Model Studio adapter. The Master Bot AI service is not evidence of a complete AI capability suite or of OWN BOT AI execution.
+- **CI-CONFIRMED:** GitHub Actions run `52813148804` (#754) passed 13/13 steps for the commit tested by that run. This is repository CI evidence only; it is not production readiness or live WhatsApp end-to-end evidence.
+- **OPEN / UNVERIFIED:** current-branch live WhatsApp end-to-end operation, multi-instance ownership under runtime contention, production deployment, production security review, and OWNER Foundation Readiness Gate acceptance.
+
+### Cross-branch evidence warning
+
+`docs/owner_note/Owner_Report_2026-12-31.md` identifies its branch as `foundation/implementation-maturity-2026-12-30`. Its reported local results (including 238 passed and 17 skipped tests) are **OWNER-REPORTED / DIFFERENT BRANCH** and must not be attributed to the baseline above without reproducing the checks on this working branch.
+
+## 4. Consolidated work packages
+
+The following packages are the approved audit organization, not permission to change product policy. Resolve dependencies and complete each package as a coherent unit.
+
+### WP-01 — Database Referential Integrity and Data Lifecycle
+
+**Priority:** P1 — audit finding  
+**Status:** OPEN — source-level issue identified; no correction made.
+
+**Finding:** The repository method `owned-bot.repository.ts` `deleteByBotId()` describes deleting a canonical bot identity as cascading all bot-scoped database records. However, the inspected schemas for the following tables do not declare a foreign key from their bot identity columns to the canonical `bot_identities` table:
+
+- `private_bot_sessions.bot_id`
+- `outbound_delivery_receipts.bot_id`
+- `pending_own_bot_interactions.bot_id` and `target_bot_id`
+
+The existing relationships to `user_accounts` do not provide canonical bot identity referential integrity. This is a **schema enforcement gap**, not evidence that orphan rows already exist.
+
+**Required sequence:**
+1. Map the semantic meaning and lifecycle of every bot identifier in these tables, including whether each column refers to Master Bot, OWN BOT, or another canonical bot identity.
+2. Trace all insert/update/delete paths and the relevant migrations, repositories, and test fixtures.
+3. Define the correct FK targets, nullability, delete behavior, and migration preflight for existing data. Do not apply a blanket FK until the semantics of each column are proven.
+4. Add migration and repository/integration tests covering valid references, invalid references, deletion/cascade behavior, and any intentionally retained records.
+5. Update the repository deletion comment only when the actual cascade contract is proven.
+
+**Closure evidence:** reviewed identifier map; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
+
+### WP-02 — WhatsApp Transport and Runtime Lifecycle
+
+**Priority:** P1 — readiness validation  
+**Status:** OPEN — source-level foundations present; runtime acceptance incomplete.
+
+**Confirmed boundaries:** inbound processing rejects non-eligible upserts and checks socket generation, process/bot READY state, and freshness before downstream handling. Canonical JID/LID identity must remain distinct from a verified E.164 phone number. OWNER decisions on no offline catch-up/replay and independent OWN BOT session ownership remain controlling.
+
+**Required sequence:**
+1. Trace Master Bot and OWN BOT startup, pairing, auth-state read/write, reconnect, disconnect, revoke, and shutdown paths end to end.
+2. Verify single-owner/session lease behavior under two API instances, stale lease, process crash, reconnect, and shutdown races.
+3. Verify auth encryption failure is fail-closed and never overwrites or deletes existing encrypted auth state.
+4. Verify inbound READY/freshness behavior with unit/integration tests and a controlled non-production runtime test where authorized.
+5. Verify the Baileys 7.2.4 assumptions against actual runtime callbacks; record unsupported or unprocessable message outcomes without claiming unimplemented types are supported.
+
+**Closure evidence:** lifecycle state-transition matrix; passing automated tests; controlled runtime evidence with environment and identity redacted; no unauthorized replay or duplicate logical session; no live test unless separately authorized.
+
+### WP-03 — Worker, Queue, and Retention
+
+**Priority:** P1 — operational readiness  
+**Status:** OPEN — registered cleanup consumer confirmed; retention coverage incomplete.
+
+**Confirmed implementation:** a registered job registry/processor exists; `retention.cleanup` is registered; outbound delivery receipt cleanup is bounded (batch size 1,000) and scheduled hourly. Completed and failed BullMQ job retention settings exist. These facts do not prove all OD-022 retention requirements are implemented.
+
+**Known gap:** application log retention (7 days) and security-event retention (7 days) are not established by the inspected implementation. Do not claim these are implemented. The README's claim that no Worker consumer exists is stale and must be corrected in the documentation pass.
+
+**Required sequence:**
+1. Inventory actual stores, timestamp fields, owners, and deletion dependencies for every OD-022 retention category.
+2. Verify outbound receipt retention end-to-end, including bounded backlog processing and partial failure.
+3. Verify BullMQ completed/failed job retention and queue behavior under restart, shutdown, and backlog.
+4. Calculate total API/Worker/queue/listener database connection demand against the selected Neon capacity; per-process pool caps alone are insufficient.
+5. Implement only approved retention requirements against existing justified data. Do not invent tables or collect additional data solely to make a retention feature appear complete.
+6. Add operational visibility and recovery instructions consistent with the approved observability scope.
+
+**Closure evidence:** category-to-store inventory; measured connection budget; automated retention tests; failure/backlog tests; documented runbook; OD-022 traceability.
+
+### WP-04 — Product Interaction and Capability Acceptance
+
+**Priority:** P1/P2 — product behavior verification  
+**Status:** OPEN — source paths exist; acceptance coverage incomplete.
+
+**Scope:** BOT PRIVATE, BOT GRUP, OWN BOT onboarding and operation; group commands and authorization; media/input validation; join-group behavior; user-visible and internal failure outcomes.
+
+**Code-observed issue to validate:** `GroupJoinService` uses a timeout race around the join operation. The timeout can settle the caller while the underlying operation continues; releasing the per-bot lock at that point may allow a second join operation to begin while the first side effect is still running. The timeout timer is also not cleared on early completion. This is a concurrency risk inferred from source, not a confirmed production incident.
+
+**Required sequence:**
+1. Build a capability acceptance matrix from approved product specs and OWNER decisions. Separate implemented, partially implemented, not implemented, and runtime-unverified behaviors.
+2. Test BOT PRIVATE and BOT GRUP sender identity, authorization, silent-by-default behavior, command outcomes, and operational diagnostics.
+3. Test OWN BOT isolation: correct USER ownership, independent WhatsApp session, correct sender identity, registered-tools-only execution, and shared capability boundaries.
+4. Resolve the GroupJoinService timeout/lock behavior without changing the approved user-facing contract; add timeout, late completion, overlapping request, and cancellation/cleanup regression tests.
+5. Confirm unsupported message types and invalid inputs have explicit outcomes consistent with OD-002.
+6. Keep test fixtures and scenarios aligned with current approved requirements, not historical assumptions.
+
+**Closure evidence:** decision-to-requirement-to-test matrix; passing targeted and full test suites; no unapproved product behavior; runtime proof only for scenarios actually exercised.
+
+### WP-05 — AI Boundary, Security, and Deployment Readiness
+
+**Priority:** P1/P2 — cross-cutting readiness  
+**Status:** OPEN — foundation present; full acceptance not demonstrated.
+
+**Confirmed boundary:** AI is optional; deterministic and registered tools own authorization and side effects. AI must not invent tools or bypass validation. Current Master Bot AI service does not establish a complete OWN BOT AI capability.
+
+**Documentation mismatch:** `docs/architecture/master-bot-ai-capability.md` describes group activation by authentic JID/LID mention or explicit textual `@bot` mention. The inspected group mention detector checks the provider's `mentionedJid` metadata; explicit text-only mention behavior was not established by the inspected code. Reconcile the documentation with the actual intended contract and tests; do not silently expand behavior.
+
+**Required sequence:**
+1. Trace provider calls, request validation, timeout, error mapping, secret handling, SSRF protections, and tool authorization.
+2. Confirm AI disablement/provider failure does not break deterministic core functionality.
+3. Reconcile group mention documentation with code and approved behavior; obtain OWNER approval if the intended behavior requires a product change.
+4. Review security controls for auth state, secrets, tenant isolation, provider data boundaries, and diagnostic redaction.
+5. Verify deployment configuration, migrations, health/readiness behavior, shutdown, and recovery runbooks in a non-production environment.
+6. Keep security and operational additions within approved observability and infrastructure decisions.
+
+**Closure evidence:** source-to-requirement traceability; focused security tests; provider-failure tests; non-production deployment evidence; documented unresolved risks; no claim of production readiness without OWNER gate acceptance.
+
+## 5. Documentation corrections and consistency pass
+
+The following documentation issues must be corrected after confirming the corresponding source/CI facts on this branch:
+
+| Document | Observed inconsistency | Required treatment |
+|---|---|---|
+| `README.md` | Says Worker has no registered queue consumers, while source registers retention cleanup. | Update to describe the registered retention consumer accurately; do not imply a complete job suite. |
+| `README.md` | References PostgreSQL 17 in CI description while the approved ADR baseline is PostgreSQL 18 and the recorded CI run used PostgreSQL 18. | Align wording with the actual workflow and ADR-007 after verifying the workflow file on this branch. |
+| `README.md` | Some OWN BOT completeness statements are broad and must be checked against current source. | Keep the capability table explicit about implemented foundation versus incomplete/runtime-unverified behavior. |
+| `docs/architecture/master-bot-ai-capability.md` | Text-only group mention behavior is documented but not established by inspected source. | Correct the claim or implement only after approved contract and tests are established. |
+| `docs/owner_note/Owner_Report_2026-12-31.md` | Report belongs to another branch. | Preserve its provenance; do not reuse as current-branch verification evidence. |
+
+Do not rewrite the OWNER Decision Register to make implementation look complete. Its approved policy status must remain separate from implementation and verification status.
+
+## 6. Required execution and reporting cadence
+
+For every work package, keep one coherent record with these fields:
+
+- Work package and priority.
+- Baseline branch and commit SHA.
+- Exact files/schema/migrations inspected or changed.
+- OWNER decision / ADR / requirement references.
+- Finding statement and impact.
+- Evidence label and evidence location.
+- Proposed correction and alternatives, including compatibility/data implications.
+- Approval requirement and approval state.
+- Tests/commands actually executed, with pass/fail/skip counts and environment.
+- Commit SHA and resulting branch state.
+- Remaining limitations and explicit closure decision.
+
+**Order of work:** WP-01 database integrity → WP-02 transport/runtime → WP-03 Worker/retention → WP-04 product interaction acceptance → WP-05 AI/security/deployment. Cross-package dependencies may be documented early, but avoid overlapping source changes until the relevant prerequisite is understood.
+
+A package is not closed merely because code was changed. It closes only when its stated evidence and acceptance criteria are met. The Foundation Readiness Gate remains separate and requires its own evidence and OWNER acceptance.
+
+## 7. Current branch activity
+
+- Created working branch `sanjidewe/audit-worklog-2026-12-31` from `sanjidewe/continue-development`.
+- This commit records audit findings and work sequencing only.
+- No application source, schema, migration, product decision, or runtime configuration has been changed as part of this record.
+- No production deployment, production database mutation, or live WhatsApp test has been performed as part of this record.
+- Do not merge this branch into the base branch without OWNER review.
+
+## 8. Immediate next action
+
+Begin WP-01 as a single cohesive investigation: produce the complete bot-identifier semantic map and migration-safe FK remediation design, including tests and deletion semantics. Present that design for review before modifying schema or migration files if the correction affects approved lifecycle behavior.
