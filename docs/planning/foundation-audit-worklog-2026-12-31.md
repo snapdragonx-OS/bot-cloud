@@ -87,25 +87,27 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 
 **Design artifact:** [WP-01 Database Referential Integrity and Data Lifecycle Design](wp-01-database-referential-integrity-design-2026-12-31.md). It maps all persisted canonical bot-ID columns, implements four FKs and two supporting indexes, adds MASTER BOT deletion protection, defines migration preflight, and records PostgreSQL test cases T01–T24. OWNER approved the composite target-owner FK and MASTER BOT deletion protection on 2026-12-31. Migration 0010, Drizzle schema declarations, journal registration, and focused test updates are committed. No live database data was inspected and no migration has been applied.
 
-**CI finding and correction:** The first WP-01 CI run (#763) failed one existing worker integration test because its fixture used `bot_id='retention-test'` without a canonical `bot_identities` row. The new FK correctly rejected it. The fixture was corrected to use the existing `master-bot` identity in commit `f6d944e2eb1a29e6d3f180305d251f851e11e02c`. The failure and correction are detailed in the WP-01 design. A fresh CI run for the correction is still required.
+**CI finding and correction:** The first WP-01 CI run (#763) failed one existing worker integration test because its fixture used `bot_id='retention-test'` without a canonical `bot_identities` row. The new FK correctly rejected it. The fixture was corrected to use the existing `master-bot` identity in commit `f6d944e2eb1a29e6d3f180305d251f851e11e02c`. The correction and later documentation/format commits were verified by GitHub Actions run `52920892842`, which completed successfully for commit `8f4e80b0a968893d72260039b47b22924715b2f3` (CI-CONFIRMED).
 
 **Closure evidence:** reviewed identifier map; approved migration design; migration diff; passing database integration tests against the approved PostgreSQL 18 baseline; no unexplained orphan references; documented delete semantics.
 
 ### WP-02 — WhatsApp Transport and Runtime Lifecycle
 
 **Priority:** P1 — readiness validation  
-**Status:** OPEN — source-level foundations present; runtime acceptance incomplete.
+**Status:** SOURCE AUDIT IN PROGRESS — source-level foundations present; Master Bot cross-instance ownership gap and lifecycle verification gaps identified.
 
 **Confirmed boundaries:** inbound processing rejects non-eligible upserts and checks socket generation, process/bot READY state, and freshness before downstream handling. Canonical JID/LID identity must remain distinct from a verified E.164 phone number. OWNER decisions on no offline catch-up/replay and independent OWN BOT session ownership remain controlling.
 
-**Required sequence:**
-1. Trace Master Bot and OWN BOT startup, pairing, auth-state read/write, reconnect, disconnect, revoke, and shutdown paths end to end.
-2. Verify single-owner/session lease behavior under two API instances, stale lease, process crash, reconnect, and shutdown races.
-3. Verify auth encryption failure is fail-closed and never overwrites or deletes existing encrypted auth state.
-4. Verify inbound READY/freshness behavior with unit/integration tests and a controlled non-production runtime test where authorized.
-5. Verify the Baileys 7.2.4 assumptions against actual runtime callbacks; record unsupported or unprocessable message outcomes without claiming unimplemented types are supported.
+**Source audit and findings:** [WP-02 WhatsApp Transport and Runtime Lifecycle Audit](wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md). At commit `8f4e80b0a968893d72260039b47b22924715b2f3`, source confirms the pinned Baileys adapter, ready-only Master/OWN BOT inbound gates, encrypted serialized auth-state writes, and PostgreSQL advisory leases for OWN BOT. The audit identifies WP02-F01 (P1): Master Bot has no cross-process socket-owner lease despite ADR-018's single-owner requirement; WP02-F02 (P2): shutdown does not explicitly drain queued lifecycle operations before releasing OWN BOT leases; WP02-F03 (P2): pending credential writes are not themselves a READY barrier. No live WhatsApp account was connected.
 
-**Closure evidence:** lifecycle state-transition matrix; passing automated tests; controlled runtime evidence with environment and identity redacted; no unauthorized replay or duplicate logical session; no live test unless separately authorized.
+**Required sequence:**
+1. Resolve OWNER decisions WP02-D01 and WP02-D02 in the WP-02 audit document.
+2. Implement the approved Master Bot single-owner lease and test two-instance contention/lease loss.
+3. Add an OWN BOT shutdown barrier and deterministic lifecycle race tests.
+4. Add credential persistence ordering tests and implement the approved READY behavior.
+5. Verify Baileys 7.2.4 callbacks against a dedicated non-production test account only if separately authorized.
+
+**Closure evidence:** lifecycle state-transition matrix; passing automated tests; exactly one active owner for Master Bot and each OWN BOT; shutdown race tests; credential persistence ordering evidence; controlled runtime evidence with environment and identity redacted; no unauthorized replay or duplicate logical session; no live test unless separately authorized.
 
 ### WP-03 — Worker, Queue, and Retention
 
@@ -208,4 +210,4 @@ A package is not closed merely because code was changed. It closes only when its
 
 ## 8. Immediate next action
 
-Run and inspect the WP-01 database/schema test suite and PostgreSQL 18 integration/upgrade checks on this branch. Resolve any failures, record exact CI/test evidence, and verify the fail-closed preflight against representative clean and invalid fixtures. Do not apply migration 0010 to a live database or deploy without separate explicit authorization.
+Continue WP-02 from the source audit and resolve OWNER decisions WP02-D01 and WP02-D02 before changing the Master Bot ownership and auth-persistence readiness behavior. Keep all work on `sanjidewe/audit-worklog-2026-12-31`. Do not connect a live WhatsApp account, deploy, or change production credentials without separate explicit authorization.
