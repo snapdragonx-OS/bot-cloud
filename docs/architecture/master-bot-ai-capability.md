@@ -22,6 +22,7 @@ The current source contains an approved Private Chat AI workflow path (for examp
 ## 4. Multimodal Capabilities
 - **Text Understanding**: Group AI understands the current question and its permitted request context, and returns the response through `AiToolOrchestrator`. Private Chat text is handled by the approved platform workflow rather than a free-form chatbot path.
 - **Image Understanding**: Downloads the image attached to the mention message and includes it in the normalized orchestration request. `AiToolOrchestrator` invokes `AiProviderGateway` internally; the feature service does not call the gateway directly.
+- **Video Understanding — DEC-12**: An authentic Master Bot mention on a WhatsApp video message downloads the video as a bounded, cancellable stream, includes the caption as the user's question, and passes transient video bytes through `AiToolOrchestrator` to the explicitly configured visual-capable model. The Alibaba adapter sends a `video_url` Base64 data URI at 1 FPS. Supported MIME types are MP4, MOV, AVI, MKV, FLV and WMV; maximum source size is 7 MiB minus one byte; one video per request; the video request deadline is 120 seconds. Video content is visual-only; no audio/dialogue/OCR/advanced scene analytics are included. No file is persisted.
 - **Link Understanding**: Extracts `http:`/`https:` URLs from the mention message and fetches bounded text/HTML summaries with SSRF protection (blocking `localhost`, loopback, link-local, and private/reserved IP ranges), 5-second timeout, and 256 KB size limit. The resulting request, including any link summary, is passed through `AiToolOrchestrator` before a user-facing answer is returned.
 - **Mandatory Orchestration**: `runWorkflow()` and `runMasterChat()` both invoke `AiToolOrchestrator`. `AiRuntimeService` keeps its `AiProviderGateway` private; feature and transport code receive no direct gateway access.
 - **Group Tool Isolation**: Group AI supplies an empty per-request tool allowlist. The orchestrator advertises no platform tools for Group AI and rejects any unapproved tool proposal even if a provider returns one. Private platform workflows retain their separately authorized tool scope.
@@ -49,9 +50,10 @@ This section records approved target product scope separately from the current s
 
 ### 8.1 Video Understanding — DEC-12
 
-- Support **basic visual video understanding** for a video supplied with a valid Group AI mention.
-- Understand the visual content sufficiently to answer the user's question about the video.
-- This approval does not include full frame-by-frame analysis, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics.
+- **Implemented in source; exact-HEAD CI/runtime verification pending.** A valid Group AI mention on a WhatsApp video message downloads the video transiently and routes it through AI Orchestration to the configured visual-capable model.
+- The model receives the user's caption/question plus a video data URI; the adapter requests visual sampling at 1 FPS.
+- Application limits: one video per request; MP4, MOV, AVI, MKV, FLV or WMV; maximum input size 7 MiB minus one byte; 120-second Group AI request deadline. The provider/model enforces its own duration and additional input limits.
+- This does not include full frame-by-frame output, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics.
 
 ### 8.2 Audio Understanding — DEC-13
 
@@ -72,6 +74,7 @@ This section records approved target product scope separately from the current s
 - All three capabilities are invoked as part of a current Group AI request and remain subject to the mandatory AI Orchestration boundary.
 - Process message/media/document content transiently for the active operation only. ADR-012 and ADR-018 remain controlling; do not create persistent message, media, transcript, extracted-document-text, prompt, response, or conversation archives.
 - Preserve the invoking user's question and the exact referenced/replied-to message under the existing Group AI context requirements.
-- Provider capability, supported media/document formats, size/duration/page limits, extraction strategy, and failure behavior require technical specification and verification before implementation.
+- Video processing is transient and bounded by the application limits above. `ALIBABA_MODEL_STUDIO_VIDEO_MODEL` must name a Model Studio model that supports video input (for example, `qwen3-vl-plus`); the normal text model is not assumed to support video. If no video model is configured, the user receives a clear unavailable message and the provider is not called. The provider applies model-specific duration limits.
+- Audio and document formats/limits remain open for DEC-13 and DEC-14.
 - This section does not change the current-source inventory in Section 4 or claim implementation. It records the OWNER-approved target scope only.
 
