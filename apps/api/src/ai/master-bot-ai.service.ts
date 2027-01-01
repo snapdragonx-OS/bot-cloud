@@ -234,12 +234,12 @@ export async function pinnedHttpGet(
     const req = transport.request(
       {
         protocol: parsed.protocol,
-        hostname: parsed.hostname,
+        hostname: parsed.hostname.replace(/^\\[|\\]$/g, ''),
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
-        ...(isHttps ? { servername: parsed.hostname } : {}),
+        ...(isHttps ? { servername: parsed.hostname.replace(/^\\[|\\]$/g, '') } : {}),
         lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
       },
       (res) => {
@@ -295,27 +295,29 @@ export async function fetchSafeLinkSummary(
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
     return `[Link ditolak karena protokol/kredensial tidak didukung: ${rawUrl}]`;
   }
-  if (isPrivateOrReservedHostname(parsed.hostname)) {
-    return `[Link ditolak oleh proteksi SSRF: ${parsed.hostname}]`;
+  const hostname = parsed.hostname.replace(/^\\[|\\]$/g, '');
+  if (isPrivateOrReservedHostname(hostname)) {
+    return `[Link ditolak oleh proteksi SSRF: ${hostname}]`;
   }
 
-  const lookupFn: DnsLookupFn = options.dnsLookup ?? ((hostname, opts) => dns.lookup(hostname, opts));
+  const lookupFn: DnsLookupFn = options.dnsLookup ?? ((value, opts) => dns.lookup(value, opts));
 
   let resolvedRecords: readonly { readonly address: string; readonly family: number }[];
-  if (net.isIP(parsed.hostname) !== 0) {
-    resolvedRecords = [{ address: parsed.hostname, family: net.isIP(parsed.hostname) }];
+  const literalFamily = net.isIP(hostname);
+  if (literalFamily !== 0) {
+    resolvedRecords = [{ address: hostname, family: literalFamily }];
   } else {
     try {
       resolvedRecords = await withDeadline(
-        lookupFn(parsed.hostname, { all: true }),
+        lookupFn(hostname, { all: true }),
         LINK_FETCH_TIMEOUT_MS,
         'DNS lookup timed out.',
       );
     } catch {
-      return `[Link gagal di-resolve DNS: ${parsed.hostname}]`;
+      return `[Link gagal di-resolve DNS: ${hostname}]`;
     }
     if (resolvedRecords.length === 0 || resolvedRecords.some((rec) => isPrivateOrReservedHostname(rec.address))) {
-      return `[Link ditolak oleh proteksi SSRF/DNS: ${parsed.hostname}]`;
+      return `[Link ditolak oleh proteksi SSRF/DNS: ${hostname}]`;
     }
   }
 
