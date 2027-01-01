@@ -41,7 +41,7 @@ export async function collectMediaWithinLimit(
       const buffer = Buffer.from(chunk);
       totalBytes += buffer.length;
       if (totalBytes > maxBytes) {
-        stream.destroy?.(new Error('Inbound media exceeds the maximum allowed size.'));
+        stream.destroy?.(new Error(`Inbound ${mediaKind} exceeds the maximum allowed size.`));
         throw new Error(`Inbound ${mediaKind} exceeds the maximum allowed size.`);
       }
       chunks.push(buffer);
