@@ -43,7 +43,7 @@ The architecture must preserve the sender model of BOT PRIVATE and BOT GRUP, iso
 
 ## Implementation status
 
-This ADR records the approved target architecture. It does not claim that runtime persistence, reconnect, complete revocation, or production readiness is already verified.
+This ADR records the approved architecture. The canonical identity, database persistence, encrypted auth-state, pairing/runtime, reconnect, and revocation source implementation is present and configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). OWNER local/non-production verification, broader runtime scenarios, and production readiness remain separate gates.
 
 
 ## Implementation verification update — 2026-12-29
