@@ -43,6 +43,7 @@ const runtimeEnvironmentSchema = z
     ALIBABA_MODEL_STUDIO_BASE_URL: optionalEnv(httpsUrl),
     ALIBABA_MODEL_STUDIO_MODEL: optionalEnv(z.string().min(1)),
     ALIBABA_MODEL_STUDIO_VIDEO_MODEL: optionalEnv(z.string().min(1)),
+    ALIBABA_MODEL_STUDIO_AUDIO_MODEL: optionalEnv(z.string().min(1)),
   })
   .superRefine((value, context) => {
     const providerSettings = [
@@ -52,11 +53,11 @@ const runtimeEnvironmentSchema = z
     ];
     const configuredCount = providerSettings.filter((setting) => setting !== undefined).length;
 
-    if (value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL && configuredCount !== providerSettings.length) {
+    if ((value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) && configuredCount !== providerSettings.length) {
       context.addIssue({
         code: 'custom',
-        path: ['ALIBABA_MODEL_STUDIO_VIDEO_MODEL'],
-        message: 'A video model requires complete Alibaba Model Studio provider configuration.',
+        path: [value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ? 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL' : 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL'],
+        message: 'A media understanding model requires complete Alibaba Model Studio provider configuration.',
       });
     }
 
