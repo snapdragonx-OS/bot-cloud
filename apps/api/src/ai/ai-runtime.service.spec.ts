@@ -99,7 +99,7 @@ describe('AiRuntimeService', () => {
         images,
         signal: controller.signal,
       }),
-      { accountId: 'account-1', actorRole: 'USER', correlationId: 'request-1' },
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'request-1', allowedToolNames: [] },
     );
   });
 
