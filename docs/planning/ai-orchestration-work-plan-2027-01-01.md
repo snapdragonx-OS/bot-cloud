@@ -127,7 +127,7 @@ Risk ratings below are engineering assessments for prioritization, not pre-exist
 | AI-R-15 | Unnecessary or irrelevant external Search invocation | Search calls waste quota/cost, add latency, expose unnecessary query context and distract from ordinary conversation | OWNER selected conditional search only, with explicit relevance/necessity gating; unrestricted model-initiated search is prohibited | Enforce backend policy gate, narrow queries, deny subjective/common/casual prompts, and prove both positive and negative search-decision cases |
 | AI-R-16 | Unofficial, misleading or falsely attributed sources used as verification evidence | AI may present unverified, manipulated or low-quality claims as facts, or misrepresent a source as authoritative | OWNER selected official sources only; source authenticity and official-entity attribution still require implementation and verification | Restrict evidence to verified official/primary sources; prohibit unofficial fallback; report inability to verify when no suitable official source exists |
 | AI-R-17 | Search provider coupling or unapproved provider use | Core orchestration may become vendor-dependent, or a provider may be used without approval and outside policy controls | OWNER selected provider-neutral multi-provider adapters; exact vendors and runtime eligibility remain pending | Enforce common adapter contract, explicit registration/approval and orchestrator-only invocation; do not infer parallel/fallback behavior |
-| AI-R-18 | Unbounded fallback/retry or misleading user-facing provider errors | Search may incur uncontrolled cost/latency, or expose internal provider failures instead of answering honestly | OWNER permits bounded fallback only across approved providers and requires natural, honest user-facing limitation when all fail | Enforce attempt/deadline limits, approved-provider allowlist, cancellation and sanitized natural-language responses; never fabricate verification
+| AI-R-18 | Unbounded fallback/retry or misleading user-facing provider errors | Search may incur uncontrolled cost/latency, or expose internal provider failures instead of answering honestly | OWNER permits bounded fallback only across approved providers and requires natural, honest user-facing limitation when all fail; DEC-08 sets one attempt per provider and one sequential fallback pass | Enforce one attempt per provider, one fallback pass, stop-early behavior, approved-provider allowlist, cancellation and natural-language responses; never fabricate verification
 | AI-R-02 | Untrusted or incorrectly sourced actor context | Cross-account access or privilege escalation if caller supplies forged account/role | Registry validates supplied values but does not authenticate provenance | Inventory all context construction sites; prove server-side identity provenance; negative tests for forged account/role |
 | AI-R-03 | Incomplete tenant isolation evidence | A future tool may access another USER's resource | One status tool is account-scoped; universal coverage not proven | Repository/tool ownership matrix and two-account negative tests for every AI-callable resource |
 | AI-R-04 | Unapproved or overly broad tool catalogue | AI may expose product behavior not approved by OWNER | Current catalogue is narrow; feature contracts remain separate | Only register tools mapped to approved feature contracts and explicit role/resource permissions |
@@ -285,6 +285,23 @@ After the request has been reasoned about and understood/handled, the temporary 
 
 **DEC-07 disposition:** Bounded fallback across approved providers selected. After all eligible providers fail or cannot provide sufficient official evidence, respond naturally and honestly with the limitation; do not report provider infrastructure failure to the user and do not fabricate verification.
 
+### 6.8 OWNER clarification received — 2027-01-01 (Search attempt limit and return behavior)
+
+**OWNER-defined per-question limit:** One user question is one Search operation. The initial selected provider receives **one attempt only**. If that attempt fails or returns no usable/adequate official evidence, orchestration may make **one bounded fallback pass across the other approved providers**, with **one attempt per provider**. After the approved provider set has been tried once, stop searching and return the response to the user.
+
+**Operational interpretation:**
+1. No provider may be retried within the same user question.
+2. The initial provider is attempted once.
+3. If needed, each remaining approved provider may be attempted once, sequentially, as the single fallback pass. Do not run providers in parallel.
+4. Do not restart the provider list, loop, or make another fallback pass.
+5. Stop early when adequate official evidence is obtained; do not call additional providers unnecessarily.
+6. If all eligible providers have been tried once and no adequate evidence is available, return a normal, honest, qualified answer in accordance with DEC-07. Do not expose provider failure details and do not claim verification.
+7. The limit applies to one user question/invocation. A separate new user question is a separate operation and receives its own policy evaluation.
+8. User cancellation or the overall request deadline ends the operation immediately; no further provider attempt may begin after cancellation/deadline.
+9. This policy does not define numeric per-provider timeout or a total wall-clock deadline. Those are runtime safety parameters to propose and validate without increasing the OWNER-defined attempt count.
+
+**DEC-08 disposition:** OWNER-defined one initial attempt plus at most one sequential pass over the remaining approved providers, one attempt per provider, then return. Stop early on adequate evidence. No retry of a provider, no parallel search, and no repeated fallback cycle.
+
 ## 7. Ordered AI-orchestration work plan
 
 Work is ordered by dependency. Do not skip an OWNER gate to make downstream tasks appear complete.
@@ -329,7 +346,7 @@ Tasks:
 6. Define separate private and group context/response contracts after OWNER clarification. For group requests, preserve the exact referenced message(s) and invoking question, add only bounded relevant surrounding context, keep request/context metadata in RAM only, and discard it after handling; prove cleanup on success and every failure/cancellation path.
 7. Implement a backend-enforced Search necessity/relevance gate; Search must be skipped for subjective, social, casual, common-knowledge and otherwise non-search-dependent questions, and used only when external/current evidence materially helps.
 8. Enforce the OWNER's official-source-only policy for permitted Search calls; verify source attribution and fail transparently when no suitable official source is available.
-9. Design Search Provider adapters and a normalized provider-neutral contract; register/use only explicitly approved providers. Implement bounded sequential fallback only across approved providers, with explicit attempt/deadline limits; after all fail or evidence is insufficient, respond naturally and honestly without exposing provider failure details.
+9. Design Search Provider adapters and a normalized provider-neutral contract; register/use only explicitly approved providers. Apply DEC-08: one initial attempt, then at most one sequential pass across remaining approved providers with one attempt each; stop early on adequate evidence. Enforce cancellation and a runtime deadline; after providers are exhausted or evidence is insufficient, respond naturally and honestly without exposing provider failure details.
 7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
 **Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
@@ -421,6 +438,7 @@ Tasks:
 | AI-W16 | Official-source-only verification policy | AI-W15 | Only authenticated official/primary sources are used as evidence; no unofficial fallback; inability to verify is reported clearly | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W17 | Provider-neutral Search adapter architecture | AI-W15, AI-W16 | Common contract isolates provider-specific APIs; only explicitly approved providers are eligible; no implicit parallel/fallback behavior | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W18 | Bounded Search fallback and natural failure response | AI-W17 | Fallback is limited to approved providers and defined attempts/deadlines; all-fail/insufficient-evidence cases return honest natural responses without exposing provider errors | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
+| AI-W19 | Enforce per-question Search attempt budget | AI-W17, AI-W18 | Exactly one attempt per provider at most, one sequential fallback pass across remaining approved providers, early stop on adequate evidence, and immediate stop on cancellation/deadline | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
 | AI-W06 | Tenant-isolation matrix and negative tests | AI-W03, AI-W05 | Every AI tool resource path tested | **VERIFICATION OPEN** |
 | AI-W07 | Side-effect/idempotency/confirmation policy | AI-DEC-07, AI-DEC-08 | Per-tool safety contract approved | **OWNER DECISION REQUIRED** |
