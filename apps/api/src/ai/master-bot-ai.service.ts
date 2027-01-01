@@ -391,7 +391,8 @@ export class MasterBotAiService {
   private readonly activeRequests = new Map<string, MasterAiRequestContext>();
 
   constructor(
-    private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'>,
+    private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'> &
+      Partial<Pick<AiRuntimeService, 'isAudioConfigured'>>,
     private readonly linkOptions: {
       readonly httpGetImpl?: typeof pinnedHttpGet;
       readonly dnsLookup?: DnsLookupFn;
@@ -412,6 +413,9 @@ export class MasterBotAiService {
     }
     if (!this.aiRuntime.isConfigured) {
       return 'AI Master Bot belum dikonfigurasi pada deployment ini 😅';
+    }
+    if (input.downloadAudio && this.aiRuntime.isAudioConfigured === false) {
+      return 'Fitur pemahaman audio belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
 
     const requestId = randomUUID();
@@ -476,12 +480,22 @@ export class MasterBotAiService {
       if (input.downloadAudio) {
         const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
         const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
-          'audio/aac': 'aac', 'audio/amr': 'amr', 'audio/flac': 'flac', 'audio/mp4': 'm4a',
-          'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/opus': 'opus',
-          'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/x-ms-wma': 'wma',
+          'audio/aac': 'aac',
+          'audio/amr': 'amr',
+          'audio/flac': 'flac',
+          'audio/mp4': 'm4a',
+          'audio/mpeg': 'mp3',
+          'audio/ogg': 'ogg',
+          'audio/opus': 'opus',
+          'audio/wav': 'wav',
+          'audio/x-wav': 'wav',
+          'audio/webm': 'webm',
+          'audio/x-ms-wma': 'wma',
         };
         const format = formatByMime[mimeType];
-        if (!format) return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
+        if (!format) {
+          return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
+        }
         try {
           const data = await withDeadline(input.downloadAudio(controller.signal), timeoutMs, 'AI request timed out.');
           if (data.length === 0 || data.length > MAX_AI_AUDIO_BYTES) {
@@ -489,7 +503,9 @@ export class MasterBotAiService {
           }
           audios.push({ data, mimeType, format });
         } catch (error) {
-          if (controller.signal.aborted) return 'Waktu untuk mengunduh dan memahami audio habis. Coba kirim audio yang lebih pendek.';
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami audio habis. Coba kirim audio yang lebih pendek.';
+          }
           if (error instanceof Error && error.message.includes('maximum allowed size')) {
             return 'Ukuran audio terlalu besar. Untuk saat ini, kirim audio maksimal 7 MB.';
           }
@@ -510,7 +526,12 @@ export class MasterBotAiService {
             )
           : [];
 
-      const promptParts = [input.text.trim() || (audios.length ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.' : 'Tolong jelaskan pesan/gambar/video ini.')];
+      const promptParts = [
+        input.text.trim() ||
+          (audios.length
+            ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.'
+            : 'Tolong jelaskan pesan/gambar/video ini.'),
+      ];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }
