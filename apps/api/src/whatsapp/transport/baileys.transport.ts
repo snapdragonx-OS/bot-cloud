@@ -71,6 +71,7 @@ export interface InboundWhatsAppMessage {
   readonly downloadImage?: () => Promise<Buffer>;
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly audioMimeType?: string;
 }
 
 /**
@@ -500,12 +501,19 @@ export function startBaileysTransport(
               },
             }
           : {}),
-        ...(message.message.audioMessage
+        ...((message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage)
           ? {
               downloadAudio: async (signal?: AbortSignal) => {
-                const stream = await downloadContentFromMessage(message.message!.audioMessage!, 'audio');
+                const audioMessage =
+                  message.message!.audioMessage ?? message.message!.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
+                if (!audioMessage) throw new Error('Quoted audio message is unavailable.');
+                const stream = await downloadContentFromMessage(audioMessage, 'audio');
                 return collectMediaWithinLimit(stream, MAX_AI_AUDIO_BYTES, signal, 'audio');
               },
+              audioMimeType:
+                message.message.audioMessage?.mimetype ??
+                message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage?.mimetype ??
+                'audio/ogg',
             }
           : {}),
       };
