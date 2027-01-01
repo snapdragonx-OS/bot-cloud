@@ -115,6 +115,33 @@ describe('AiToolOrchestrator', () => {
     ).rejects.toThrow('not authorized');
   });
 
+  it('enforces a per-request tool allowlist for advertised and executed tools', async () => {
+    const generate = vi.fn<AiProvider['generate']>().mockResolvedValue({
+      toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
+      finishReason: 'tool-calls',
+    });
+    const { registry, orchestrator } = setup(generate);
+    const execute = vi.fn(async () => ({ ok: true }));
+    registry.register({
+      name: 'user.ping',
+      description: 'Ping the service.',
+      allowedRoles: ['USER'],
+      inputSchema: z.object({}),
+      execute,
+    });
+
+    await expect(
+      orchestrator.run(
+        { providerId: 'test-provider', model: 'test-model' },
+        { input: 'Ping.', correlationId: context.correlationId },
+        { ...context, allowedToolNames: [] },
+      ),
+    ).rejects.toThrow('not allowed in this AI execution context.');
+
+    expect(generate.mock.calls[0]?.[1].tools).toEqual([]);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('stops after the configured maximum tool rounds', async () => {
     const generate = vi.fn<AiProvider['generate']>().mockResolvedValue({
       toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
