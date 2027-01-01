@@ -76,6 +76,12 @@ jobs:
       - name: Formatting
         run: npm run format:check
 
+      - name: Temporary Prettier formatting diagnostic
+        if: always()
+        run: |
+          npx prettier --write apps/api/src/ai/ai-runtime.service.ts packages/config/src/index.ts packages/server-core/src/providers/alibaba-model-studio.provider.ts
+          git --no-pager diff -- apps/api/src/ai/ai-runtime.service.ts packages/config/src/index.ts packages/server-core/src/providers/alibaba-model-studio.provider.ts
+
       - name: Build applications
         run: npm run build:apps
 
