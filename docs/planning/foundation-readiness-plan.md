@@ -1,3 +1,5 @@
+> **STATUS RECONCILIATION — 2027-01-01:** This is a historical foundation-readiness plan, not the current implementation-status report. It contains pre-bootstrap and pre-integration statements that are no longer accurate for the current repository HEAD. Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source-confirmed work items and [Branch Implementation Audit and Documentation Reconciliation](branch-implementation-audit-reconciliation-2027-01-01.md) for exact-HEAD implementation/CI reconciliation. The approved product and security gates in this document remain constraints unless superseded by an approved decision. Do not treat the old checklist as proof that its listed components are absent.
+
 # Foundation Engineering and Readiness Plan
 
 **Document ID:** PLAN-FOUNDATION-001  
