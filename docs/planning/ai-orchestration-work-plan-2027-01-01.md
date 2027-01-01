@@ -117,7 +117,7 @@ These are capability gaps, not decisions to add them. Their need and priority mu
 | AI-MISS-08 | Group AI audio understanding | Current Master Bot AI source-behavior inventory does not document an audio/speech understanding path; DEC-13 now approves understanding spoken content as target scope. | **NOT IMPLEMENTED IN INSPECTED PATHS / OWNER SCOPE APPROVED** |
 | AI-MISS-09 | Group AI document understanding | Current Master Bot AI source-behavior inventory does not document document extraction/understanding; DEC-14 now approves question-driven document understanding as target scope. | **NOT IMPLEMENTED IN INSPECTED PATHS / OWNER SCOPE APPROVED** |
 
-No item above should be implemented automatically. A capability may be unnecessary, deferred, or prohibited by an OWNER decision.
+No item above should be implemented automatically without its applicable approval. AI-MISS-07 through AI-MISS-09 have OWNER-approved target scope under DEC-12 through DEC-14; their implementation remains subject to the work items and verification gates below. Other gaps remain unapproved, deferred, or subject to separate OWNER decisions.
 
 ## 5. Risks and required controls
 
