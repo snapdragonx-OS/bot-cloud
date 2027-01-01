@@ -482,16 +482,22 @@ export function startBaileysTransport(
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
-        downloadImage: async () => {
-          if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
-          const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
-          return collectMediaWithinLimit(stream);
-        },
-        downloadVideo: async (signal) => {
-          if (!message.message?.videoMessage) throw new Error('Inbound message does not contain a video.');
-          const stream = await downloadContentFromMessage(message.message.videoMessage, 'video');
-          return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal);
-        },
+        ...(message.message.imageMessage
+          ? {
+              downloadImage: async () => {
+                const stream = await downloadContentFromMessage(message.message!.imageMessage!, 'image');
+                return collectMediaWithinLimit(stream);
+              },
+            }
+          : {}),
+        ...(message.message.videoMessage
+          ? {
+              downloadVideo: async (signal?: AbortSignal) => {
+                const stream = await downloadContentFromMessage(message.message!.videoMessage!, 'video');
+                return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal);
+              },
+            }
+          : {}),
       };
 
       void callbacks.onInboundMessage(inbound).catch((error: unknown) => {
