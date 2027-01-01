@@ -47,6 +47,8 @@ Where the backlog lists further work, it is limited to explicit verification, pr
 
 ## 4. Documents reconciled in this pass
 
+The repository documentation tree was inventoried at the reference HEAD. This list records the principal files whose current-status language, stale branch/CI claims, or lifecycle semantics were corrected; additional unchanged ADRs, product records, runbooks, and templates were reviewed for whether they needed a status change.
+
 ### Current status and navigation
 - `README.md`
 - `docs/README.md`
@@ -57,16 +59,19 @@ Where the backlog lists further work, it is limited to explicit verification, pr
 - `docs/architecture/overview.md`
 - `docs/architecture/foundation-engineering-baseline.md`
 - `docs/architecture/technology-stack-evaluation.md`
-- ADR-008, ADR-020, ADR-021, ADR-024, ADR-026
+- ADR-008, ADR-019, ADR-020, ADR-021, ADR-022, ADR-023, ADR-024, ADR-026
 
 ### Product and requirements
 - `docs/product/decisions.md`
 - `docs/product/owned-bot.md`
+- `docs/product/decisions.md`
 - `docs/product/onboarding.md`
 - `docs/requirements/requirements-register.md`
 
 ### Planning, audit, and work-package records
 - `docs/planning/owner-decision-register.md`
+- `docs/planning/open-questions.md`
+- `docs/planning/question-bank.md`
 - `docs/planning/open-questions.md`
 - `docs/planning/question-bank.md`
 - `docs/planning/data-inventory-and-retention-proposal.md`
@@ -90,6 +95,7 @@ Where the backlog lists further work, it is limited to explicit verification, pr
 - `docs/planning/wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md`
 - `docs/planning/wp-03-worker-queue-retention-audit-2026-12-31.md`
 - `docs/planning/branch-implementation-audit-reconciliation-2027-01-01.md`
+- `docs/planning/documentation-reconciliation-2027-01-01.md`
 - `docs/planning/de09-de10-feature-readiness-inventory-2027-01-01.md`
 
 ### Security and operations
