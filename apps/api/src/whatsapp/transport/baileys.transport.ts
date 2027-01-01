@@ -27,6 +27,7 @@ export async function collectMediaWithinLimit(
   stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
   maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
   signal?: AbortSignal,
+  mediaKind: 'image' | 'video' = 'image',
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -41,7 +42,7 @@ export async function collectMediaWithinLimit(
       totalBytes += buffer.length;
       if (totalBytes > maxBytes) {
         stream.destroy?.(new Error('Inbound media exceeds the maximum allowed size.'));
-        throw new Error('Inbound media exceeds the maximum allowed size.');
+        throw new Error(`Inbound ${mediaKind} exceeds the maximum allowed size.`);
       }
       chunks.push(buffer);
     }
@@ -494,7 +495,7 @@ export function startBaileysTransport(
           ? {
               downloadVideo: async (signal?: AbortSignal) => {
                 const stream = await downloadContentFromMessage(message.message!.videoMessage!, 'video');
-                return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal);
+                return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
               },
             }
           : {}),
