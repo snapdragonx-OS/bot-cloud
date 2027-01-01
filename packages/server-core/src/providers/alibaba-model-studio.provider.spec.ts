@@ -84,6 +84,77 @@ describe('AlibabaModelStudioProvider', () => {
     );
   });
 
+  it('sends a transient Base64 video_url and the user question to the visual model', async () => {
+    const video = Buffer.from('temporary-video-bytes');
+    const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        model: string;
+        messages: Array<{ role: string; content: Array<Record<string, unknown>> }>;
+      };
+      expect(body).toEqual({
+        model: 'qwen3-vl-plus',
+        messages: [
+          { role: 'system', content: 'Only describe visible visual content.' },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'video_url',
+                video_url: { url: 'data:video/mp4;base64,' + video.toString('base64') },
+                fps: 1,
+              },
+              { type: 'text', text: 'Apa yang terlihat di video ini?' },
+            ],
+          },
+        ],
+      });
+      return new Response(
+        JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: 'Seseorang sedang berjalan.' } }] }),
+        { status: 200 },
+      );
+    });
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen3-vl-plus', {
+        input: 'Apa yang terlihat di video ini?',
+        instructions: 'Only describe visible visual content.',
+        correlationId: 'video-request-1',
+        videos: [{ data: video, mimeType: 'video/mp4' }],
+      }),
+    ).resolves.toMatchObject({ outputText: 'Seseorang sedang berjalan.', finishReason: 'completed' });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it('rejects oversized, unsupported, or mixed video inputs before sending them', async () => {
+    const fetchImpl: typeof fetch = vi.fn();
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen3-vl-plus', {
+        input: 'Describe it.',
+        correlationId: 'video-too-large',
+        videos: [{ data: Buffer.alloc(7 * 1024 * 1024), mimeType: 'video/mp4' }],
+      }),
+    ).rejects.toThrow('supported local Base64 input limit');
+    await expect(
+      provider.generate('qwen3-vl-plus', {
+        input: 'Describe it.',
+        correlationId: 'video-bad-type',
+        videos: [{ data: Buffer.from('video'), mimeType: 'video/unsupported' }],
+      }),
+    ).rejects.toThrow('Unsupported video MIME type');
+    await expect(
+      provider.generate('qwen3-vl-plus', {
+        input: 'Describe it.',
+        correlationId: 'video-mixed',
+        images: [{ data: Buffer.from('image'), mimeType: 'image/png' }],
+        videos: [{ data: Buffer.from('video'), mimeType: 'video/mp4' }],
+      }),
+    ).rejects.toThrow('cannot mix image and video');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('rejects missing credentials and non-HTTPS endpoints', () => {
     expect(() => new AlibabaModelStudioProvider({ ...options, apiKey: ' ' })).toThrow('API key is required');
     expect(() => new AlibabaModelStudioProvider({ ...options, baseUrl: 'http://localhost:3000/v1' })).toThrow(
