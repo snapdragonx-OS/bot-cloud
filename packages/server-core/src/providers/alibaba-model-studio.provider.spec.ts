@@ -158,14 +158,17 @@ describe('AlibabaModelStudioProvider', () => {
   it('sends transient audio to the dedicated Model Studio audio-understanding endpoint', async () => {
     const audio = Buffer.from('temporary-audio-bytes');
     const fetchImpl: typeof fetch = vi.fn(async (input, init) => {
-      expect(input).toBe('https://workspace.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation');
+      expect(input).toBe(
+        'https://workspace.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+      );
       expect(init?.headers).toMatchObject({ 'X-DashScope-SSE': 'disable' });
       expect(JSON.parse(String(init?.body))).toEqual({
         model: 'qwen-audio-3.1-understanding',
         input: {
-          messages: [{
-            role: 'user',
-            content: [
+          messages: [
+            {
+              role: 'user',
+              content: [
               { type: 'text', text: 'Transcribe the speech accurately.\n\nApa isi voice note ini?' },
               {
                 type: 'input_audio',
@@ -174,8 +177,9 @@ describe('AlibabaModelStudioProvider', () => {
                   format: 'ogg',
                 },
               },
-            ],
-          }],
+              ],
+            },
+          ],
         },
         parameters: { incremental_output: false },
       });
