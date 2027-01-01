@@ -73,9 +73,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Diagnose Master Bot AI formatting
-        run: npx prettier apps/api/src/ai/master-bot-ai.service.ts | diff -u apps/api/src/ai/master-bot-ai.service.ts - || true
-
       - name: Formatting
         run: npm run format:check
 
