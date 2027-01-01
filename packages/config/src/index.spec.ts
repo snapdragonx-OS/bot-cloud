@@ -73,7 +73,7 @@ describe('loadRuntimeEnvironment', () => {
         ...validEnvironment,
         ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
       }),
-    ).toThrow('media understanding model requires complete Alibaba Model Studio provider configuration');
+    ).toThrow('audio model requires complete Alibaba Model Studio provider configuration');
   });
 
   it('accepts separate pooled and direct PostgreSQL URLs', () => {
