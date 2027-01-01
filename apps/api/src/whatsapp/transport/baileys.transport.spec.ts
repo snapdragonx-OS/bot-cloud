@@ -395,9 +395,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
       transport.sendText('628222222222@s.whatsapp.net', 'response'),
     );
 
-    ev.emit('messages.update', [
-      { key: { id: 'outbound-read-dedupe' }, update: { status: WAMessageStatus.READ } },
-    ]);
+    ev.emit('messages.update', [{ key: { id: 'outbound-read-dedupe' }, update: { status: WAMessageStatus.READ } }]);
     ev.emit('message-receipt.update', [
       { key: { id: 'outbound-read-dedupe' }, receipt: { readTimestamp: 1_800_000_000 } },
     ]);
@@ -447,9 +445,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
     );
     await vi.waitFor(() => expect(socket.sendMessage).toHaveBeenCalledOnce());
 
-    ev.emit('messages.update', [
-      { key: { id: 'outbound-early-receipt' }, update: { status: WAMessageStatus.READ } },
-    ]);
+    ev.emit('messages.update', [{ key: { id: 'outbound-early-receipt' }, update: { status: WAMessageStatus.READ } }]);
     await vi.waitFor(() => expect(onOutboundProviderStatus).toHaveBeenCalledOnce());
     resolveSend({ key: { id: 'outbound-early-receipt' } });
     await sending;
