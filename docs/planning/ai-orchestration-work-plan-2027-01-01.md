@@ -85,8 +85,8 @@ Assign status to a clearly defined capability, not as a blanket label for a whol
 
 | ID | Capability | Current state and gap | Status |
 |---|---|---|---|
-| AI-PAR-01 | One mandatory orchestration boundary for all AI operations | runWorkflow() uses AiToolOrchestrator, while runMasterChat() calls AiProviderGateway directly. AI calls are not uniformly governed by the orchestrator. | **PARTIAL** |
-| AI-PAR-02 | Alignment of active Master Bot behavior with PD-016 / ADR-016 | Current general conversational instructions in runMasterChat() conflict with the approved bounded reasoning/tool-use policy. Existing behavior must not be treated as OWNER-approved product behavior. | **PARTIAL — OWNER CLARIFICATION REQUIRED** |
+| AI-PAR-01 | One mandatory orchestration boundary for all AI-generated user-facing outputs | runWorkflow() uses AiToolOrchestrator, while runMasterChat() calls AiProviderGateway directly. OWNER has clarified that all AI output paths must pass through AI Orchestration so reasoning, capabilities, output style and response shaping are centrally governed. Provider Gateway remains an internal provider-communication layer, not a feature-to-user output path. | **PARTIAL — OWNER DIRECTION RECORDED** |
+| AI-PAR-02 | Alignment of private and group Master Bot AI behavior with PD-016 / ADR-016 and OWNER clarification | OWNER clarified that Master Chat UI is a temporary interface that may change; in private chat, AI is an accessory used only by tools that require AI. In groups, users may invoke Master Bot AI by authentic WhatsApp username mention for contextual questions (example: asking whether referenced content is real), broadly comparable to Groq-style mention interaction on X. Exact group response scope and context rules remain open. | **PARTIAL — OWNER DIRECTION RECORDED; GROUP CONTRACT OPEN** |
 | AI-PAR-03 | Multi-provider runtime readiness | Gateway supports registration of multiple providers, but current AiRuntimeService registers only alibaba-cloud. | **PARTIAL** |
 | AI-PAR-04 | Provider capability declaration/negotiation | Normalized contracts exist, but a complete explicit capability model and feature-to-provider compatibility policy have not been established. | **PARTIAL** |
 | AI-PAR-05 | Tool catalogue coverage | OWN BOT status tool exists. A complete, approved inventory of AI-callable tools and feature contracts is not established. | **PARTIAL** |
@@ -140,7 +140,7 @@ These questions are deliberately separated from implementation tasks. No answer 
 
 | Decision ID | Question requiring clarification | Why it matters | Safe default until decided |
 |---|---|---|---|
-| AI-DEC-01 | How should active Master Bot runMasterChat() be reconciled with approved PD-016 / ADR-016? Should current free-form response path be retired/replaced by bounded reasoning and approved tool selection, or is there a separately approved exception documented elsewhere? | Direct source/product-policy conflict. | Do not expand or treat free-form chat as approved product capability; do not silently disable/change current behavior without OWNER direction. |
+| AI-DEC-01 | What is the approved separation between Master Bot private AI-assisted tools and group mention-activated AI, and how must all AI outputs be governed? | OWNER has clarified the private-chat role, group mention entry point, temporary nature of Master Chat UI, and mandatory orchestration direction. The exact group response capabilities/context contract remain to be defined before PD/ADR changes or implementation. | Preserve current approved PD-016/ADR-016 constraints; record the clarified direction in this work plan; do not silently expand or alter canonical product decisions until the group contract is completed. |
 | AI-DEC-02 | Is current initial AI scope limited to OWN BOT status reasoning, or are there other already-approved AI operations/tools? If others exist, identify their approved specifications. | Prevents inventing feature scope and registering unapproved actions. | Keep current registered tool set; inventory other product capabilities without exposing them to AI. |
 | AI-DEC-03 | Is a second provider required in the current implementation milestone, or is provider-neutral architecture plus Alibaba as sole initial runtime provider sufficient? | ADR-010 requires replaceability but does not require multiple live providers immediately. | Preserve adapter abstraction; do not add a vendor or production fallback without approval. |
 | AI-DEC-04 | Are provider fallback, automatic retries, and health-based routing required? If yes, what failure classes, retry limits, provider priority and switching constraints apply? | Automatic switching can change cost, model behavior, data region and reliability assumptions. | Fail explicitly; do not silently switch provider/model. |
@@ -152,6 +152,20 @@ These questions are deliberately separated from implementation tasks. No answer 
 | AI-DEC-10 | Who will provide independent WP-05 security review and authorize any live-network SSRF/DNS-rebinding exercise? | Security approval cannot be self-declared by source implementation or ordinary CI. | Keep security status NOT SECURITY APPROVED until independent evidence and required OWNER risk acceptance exist. |
 
 A decision is closed only when the OWNER's answer is recorded in the canonical decision process and affected specifications are updated. This work plan itself does not close any decision.
+
+### 6.1 OWNER clarification received — 2027-01-01 (DEC-01, partially resolved)
+
+The OWNER provided the following explicit direction during the AI-orchestration review:
+
+1. **Master Chat is a temporary interface.** Its current presentation and interaction arrangement are provisional and may be changed at any time. The interface must not be treated as a permanent architectural boundary or as the definition of the AI product.
+2. **Private chat AI role.** Inside Master Bot private chat, AI is an accessory/capability used only by platform tools or operations that require AI. It is not intended to turn private chat into a general-purpose AI chatbot.
+3. **Group AI entry point.** When Master Bot is present in a group, a user may invoke AI by using an authentic WhatsApp mention of the bot username. The OWNER's example is a user mentioning/referencing another user's message and asking the bot, for example: @bot apakah ini real ?. The intended experience is broadly comparable to mention-based AI interaction such as Groq on X.
+4. **Mandatory orchestration direction.** All paths that produce AI-generated output for a user must pass through AI Orchestration. The OWNER expects orchestration to govern reasoning, available capabilities, output style, response shaping and other pre-delivery processing. Provider Gateway is an internal provider-communication component; direct provider output must not be forwarded to the user as an ungoverned final response.
+5. **No automatic change to existing canonical decisions.** These clarifications are recorded as OWNER direction for this engineering work. They do not by themselves settle every group-chat behavior, create a complete feature contract, or silently amend PD-016 / ADR-016. Any necessary canonical product/ADR amendment must be prepared explicitly and approved through the OWNER decision process.
+
+**DEC-01 disposition:** Partially resolved. The provisional nature of Master Chat, private AI accessory role, group mention entry point, and centralized orchestration direction are recorded. The group AI response contract and tool-execution policy still require clarification.
+
+**Immediate architecture consequence:** AI Orchestration is the mandatory policy and response-control boundary for every AI-generated user-facing output. Provider adapters/gateway may be called internally by orchestration, but feature or transport code must not bypass orchestration and expose raw provider output directly to a user.
 
 ## 7. Ordered AI-orchestration work plan
 
@@ -190,13 +204,14 @@ Tasks:
 
 Tasks:
 1. Trace all AI provider invocations in API and shared packages.
-2. Classify each call as reasoning-only, tool-selection, or approved non-tool provider capability.
-3. After AI-DEC-01, refactor only the approved path so AI tool proposals pass through provider-neutral contract, tool registry, role/resource checks and bounded orchestrator.
-4. Prevent direct feature modules from invoking provider adapters or vendor SDKs.
-5. Ensure current-input/minimum-context behavior and transient-only content handling remain consistent with ADR-012/016.
-6. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
+2. Classify each call by entry point (private tool requiring AI, group mention-activated AI, or another explicitly approved operation), output type, and whether tool execution is required.
+3. Route every AI-generated user-facing output through the common orchestration boundary for reasoning, capability selection, instruction/style policy, output shaping and validation.
+4. Keep provider gateway/adapters internal to orchestration; prohibit feature/transport code from forwarding raw provider output directly to users.
+5. Route AI tool proposals through the provider-neutral contract, tool registry, role/resource checks and bounded orchestrator.
+6. Define separate private and group context/response contracts after OWNER clarification; preserve current-input/minimum-context and transient-only handling consistent with ADR-012/016.
+7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
-**Acceptance evidence:** complete provider invocation call-site inventory; every approved tool-enabled AI path proven to pass through orchestrator and registry; no unauthorized direct provider invocation from feature/domain code; regression tests; no product behavior changed beyond explicit OWNER approval.
+**Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
 
 ### Phase 3 — Harden actor, role and tenant trust boundaries
 
