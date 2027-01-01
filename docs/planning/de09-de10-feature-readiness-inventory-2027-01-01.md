@@ -34,7 +34,7 @@
 
 ### Gaps / limits
 
-- No current source path calls `SharedCapabilityCatalog.assertEnabled()` to gate the group-command or group-join execution path.
+- The inspected runtime paths do not call `SharedCapabilityCatalog.assertEnabled()` to gate the group-command or group-join execution path.
 - No registry maps a named SHARED GRUP capability to an approved capability contract.
 - The current source therefore demonstrates group command/join functionality, but does not prove that the entire path is implemented as a formally catalog-gated SHARED GRUP capability.
 - The OWN BOT specification says the exact group capability behavior remains to be defined. The current code must not be promoted to a complete feature contract by inference.
