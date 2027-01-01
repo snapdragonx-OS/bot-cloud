@@ -1,3 +1,5 @@
+> **STATUS RECONCILIATION — 2027-01-01:** This evaluation predates substantial foundation implementation. Its original statements that implementation remains blocked are superseded by approved ADRs and subsequent implementation commits. Retain this file for evaluation rationale and unresolved provider/operational detail only; do not reopen already approved technology choices. See the [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md) for current implementation status.
+
 # Technology Stack Evaluation
 
 **Document ID:** TECH-EVAL-001  
@@ -6,7 +8,7 @@
 **Approval authority:** OWNER  
 **Created:** 2026-12-25  
 **Last updated:** 2026-12-26  
-**Implementation status:** CONDITIONAL AUTHORIZATION ONLY; source implementation remains blocked until documentation reconciliation and all G0 blockers are closed.
+**Implementation status:** HISTORICAL EVALUATION SNAPSHOT — technology choices recorded here have since been approved through ADRs and foundation implementation has proceeded. Do not read this document's original conditional-authorization wording as a current source-code blocker. Current implementation and evidence status is maintained in the [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md).
 
 ## 1. Purpose
 
