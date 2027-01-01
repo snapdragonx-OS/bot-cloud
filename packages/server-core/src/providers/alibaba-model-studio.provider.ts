@@ -83,7 +83,8 @@ export class AlibabaModelStudioProvider implements AiProvider {
       );
     } else if (hasVideos) {
       const video = request.videos![0]!;
-      if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(video.mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
+      const mimeType = video.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+      if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
         throw new Error('Unsupported video MIME type for visual understanding.');
       }
       if (!Buffer.isBuffer(video.data) || video.data.length === 0 || video.data.length > MAX_AI_VIDEO_BYTES) {
@@ -92,7 +93,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
       content.push(
         {
           type: 'video_url',
-          video_url: { url: `data:${video.mimeType};base64,${video.data.toString('base64')}` },
+          video_url: { url: `data:${mimeType};base64,${video.data.toString('base64')}` },
           fps: 1,
         },
         { type: 'text', text: request.input },
