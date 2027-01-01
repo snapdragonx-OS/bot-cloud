@@ -1,9 +1,11 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This work-package record is retained for its detailed findings and implementation rationale. Its older branch/commit and pre-latest-CI status statements are historical. The current reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed all configured CI checks in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status and remaining gates. Do not repeat source implementation already recorded as complete.
+
 > **TRACEABILITY GOVERNANCE UPDATE (2026-12-30):** This matrix must be read with [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and the [OWNER Decision Register](owner-decision-register.md). The Owner decision inventory extends beyond PD-001–PD-020: OD-018–OD-023 are active decisions and must be represented in traceability. OD-007, OD-009, OD-018–OD-022, PD-008, PD-018, and PD-020 are not pending policy decisions. Map each to implementation and evidence; do not duplicate policy questions. OD-009 backup/PITR/restore must not be a blocker. Evidence from other branches/SHAs must not be attributed to this branch without verification.
 
 # Decision and Requirement Traceability Matrix
 
 **Status:** Updated for approved product decisions PD-001 through PD-020  
-**Last updated:** 2026-12-30
+**Last updated:** 2027-01-01 (status reconciliation)
 
 This matrix ensures approved decisions are represented in the canonical specifications and that later requirements connect to tests and implementation.
 
@@ -120,7 +122,7 @@ Before approving a specification or implementation change, check:
 
 ## Historical remediation evidence — 2026-12-29
 
-> The CI run IDs in this historical section refer to earlier branches/SHAs and must not be attributed to foundation/implementation-maturity-2026-12-30. Current-branch verification is recorded separately: CI run 52723717975 passed on SHA 2816ff68a3814ae8502be741e84fb4cfa7cfd22f (38 test files / 229 tests).
+> Earlier CI run IDs in this matrix are historical and must not be used as current branch evidence. The current reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). See the Development Implementation Backlog for the exact current source/verification split.
 
 | Requirement / blocker | Implementation evidence | Automated verification | Remaining gate evidence |
 |---|---|---|---|
