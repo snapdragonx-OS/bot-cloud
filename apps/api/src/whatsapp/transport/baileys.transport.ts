@@ -677,7 +677,7 @@ export function startBaileysTransport(
     close: requestSocketClose,
     closeAndWait: async () => {
       requestSocketClose();
-      if (!connectionClosed) await connectionClosedPromise;
+      await connectionClosedPromise;
     },
   };
 }
