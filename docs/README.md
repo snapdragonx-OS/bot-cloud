@@ -14,8 +14,9 @@ This directory contains the maintained product, planning, requirements, architec
 6. [OWN BOT Specification](product/owned-bot.md) — USER-owned WhatsApp number, independent session, permanent revocation semantics, and shared capability rollout.
 7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
 8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
-9. [Development Implementation Backlog — 2027-01-01](planning/development-implementation-backlog-2027-01-01.md) — current source-evidence-based implementation work for Development Engineering; separates code work from runtime, external, and OWNER gates.
-10. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — archival snapshot; do not use its implementation tables as current status.
+9. [Development Implementation Backlog — 2027-01-01](planning/development-implementation-backlog-2027-01-01.md) — authoritative current source-implementation status and remaining verification/OWNER/external gates.
+10. [Documentation Reconciliation — 2027-01-01](planning/documentation-reconciliation-2027-01-01.md) — explains current status authority, exact-HEAD CI evidence, and how to interpret older snapshots.
+18. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — archival snapshot; do not use its implementation tables as current status.
 11. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
 12. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 13. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
