@@ -61,7 +61,7 @@ The exact message copy, pairing presentation (QR or other supported method), rec
 ## 6. Ownership and isolation
 
 - Every OWN BOT record is owned by exactly one Bot Cloud USER account.
-- A USER must not inspect, connect, disconnect, or operate another USER's OWN BOT.
+- A USER must not inspect, connect, revoke, or operate another USER's OWN BOT.
 - A WhatsApp number must not be assigned to two active OWN BOT records.
 - A USER cannot register a second number while their initial OWN BOT record exists; changing/replacing a number requires a separately defined lifecycle policy.
 - Provider identity must be based on validated Baileys identity data (JID/LID where available), not an unverified phone-number string alone.
@@ -75,13 +75,13 @@ The exact message copy, pairing presentation (QR or other supported method), rec
 - Auth state must be encrypted at rest and isolated per OWN BOT; it must never be logged or returned to users.
 - Pairing must be initiated only for an authenticated Bot Cloud USER and completed by the actual WhatsApp number owner.
 - Revocation must stop/revoke the corresponding linked-device session and prevent subsequent message processing for that OWN BOT. Temporary transport loss must preserve the logical session and encrypted auth state.
-- Pairing, session recovery, and disconnect operations must be idempotent and protected against concurrent duplicate requests.
+- Pairing, session recovery, and permanent revocation operations must be idempotent and protected against concurrent duplicate requests.
 
 ## 8. Initial release boundary
 
 Included in the initial OWN BOT foundation:
 - One OWN BOT record per USER.
-- Provider-neutral lifecycle contract for pairing, connection confirmation, and disconnect.
+- Provider-neutral lifecycle contract for pairing, connection confirmation, reconnect, and permanent revocation.
 - Shared capability catalog supporting SHARED PRIVATE and SHARED GRUP.
 - SHARED GRUP enabled; SHARED PRIVATE disabled.
 - Ownership and session-isolation boundaries.
