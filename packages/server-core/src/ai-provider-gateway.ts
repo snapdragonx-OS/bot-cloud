@@ -40,7 +40,16 @@ export interface AiProviderVideoInput {
 /** Bounded transient audio payload for speech-content understanding. */
 export const MAX_AI_AUDIO_BYTES = 7_000_000;
 export const SUPPORTED_AI_AUDIO_FORMATS = [
-  'aac', 'amr', 'flac', 'm4a', 'mp3', 'ogg', 'opus', 'wav', 'webm', 'wma',
+  'aac',
+  'amr',
+  'flac',
+  'm4a',
+  'mp3',
+  'ogg',
+  'opus',
+  'wav',
+  'webm',
+  'wma',
 ] as const;
 
 export interface AiProviderAudioInput {
