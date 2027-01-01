@@ -54,7 +54,7 @@ function summarizeError(error: unknown, depth: number, seen: WeakSet<object>): s
     seen.add(object);
 
     if (typeof Buffer !== 'undefined' && Buffer.isBuffer(error)) {
-      return \`[Buffer redacted: \${error.length} bytes]\`;
+      return `[Buffer redacted: ${error.length} bytes]`;
     }
     if (typeof URL !== 'undefined' && error instanceof URL) return '[URL redacted]';
     if (typeof URLSearchParams !== 'undefined' && error instanceof URLSearchParams) {
@@ -71,11 +71,11 @@ function summarizeError(error: unknown, depth: number, seen: WeakSet<object>): s
     const errors = safeRead(error, 'errors');
     if (Array.isArray(errors)) {
       const nested = errors.slice(0, 8).map((item) => summarizeError(item, depth + 1, seen));
-      parts.push(\`AggregateError[\${nested.join(' | ')}]\`);
+      parts.push(`AggregateError[${nested.join(' | ')}]`);
     }
 
     const cause = safeRead(error, 'cause');
-    if (cause !== undefined) parts.push(\`cause=\${summarizeError(cause, depth + 1, seen)}\`);
+    if (cause !== undefined) parts.push(`cause=${summarizeError(cause, depth + 1, seen)}`);
 
     return parts.join(': ').slice(0, MAX_ERROR_TEXT_LENGTH);
   } catch {
