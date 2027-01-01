@@ -234,12 +234,12 @@ export async function pinnedHttpGet(
     const req = transport.request(
       {
         protocol: parsed.protocol,
-        hostname: parsed.hostname.replace(/^\\[|\\]$/g, ''),
+        hostname: parsed.hostname.replace(/^\[|\]$/g, ''),
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
-        ...(isHttps ? { servername: parsed.hostname.replace(/^\\[|\\]$/g, '') } : {}),
+        ...(isHttps ? { servername: parsed.hostname.replace(/^\[|\]$/g, '') } : {}),
         lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
       },
       (res) => {
@@ -295,7 +295,7 @@ export async function fetchSafeLinkSummary(
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
     return `[Link ditolak karena protokol/kredensial tidak didukung: ${rawUrl}]`;
   }
-  const hostname = parsed.hostname.replace(/^\\[|\\]$/g, '');
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '');
   if (isPrivateOrReservedHostname(hostname)) {
     return `[Link ditolak oleh proteksi SSRF: ${hostname}]`;
   }
