@@ -5,7 +5,7 @@ import https from 'node:https';
 import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole } from '@bot-cloud/contracts';
-import type { AiProviderImageInput, AiProviderVideoInput } from '@bot-cloud/server-core';
+import { MAX_AI_VIDEO_BYTES, SUPPORTED_AI_VIDEO_MIME_TYPES, type AiProviderImageInput, type AiProviderVideoInput } from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
 export const MASTER_BOT_ID = 'master-bot';
@@ -436,13 +436,13 @@ export class MasterBotAiService {
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
       }
       if (input.downloadVideo) {
-        const mimeType = input.videoMimeType ?? 'video/mp4';
-        if (!/^video\/(mp4|quicktime|x-msvideo|x-matroska|x-flv|x-ms-wmv)$/.test(mimeType)) {
+        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
           return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
         }
         try {
           const data = await withDeadline(input.downloadVideo(controller.signal), timeoutMs, 'AI request timed out.');
-          if (data.length === 0 || data.length >= 7 * 1024 * 1024) {
+          if (data.length === 0 || data.length > MAX_AI_VIDEO_BYTES) {
             return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
           }
           videos.push({ data, mimeType });
