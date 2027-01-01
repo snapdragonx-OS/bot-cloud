@@ -1,8 +1,10 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This work-package record is retained for its detailed findings and implementation rationale. Its older branch/commit and pre-latest-CI status statements are historical. The current reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed all configured CI checks in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status and remaining gates. Do not repeat source implementation already recorded as complete.
+
 # WP-03 — Worker, Queue, and Retention Audit
 
 **Work package:** WP-03  
 **Priority:** P1 — operational readiness  
-**Status:** IN PROGRESS — bounded receipt cleanup is implemented; interruption/recovery behavior is source-reviewed; remaining overlap and deployment verification are explicitly tracked  
+**Status:** SOURCE IMPLEMENTED; configured CI passed at later reference HEAD; interruption/recovery, overlap, and deployment verification remain explicitly tracked  
 **Audit baseline branch:** `sanjidewe/audit-worklog-2026-12-31`  
 **Baseline commit:** `14c5c5c7ef9a96711a4b2b94b60135fb8023d409`  
 **Date:** 2026-12-31  
@@ -108,7 +110,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 **Implementation committed:** Provider-confirmed `DELIVERED` / `READ` / `PLAYED` receipts are deleted immediately. `deleteExpired(before, limit)` selects at most 1,000 expired `FAILED` / `UNKNOWN` rows, then rechecks status and cutoff in the DELETE. The Worker cleanup calls this once per hourly scheduled run, so larger backlogs drain over later runs. Integration tests cover success deletion, recent/expired FAILED retention, and a 1,005-row backlog requiring two passes.
 
-**Remaining verification:** Confirm current-branch CI, typecheck, lint, formatting, and full build. Add deterministic interruption/restart coverage if integration infrastructure can inject a failure at the database boundary. Provider-success update and subsequent delete are separate statements, so a DELETE failure can leave a success-status row until a later provider status event; this partial-failure path needs explicit treatment.
+**Remaining verification:** The later reference HEAD CI passed typecheck, lint, formatting, tests, and full build; retain only the additional interruption/restart and cross-instance verification. Add deterministic interruption/restart coverage if integration infrastructure can inject a failure at the database boundary. Provider-success update and subsequent delete are separate statements, so a DELETE failure can leave a success-status row until a later provider status event; this partial-failure path needs explicit treatment.
 
 ### WP03-F03 — Total PostgreSQL connection budget is not established
 
@@ -148,7 +150,7 @@ The integration test is enabled when `TEST_DATABASE_URL` is supplied. The CI wor
 
 **Impact:** The primary repository overview misrepresents the current Worker capability and CI baseline.
 
-**Required action:** Update the README to accurately describe the one registered retention consumer, the BullMQ 6.9.3 / PostgreSQL 18 CI baseline, and the remaining operational gaps. Do not claim full queue readiness or production capacity validation.
+**Documentation reconciliation:** The root README has been updated to describe current source implementation and CI status. Keep this older audit's branch-specific statements historical. Do not claim full queue readiness or production capacity validation.
 
 ## 5. Decision and input register
 
@@ -163,7 +165,7 @@ The retention-duration policy mismatch is RESOLVED by OWNER amendment. Operation
 
 ## 6. Closure evidence required
 
-- OD-024 source implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 receipt rows per execution; integration coverage for backlog greater than one batch and repeat execution. Current-branch CI verification remains pending.
+- OD-024 source implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN maximum seven-day retention; hourly cleanup capped at 1,000 receipt rows per execution; integration coverage for backlog greater than one batch and repeat execution. Configured CI passed at later reference HEAD; remaining failure-path evidence is tracked separately.
 - BullMQ job-retention and scheduler behavior verified under restart, backlog, interruption, and cross-instance overlap.
 - Hostless log destination and access controls verified; API/Worker content-free structured logs and security-event coverage tested; 14-day amended OD-022 alignment confirmed.
 - Deployment-wide PostgreSQL connection budget against the selected Neon capacity with adequate headroom.
