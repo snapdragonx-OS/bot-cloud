@@ -492,6 +492,9 @@ export class WhatsAppOnboardingService {
         return;
       }
       try {
+        // The account comes from persistent lookup by the verified provider identity;
+        // the role comes from the inbound pipeline's configured OWNER-identity resolution.
+        // Never derive either value from the message text or AI-provider output.
         const response = await this.aiRuntime.runWorkflow(prompt, account.id, interaction.role, randomUUID());
         await this.messenger.sendText(sender.value, response);
       } catch (error) {
