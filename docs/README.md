@@ -2,7 +2,7 @@
 
 This directory contains the maintained product, planning, requirements, architecture, and specification records for Bot Cloud.
 
-> **Current implementation work reference (2027-01-01):** Use the [Development Implementation Backlog](planning/development-implementation-backlog-2027-01-01.md) for source-confirmed implementation gaps that can be addressed in Development Engineering. Older status snapshots and work plans are historical unless explicitly reconciled against the baseline commit recorded in that backlog. This documentation update does not authorize real WhatsApp testing, production changes, or deployment.
+> **Current implementation and documentation status (2027-01-01):** The [Development Implementation Backlog](planning/development-implementation-backlog-2027-01-01.md) is the authoritative source-status register. Exact reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed all configured CI checks in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Historical plans and audits remain for chronology only; their old branch status, pending-CI claims, and implementation gaps are superseded where the backlog says source is implemented. Open runtime, external, security, and OWNER gates must remain distinct from implementation status. **Current implementation work reference (2027-01-01):** Use the [Development Implementation Backlog](planning/development-implementation-backlog-2027-01-01.md) for source-confirmed implementation gaps that can be addressed in Development Engineering. Older status snapshots and work plans are historical unless explicitly reconciled against the baseline commit recorded in that backlog. This documentation update does not authorize real WhatsApp testing, production changes, or deployment.
 
 ## Start here
 
@@ -15,7 +15,7 @@ This directory contains the maintained product, planning, requirements, architec
 7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
 8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
 9. [Development Implementation Backlog — 2027-01-01](planning/development-implementation-backlog-2027-01-01.md) — current source-evidence-based implementation work for Development Engineering; separates code work from runtime, external, and OWNER gates.
-10. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — historical snapshot; do not use as current branch status without exact-commit reconciliation.
+10. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — archival snapshot; do not use its implementation tables as current status.
 11. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
 12. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 13. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
