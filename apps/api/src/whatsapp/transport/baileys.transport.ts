@@ -193,6 +193,8 @@ export interface BaileysTransport extends BotOutboundSender, GroupMetadataProvid
   sendCopyCode(to: string, text: string, buttonText: string, copyCode: string): Promise<void>;
   runWithQuotedMessage<T>(message: WAMessage, operation: () => Promise<T>): Promise<T>;
   close(): void;
+  /** Requests socket shutdown and resolves after the provider reports the close transition. */
+  closeAndWait(): Promise<void>;
 }
 
 /**
@@ -354,6 +356,18 @@ export function startBaileysTransport(
     }
   });
 
+  let connectionClosed = false;
+  let closeRequested = false;
+  let resolveConnectionClosed!: () => void;
+  const connectionClosedPromise = new Promise<void>((resolve) => {
+    resolveConnectionClosed = resolve;
+  });
+  const requestSocketClose = (): void => {
+    if (closeRequested || connectionClosed) return;
+    closeRequested = true;
+    socket.end(undefined);
+  };
+
   socket.ev.on('connection.update', (update) => {
     if (update.qr) callbacks.onQr?.(update.qr);
     const connection = update.connection;
@@ -368,6 +382,7 @@ export function startBaileysTransport(
         update.lastDisconnect?.error && 'output' in update.lastDisconnect.error
           ? (update.lastDisconnect.error as { output?: { statusCode?: number } }).output?.statusCode
           : undefined;
+      if (connection === 'close') connectionClosed = true;
       try {
         // Invoke the lifecycle callback in this event turn. Its synchronous prefix
         // revokes READY before any queued inbound callback can pass the gate.
@@ -376,11 +391,16 @@ export function startBaileysTransport(
           identity,
           phoneNumber,
         );
-        void Promise.resolve(result).catch((error: unknown) => {
-          callbacks.onConnectionProcessingError?.(error);
-        });
+        void Promise.resolve(result)
+          .catch((error: unknown) => {
+            callbacks.onConnectionProcessingError?.(error);
+          })
+          .finally(() => {
+            if (connection === 'close') resolveConnectionClosed();
+          });
       } catch (error) {
         callbacks.onConnectionProcessingError?.(error);
+        if (connection === 'close') resolveConnectionClosed();
       }
     }
   });
@@ -654,6 +674,10 @@ export function startBaileysTransport(
         ),
       );
     },
-    close: () => socket.end(undefined),
+    close: requestSocketClose,
+    closeAndWait: async () => {
+      requestSocketClose();
+      if (!connectionClosed) await connectionClosedPromise;
+    },
   };
 }
