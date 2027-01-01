@@ -210,7 +210,7 @@ export function isPrivateOrReservedHostname(hostname: string): boolean {
   return false;
 }
 
-async function pinnedHttpGet(
+export async function pinnedHttpGet(
   parsed: URL,
   pinnedAddress: string,
   pinnedFamily: number,
