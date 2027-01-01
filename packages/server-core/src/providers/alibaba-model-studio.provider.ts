@@ -234,10 +234,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
     }
     const mimeType = audio.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
     if (!mimeType.startsWith('audio/')) throw new Error('Unsupported audio MIME type for speech understanding.');
-    const prompt = [
-      request.instructions?.trim(),
-      request.input.trim() || 'Transcribe the spoken content accurately.',
-    ]
+    const prompt = [request.instructions?.trim(), request.input.trim() || 'Transcribe the spoken content accurately.']
       .filter(Boolean)
       .join('\n\n');
     const body = {
