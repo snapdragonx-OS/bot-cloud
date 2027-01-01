@@ -22,7 +22,7 @@ The current source contains an approved Private Chat AI workflow path (for examp
 ## 4. Multimodal Capabilities
 - **Text Understanding**: Group AI understands the current question and its permitted request context, and returns the response through `AiToolOrchestrator`. Private Chat text is handled by the approved platform workflow rather than a free-form chatbot path.
 - **Image Understanding**: Downloads the image attached to the mention message and includes it in the normalized orchestration request. `AiToolOrchestrator` invokes `AiProviderGateway` internally; the feature service does not call the gateway directly.
-- **Video Understanding — DEC-12**: An authentic Master Bot mention on a WhatsApp video message downloads the video as a bounded, cancellable stream, includes the caption as the user's question, and passes transient video bytes through `AiToolOrchestrator` to the explicitly configured visual-capable model. The Alibaba adapter sends a `video_url` Base64 data URI at 1 FPS. Supported MIME types are MP4, MOV, AVI, MKV, FLV and WMV; maximum source size is 7 MiB minus one byte; one video per request; the video request deadline is 120 seconds. Video content is visual-only; no audio/dialogue/OCR/advanced scene analytics are included. No file is persisted.
+- **Video Understanding — DEC-12**: An authentic Master Bot mention on a WhatsApp video message downloads the video as a bounded, cancellable stream, includes the caption as the user's question, and passes transient video bytes through `AiToolOrchestrator` to the explicitly configured visual-capable model. The Alibaba adapter sends a `video_url` Base64 data URI at 1 FPS. Supported MIME types are MP4, MOV, AVI, MKV, FLV and WMV; maximum source size is 7,000,000 bytes minus one byte; one video per request; the video request deadline is 120 seconds. Video content is visual-only; no audio/dialogue/OCR/advanced scene analytics are included. No file is persisted.
 - **Link Understanding**: Extracts `http:`/`https:` URLs from the mention message and fetches bounded text/HTML summaries with SSRF protection (blocking `localhost`, loopback, link-local, and private/reserved IP ranges), 5-second timeout, and 256 KB size limit. The resulting request, including any link summary, is passed through `AiToolOrchestrator` before a user-facing answer is returned.
 - **Mandatory Orchestration**: `runWorkflow()` and `runMasterChat()` both invoke `AiToolOrchestrator`. `AiRuntimeService` keeps its `AiProviderGateway` private; feature and transport code receive no direct gateway access.
 - **Group Tool Isolation**: Group AI supplies an empty per-request tool allowlist. The orchestrator advertises no platform tools for Group AI and rejects any unapproved tool proposal even if a provider returns one. Private platform workflows retain their separately authorized tool scope.
@@ -43,6 +43,7 @@ The current source contains an approved Private Chat AI workflow path (for examp
 ## 7. Verification
 - Unit, isolation, concurrency, SSRF, and OWN BOT access-denial tests in `apps/api/src/ai/master-bot-ai.service.spec.ts`.
 - Mandatory orchestration delegation and authenticated context regression test in `apps/api/src/ai/ai-runtime.service.spec.ts`.
+- Video mention routing, MIME/size rejection, cancellable download, visual-model routing and provider payload regression tests in `apps/api/src/ai/master-bot-ai.service.spec.ts`, `apps/api/src/whatsapp/transport/baileys.transport.spec.ts`, `apps/api/src/ai/ai-runtime.service.spec.ts`, and `packages/server-core/src/providers/alibaba-model-studio.provider.spec.ts`.
 - Full workspace package build (`npm run build:packages`), API build (`npm run build -w @bot-cloud/api`), and Vitest suite (`npm test`).
 ## 8. OWNER-approved Group AI media scope — 2027-01-01
 
@@ -52,7 +53,7 @@ This section records approved target product scope separately from the current s
 
 - **Implemented in source; exact-HEAD CI/runtime verification pending.** A valid Group AI mention on a WhatsApp video message downloads the video transiently and routes it through AI Orchestration to the configured visual-capable model.
 - The model receives the user's caption/question plus a video data URI; the adapter requests visual sampling at 1 FPS.
-- Application limits: one video per request; MP4, MOV, AVI, MKV, FLV or WMV; maximum input size 7 MiB minus one byte; 120-second Group AI request deadline. The provider/model enforces its own duration and additional input limits.
+- Application limits: one video per request; MP4, MOV, AVI, MKV, FLV or WMV; maximum input size 7,000,000 bytes minus one byte; 120-second Group AI request deadline. The provider/model enforces its own duration and additional input limits.
 - This does not include full frame-by-frame output, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics.
 
 ### 8.2 Audio Understanding — DEC-13
