@@ -20,6 +20,12 @@ export interface AiProviderImageInput {
   readonly mimeType: string;
 }
 
+/** Transient video payload; implementations must not persist the supplied bytes. */
+export interface AiProviderVideoInput {
+  readonly data: Buffer;
+  readonly mimeType: string;
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
@@ -27,6 +33,7 @@ export interface AiProviderRequest {
   readonly correlationId: string;
   readonly signal?: AbortSignal;
   readonly images?: readonly AiProviderImageInput[];
+  readonly videos?: readonly AiProviderVideoInput[];
   readonly tools?: readonly AiProviderTool[];
   readonly continuation?: readonly AiProviderContinuationMessage[];
 }
