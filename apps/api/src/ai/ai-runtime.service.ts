@@ -130,6 +130,16 @@ export class AiRuntimeService {
     ) {
       throw new Error('AI input or media attachment is required.');
     }
+    const fallbackInput = audios?.length
+      ? 'Transkripsikan ucapan dalam audio ini.'
+      : videos?.length
+        ? 'Jelaskan isi visual video ini.'
+        : 'Tolong jelaskan gambar ini.';
+    const mediaInstructions = audios?.length
+      ? 'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. '
+      : videos?.length
+        ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
+        : '';
     const result = await this.orchestrator.run(
       audios?.length
         ? { providerId: this.route.providerId, model: this.audioModel! }
@@ -137,13 +147,7 @@ export class AiRuntimeService {
           ? { providerId: this.route.providerId, model: this.videoModel! }
           : this.route,
       {
-        input:
-          input.trim() ||
-          (audios?.length
-            ? 'Transkripsikan ucapan dalam audio ini.'
-            : videos?.length
-              ? 'Jelaskan isi visual video ini.'
-              : 'Tolong jelaskan gambar ini.'),
+        input: input.trim() || fallbackInput,
         correlationId,
         ...(signal ? { signal } : {}),
         ...(images && images.length > 0 ? { images } : {}),
@@ -153,11 +157,7 @@ export class AiRuntimeService {
           'Kamu adalah Master Bot di WhatsApp. Berinteraksilah seperti pengguna WhatsApp biasa yang santai, natural, dan humoris. ' +
           'Gunakan emoji secukupnya, boleh bercanda dan merespons candaan, serta jawab sapaan, pertanyaan sehari-hari, opini, atau penjelasan dengan gaya ramah. ' +
           'Jika topik membutuhkan respons serius atau teknis, sesuaikan nada menjadi lebih jelas dan serius namun tetap hangat. ' +
-          (audios?.length
-            ? 'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. '
-            : videos?.length
-              ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
-              : '') +
+          mediaInstructions +
           'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
           'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
       },
