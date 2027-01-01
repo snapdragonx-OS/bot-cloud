@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { loadRuntimeEnvironment } from '@bot-cloud/config';
 
@@ -17,7 +17,7 @@ describe('AiRuntimeService', () => {
     const runtime = new AiRuntimeService(loadRuntimeEnvironment(baseEnvironment));
 
     expect(runtime.isConfigured).toBe(false);
-    expect(runtime.providerGateway.listProviders()).toEqual([]);
+    expect(runtime.listRegisteredProviders()).toEqual([]);
     expect(() => runtime.route).toThrow('not configured');
   });
 
@@ -69,6 +69,40 @@ describe('AiRuntimeService', () => {
     );
   });
 
+  it('routes every Master Bot user response through AI Orchestration with authenticated context', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
+      response: { outputText: 'Jawaban terorkestrasi.', toolCalls: [], finishReason: 'completed' },
+      toolExecutions: [],
+      limitReached: false,
+    });
+    const images = [{ data: Buffer.from('image'), mimeType: 'image/png' }];
+    const controller = new AbortController();
+
+    await expect(
+      runtime.runMasterChat('Apa ini?', 'request-1', 'account-1', 'USER', images, controller.signal),
+    ).resolves.toBe('Jawaban terorkestrasi.');
+
+    expect(run).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledWith(
+      runtime.route,
+      expect.objectContaining({
+        input: 'Apa ini?',
+        correlationId: 'request-1',
+        images,
+        signal: controller.signal,
+      }),
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'request-1' },
+    );
+  });
+
   it('registers Alibaba Model Studio when complete deployment settings are present', () => {
     const runtime = new AiRuntimeService(
       loadRuntimeEnvironment({
@@ -80,7 +114,7 @@ describe('AiRuntimeService', () => {
     );
 
     expect(runtime.isConfigured).toBe(true);
-    expect(runtime.providerGateway.listProviders()).toEqual(['alibaba-cloud']);
+    expect(runtime.listRegisteredProviders()).toEqual(['alibaba-cloud']);
     expect(runtime.route).toEqual({ providerId: 'alibaba-cloud', model: 'qwen-plus' });
   });
 });
