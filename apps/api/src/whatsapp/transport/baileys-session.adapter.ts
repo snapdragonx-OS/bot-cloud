@@ -33,7 +33,7 @@ export interface BaileysSessionAdapterCallbacks {
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
   readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
-  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus, isReplay?: boolean) => Promise<void>;
   readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
