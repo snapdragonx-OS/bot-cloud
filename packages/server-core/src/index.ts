@@ -112,6 +112,7 @@ export type {
   AiProvider,
   AiProviderContinuationMessage,
   AiProviderImageInput,
+  AiProviderVideoInput,
   AiProviderRequest,
   AiProviderResponse,
   AiProviderRoute,
