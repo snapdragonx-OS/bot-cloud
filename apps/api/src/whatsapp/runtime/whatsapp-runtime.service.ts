@@ -17,7 +17,7 @@ import {
   GroupAuthorizationService,
   OwnedBotService,
   OwnedBotSessionManager,
-  redactSensitiveValues,
+  safeOperationalErrorText,
 } from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
 import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
@@ -42,11 +42,7 @@ import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js
 const MASTER_BOT_ID = 'master-bot';
 
 function safeOperationalError(error: unknown): string {
-  if (!(error instanceof Error)) return 'Unknown error';
-  const cause = error.cause instanceof Error ? `; cause=${error.cause.name}: ${error.cause.message}` : '';
-  const name = redactSensitiveValues(error.name).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'Error';
-  const summary = redactSensitiveValues(`${error.message}${cause}`).slice(0, 240);
-  return `${name}: ${summary}`;
+  return safeOperationalErrorText(error).slice(0, 240);
 }
 
 function createGroupCommandServices(botId: string, getTransport: () => BaileysTransport) {
