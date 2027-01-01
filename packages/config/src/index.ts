@@ -57,7 +57,9 @@ const runtimeEnvironmentSchema = z
       context.addIssue({
         code: 'custom',
         path: [value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ? 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL' : 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL'],
-        message: 'A media understanding model requires complete Alibaba Model Studio provider configuration.',
+        message: value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL
+          ? 'An audio model requires complete Alibaba Model Studio provider configuration.'
+          : 'A video model requires complete Alibaba Model Studio provider configuration.',
       });
     }
 
