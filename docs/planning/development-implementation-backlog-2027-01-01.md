@@ -125,33 +125,32 @@ At reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`:
 ### DE-06 — Hostless logging and security-event contract
 
 **Priority:** P1 — High  
-**State:** IMPLEMENTATION / VERIFICATION OPEN  
+**State:** SOURCE IMPLEMENTED / OPERATIONAL VERIFICATION OPEN  
 **Area:** API, Worker, operational logging
 
-**Current evidence:** Hostless stdout/stderr is the documented log destination and 14-day platform history is the approved retention boundary. A complete source inventory of emitted security events, redaction, and deployment configuration evidence is not closed.
+**Current evidence:** Safe error formatting, content-free structured security-event construction/emission, API and Worker integration, and emitted event paths are implemented in source and included in successful reference-HEAD CI. Hostless stdout/stderr configuration, actual log availability/retention, and OWNER clarification of the ninth event code remain open.
 
 **Work to complete in Development Engineering:**
-1. Inventory API and Worker log emission sites.
-2. Define the minimal sanitized security-event set needed by approved requirements.
-3. Ensure structured events exclude message bodies, credentials, auth-state material, tokens, and unnecessary personal data.
-4. Add tests for redaction and required event emission at the application boundary.
-5. Document the expected Hostless configuration and the evidence that must be collected later.
+1. Complete any remaining log-emission inventory and verify that all relevant paths use the implemented safe formatter/event contract.
+2. Obtain OWNER clarification for the ninth event code described in the proposal; do not invent it.
+3. Verify structured events exclude message bodies, credentials, auth-state material, tokens, and unnecessary personal data across all emission sites.
+4. Collect Hostless configuration, actual log availability, and retention evidence in the authorized environment.
 
 **External gate:** actual Hostless configuration, log availability, and 14-day retention confirmation require authorized environment access; do not claim these from source tests alone.
 
 ### DE-07 — AI/SSRF security regression coverage
 
 **Priority:** P1 — High  
-**State:** PARTIAL IMPLEMENTATION / VERIFICATION OPEN  
+**State:** SOURCE IMPLEMENTED / SECURITY VERIFICATION OPEN  
 **Area:** AI link-fetch boundary
 
 **Current evidence:** pinned transport, address classification, and bounded DNS/request deadlines have been added. Independent security review of special-use IP coverage and a real network-level DNS rebinding/slow-drip test remain open in the WP-05 review.
 
 **Work to complete:**
-1. Add deterministic tests for all maintained IPv4/IPv6 special-use deny vectors and public-address controls.
-2. Add controlled local-network integration tests for pinned address behavior, DNS edge cases, redirect rejection, and absolute request deadline.
-3. Verify the tests exercise the production pinned transport path, not an arbitrary fetch seam.
-4. Record the IANA registry review as a separate security-review item.
+1. Review the implemented deterministic IPv4/IPv6 special-use deny vectors and public-address controls for completeness.
+2. Review the local slow-drip integration test and confirm it exercises the production pinned transport path.
+3. Perform the independent IANA registry review.
+4. Obtain authorization before any live-network DNS-rebinding exercise; do not describe that external evidence as missing source implementation.
 
 **External gate:** independent security review and any live-network test authorization remain separate from routine implementation.
 
