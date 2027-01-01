@@ -32,27 +32,25 @@ describe('MasterBotAiService', () => {
     expect(byJid.cleanedText).toBe('jelaskan ini');
   });
 
-  it('processes Private Chat messages without requiring mention metadata', async () => {
-    const runMasterChat = vi.fn().mockResolvedValue('Udah dong! 😂');
+  it('rejects generic Private Chat requests; private AI must use approved platform workflows', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('not expected');
     const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
 
-    const reply = await service.handleMention({
-      botId: 'master-bot',
-      accountId: 'account-1',
-      actorRole: 'USER',
-      chatId: '628222222222@s.whatsapp.net',
-      chatType: 'private',
-      messageId: 'm-priv-1',
-      senderId: '628222222222@s.whatsapp.net',
-      receivedAt: new Date(),
-      text: 'udah ngopi belum?',
-      mentionMetadata: { mentionedByJid: false },
-    });
-
-    expect(reply).toBe('Udah dong! 😂');
-    expect(runMasterChat).toHaveBeenCalledTimes(1);
-    expect(runMasterChat.mock.calls[0]?.[2]).toBe('account-1');
-    expect(runMasterChat.mock.calls[0]?.[3]).toBe('USER');
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: '628222222222@s.whatsapp.net',
+        chatType: 'private',
+        messageId: 'm-priv-1',
+        senderId: '628222222222@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'udah ngopi belum?',
+        mentionMetadata: { mentionedByJid: false },
+      }),
+    ).rejects.toThrow('restricted to Group Chat');
+    expect(runMasterChat).not.toHaveBeenCalled();
     expect(service.activeRequestCount).toBe(0);
   });
 
@@ -103,7 +101,7 @@ describe('MasterBotAiService', () => {
         accountId: 'account-1',
         actorRole: 'USER',
         chatId: '628222222222@s.whatsapp.net',
-        chatType: 'private',
+        chatType: 'group',
         messageId: 'm-timeout',
         senderId: '628222222222@s.whatsapp.net',
         receivedAt: new Date(),
