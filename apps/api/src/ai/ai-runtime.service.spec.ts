@@ -147,6 +147,61 @@ describe('AiRuntimeService', () => {
     );
   });
 
+  it('routes audio understanding through the explicitly configured audio model and orchestrator', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
+      response: { outputText: 'Audio tersebut mengatakan Hallo.', toolCalls: [], finishReason: 'completed' },
+      toolExecutions: [],
+      limitReached: false,
+    });
+    const audio = { data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' as const };
+    const controller = new AbortController();
+
+    await expect(
+      runtime.runMasterChat('Apa isi voice note ini?', 'audio-request-1', 'account-1', 'USER', undefined, controller.signal, undefined, [audio]),
+    ).resolves.toBe('Audio tersebut mengatakan Hallo.');
+
+    expect(run).toHaveBeenCalledWith(
+      { providerId: 'alibaba-cloud', model: 'qwen-audio-3.1-understanding' },
+      expect.objectContaining({
+        input: 'Apa isi voice note ini?',
+        correlationId: 'audio-request-1',
+        audios: [audio],
+        signal: controller.signal,
+        instructions: expect.stringContaining('Jangan mengidentifikasi pembicara'),
+      }),
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'audio-request-1', allowedToolNames: [] },
+    );
+  });
+
+  it('does not call the provider when the audio model configuration is absent', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run');
+
+    await expect(
+      runtime.runMasterChat('Transkripsikan audio ini.', 'audio-request-2', 'account-1', 'USER', undefined, undefined, undefined, [
+        { data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' },
+      ]),
+    ).resolves.toContain('belum diaktifkan');
+
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('does not call the provider when video model configuration is absent', async () => {
     const runtime = new AiRuntimeService(
       loadRuntimeEnvironment({
