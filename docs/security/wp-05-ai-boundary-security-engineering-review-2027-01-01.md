@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This security review remains **NOT SECURITY APPROVED**, but its old pending-CI and “tests not executed” statements are historical. The configured CI passed for reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338), including unit/integration tests, type checks, lint, formatting, and builds. This does not close independent security review, complete tenant-boundary coverage, IANA review, authorized DNS-rebinding evidence, or OWNER risk acceptance. Do not re-open source work already recorded as implemented in the current backlog.
+
 # WP-05 — AI Boundary & Security Engineering Review
 
 **Review date:** 2027-01-01  
@@ -145,7 +147,7 @@ Commits on this branch after the initial review:
 - `51da891acb44ae711ea9179457acfbd86901a1c3` — SSRF regression tests.
 - `8200e5d78e2c58caf96a5713e50c54afe44f2b41`, `f4cc12b465c3fb4c74cf420b0600ed59ced79945` — tool context and strict-schema regression coverage/hardening.
 
-The CI run associated with the latest commit was observed as **pending** at review time. No build/test pass is claimed. Remaining closure blockers include live-network SSRF tests, complete repository ownership coverage, and a trusted identity provenance boundary that cannot be established solely by the generic tool registry.
+The CI run was pending at the time of this historical review. It is superseded by the later successful configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338) for reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`. Remaining closure blockers include live-network SSRF tests, complete repository ownership coverage, and a trusted identity provenance boundary that cannot be established solely by the generic tool registry.
 
 
 ---
@@ -189,7 +191,7 @@ The following source changes were made after the review snapshot above. They upd
 - The production transport remains a pinned HTTP(S) request with a custom lookup that returns only the validated address.
 - The special-use deny list now additionally rejects IPv4-mapped NAT64 prefix `64:ff9b::/96`, local-use NAT64 `64:ff9b:1::/48`, IPv6 ORCHIDv2 `2001:20::/28`, 6to4 `2002::/16`, and IPv6 documentation `3fff::/20`. Existing IPv4 `192.88.99.0/24` deny coverage now has an explicit regression vector.
 - Regression coverage now includes these ranges, a public IPv6 control, invalid URL scheme/credentials, and a slow-drip response against the actual pinned HTTP transport to exercise its absolute deadline.
-- These are implementation and test-source changes. The tests have not been executed in this pass. The independent IANA registry review and any separately authorized live DNS-rebinding exercise remain open.
+- These were implementation and test-source changes in the original review pass. The later reference HEAD CI has executed the configured test suite successfully; independent security evidence remains open. The independent IANA registry review and any separately authorized live DNS-rebinding exercise remain open.
 
 ### Safe logging and security-event follow-up
 
@@ -200,6 +202,6 @@ The following source changes were made after the review snapshot above. They upd
 
 ### Verification disposition
 
-- No tests, builds, CI runs, live network checks, or deployment were executed during this implementation pass.
+- No tests/builds/CI were executed during the original implementation pass. Later configured CI passed at the reference HEAD; live network checks and deployment were not performed.
 - Authenticated tool-context provenance, full repository tenant isolation, live DNS rebinding, independent IANA special-use review, and OWNER residual-risk acceptance remain separate open items.
 - **Status remains: ENGINEERING REVIEW IN PROGRESS — NOT SECURITY APPROVED.**
