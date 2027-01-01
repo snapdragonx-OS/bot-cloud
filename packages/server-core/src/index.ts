@@ -91,7 +91,7 @@ export type {
 } from './owned-bot-session-manager.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
 export { redactSensitiveValues, safeOperationalErrorText } from './security/redact-sensitive-values.js';
-export { createSecurityEvent, serializeSecurityEvent, SECURITY_EVENT_CODES } from './security/security-event.js';
+export { createSecurityEvent, emitSecurityEvent, serializeSecurityEvent, SECURITY_EVENT_CODES } from './security/security-event.js';
 export type {
   SecurityEventCode,
   SecurityEventContext,
