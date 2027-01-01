@@ -3,7 +3,7 @@
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/continue-01012027`  
 **Baseline branch:** `main`  
-**Baseline commit:** `41a34e3ecdfd30abc6ba64bbbda7416bb11a151a`  
+**Baseline commit:** `0f0b3166f75d5f5367e90580cf48f774d206de5f`  
 **Purpose:** Reconcile stale implementation-status documentation and provide an evidence-based backlog for work that can be completed in the Development Engineering environment.  
 **Scope:** Documentation and implementation planning only. This document does not authorize source-code implementation, live WhatsApp testing, production database changes, or deployment.
 
@@ -301,3 +301,65 @@ The following commit sequence records the implementation work. The latest branch
 - DE-03: `0dcd19fa5b6e6b8ea06bd48ee64761f214f21936`
 - DE-05: `0914f236e17cb3437d1fb99f6ed74fc373124878`
 - DE-06 / DE-07: subsequent commits on this branch; see the branch history for exact HEAD and changed paths.
+
+## 10. Reconciled implementation and CI status — 2027-01-01
+
+**Status reference HEAD:** `0f0b3166f75d5f5367e90580cf48f774d206de5f` (`sanjidewe/continue-01012027`). This section supersedes the earlier baseline-status statements in Sections 1–2 and the pre-CI caveat in Section 9 wherever they describe the current branch state. The earlier sections remain as historical context for the initial audit and implementation pass.
+
+### 10.1 Confirmed implementation already present
+
+The implementation work recorded below must not be reopened as unimplemented merely because its original verification was pending at the time Section 9 was written:
+
+| Item | Recorded implementation | Current classification |
+|---|---|---|
+| DE-01 | Master Bot socket shutdown acknowledgement, lease held until shutdown completes, and reconnect ordering. | SOURCE IMPLEMENTED; dedicated runtime/two-process verification remains a separate gate. |
+| DE-02 | Central strict Zod object enforcement/unknown-key rejection in tool registry; trusted account/role provenance documented at call site. | SOURCE IMPLEMENTED for the recorded changes; broader call-site/security negative-test review remains open. |
+| DE-03 | OWN BOT revoke/abandon deletion scoped to owner account; recover/cancel ownership checks before lease acquisition and rechecked after lease acquisition. | SOURCE IMPLEMENTED for the recorded paths; complete repository matrix and two-account verification remain open. |
+| DE-04 | Existing migration/preflight implementation retained; no additional source gap established in the implementation pass. | SOURCE PRESENT; disposable PostgreSQL T18–T22 upgrade fixtures and physical-schema checks remain open. |
+| DE-05 | Receipt retention cleanup includes terminal success states so later cleanup can converge after immediate deletion failure. | SOURCE IMPLEMENTED; partial-failure and multi-worker overlap verification remains open. |
+| DE-06 | Safe error formatter, structured content-free security-event builder/emitter, API and Worker integration, and emitted event paths. | SOURCE IMPLEMENTED for the listed contract/integrations; missing ninth OWNER-described event code and Hostless operational evidence remain open. |
+| DE-07 | IPv6 special-use deny-range extensions, deterministic address tests, actual pinned-transport slow-drip test, and URL protocol/credential rejection tests. | SOURCE IMPLEMENTED / TESTS AUTHORED; test outcome and separate security review gates must be tracked independently. |
+| DE-08 | Approved locale selection, identity-role routing, initial USER prompt, and click-first three-choice menu were found already implemented; no source change required. | APPROVED BASE FLOW PRESENT; unspecified OWNER/product decisions remain open and are not implementation omissions. |
+| DE-09 | Source inventory completed for capability catalog, admin-only `.gc open`/`.gc close`, live group authorization, and JOIN GRUP flow. | INVENTORY COMPLETE; capability-contract/OWNER approval dependency remains, so feature execution integration is not claimed complete. |
+| DE-10 | Source inventory completed for BOT PRIVATE Image Tools, BOT GRUP menu/commands/join flow, and Master Bot AI path; related docs reconciled. | INVENTORY COMPLETE; unapproved feature contracts and PD-016 AI-path decision remain gates. |
+
+### 10.2 CI and formatting reconciliation at the exact reference HEAD
+
+GitHub Actions workflow run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338) is associated with this exact HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` and completed with conclusion **success**. Its single `Verify workspaces` job reports success for all configured steps:
+
+- Build shared packages
+- Type-check packages
+- Type-check applications
+- Unit and integration tests
+- Lint
+- Formatting
+- Build applications
+- Verify BullMQ PostgreSQL backend
+
+The formatting-only correction recorded in commit `0f0b3166f75d5f5367e90580cf48f774d206de5f` changed formatting in these files and did not change intended behavior:
+
+- `apps/api/src/ai/master-bot-ai.service.spec.ts`
+- `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts`
+- `packages/server-core/src/index.ts`
+- `packages/server-core/src/security/security-event.spec.ts`
+- `packages/server-core/src/security/security-event.ts`
+
+The HEAD comparison against `bfa48a9fef8e4b82d5a5638beacaf1848566439f` confirms two commits ahead and no commits behind; the additional implementation commit `9e748997ab38a04502f68d275892bbf4d18e2d88` contains the pinned HTTP lookup callback compatibility fix. Do not report the earlier failing CI runs as the current state for this reference HEAD.
+
+### 10.3 Verification still open (do not confuse with unimplemented source)
+
+The successful CI run above confirms only the configured workflow steps for this exact commit. It does not close the following separately required evidence:
+
+- DE-01: dedicated multi-runtime lease contention, lease-loss, reconnect, and shutdown-ordering verification.
+- DE-02: full call-site provenance audit and negative tests for forged actor/account context and unexpected keys, beyond the CI coverage.
+- DE-03: complete repository-method tenant-isolation matrix and two-account operation tests.
+- DE-04: disposable PostgreSQL T18–T22 upgrade/preflight fixtures and physical schema assertions.
+- DE-05: deterministic immediate-delete failure convergence and cross-worker overlap tests, if not covered by existing configured CI.
+- DE-06: OWNER clarification of the ninth event code and external Hostless configuration/retention evidence.
+- DE-07: independent IANA special-use range review and authorized network-level DNS-rebinding validation.
+- DE-08: unresolved behavior/copy decisions requiring OWNER specification.
+- DE-09: exact SHARED GRUP capability scope and acceptance criteria requiring OWNER approval.
+- DE-10: BOT PRIVATE/BOT GRUP feature contracts and resolution of the AI path against PD-016.
+- Separate operational gates in Section 4 remain outside routine source/CI completion.
+
+**Tracking rule:** mark source implementation as complete where the table says SOURCE IMPLEMENTED; keep only the stated verification, approval, or external gates open. Do not represent those remaining gates as evidence that the already-recorded source work has not been done. Conversely, do not infer that a successful CI run proves any gate that CI did not execute.
