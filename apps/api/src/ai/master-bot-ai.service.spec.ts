@@ -214,6 +214,25 @@ describe('MasterBotAiService', () => {
     expect(httpGetImpl).toHaveBeenCalledWith(new URL('https://safe.example.com/'), '93.184.216.34', 4, 5_000);
   });
 
+  it('normalizes bracketed public IPv6 literals before pinned transport', async () => {
+    const dnsLookup = vi.fn();
+    const httpGetImpl = vi.fn().mockResolvedValue({
+      status: 200,
+      contentType: 'text/plain',
+      body: Buffer.from('ipv6 content'),
+      exceeded: false,
+    });
+    const result = await fetchSafeLinkSummary('https://[2606:4700:4700::1111]/', { dnsLookup, httpGetImpl });
+    expect(result).toContain('ipv6 content');
+    expect(dnsLookup).not.toHaveBeenCalled();
+    expect(httpGetImpl).toHaveBeenCalledWith(
+      new URL('https://[2606:4700:4700::1111]/'),
+      '2606:4700:4700::1111',
+      6,
+      5_000,
+    );
+  });
+
   it('does not follow redirects and enforces the transport byte limit', async () => {
     const redirectTransport = vi.fn().mockResolvedValue({
       status: 302,
