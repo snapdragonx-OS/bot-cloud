@@ -4,7 +4,7 @@
 
 **Register role:** Current list of approved product decisions  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-29  
+**Last updated:** 2027-01-01 (implementation-status note)  
 **History:** [Decision Log](../planning/decision-log.md)
 
 This document lists product decisions that have been explicitly established so far. Anything not listed as approved must not be treated as a final decision. The PD identifiers here are canonical and must be reused in the Decision Log and related documents.
