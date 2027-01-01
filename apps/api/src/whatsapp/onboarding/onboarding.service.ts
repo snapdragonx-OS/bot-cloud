@@ -246,7 +246,11 @@ export class WhatsAppOnboardingService {
 
       this.pendingGroupMessageIds.add(deduplicationKey);
       try {
-        const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
+        const rawText =
+          readText(message.content) ||
+          message.content.imageMessage?.caption?.trim() ||
+          message.content.videoMessage?.caption?.trim() ||
+          '';
         const command = this.groupCommandRegistry.resolve(rawText);
         if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
           const context =
@@ -285,6 +289,10 @@ export class WhatsAppOnboardingService {
               ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
               ...(message.content.imageMessage?.mimetype
                 ? { imageMimeType: message.content.imageMessage.mimetype }
+                : {}),
+              ...(message.downloadVideo ? { downloadVideo: message.downloadVideo } : {}),
+              ...(message.content.videoMessage?.mimetype
+                ? { videoMimeType: message.content.videoMessage.mimetype }
                 : {}),
             });
             await this.messenger.sendText(message.chatJid, reply);
