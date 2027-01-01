@@ -24,7 +24,7 @@ describe('Inbound media collection', () => {
 
   it('destroys an oversized video stream and rejects it', async () => {
     const stream = new PassThrough();
-    const result = collectMediaWithinLimit(stream, 4);
+    const result = collectMediaWithinLimit(stream, 4, undefined, 'video');
     stream.end(Buffer.from('oversized'));
 
     await expect(result).rejects.toThrow('Inbound media exceeds the maximum allowed size.');
