@@ -6,7 +6,7 @@
 **Status:** IN PROGRESS — foundation implementation exists; Foundation Readiness Gate remains OPEN  
 **Version:** 0.3  
 **Decision owner:** OWNER  
-**Last updated:** 2026-12-29  
+**Last updated:** 2027-01-01 (status reconciliation)  
 **Related decisions:** ADR-001 through ADR-022; ADR-014 and ADR-017 are superseded historical records  
 **Related roadmap:** [Discovery Roadmap](discovery-roadmap.md)
 
@@ -244,9 +244,9 @@ The following foundational items still need resolution or verification:
 
 1. **OWNER identity:** `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER` are deployment environment variables. The configured OWNER number is the sole OWNER identity and may authorize OWNER-level recovery; changing a number requires redeployment.
 2. **Message processing:** synchronous in-memory processing for current WhatsApp message content. BullMQ is limited to durable metadata-only background jobs.
-3. **Metadata retention:** engineering drafts a minimization-first field inventory and proposed retention periods. The schedule is not approved until the OWNER reviews it.
+3. **Metadata retention:** OD-022 and OD-024 approve the operational retention schedule and bounded outbound receipt cleanup. Source cleanup and structured security-event construction/emission are implemented and included in successful reference-HEAD CI. Hostless configuration/access controls and selected failure-path evidence remain open.
 4. **WhatsApp test isolation:** dedicated test WhatsApp Business account/number and isolated credentials/auth state.
-5. **Backup/recovery:** deferred. G2-02 remains unresolved and blocks Foundation Readiness Gate acceptance.
+5. **Backup/recovery:** OD-009 explicitly excludes backup/PITR for the current phase. Fresh-database bootstrap with accepted permanent loss and user re-registration/reconnection is the approved recovery model; backup/PITR is not an unresolved policy blocker.
 6. **CI/CD:** GitHub Actions for CI; Hostless for CD. PR previews are conditional on Hostless support.
 7. **Repository structure:** exactly the ADR-021 workspaces and package responsibilities. Keep ownership boundaries explicit and do not create miscellaneous/duplicate locations.
 
@@ -260,7 +260,7 @@ The detailed technical proposal for G0-05 through G0-18 is maintained in [Founda
 
 ## Final OWNER inbound availability decision (ADR-025)
 
-The server and bot share one availability boundary: server down means bot down. Only new inbound events received after full runtime readiness may be processed. No message received during downtime or reconnection may be processed after recovery. This applies to Master Bot and all OWN BOTs; implementation evidence is still required before the readiness gate can close.
+The server and bot share one availability boundary: server down means bot down. Only new inbound events received after full runtime readiness may be processed. No message received during downtime or reconnection may be processed after recovery. This applies to Master Bot and all OWN BOTs. READY/freshness source implementation is present and configured CI passed at reference HEAD; live Baileys verification remains a separate gate.
 
 ## 10. Current status snapshot — 2026-12-29
 
