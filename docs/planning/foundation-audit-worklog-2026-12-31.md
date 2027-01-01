@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This document contains earlier branch/commit findings and is retained for history, design rationale, and its specifically scoped evidence. Its original implementation-status and pending-CI statements are not authoritative for the current branch. Reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status. Implemented work must not be reopened; only the explicitly listed verification, external, or OWNER gates remain open.
+
 # BOT CLOUD — Foundation Audit Work Log and Execution Control
 
 **Record date:** 2026-12-31  
@@ -100,7 +102,7 @@ The existing relationships to `user_accounts` do not provide canonical bot ident
 
 **Source audit and findings:** [WP-02 WhatsApp Transport and Runtime Lifecycle Audit](wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md). At commit `8f4e80b0a968893d72260039b47b22924715b2f3`, source confirms the pinned Baileys adapter, ready-only Master/OWN BOT inbound gates, encrypted serialized auth-state writes, and PostgreSQL advisory leases for OWN BOT. The audit identifies WP02-F01 (P1): Master Bot has no cross-process socket-owner lease despite ADR-018's single-owner requirement; WP02-F02 (P2): shutdown does not explicitly drain queued lifecycle operations before releasing OWN BOT leases; WP02-F03 (P2): pending credential writes are not themselves a READY barrier. No live WhatsApp account was connected.
 
-**OWNER decisions:** WP02-D01 APPROVED — enforce a single Master Bot API owner with a PostgreSQL session-level advisory lease keyed to canonical `master-bot`. WP02-D02 APPROVED — pending `creds.update` persistence revokes inbound READY eligibility until the current credential snapshot is durably saved. Both decisions were explicitly approved by OWNER on 2026-12-31 and recorded in the WP-02 audit document. Initial implementation is committed: namespaced advisory lease support; Master Bot acquire-before-start, lease-loss handling, startup-failure release, and shutdown release; credential-persistence pending/success callbacks and generation-scoped READY gates for Master Bot and OWN BOT; OWN BOT lifecycle queue drain before lease release. Focused tests were added for namespaced lease behavior and transport/adapter persistence callbacks. The current HEAD has not yet been verified by CI; automated tests have not been executed in this environment. Deterministic shutdown race tests and multi-process Master Bot runtime verification remain outstanding.
+**OWNER decisions:** WP02-D01 APPROVED — enforce a single Master Bot API owner with a PostgreSQL session-level advisory lease keyed to canonical `master-bot`. WP02-D02 APPROVED — pending `creds.update` persistence revokes inbound READY eligibility until the current credential snapshot is durably saved. Both decisions were explicitly approved by OWNER on 2026-12-31 and recorded in the WP-02 audit document. Initial implementation is committed: namespaced advisory lease support; Master Bot acquire-before-start, lease-loss handling, startup-failure release, and shutdown release; credential-persistence pending/success callbacks and generation-scoped READY gates for Master Bot and OWN BOT; OWN BOT lifecycle queue drain before lease release. Focused tests were added for namespaced lease behavior and transport/adapter persistence callbacks. That statement is historical and superseded: the configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). Keep deterministic race and multi-process runtime verification open as separate gates. Deterministic shutdown race tests and multi-process Master Bot runtime verification remain outstanding.
 
 **Required sequence:**
 1. Implement the approved Master Bot single-owner lease and test two-instance contention/lease loss.
@@ -246,7 +248,7 @@ Documentation was updated on this branch in:
 
 ## OD-024 implementation update — 2026-12-31
 
-**SOURCE-CHANGED on working branch; CI verification pending.**
+**SOURCE IMPLEMENTED; configured CI passed at the later reference HEAD.**
 - `DrizzleOutboundDeliveryReceiptRepository.recordProviderStatus` now deletes provider-confirmed `DELIVERED` / `READ` / `PLAYED` receipts after confirmation; FAILED receipts are not deleted by the success path.
 - `deleteExpired(before, limit)` now selects and deletes at most 1,000 expired FAILED/UNKNOWN rows per pass, rechecking status and cutoff in the DELETE to protect against concurrent status changes.
 - The hourly Worker cleanup invokes one bounded receipt-deletion pass per scheduled run; larger backlogs continue across subsequent runs.
@@ -254,7 +256,7 @@ Documentation was updated on this branch in:
 - CI workflow push trigger now includes this audit branch so the current branch can receive a direct verification run.
 - No production database mutation, deployment, or live WhatsApp test was performed.
 
-**Verification status:** GitHub Actions run discovery is pending for the latest branch commit. Do not mark OD-024 implementation VERIFIED until the run passes all CI steps.
+**Verification status:** later reference HEAD CI passed; consult the current backlog for remaining gates. Do not mark OD-024 implementation VERIFIED until the run passes all CI steps.
 
 
 ## 9. OWNER-reported local verification and current-branch evidence update — 2026-12-31
