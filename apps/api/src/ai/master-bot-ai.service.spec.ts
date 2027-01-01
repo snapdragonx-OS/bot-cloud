@@ -38,6 +38,8 @@ describe('MasterBotAiService', () => {
 
     const reply = await service.handleMention({
       botId: 'master-bot',
+      accountId: 'account-1',
+      actorRole: 'USER',
       chatId: '628222222222@s.whatsapp.net',
       chatType: 'private',
       messageId: 'm-priv-1',
@@ -74,7 +76,7 @@ describe('MasterBotAiService', () => {
   it('aborts in-flight provider requests on timeout via AbortSignal and cleans up RAM context', async () => {
     let observedAbort = false;
     const runMasterChat = vi.fn(
-      (_input: string, _correlationId: string, _images?: unknown, signal?: AbortSignal) =>
+      (_input: string, _correlationId: string, _accountId: string, _actorRole: string, _images?: unknown, signal?: AbortSignal) =>
         new Promise<string>((_resolve, reject) => {
           signal?.addEventListener('abort', () => {
             observedAbort = true;
@@ -87,6 +89,8 @@ describe('MasterBotAiService', () => {
     await expect(
       service.handleMention({
         botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
         chatId: '628222222222@s.whatsapp.net',
         chatType: 'private',
         messageId: 'm-timeout',
@@ -111,6 +115,8 @@ describe('MasterBotAiService', () => {
     const [groupAUser1, groupAUser2, groupB] = await Promise.all([
       service.handleMention({
         botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
         chatId: 'group-a@g.us',
         chatType: 'group',
         messageId: 'm-a1',
@@ -123,6 +129,8 @@ describe('MasterBotAiService', () => {
       }),
       service.handleMention({
         botId: 'master-bot',
+        accountId: 'account-2',
+        actorRole: 'USER',
         chatId: 'group-a@g.us',
         chatType: 'group',
         messageId: 'm-a2',
@@ -133,6 +141,8 @@ describe('MasterBotAiService', () => {
       }),
       service.handleMention({
         botId: 'master-bot',
+        accountId: 'account-3',
+        actorRole: 'USER',
         chatId: 'group-b@g.us',
         chatType: 'group',
         messageId: 'm-b1',
