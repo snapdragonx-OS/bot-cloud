@@ -11,22 +11,22 @@
 
 ## 1. Purpose and decision boundary
 
-This document records the data currently represented by the Phase 1 database schema and the additional metadata categories described by the approved architecture. It identifies purpose, source, sensitivity, access, dependencies, deletion behavior, and the retention decision still required for each category.
+This document records the data currently represented by the Phase 1 database schema and the additional metadata categories described by the approved architecture. It identifies purpose, source, sensitivity, access, dependencies, deletion behavior, and the applicable approved retention rule or remaining category-specific question for each category.
 
-This is an inventory and proposal, not authorization to collect additional data or apply a retention period. OD-010 approves a hybrid, minimization-first retention policy but does not approve exact durations. No numeric retention period is proposed as an approved value here. Every proposed period remains **OWNER DECISION REQUIRED**.
+This is an inventory and proposal, not authorization to collect additional data. OD-022 approves the operational retention schedule (including application/security logs, BullMQ jobs, and failed/unknown outbound receipts); OD-024 approves success deletion and bounded hourly receipt cleanup. Any category not covered by those decisions must remain explicitly unresolved rather than inheriting an invented duration.
 
-The inventory is based on the current Drizzle schema under `packages/database/src/schema/`, the Phase 1 migration, the Foundation Engineering Baseline, and the Owner Decision Register. It must be reconciled again against the physical schema, queue job schemas, provider integrations, and deployment configuration before production use.
+The inventory is based on the Drizzle schema under `packages/database/src/schema/`, active migrations, queue job schemas, provider integrations, and the OWNER Decision Register. Source implementation and configured CI are reconciled in the current backlog; physical non-production database reconciliation and deployment evidence remain separate pre-production checks.
 
 ## 2. Rules that apply to every data category
 
 1. **No durable message content.** Do not persist inbound or outbound message bodies, media, transcripts, prompts/responses, complete provider event objects, or persistent conversation history in PostgreSQL, BullMQ, logs, traces, or error reports.
 2. **Purpose limitation.** Store a field only where an approved runtime or security requirement needs it. A convenient field is not sufficient justification.
 3. **Minimum access.** Restrict identity and connection data to the API/runtime paths that need it. Restrict encrypted WhatsApp auth state to the WhatsApp runtime and tightly controlled operational access.
-4. **No invented retention period.** Until OWNER approval, production retention and deletion schedules must not be inferred from this proposal.
+4. **Use approved retention only.** Apply OD-022 and OD-024 exactly where they cover a category. Do not invent a retention duration for any category not covered by an approved decision.
 5. **Dependency-aware deletion.** Deletion must account for foreign keys, active sessions, security investigations, and legal obligations. Do not preserve unrelated personal data merely because a dependent record exists.
 6. **Inbound message receipt exclusion.** Under ADR-025, do not persist inbound message IDs/receipts or retain them for cross-restart deduplication. Messages received while unavailable are ignored, never replayed, and require no inbound receipt retention schedule.
 7. **Permanent account deletion.** OD-016 requires immediate permanent deletion rather than Trash/Archive. A dependency may require a controlled deletion sequence, but it is not permission to retain the account indefinitely.
-8. **Backup is separate.** Backup/recovery is deferred under G2-02. If backup is later approved, its lifecycle must prevent deleted data from being unintentionally reintroduced after restore.
+8. **Backup is excluded for the current phase.** OD-009 does not authorize backup/PITR and accepts permanent loss of prior database contents after catastrophic database loss. The recovery path is fresh database bootstrap and user re-registration/reconnection. Do not track backup/PITR as an unresolved decision.
 9. **Content-free diagnostics.** Logs and errors may contain only the minimum operational fields needed to diagnose failures. Never log secrets, auth state, message content, full provider events, or connection strings.
 10. **Shared encryption key.** OD-007 selects one auth-state encryption key across environments. Access must be restricted and its wider compromise blast radius documented; this inventory does not redefine key scope or rotation policy.
 
