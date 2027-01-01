@@ -117,16 +117,16 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 
 ## 12. Remaining architecture validation
 
-This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
-- The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
-- NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
-- OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
-- Baileys QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
-- Synchronous online-only inbound processing is selected by ADR-022/ADR-025; readiness/freshness rejection, no-replay behavior, group prefix filtering, and memory-only duplicate suppression while READY remain technical validation items.
-- Exact Alibaba product/model/region and tool-calling capability.
-- Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
-- CI/CD responsibility is selected by ADR-022; workflow implementation, backup/recovery policy (deferred by OWNER), observability, and operational evidence remain open.
+The architecture foundation and the approved seven-workspace structure are implemented in source. Configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). The following are actual remaining validation or decision items; they must not be treated as missing implementation where source is already present:
 
+- **Workspace and toolchain:** ADR-019 through ADR-023 are implemented; configured CI verifies package/application builds, type-checking, tests, lint, and formatting.
+- **Identity and lifecycle:** canonical OWNER/USER and bot identity, ownership constraints, account-scoped OWN BOT lifecycle, and configured identity routing exist in source. Broader repository-wide tenant-isolation evidence and deferred USER lifecycle semantics remain open.
+- **WhatsApp transport:** Baileys adapter, pairing, encrypted auth-state persistence, reconnect, READY/freshness barriers, serialized credential writes, and socket-lease lifecycle paths exist in source. Dedicated live WhatsApp and multi-process contention verification remain open and require authorized non-production activity.
+- **Inbound boundary:** synchronous READY-only processing and stale-event rejection are implemented and included in configured CI. Live Baileys history-sync/reconnect verification remains separate.
+- **AI provider:** Alibaba is the approved initial provider direction. Exact per-capability API/model/region/endpoint and data-processing validation remain engineering selections; this does not reopen provider direction.
+- **Hostless operations:** resource mapping, deployment configuration, log availability/retention, connection-capacity sizing, and runtime rollback evidence remain external operational work.
+- **Backup/recovery:** OD-009 explicitly does not authorize backup/PITR for the current phase. The accepted recovery model is fresh-database bootstrap with permanent loss of prior database contents and user re-registration/reconnection. Do not list backup/PITR design as an unresolved blocker.
+- **Foundation Readiness Gate:** remains NOT PASSED until its exact remaining evidence and OWNER acceptance are satisfied. This does not make the already implemented foundation source absent.
 
 ## 13. Approved workspace and runtime boundaries
 
@@ -150,8 +150,8 @@ ADR-022 records the OWNER's foundation decisions:
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is limited to durable metadata-only background work. No full message body, transcript, prompt/response, media payload, or complete provider event object may enter durable queue data, database records, logs, traces, or error reports.
 - Integration testing uses a dedicated test WhatsApp Business account/number and isolated credentials/auth state. Production session credentials must never be reused in development or test.
 - GitHub Actions performs CI on pull requests. Hostless is the deployment/CD authority; PR preview environments are used only if supported. Avoid duplicate deployment pipelines.
-- Backup/recovery targets remain undecided and are explicitly excluded from the current OWNER approval. No RPO, RTO, PITR duration, or backup retention period is approved by this decision.
-- The metadata inventory and proposed retention schedule require a separate OWNER review before any retention period is treated as approved.
+- OD-009 explicitly rejects scheduled backup/PITR for the current phase and accepts permanent loss of prior database contents if the database is lost. The recovery path is fresh database bootstrap and user re-registration/reconnection. This is an approved policy, not an undecided G2 blocker.
+- OD-022 and OD-024 approve the operational metadata and outbound receipt retention schedule. The source cleanup is implemented and configured CI passed; only specifically listed operational verification remains.
 
 The synchronous processing decision is a design constraint, not proof of reliability. Foundation tests must measure event latency, process-crash behavior, reconnect behavior, duplicate handling, and outbound ambiguity. If synchronous processing cannot meet documented acceptance criteria, stop and present evidence plus a separately reviewed alternative; do not silently introduce durable message-body queues or an ephemeral store.
 
