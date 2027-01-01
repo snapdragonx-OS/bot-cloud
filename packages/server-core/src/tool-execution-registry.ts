@@ -65,7 +65,8 @@ export class ToolExecutionRegistry {
   listAvailableTools(role: BotCloudRole, allowedToolNames?: readonly string[]): readonly string[] {
     return [...this.tools.entries()]
       .filter(
-        ([name, tool]) => tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)),
+        ([name, tool]) =>
+          tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)),
       )
       .map(([name]) => name)
       .sort();
@@ -77,7 +78,8 @@ export class ToolExecutionRegistry {
   ): readonly AvailableToolDefinition[] {
     return [...this.tools.entries()]
       .filter(
-        ([name, tool]) => tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)),
+        ([name, tool]) =>
+          tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)),
       )
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([name, tool]) => ({
