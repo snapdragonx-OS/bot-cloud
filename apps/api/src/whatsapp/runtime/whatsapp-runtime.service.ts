@@ -169,11 +169,13 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         );
       }
     };
-    const onOutboundProviderStatus = async (status: OutboundProviderStatus): Promise<void> => {
+    const onOutboundProviderStatus = async (status: OutboundProviderStatus, isReplay = false): Promise<void> => {
       await outboundDeliveryReceiptRepository.recordProviderStatus(status);
-      this.logger.log(
-        `Outbound provider status: bot=${status.botId} status=${status.status}${status.failureCode ? ` code=${status.failureCode}` : ''}`,
-      );
+      if (!isReplay) {
+        this.logger.log(
+          `Outbound provider status: bot=${status.botId} message=${status.providerMessageId} status=${status.status}${status.failureCode ? ` code=${status.failureCode}` : ''}`,
+        );
+      }
     };
     const onOutboundReceiptProcessingError = (error: unknown): void => {
       this.logSecurityEvent({
