@@ -216,9 +216,12 @@ export class AlibabaModelStudioProvider implements AiProvider {
 
   private async generateAudio(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
     if (request.audios!.length !== 1) throw new Error('Only one audio attachment is supported per request.');
-    const hasUnsupportedAudioContext = Boolean(
-      request.images?.length || request.videos?.length || request.tools?.length || request.continuation?.length,
-    );
+    const hasUnsupportedAudioContext = [
+      request.images?.length,
+      request.videos?.length,
+      request.tools?.length,
+      request.continuation?.length,
+    ].some(Boolean);
     if (hasUnsupportedAudioContext) {
       throw new Error('Audio understanding accepts one audio attachment and no mixed media or tool calls.');
     }
@@ -289,7 +292,10 @@ export class AlibabaModelStudioProvider implements AiProvider {
     const blocks = payload.output.choices[0].message.content;
     const outputText = Array.isArray(blocks)
       ? blocks
-          .map((block) => (isRecord(block) && typeof block.text === 'string' ? block.text : ''))
+          .map((block) => {
+            if (isRecord(block) && typeof block.text === 'string') return block.text;
+            return '';
+          })
           .join('')
           .trim()
       : '';
