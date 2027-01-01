@@ -242,7 +242,13 @@ export async function pinnedHttpGet(
         method: 'GET',
         headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
         ...(isHttps && !isIpAddress ? { servername: requestHostname } : {}),
-        lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
+        lookup: (_host, options, cb) => {
+          if (options.all) {
+            cb(null, [{ address: pinnedAddress, family: pinnedFamily }]);
+            return;
+          }
+          cb(null, pinnedAddress, pinnedFamily);
+        },
       },
       (res) => {
         const status = res.statusCode ?? 0;
