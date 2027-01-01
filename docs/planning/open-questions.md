@@ -3,7 +3,7 @@
 # Open Questions and Planning
 
 **Status:** ACTIVE — foundation decisions recorded; engineering validation and deferred product discovery remain  
-**Last updated:** 2026-12-26  
+**Last updated:** 2027-01-01  
 **Detailed question catalogue:** [Question Bank](question-bank.md)  
 **Discovery sequence:** [Discovery Roadmap](discovery-roadmap.md)
 
