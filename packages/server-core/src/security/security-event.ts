@@ -53,6 +53,7 @@ export interface SecurityEventRecord {
 
 const SAFE_CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const SAFE_REFERENCE = /^[A-Za-z0-9_-]{8,128}$/;
+const SAFE_JOB_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 function safeCode(value: string, field: string): string {
   if (!SAFE_CODE.test(value)) throw new Error(`Security event ${field} must be a categorical code.`);
@@ -61,6 +62,11 @@ function safeCode(value: string, field: string): string {
 
 function safeReference(value: string, field: string): string {
   if (!SAFE_REFERENCE.test(value)) throw new Error(`Security event ${field} must be an opaque reference.`);
+  return value;
+}
+
+function safeJobId(value: string): string {
+  if (!SAFE_JOB_ID.test(value)) throw new Error('Security event job_id must be a bounded identifier.');
   return value;
 }
 
@@ -83,7 +89,7 @@ export function createSecurityEvent(input: SecurityEventInput, context: Security
     ...(input.correlation_id
       ? { correlation_id: safeReference(input.correlation_id, 'correlation_id') }
       : {}),
-    ...(input.job_id ? { job_id: safeReference(input.job_id, 'job_id') } : {}),
+    ...(input.job_id ? { job_id: safeJobId(input.job_id) } : {}),
     ...(input.tenant_ref ? { tenant_ref: safeReference(input.tenant_ref, 'tenant_ref') } : {}),
     ...('reason_code' in input && input.reason_code
       ? { reason_code: safeCode(input.reason_code, 'reason_code') }
