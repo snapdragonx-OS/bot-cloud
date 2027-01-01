@@ -35,6 +35,39 @@ The current source contains a Master Bot AI processing path for eligible Private
 - AI mention processing only executes for messages accepted by `createMasterInboundHandler` while the process and Master Bot socket are `READY` and within the freshness boundary.
 - No offline queueing, history catch-up, or replay is performed.
 
+
+## 8. OWNER-approved Group AI media scope — 2027-01-01
+
+This section records approved target product scope separately from the current source behavior described in Sections 1–7. The capabilities below are **OWNER APPROVED / IMPLEMENTATION NOT ESTABLISHED**; they must not be described as currently implemented until source and runtime evidence exists.
+
+### 8.1 Video Understanding — DEC-12
+
+- Support **basic visual video understanding** for a video supplied with a valid Group AI mention.
+- Understand the visual content sufficiently to answer the user's question about the video.
+- This approval does not include full frame-by-frame analysis, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics.
+
+### 8.2 Audio Understanding — DEC-13
+
+- Understand the audible spoken content of a supplied voice note/audio and answer the user's question about what was said.
+- Speech recognition/transcription may be used internally to understand the content.
+- Example: if a voice note says “Hallo” and the user asks what the voice note contains, answer that it says “Hallo”.
+- This approval does not include speaker identity recognition, voice biometrics, emotion detection, sound-source classification, or broad audio analytics.
+
+### 8.3 Document Understanding — DEC-14
+
+- Read and understand a supplied document and answer the user's specific question based on its contents.
+- Return only information relevant to the question asked.
+- Do not automatically explain or summarize the entire document.
+- If the answer is not present or cannot be established from the document, say so; do not fabricate an answer.
+
+### 8.4 Shared constraints
+
+- All three capabilities are invoked as part of a current Group AI request and remain subject to the mandatory AI Orchestration boundary.
+- Process message/media/document content transiently for the active operation only. ADR-012 and ADR-018 remain controlling; do not create persistent message, media, transcript, extracted-document-text, prompt, response, or conversation archives.
+- Preserve the invoking user's question and the exact referenced/replied-to message under the existing Group AI context requirements.
+- Provider capability, supported media/document formats, size/duration/page limits, extraction strategy, and failure behavior require technical specification and verification before implementation.
+- This section does not change the current-source inventory in Section 4 or claim implementation. It records the OWNER-approved target scope only.
+
 ## 7. Verification
 - Unit, isolation, concurrency, SSRF, and OWN BOT access-denial tests in `apps/api/src/ai/master-bot-ai.service.spec.ts`.
 - Full workspace package build (`npm run build:packages`), API build (`npm run build -w @bot-cloud/api`), and Vitest suite (`npm test`).
