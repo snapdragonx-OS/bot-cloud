@@ -30,19 +30,20 @@ export async function collectMediaWithinLimit(
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
-  const abort = () => stream.destroy?.(signal?.reason instanceof Error ? signal.reason : new Error('Media download aborted.'));
+  const abort = () =>
+    stream.destroy?.(signal?.reason instanceof Error ? signal.reason : new Error('Media download aborted.'));
   if (signal?.aborted) abort();
   signal?.addEventListener('abort', abort, { once: true });
 
   try {
     for await (const chunk of stream) {
-    const buffer = Buffer.from(chunk);
-    totalBytes += buffer.length;
-    if (totalBytes > maxBytes) {
-      stream.destroy?.(new Error('Inbound media exceeds the maximum allowed size.'));
-      throw new Error('Inbound media exceeds the maximum allowed size.');
-    }
-    chunks.push(buffer);
+      const buffer = Buffer.from(chunk);
+      totalBytes += buffer.length;
+      if (totalBytes > maxBytes) {
+        stream.destroy?.(new Error('Inbound media exceeds the maximum allowed size.'));
+        throw new Error('Inbound media exceeds the maximum allowed size.');
+      }
+      chunks.push(buffer);
     }
     if (signal?.aborted) throw signal.reason ?? new Error('Media download aborted.');
     return Buffer.concat(chunks, totalBytes);
