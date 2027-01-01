@@ -58,10 +58,7 @@ const runtimeEnvironmentSchema = z
     }
     const hasMediaModel = Boolean(value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL);
 
-    if (
-      hasMediaModel &&
-      configuredCount !== providerSettings.length
-    ) {
+    if (hasMediaModel && configuredCount !== providerSettings.length) {
       context.addIssue({
         code: 'custom',
         path: [mediaModelSetting],
