@@ -228,22 +228,30 @@ export class AlibabaModelStudioProvider implements AiProvider {
     }
     const mimeType = audio.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
     if (!mimeType.startsWith('audio/')) throw new Error('Unsupported audio MIME type for speech understanding.');
-    const prompt = [request.instructions?.trim(), request.input.trim() || 'Transcribe the spoken content accurately.']
+    const prompt = [
+      request.instructions?.trim(),
+      request.input.trim() || 'Transcribe the spoken content accurately.',
+    ]
       .filter(Boolean)
       .join('\n\n');
     const body = {
       model,
       input: {
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'input_audio', input_audio: {
-              data: `data:${mimeType};base64,${audio.data.toString('base64')}`,
-              format: audio.format,
-            } },
-          ],
-        }],
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              {
+                type: 'input_audio',
+                input_audio: {
+                  data: `data:${mimeType};base64,${audio.data.toString('base64')}`,
+                  format: audio.format,
+                },
+              },
+            ],
+          },
+        ],
       },
       parameters: { incremental_output: false },
     };
@@ -261,9 +269,18 @@ export class AlibabaModelStudioProvider implements AiProvider {
     });
     if (!response.ok) throw new Error(`Alibaba Model Studio audio request failed with HTTP ${response.status}.`);
     let payload: unknown;
-    try { payload = await response.json(); } catch { throw new Error('Alibaba Model Studio returned invalid audio JSON.'); }
-    if (!isRecord(payload) || !isRecord(payload.output) || !Array.isArray(payload.output.choices) ||
-        !isRecord(payload.output.choices[0]) || !isRecord(payload.output.choices[0].message)) {
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error('Alibaba Model Studio returned invalid audio JSON.');
+    }
+    if (
+      !isRecord(payload) ||
+      !isRecord(payload.output) ||
+      !Array.isArray(payload.output.choices) ||
+      !isRecord(payload.output.choices[0]) ||
+      !isRecord(payload.output.choices[0].message)
+    ) {
       throw new Error('Alibaba Model Studio returned an invalid audio understanding response.');
     }
     const blocks = payload.output.choices[0].message.content;
