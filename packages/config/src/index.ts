@@ -52,9 +52,10 @@ const runtimeEnvironmentSchema = z
       value.ALIBABA_MODEL_STUDIO_MODEL,
     ];
     const configuredCount = providerSettings.filter((setting) => setting !== undefined).length;
-    const mediaModelSetting = value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL
-      ? 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL'
-      : 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL';
+    let mediaModelSetting = 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL';
+    if (value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) {
+      mediaModelSetting = 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL';
+    }
     const hasMediaModel = Boolean(value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL);
 
     if (
