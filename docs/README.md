@@ -38,6 +38,7 @@ This directory contains the maintained product, planning, requirements, architec
 - [WP-02 WhatsApp Transport and Runtime Lifecycle Audit — 2026-12-31](planning/wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md) — source implementation and exact-HEAD CI reconciliation; multi-process/live runtime evidence remains open.
 - [WP-03 Worker, Queue, and Retention Audit — 2026-12-31](planning/wp-03-worker-queue-retention-audit-2026-12-31.md) — bounded retention implementation and exact-HEAD CI reconciliation; selected failure-path and deployment evidence remains open.
 - [WP-05 AI Boundary and Security Engineering Review — 2027-01-01](security/wp-05-ai-boundary-security-engineering-review-2027-01-01.md) — implemented controls, exact-HEAD CI, and remaining security approval blockers.
+- [DE-09 / DE-10 Feature Readiness Inventory — 2027-01-01](planning/de09-de10-feature-readiness-inventory-2027-01-01.md) — existing SHARED GRUP, BOT PRIVATE, and BOT GRUP source inventory, with OWNER/product contract gaps.
 
 ## Product specifications
 
