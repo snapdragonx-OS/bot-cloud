@@ -5,13 +5,14 @@ import https from 'node:https';
 import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole } from '@bot-cloud/contracts';
-import type { AiProviderImageInput } from '@bot-cloud/server-core';
+import type { AiProviderImageInput, AiProviderVideoInput } from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
 export const MASTER_BOT_ID = 'master-bot';
 export const MAX_LINK_BYTES = 256 * 1024;
 const LINK_FETCH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+const VIDEO_REQUEST_TIMEOUT_MS = 120_000;
 const MAX_URLS_PER_MESSAGE = 2;
 
 export interface MasterAiRequestContext {
@@ -44,6 +45,8 @@ export interface MasterAiMentionInput {
   };
   readonly downloadImage?: () => Promise<Buffer>;
   readonly imageMimeType?: string;
+  readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly videoMimeType?: string;
 }
 
 export type DnsLookupFn = (
@@ -410,20 +413,46 @@ export class MasterBotAiService {
       receivedAt: input.receivedAt,
       content: input.text,
       mentionMetadata: input.mentionMetadata,
-      attachmentReferences: input.downloadImage ? [`image:${input.messageId}`] : [],
+      attachmentReferences: [
+        ...(input.downloadImage ? [`image:${input.messageId}`] : []),
+        ...(input.downloadVideo ? [`video:${input.messageId}`] : []),
+      ],
     };
     this.activeRequests.set(requestId, context);
 
     const controller = new AbortController();
-    const timeoutMs = this.linkOptions.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    const timeoutMs = this.linkOptions.requestTimeoutMs ?? (input.downloadVideo ? VIDEO_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
 
     try {
       const images: AiProviderImageInput[] = [];
+      const videos: AiProviderVideoInput[] = [];
+      if (input.downloadImage && input.downloadVideo) {
+        throw new Error('A Group AI request cannot contain both an image and a video attachment.');
+      }
       if (input.downloadImage) {
         const data = await input.downloadImage();
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
+      }
+      if (input.downloadVideo) {
+        const mimeType = input.videoMimeType ?? 'video/mp4';
+        if (!/^video\/(mp4|quicktime|x-msvideo|x-matroska|x-flv|x-ms-wmv)$/.test(mimeType)) {
+          return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
+        }
+        try {
+          const data = await withDeadline(input.downloadVideo(controller.signal), timeoutMs, 'AI request timed out.');
+          if (data.length === 0 || data.length >= 7 * 1024 * 1024) {
+            return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
+          }
+          videos.push({ data, mimeType });
+        } catch (error) {
+          if (controller.signal.aborted) return 'Waktu untuk mengunduh dan memahami video habis. Coba video yang lebih pendek atau lebih kecil.';
+          if (error instanceof Error && error.message.includes('maximum allowed size')) {
+            return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
+          }
+          throw error;
+        }
       }
 
       const urls = extractUrlsFromText(input.text);
@@ -451,6 +480,7 @@ export class MasterBotAiService {
         input.actorRole,
         images,
         controller.signal,
+        videos,
       );
     } finally {
       clearTimeout(timer);
