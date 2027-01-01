@@ -6,6 +6,7 @@ import {
   AiProviderGateway,
   type AiProviderImageInput,
   type AiProviderVideoInput,
+  type AiProviderAudioInput,
   AiToolOrchestrator,
   AlibabaModelStudioProvider,
   ToolExecutionRegistry,
@@ -14,6 +15,8 @@ import {
 export class AiRuntimeService {
   private readonly providerGateway = new AiProviderGateway();
   private readonly videoModel: string | undefined;
+  private readonly audioModel: string | undefined;
+  readonly isAudioConfigured: boolean;
   readonly toolRegistry = new ToolExecutionRegistry();
   readonly orchestrator = new AiToolOrchestrator(this.providerGateway, this.toolRegistry);
   readonly isConfigured: boolean;
@@ -24,6 +27,8 @@ export class AiRuntimeService {
     const baseUrl = environment.ALIBABA_MODEL_STUDIO_BASE_URL;
     const model = environment.ALIBABA_MODEL_STUDIO_MODEL;
     this.videoModel = environment.ALIBABA_MODEL_STUDIO_VIDEO_MODEL;
+    this.audioModel = environment.ALIBABA_MODEL_STUDIO_AUDIO_MODEL;
+    this.isAudioConfigured = Boolean(this.audioModel);
 
     if (apiKey && baseUrl && model) {
       this.providerGateway.register(
@@ -102,33 +107,44 @@ export class AiRuntimeService {
     images?: readonly AiProviderImageInput[],
     signal?: AbortSignal,
     videos?: readonly AiProviderVideoInput[],
+    audios?: readonly AiProviderAudioInput[],
   ): Promise<string> {
     if (!this.isConfigured) throw new Error('AI provider is not configured for this deployment.');
+    if (audios?.length && !this.audioModel) {
+      return 'Fitur pemahaman audio belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
+    }
     if (videos?.length && !this.videoModel) {
       return 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
-    if (videos?.length && images?.length) {
+    if ((videos?.length && images?.length) || (audios?.length && (images?.length || videos?.length))) {
       throw new Error('Image and video attachments cannot be mixed in one request.');
     }
-    if (!input.trim() && (!images || images.length === 0) && (!videos || videos.length === 0)) {
+    if (!input.trim() && (!images || images.length === 0) && (!videos || videos.length === 0) && (!audios || audios.length === 0)) {
       throw new Error('AI input or media attachment is required.');
     }
     const result = await this.orchestrator.run(
-      videos?.length ? { providerId: this.route.providerId, model: this.videoModel! } : this.route,
+      audios?.length
+        ? { providerId: this.route.providerId, model: this.audioModel! }
+        : videos?.length
+          ? { providerId: this.route.providerId, model: this.videoModel! }
+          : this.route,
       {
-        input: input.trim() || (videos?.length ? 'Jelaskan isi visual video ini.' : 'Tolong jelaskan gambar ini.'),
+        input: input.trim() || (audios?.length ? 'Transkripsikan ucapan dalam audio ini.' : videos?.length ? 'Jelaskan isi visual video ini.' : 'Tolong jelaskan gambar ini.'),
         correlationId,
         ...(signal ? { signal } : {}),
         ...(images && images.length > 0 ? { images } : {}),
         ...(videos && videos.length > 0 ? { videos } : {}),
+        ...(audios && audios.length > 0 ? { audios } : {}),
         instructions:
           'Kamu adalah Master Bot di WhatsApp. Berinteraksilah seperti pengguna WhatsApp biasa yang santai, natural, dan humoris. ' +
           'Gunakan emoji secukupnya, boleh bercanda dan merespons candaan, serta jawab sapaan, pertanyaan sehari-hari, opini, atau penjelasan dengan gaya ramah. ' +
           'Jika topik membutuhkan respons serius atau teknis, sesuaikan nada menjadi lebih jelas dan serius namun tetap hangat. ' +
-          (videos?.length
+          (audios?.length
+            ? 'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. '
+            : videos?.length
             ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
             : '') +
-          'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/ringkasan tautan yang disertakan pada pesan ini). ' +
+          'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
           'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
       },
       { accountId, actorRole, correlationId, allowedToolNames: [] },
