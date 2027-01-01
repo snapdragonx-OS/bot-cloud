@@ -1,3 +1,5 @@
+> **STATUS RECONCILIATION — 2027-01-01:** This plan records the original staged OWN BOT implementation approach and its early provider-neutral code slice. It is historical and must not be read as the current source status: persistent repository, Baileys pairing/runtime, encrypted auth state, and lifecycle code are now present. Current remaining implementation and verification items are tracked in [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md), especially DE-03, DE-09, and the separate external gates. Product semantics and exclusions below remain governed by approved product decisions.
+
 # OWN BOT Implementation Plan
 
 **Last updated:** 2026-12-26  
