@@ -72,15 +72,15 @@ export class AlibabaModelStudioProvider implements AiProvider {
     if (hasImages && hasVideos) throw new Error('A single AI request cannot mix image and video attachments.');
     if ((request.videos?.length ?? 0) > 1) throw new Error('Only one video attachment is supported per request.');
 
-    const content: Array<Record<string, unknown>> = [];
     if (hasImages) {
-      content.push(
+      const content: Array<Record<string, unknown>> = [
         { type: 'text', text: request.input },
         ...(request.images ?? []).map((img) => ({
           type: 'image_url',
           image_url: { url: `data:${img.mimeType};base64,${img.data.toString('base64')}` },
         })),
-      );
+      ];
+      messages.push({ role: 'user', content });
     } else if (hasVideos) {
       const video = request.videos![0]!;
       const mimeType = video.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
@@ -90,19 +90,18 @@ export class AlibabaModelStudioProvider implements AiProvider {
       if (!Buffer.isBuffer(video.data) || video.data.length === 0 || video.data.length > MAX_AI_VIDEO_BYTES) {
         throw new Error('Video exceeds the supported local Base64 input limit.');
       }
-      content.push(
+      const content: Array<Record<string, unknown>> = [
         {
           type: 'video_url',
           video_url: { url: `data:${mimeType};base64,${video.data.toString('base64')}` },
           fps: 1,
         },
         { type: 'text', text: request.input },
-      );
+      ];
+      messages.push({ role: 'user', content });
     } else {
-      content.push({ type: 'text', text: request.input });
+      messages.push({ role: 'user', content: request.input });
     }
-
-    messages.push({ role: 'user', content });
 
     for (const item of request.continuation ?? []) {
       if (item.role === 'assistant-tool-calls') {
