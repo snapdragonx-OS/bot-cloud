@@ -193,7 +193,9 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       if (botId !== MASTER_BOT_ID) return;
       this.healthState.setMasterBotReady(false);
       this.masterSocketOpen = false;
-      this.transport?.close();
+      void this.transport?.closeAndWait().catch((closeError: unknown) => {
+        this.logger.error(`Master Bot transport shutdown after lease loss failed: ${safeOperationalError(closeError)}`);
+      });
       this.logger.error(`Master Bot runtime lease lost; local socket is stopping: ${safeOperationalError(error)}`);
       scheduleMasterReconnect();
     });
@@ -445,7 +447,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.masterSocketOpen = false;
       this.masterVerifiedPhoneNumber = undefined;
       this.masterCredentialWritesPending = 0;
-      this.transport?.close();
+      await this.transport?.closeAndWait();
+      this.transport = undefined;
       try {
         this.transport = startBaileysTransport(
           masterAuthState.state,
@@ -591,7 +594,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     this.healthState.setMasterBotReady(false);
     if (this.masterReconnectTimer) clearTimeout(this.masterReconnectTimer);
     this.masterReconnectTimer = undefined;
-    this.transport?.close();
+    await this.transport?.closeAndWait();
+    this.transport = undefined;
     try {
       await this.ownedBotRuntime?.shutdown();
     } finally {
