@@ -38,6 +38,14 @@ describe('operational log redaction', () => {
     expect(safeOperationalErrorText(nested)).toContain('[CAUSE_DEPTH_LIMIT]');
   });
 
+  it('never emits arbitrary error messages that may contain prompts or message content', () => {
+    const error = new Error('private prompt text IMAGE_BYTES:secret user message');
+    expect(safeOperationalErrorText(error)).toBe('Error');
+    expect(safeOperationalErrorText(error)).not.toContain('private prompt text');
+    expect(safeOperationalErrorText(error)).not.toContain('IMAGE_BYTES');
+    expect(safeOperationalErrorText(error)).not.toContain('secret user message');
+  });
+
   it('handles AggregateError and redacts nested causes', () => {
     const aggregate = new AggregateError(
       [new Error('provider token=private-value'), new Error('phone +6281234567890')],
@@ -74,6 +82,6 @@ describe('operational log redaction', () => {
     });
     expect(() => safeOperationalErrorText(hostile)).not.toThrow();
     expect(safeOperationalErrorText(hostile)).not.toContain('private-value');
-    expect(safeOperationalErrorText(Symbol('opaque'))).toBe('');
+    expect(safeOperationalErrorText(Symbol('opaque'))).toBe('[NON_ERROR_THROWN_VALUE]');
   });
 });
