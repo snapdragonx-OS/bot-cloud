@@ -6,7 +6,7 @@
 The current source contains a Master Bot AI processing path for eligible Private Chat messages and authentic JID-mention Group Chat messages. Both paths resolve the sender to a persisted user account before invoking AI. All user-facing AI responses pass through `AiToolOrchestrator`; provider calls remain internal to that boundary. The conversational instruction policy remains subject to PD-016 and the applicable OWNER clarification.
 
 ## 2. AI Access Control Policy
-- **Master Bot (`master-bot`)**: AI Capability is **ENABLED** in both Private Chat and Group Chat.
+- **Master Bot (`master-bot`)**: Group contextual AI is enabled through authentic WhatsApp mention. Private Chat does not expose a general-purpose AI chatbot; AI is available only through approved platform workflows that invoke `AiToolOrchestrator`.
 - **OWN BOT (`botId !== 'master-bot'`)**: AI Capability is **DISABLED** in both Private Chat and Group Chat.
   - `MasterBotAiService.handleMention` enforces `botId === 'master-bot'` at runtime.
   - `WhatsAppRuntimeService` only wires `MasterBotAiService` into the Master Bot `WhatsAppOnboardingService` instance.
@@ -15,19 +15,19 @@ The current source contains a Master Bot AI processing path for eligible Private
 ## 3. Mention Detection & Activation
 - In Group Chat, AI only processes a message when WhatsApp supplies a matching bot identity in `contextInfo.mentionedJid` for a supported message type. The detector normalizes the configured bot JID/user identity before matching.
 - Typing literal `@bot`, `@<username>`, or `@<botNumber>` as ordinary text without matching WhatsApp mention metadata does **not** activate the current detector.
-- In Private Chat, mention metadata is not required; eligible messages are processed by the Master Bot AI path.
+- In Private Chat, general messages are not intercepted by the contextual Master Bot AI service. AI is invoked only through approved platform workflows (for example, the explicit `ai:` OWN BOT status workflow), which use `AiToolOrchestrator`.
 - Messages in Group Chat without a matching WhatsApp mention metadata entry are ignored by AI.
 - Manual Commands using the `.` prefix (e.g., `.gc close`) remain a separate execution path via `GroupCommandRegistry`.
 
 ## 4. Multimodal Capabilities
-- **Text Understanding**: Natural, casual, humorous WhatsApp-style interaction that adapts tone for serious or technical topics.
+- **Text Understanding**: Group AI understands the current question and its permitted request context, and returns the response through `AiToolOrchestrator`. Private Chat text is handled by the approved platform workflow rather than a free-form chatbot path.
 - **Image Understanding**: Downloads the image attached to the mention message and includes it in the normalized orchestration request. `AiToolOrchestrator` invokes `AiProviderGateway` internally; the feature service does not call the gateway directly.
 - **Link Understanding**: Extracts `http:`/`https:` URLs from the mention message and fetches bounded text/HTML summaries with SSRF protection (blocking `localhost`, loopback, link-local, and private/reserved IP ranges), 5-second timeout, and 256 KB size limit. The resulting request, including any link summary, is passed through `AiToolOrchestrator` before a user-facing answer is returned.
 - **Mandatory Orchestration**: `runWorkflow()` and `runMasterChat()` both invoke `AiToolOrchestrator`. `AiRuntimeService` keeps its `AiProviderGateway` private; feature and transport code receive no direct gateway access.
 
 ## 5. Request Context Isolation & Temporary RAM Lifecycle
 - Each mention creates an isolated, immutable `MasterAiRequestContext` in RAM (`requestId`, `botIdentity`, `chatId`, `chatType`, `messageId`, `senderId`, `receivedAt`, `content`, `mentionMetadata`, `attachmentReferences`).
-- Private and group entry points resolve the sender through `UserAccountRepository`; the resulting `accountId` and persisted `actorRole` are passed into `AiToolOrchestrator` and its tool-execution context. Group requests without a resolved account do not invoke AI.
+- Group mention requests resolve the sender through `UserAccountRepository`; the resulting `accountId` and persisted `actorRole` are passed into `AiToolOrchestrator` and its tool-execution context. Private AI workflows resolve and pass the same trusted account context through the approved workflow path. Group requests without a resolved account do not invoke AI.
 - No conversation history is read from prior/subsequent messages or persisted to PostgreSQL.
 - Concurrent requests across different groups or different users in the same group never share state.
 - Every request has a bounded timeout (30s) and cleans up its temporary RAM entry in `finally`.
