@@ -62,7 +62,8 @@ function summarizeError(error: unknown, depth: number, seen: WeakSet<object>): s
     }
     if (typeof Headers !== 'undefined' && error instanceof Headers) return '[Headers redacted]';
 
-    const name = safeText(safeRead(error, 'name')) || 'Error';
+    const candidateName = safeText(safeRead(error, 'name'));
+    const name = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(candidateName) ? candidateName : 'Error';
     // Error messages are untrusted and may contain prompts, message bodies,
     // provider payloads, URLs, or identifiers. Log type/cause metadata only.
     const parts = [name];
