@@ -61,19 +61,41 @@ export class AlibabaModelStudioProvider implements AiProvider {
     if (request.instructions?.trim()) {
       messages.push({ role: 'system', content: request.instructions });
     }
-    messages.push({
-      role: 'user',
-      content:
-        request.images && request.images.length > 0
-          ? [
-              { type: 'text', text: request.input },
-              ...request.images.map((img) => ({
-                type: 'image_url',
-                image_url: { url: `data:${img.mimeType};base64,${img.data.toString('base64')}` },
-              })),
-            ]
-          : request.input,
-    });
+    const hasImages = Boolean(request.images?.length);
+    const hasVideos = Boolean(request.videos?.length);
+    if (hasImages && hasVideos) throw new Error('A single AI request cannot mix image and video attachments.');
+    if ((request.videos?.length ?? 0) > 1) throw new Error('Only one video attachment is supported per request.');
+
+    const content: Array<Record<string, unknown>> = [];
+    if (hasImages) {
+      content.push(
+        { type: 'text', text: request.input },
+        ...(request.images ?? []).map((img) => ({
+          type: 'image_url',
+          image_url: { url: `data:${img.mimeType};base64,${img.data.toString('base64')}` },
+        })),
+      );
+    } else if (hasVideos) {
+      const video = request.videos![0]!;
+      if (!/^video\/(mp4|quicktime|x-msvideo|x-matroska|x-flv|x-ms-wmv)$/.test(video.mimeType)) {
+        throw new Error('Unsupported video MIME type for visual understanding.');
+      }
+      if (!Buffer.isBuffer(video.data) || video.data.length === 0 || video.data.length >= 7 * 1024 * 1024) {
+        throw new Error('Video exceeds the supported local Base64 input limit.');
+      }
+      content.push(
+        {
+          type: 'video_url',
+          video_url: { url: `data:${video.mimeType};base64,${video.data.toString('base64')}` },
+          fps: 1,
+        },
+        { type: 'text', text: request.input },
+      );
+    } else {
+      content.push({ type: 'text', text: request.input });
+    }
+
+    messages.push({ role: 'user', content });
 
     for (const item of request.continuation ?? []) {
       if (item.role === 'assistant-tool-calls') {
