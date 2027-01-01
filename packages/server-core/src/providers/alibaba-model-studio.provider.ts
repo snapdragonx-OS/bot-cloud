@@ -215,32 +215,22 @@ export class AlibabaModelStudioProvider implements AiProvider {
   }
 
   private async generateAudio(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
-    if (request.audios!.length !== 1) {
-      throw new Error('Only one audio attachment is supported per request.');
-    }
-    if (
-      request.images?.length ||
-      request.videos?.length ||
-      request.tools?.length ||
-      request.continuation?.length
-    ) {
+    if (request.audios!.length !== 1) throw new Error('Only one audio attachment is supported per request.');
+    const hasUnsupportedAudioContext = Boolean(
+      request.images?.length || request.videos?.length || request.tools?.length || request.continuation?.length,
+    );
+    if (hasUnsupportedAudioContext) {
       throw new Error('Audio understanding accepts one audio attachment and no mixed media or tool calls.');
     }
     const audio = request.audios![0]!;
     if (!SUPPORTED_AI_AUDIO_FORMATS.includes(audio.format)) {
       throw new Error('Unsupported audio format for speech understanding.');
     }
-    if (
-      !Buffer.isBuffer(audio.data) ||
-      audio.data.length === 0 ||
-      audio.data.length > MAX_AI_AUDIO_BYTES
-    ) {
+    if (!Buffer.isBuffer(audio.data) || audio.data.length === 0 || audio.data.length > MAX_AI_AUDIO_BYTES) {
       throw new Error('Audio exceeds the supported local Base64 input limit.');
     }
     const mimeType = audio.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
-    if (!mimeType.startsWith('audio/')) {
-      throw new Error('Unsupported audio MIME type for speech understanding.');
-    }
+    if (!mimeType.startsWith('audio/')) throw new Error('Unsupported audio MIME type for speech understanding.');
     const prompt = [
       request.instructions?.trim(),
       request.input.trim() || 'Transcribe the spoken content accurately.',
@@ -280,9 +270,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
       body: JSON.stringify(body),
       signal,
     });
-    if (!response.ok) {
-      throw new Error(`Alibaba Model Studio audio request failed with HTTP ${response.status}.`);
-    }
+    if (!response.ok) throw new Error(`Alibaba Model Studio audio request failed with HTTP ${response.status}.`);
     let payload: unknown;
     try {
       payload = await response.json();
