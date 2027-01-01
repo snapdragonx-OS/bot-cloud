@@ -339,6 +339,39 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(onInboundMessage).not.toHaveBeenCalled();
   });
 
+  it('attaches media downloaders only to messages that contain the matching media type', async () => {
+    const { ev, onInboundMessage } = createTransport();
+    ev.emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        {
+          key: { id: 'text-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { conversation: 'hello' },
+        },
+        {
+          key: { id: 'video-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { videoMessage: { mimetype: 'video/mp4' } },
+        },
+        {
+          key: { id: 'image-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { imageMessage: { mimetype: 'image/jpeg' } },
+        },
+      ],
+    });
+
+    await vi.waitFor(() => expect(onInboundMessage).toHaveBeenCalledTimes(3));
+    const textMessage = onInboundMessage.mock.calls[0]?.[0];
+    const videoMessage = onInboundMessage.mock.calls[1]?.[0];
+    const imageMessage = onInboundMessage.mock.calls[2]?.[0];
+
+    expect(textMessage?.downloadImage).toBeUndefined();
+    expect(textMessage?.downloadVideo).toBeUndefined();
+    expect(videoMessage?.downloadVideo).toEqual(expect.any(Function));
+    expect(videoMessage?.downloadImage).toBeUndefined();
+    expect(imageMessage?.downloadImage).toEqual(expect.any(Function));
+    expect(imageMessage?.downloadVideo).toBeUndefined();
+  });
+
   it('records an outbound attempt before sending and updates it only after provider acknowledgement', async () => {
     const ev = new EventEmitter();
     const socket = {
