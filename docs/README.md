@@ -36,7 +36,7 @@ The following dated records are retained for chronology and evidence. Their orig
 - [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — historical foundation implementation record.
 - [OWN BOT Implementation Log — 2026-12-26](planning/owned-bot-implementation-log-2026-12-26.md) — historical initial implementation record.
 
-## Current branch audit records
+## Implementation and security evidence records
 
 - [WP-02 WhatsApp Transport and Runtime Lifecycle Audit — 2026-12-31](planning/wp-02-whatsapp-transport-runtime-lifecycle-audit-2026-12-31.md) — source implementation and exact-HEAD CI reconciliation; multi-process/live runtime evidence remains open.
 - [WP-03 Worker, Queue, and Retention Audit — 2026-12-31](planning/wp-03-worker-queue-retention-audit-2026-12-31.md) — bounded retention implementation and exact-HEAD CI reconciliation; selected failure-path and deployment evidence remains open.
@@ -82,6 +82,7 @@ The following dated records are retained for chronology and evidence. Their orig
 23. [ADR-023 — Initial HTTP Adapter and Engineering Quality Toolchain](architecture/decisions/ADR-023-initial-http-adapter-and-engineering-quality-toolchain.md) — OWNER-approved NestJS NodeAdapter, Vitest, ESLint/typescript-eslint, and Prettier baseline.
 24. [ADR-024 — OWN BOT and Shared Capability Architecture](architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md) — independent USER-owned WhatsApp session and SHARED PRIVATE / SHARED GRUP capability model.
 25. [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](architecture/decisions/ADR-025-inbound-ready-runtime-only.md) — final OWNER decision: downtime messages are invalid permanently; no inbound receipt persistence, queueing, replay, catch-up, or delayed replies.
+26. [ADR-026 — Outbound Delivery Receipt Minimization and Bounded Retention](architecture/decisions/ADR-026-outbound-delivery-receipt-retention.md) — approved success deletion, seven-day failure/unknown retention, and bounded hourly cleanup.
 
 26. [Master Bot Pairing Test](planning/master-bot-pairing-test.md) — local PowerShell procedure for QR Code and phone-number pairing-code verification.
 27. [Master Bot Auth-State Migration and Persistence Verification — 2026-12-29](operations/master-bot-auth-state-migration-verification-2026-12-29.md) — test-identity migration, encrypted database persistence, legacy-directory cleanup, restart restoration, local checks, and CI evidence; real-account verification remains pending.
