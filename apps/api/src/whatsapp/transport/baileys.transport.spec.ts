@@ -360,11 +360,14 @@ describe('Baileys transport inbound lifecycle gates', () => {
 
     ev.emit('messages.update', [{ key: { id: 'outbound-1' }, update: { status: WAMessageStatus.DELIVERY_ACK } }]);
     await vi.waitFor(() =>
-      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
-        botId: 'test-bot',
-        providerMessageId: 'outbound-1',
-        status: 'DELIVERED',
-      }),
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith(
+        {
+          botId: 'test-bot',
+          providerMessageId: 'outbound-1',
+          status: 'DELIVERED',
+        },
+        false,
+      ),
     );
   });
 
@@ -485,11 +488,14 @@ describe('Baileys transport inbound lifecycle gates', () => {
       },
     ]);
     await vi.waitFor(() =>
-      expect(onOutboundProviderStatus).toHaveBeenCalledWith({
-        botId: 'test-bot',
-        providerMessageId: 'persisted-outbound-message',
-        status: 'DELIVERED',
-      }),
+      expect(onOutboundProviderStatus).toHaveBeenCalledWith(
+        {
+          botId: 'test-bot',
+          providerMessageId: 'persisted-outbound-message',
+          status: 'DELIVERED',
+        },
+        false,
+      ),
     );
   });
 
