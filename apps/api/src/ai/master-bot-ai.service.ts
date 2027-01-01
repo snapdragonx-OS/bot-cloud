@@ -230,16 +230,18 @@ export async function pinnedHttpGet(
       action();
     };
     const isHttps = parsed.protocol === 'https:';
+    const requestHostname = parsed.hostname.replace(/^\[|\]$/g, '');
+    const isIpAddress = net.isIP(requestHostname) !== 0;
     const transport = isHttps ? https : http;
     const req = transport.request(
       {
         protocol: parsed.protocol,
-        hostname: parsed.hostname.replace(/^\[|\]$/g, ''),
+        hostname: requestHostname,
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
-        ...(isHttps ? { servername: parsed.hostname.replace(/^\[|\]$/g, '') } : {}),
+        ...(isHttps && !isIpAddress ? { servername: requestHostname } : {}),
         lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
       },
       (res) => {
