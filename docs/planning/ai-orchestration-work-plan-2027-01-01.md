@@ -129,7 +129,7 @@ Risk ratings below are engineering assessments for prioritization, not pre-exist
 | AI-R-17 | Search provider coupling or unapproved provider use | Core orchestration may become vendor-dependent, or a provider may be used without approval and outside policy controls | OWNER selected provider-neutral multi-provider adapters; exact vendors and runtime eligibility remain pending | Enforce common adapter contract, explicit registration/approval and orchestrator-only invocation; do not infer parallel/fallback behavior |
 | AI-R-18 | Unbounded fallback/retry or misleading user-facing provider errors | Search may incur uncontrolled cost/latency, or expose internal provider failures instead of answering honestly | OWNER permits bounded fallback only across approved providers and requires natural, honest user-facing limitation when all fail; DEC-08 sets one attempt per provider and one sequential fallback pass | Enforce one attempt per provider, one fallback pass, stop-early behavior, approved-provider allowlist, cancellation and natural-language responses; never fabricate verification |
 | AI-R-19 | Search results or source references persist beyond the current operation | Search data may become an unintended archive, be reused across requests, or leak through logs/caches/queues | OWNER selected RAM-only Search result handling with discard at operation end; implementation/persistence-boundary proof remains open | Prohibit durable storage of result payloads, URLs, snippets and source references; verify cleanup and absence from DB, queues, caches, logs and traces |
-| AI-R-20 | Group daily Search quota bypass or unintended AI disablement | Concurrent requests may exceed the quota, quota may leak across groups, or quota exhaustion may unnecessarily disable ordinary AI responses | OWNER set 10 Search operations per group per day and explicitly requires AI to continue without Search after exhaustion | Enforce atomic per-group quota, count one Search operation per question including fallback, isolate groups, and test AI continuity after quota exhaustion
+| AI-R-20 | Group daily Search quota bypass or unintended AI disablement | Concurrent requests may exceed the quota, quota may leak across groups, or quota exhaustion may unnecessarily disable ordinary AI responses | OWNER set 10 Search operations per group per UTC day, reset at 00:00 UTC, and explicitly requires AI to continue without Search after exhaustion | Enforce atomic per-group quota on UTC calendar-day boundaries, count one Search operation per question including fallback, isolate groups, and test AI continuity after quota exhaustion
 | AI-R-02 | Untrusted or incorrectly sourced actor context | Cross-account access or privilege escalation if caller supplies forged account/role | Registry validates supplied values but does not authenticate provenance | Inventory all context construction sites; prove server-side identity provenance; negative tests for forged account/role |
 | AI-R-03 | Incomplete tenant isolation evidence | A future tool may access another USER's resource | One status tool is account-scoped; universal coverage not proven | Repository/tool ownership matrix and two-account negative tests for every AI-callable resource |
 | AI-R-04 | Unapproved or overly broad tool catalogue | AI may expose product behavior not approved by OWNER | Current catalogue is narrow; feature contracts remain separate | Only register tools mapped to approved feature contracts and explicit role/resource permissions |
@@ -335,6 +335,20 @@ After the request has been reasoned about and understood/handled, the temporary 
 
 **DEC-10 disposition:** Maximum 10 Search operations per group per day. On exhaustion, Search is temporarily unavailable for that group only; AI continues to respond normally without Search. One question's provider fallback pass counts as part of the same Search operation.
 
+### 6.11 OWNER clarification received — 2027-01-01 (Daily Search quota reset boundary)
+
+**Selected reset boundary:** The per-group daily Search quota of 10 operations (DEC-10) resets at **00:00 UTC**. All groups use the same UTC calendar-day boundary; the reset is not based on each group's local timezone and is not a rolling 24-hour window.
+
+**Required implementation behavior:**
+1. Determine the quota period using UTC date boundaries.
+2. A group may consume at most 10 Search operations within each UTC calendar day.
+3. At 00:00 UTC, the next UTC day's quota period begins and the group may use up to 10 Search operations in that new period.
+4. Ensure concurrent requests at the boundary are assigned consistently to exactly one UTC quota period and cannot cause double counting or quota bypass.
+5. Expose no internal reset mechanics or provider/quota diagnostics in user-facing replies; after exhaustion, only Search is temporarily unavailable while AI continues normally.
+6. Keep the minimal quota counter separate from transient conversation context and Search result data. This decision does not authorize persistence of message content, mention metadata, Search results or source references.
+
+**DEC-11 disposition:** UTC calendar-day reset at 00:00 UTC selected by OWNER.
+
 ## 7. Ordered AI-orchestration work plan
 
 Work is ordered by dependency. Do not skip an OWNER gate to make downstream tasks appear complete.
@@ -381,7 +395,7 @@ Tasks:
 8. Enforce the OWNER's official-source-only policy for permitted Search calls; verify source attribution and fail transparently when no suitable official source is available.
 9. Design Search Provider adapters and a normalized provider-neutral contract; register/use only explicitly approved providers. Apply DEC-08: one initial attempt, then at most one sequential pass across remaining approved providers with one attempt each; stop early on adequate evidence. Enforce cancellation and a runtime deadline; after providers are exhausted or evidence is insufficient, respond naturally and honestly without exposing provider failure details.
 10. Apply DEC-09: keep Search results and source references in RAM only for the current operation; discard them on every terminal path and prove they are not persisted in databases, queues, caches, logs or traces.
-11. Apply DEC-10: enforce a maximum of 10 Search operations per group per day with atomic group-scoped accounting. When exhausted, disable only Search for that group until reset; keep ordinary AI responses available.
+11. Apply DEC-10 and DEC-11: enforce a maximum of 10 Search operations per group per UTC calendar day with atomic group-scoped accounting and reset at 00:00 UTC. When exhausted, disable only Search for that group until the next UTC day; keep ordinary AI responses available.
 7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
 **Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
@@ -475,7 +489,7 @@ Tasks:
 | AI-W18 | Bounded Search fallback and natural failure response | AI-W17 | Fallback is limited to approved providers and defined attempts/deadlines; all-fail/insufficient-evidence cases return honest natural responses without exposing provider errors | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W19 | Enforce per-question Search attempt budget | AI-W17, AI-W18 | Exactly one attempt per provider at most, one sequential fallback pass across remaining approved providers, early stop on adequate evidence, and immediate stop on cancellation/deadline | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W20 | Search result RAM-only lifecycle and non-persistence verification | AI-W14, AI-W17 | Search results/source references exist only in RAM for the current operation and are discarded; no result content or source references appear in DB, queues, caches, logs or traces | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
-| AI-W21 | Per-group daily Search quota and AI continuity | AI-W15, AI-W19 | Maximum 10 Search operations per group per day; atomic counting; fallback attempts count within one operation; after exhaustion only Search is disabled and AI continues normally | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
+| AI-W21 | Per-group daily Search quota and AI continuity | AI-W15, AI-W19 | Maximum 10 Search operations per group per UTC day; atomic counting; fallback attempts count within one operation; reset at 00:00 UTC; after exhaustion only Search is disabled and AI continues normally | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
 | AI-W06 | Tenant-isolation matrix and negative tests | AI-W03, AI-W05 | Every AI tool resource path tested | **VERIFICATION OPEN** |
 | AI-W07 | Side-effect/idempotency/confirmation policy | AI-DEC-07, AI-DEC-08 | Per-tool safety contract approved | **OWNER DECISION REQUIRED** |
