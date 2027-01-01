@@ -142,6 +142,10 @@ export class OwnedBotRuntimeService {
 
   async recoverBot(userAccountId: string, botId: string): Promise<void> {
     await this.enqueueLifecycle(botId, async () => {
+      const authorized = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+      if (!authorized || authorized.id !== botId) {
+        throw new Error('Unauthorized: OWN BOT does not belong to this user.');
+      }
       await this.requireRuntimeLease(botId);
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) throw new Error('Unauthorized: OWN BOT does not belong to this user.');
@@ -234,6 +238,10 @@ export class OwnedBotRuntimeService {
 
   async cancelPairing(userAccountId: string, botId: string): Promise<void> {
     await this.enqueueLifecycle(botId, async () => {
+      const authorized = await this.ownedBotRepository.findByUserAccountId(userAccountId);
+      if (!authorized || authorized.id !== botId) {
+        throw new Error('Unauthorized: OWN BOT does not belong to this user.');
+      }
       await this.requireRuntimeLease(botId);
       const record = await this.ownedBotRepository.findByUserAccountId(userAccountId);
       if (!record || record.id !== botId) {
