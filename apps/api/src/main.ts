@@ -4,7 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { NodeAdapter } from '@nestjs/platform-node';
 import { loadRuntimeEnvironment } from '@bot-cloud/config';
 import { AppModule } from './app.module.js';
-import { redactSensitiveValues } from '@bot-cloud/server-core';
+import { safeOperationalErrorText } from '@bot-cloud/server-core';
 
 async function bootstrap(): Promise<void> {
   const config = loadRuntimeEnvironment();
@@ -17,7 +17,7 @@ async function bootstrap(): Promise<void> {
 
 bootstrap().catch((error: unknown) => {
   if (error instanceof Error) {
-    process.stderr.write('[API STARTUP ERROR] ' + error.name + ': ' + redactSensitiveValues(error.message) + '\n');
+    process.stderr.write('[API STARTUP ERROR] ' + safeOperationalErrorText(error) + '\n');
   } else {
     process.stderr.write('[API STARTUP ERROR] Unknown non-Error failure.\n');
   }
