@@ -116,7 +116,7 @@ export class AiRuntimeService {
           'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/ringkasan tautan yang disertakan pada pesan ini). ' +
           'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
       },
-      { accountId, actorRole, correlationId },
+      { accountId, actorRole, correlationId, allowedToolNames: [] },
     );
     return result.response.outputText?.trim() || 'Waduh, otak gue lagi nge-freeze bentar 😅 Coba tanya lagi ya!';
   }
