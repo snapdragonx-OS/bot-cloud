@@ -361,7 +361,7 @@ After the request has been reasoned about and understood/handled, the temporary 
 **Scope boundary:**
 - Understand visual content in the supplied video sufficiently to answer the user's question.
 - Do not assume full frame-by-frame analysis, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics. Those are not included in this decision.
-- Video analysis is an OWNER-approved product capability, not evidence that the current source or selected provider already implements it.
+- Video analysis is an OWNER-approved product capability. At decision capture, implementation was not yet established; its later implementation and remaining verification gates are recorded in the DEC-12 disposition and AI-MISS-07.
 
 **Reconciliation with existing documentation:** `docs/architecture/master-bot-ai-capability.md` now documents the implemented Group video path. Baileys downloads the video transiently; the adapter sends a Base64 `video_url` through `AiToolOrchestrator` to the explicitly configured visual-capable Alibaba Model Studio model. The real WhatsApp trial runbook's unsupported-media check is a test baseline, not a permanent product prohibition. The implementation remains subject to ADR-018 / ADR-012 transient handling constraints.
 
@@ -409,7 +409,7 @@ The following distinctions are mandatory when updating implementation and relate
 6. **Existing trial checks and draft proposals are not final product decisions.** The unsupported-media cases in the real WhatsApp trial runbook are baseline test cases that must be revised when the relevant feature is implemented; PF-07 remains a BOT PRIVATE draft and does not define Group AI scope.
 7. **Canonical-document change control remains in force.** This reconciliation records OWNER direction in the AI-orchestration work plan. It does not silently rewrite PD-016, ADR-016, ADR-012, ADR-018, or the separate BOT PRIVATE feature catalogue. Prepare explicit amendments to affected canonical specifications for OWNER review before implementation is treated as fully specified.
 
-**Reconciliation outcome:** The three media questions are no longer OWNER DECISION REQUIRED. They are **OWNER SCOPE APPROVED / IMPLEMENTATION AND SPECIFICATION OPEN**. No source code, provider configuration, database schema, or production behavior is changed by this documentation update.
+**Reconciliation outcome:** The three media questions are no longer OWNER DECISION REQUIRED. DEC-12 basic visual video understanding has been implemented in source; exact-HEAD CI/runtime and real WhatsApp/provider verification remain open. DEC-13 audio and DEC-14 document understanding remain OWNER SCOPE APPROVED / IMPLEMENTATION OPEN. No database schema or persistent media storage was introduced by the video implementation.
 
 ## 7. Ordered AI-orchestration work plan
 
