@@ -267,8 +267,12 @@ export class WhatsAppOnboardingService {
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
           const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
           if (mention.mentioned) {
+            const account = await this.userAccountRepository.findByIdentity(message.sender);
+            if (!account) return;
             const reply = await this.masterBotAi.handleMention({
               botId: message.botId,
+              accountId: account.id,
+              actorRole: account.role,
               chatId: message.chatJid,
               chatType: 'group',
               messageId: message.providerMessageId,
@@ -312,6 +316,8 @@ export class WhatsAppOnboardingService {
         const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
         const reply = await this.masterBotAi.handleMention({
           botId: message.botId,
+          accountId: account.id,
+          actorRole: account.role,
           chatId: message.chatJid,
           chatType: 'private',
           messageId: message.providerMessageId,
