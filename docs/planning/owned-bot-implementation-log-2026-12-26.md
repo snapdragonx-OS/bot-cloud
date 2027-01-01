@@ -1,3 +1,7 @@
+> **HISTORICAL IMPLEMENTATION LOG — 2026-12-26:** The initial domain/contract slice described here has since been extended with persistent identity/schema, encrypted auth-state, Baileys runtime/pairing, and lifecycle implementation. This log remains for chronology only; do not use its early “integration incomplete” status to reopen completed source work. Current remaining OWN BOT status is in [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md).
+
+> **HISTORICAL IMPLEMENTATION LOG — 2026-12-26:** This log records the work and branch state from its date. It is not the current implementation checklist. Later source work, CI evidence, and current open gates are reconciled in [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md). Do not repeat completed foundation work from this historical log.
+
 # OWN BOT Implementation Work Log — 2026-12-26
 
 **Branch:** `feat/owned-bot-shared-capabilities`  
