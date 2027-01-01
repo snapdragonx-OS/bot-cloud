@@ -458,7 +458,7 @@ Tasks:
 9. Design Search Provider adapters and a normalized provider-neutral contract; register/use only explicitly approved providers. Apply DEC-08: one initial attempt, then at most one sequential pass across remaining approved providers with one attempt each; stop early on adequate evidence. Enforce cancellation and a runtime deadline; after providers are exhausted or evidence is insufficient, respond naturally and honestly without exposing provider failure details.
 10. Apply DEC-09: keep Search results and source references in RAM only for the current operation; discard them on every terminal path and prove they are not persisted in databases, queues, caches, logs or traces.
 11. Apply DEC-10 and DEC-11: enforce a maximum of 10 Search operations per group per UTC calendar day with atomic group-scoped accounting and reset at 00:00 UTC. When exhausted, disable only Search for that group until the next UTC day; keep ordinary AI responses available.
-7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
+12. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
 **Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
 
