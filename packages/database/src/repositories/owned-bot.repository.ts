@@ -130,8 +130,16 @@ export class DrizzleOwnedBotRepository {
     return rows.length > 0;
   }
 
-  /** Internal lifecycle cleanup; callers must already hold trusted bot ownership. */
-  async deleteByBotId(botId: string): Promise<void> {
+  /**
+   * Deletes a canonical OWN BOT identity. Request paths must supply the owning
+   * account so ownership is enforced by the DELETE predicate itself. Omitting
+   * userAccountId is reserved for trusted internal lifecycle cleanup.
+   */
+  async deleteByBotId(botId: string, userAccountId?: string): Promise<void> {
+    if (userAccountId !== undefined) {
+      await this.deleteByUserAccountId(userAccountId, botId);
+      return;
+    }
     await this.db.delete(botIdentities).where(eq(botIdentities.id, botId));
   }
 
