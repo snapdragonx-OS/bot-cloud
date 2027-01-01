@@ -99,7 +99,7 @@ Assign status to a clearly defined capability, not as a blanket label for a whol
 | AI-PAR-12 | SSRF assurance | Defensive source controls and regression tests exist; independent IANA special-use review and separately authorized live-network DNS-rebinding evidence remain open. | **PARTIAL / EXTERNAL GATE** |
 | AI-PAR-13 | Test/CI proof for this target branch | Test source exists. A previously documented green CI run was tied to a different reference HEAD/branch; it must not be represented as target-branch verification without an exact matching run. | **PARTIAL / VERIFICATION OPEN** |
 | AI-PAR-14 | Production/security readiness | Engineering controls exist, but WP-05 explicitly remains NOT SECURITY APPROVED. | **PARTIAL / EXTERNAL GATE** |
-| AI-PAR-15 | Approved Group AI video, audio and document understanding | OWNER approved DEC-12 basic visual video analysis, DEC-13 understanding spoken audio content, and DEC-14 question-driven document understanding. The inspected current source inventory documents text, image and bounded link handling only; no video/audio/document implementation is established. | **OWNER SCOPE APPROVED / IMPLEMENTATION NOT ESTABLISHED** |
+| AI-PAR-15 | Approved Group AI video, audio and document understanding | DEC-12 video understanding is now implemented in source: WhatsApp video download, bounded transient video payload, provider-neutral orchestration input, Alibaba visual-model adapter, explicit video-model configuration, visual-only prompt constraints and regression tests. DEC-13 audio and DEC-14 document implementation remain open. Exact-HEAD CI/runtime verification for video remains pending. | **VIDEO IMPLEMENTED IN SOURCE / VERIFICATION OPEN; AUDIO & DOCUMENT NOT IMPLEMENTED** |
 
 ### 4.3 Not implemented in the inspected AI-orchestration paths
 
@@ -113,11 +113,11 @@ These are capability gaps, not decisions to add them. Their need and priority mu
 | AI-MISS-04 | Orchestration-level retry/backoff policy | No general retry policy established in inspected orchestration engine. | **NOT IMPLEMENTED** |
 | AI-MISS-05 | Central AI task/job lifecycle registry | No general AI task lifecycle subsystem established in inspected paths. | **NOT IMPLEMENTED** |
 | AI-MISS-06 | General human-approval workflow for sensitive AI tool actions | No general approval workflow established in inspected paths. | **NOT IMPLEMENTED** |
-| AI-MISS-07 | Basic Group AI video understanding | Current Master Bot AI source-behavior inventory does not document a video input/processing path; DEC-12 now approves basic visual understanding as target scope. | **NOT IMPLEMENTED IN INSPECTED PATHS / OWNER SCOPE APPROVED** |
+| AI-MISS-07 | Basic Group AI video understanding | Baileys video download and caption forwarding; cancellable stream with 7 MiB-minus-one-byte limit; one video per request; MIME validation; provider-neutral `videos` request field; Alibaba `video_url` Base64 adapter at 1 FPS; explicit `ALIBABA_MODEL_STUDIO_VIDEO_MODEL`; 120-second deadline; mandatory `AiToolOrchestrator`; no persistence. Regression tests added. | **IMPLEMENTED IN SOURCE / EXACT-HEAD VERIFICATION OPEN** |
 | AI-MISS-08 | Group AI audio understanding | Current Master Bot AI source-behavior inventory does not document an audio/speech understanding path; DEC-13 now approves understanding spoken content as target scope. | **NOT IMPLEMENTED IN INSPECTED PATHS / OWNER SCOPE APPROVED** |
 | AI-MISS-09 | Group AI document understanding | Current Master Bot AI source-behavior inventory does not document document extraction/understanding; DEC-14 now approves question-driven document understanding as target scope. | **NOT IMPLEMENTED IN INSPECTED PATHS / OWNER SCOPE APPROVED** |
 
-No item above should be implemented automatically without its applicable approval. AI-MISS-07 through AI-MISS-09 have OWNER-approved target scope under DEC-12 through DEC-14; their implementation remains subject to the work items and verification gates below. Other gaps remain unapproved, deferred, or subject to separate OWNER decisions.
+AI-MISS-07 has been implemented in source under OWNER-approved DEC-12; its exact-HEAD CI/runtime verification remains open. AI-MISS-08 and AI-MISS-09 have OWNER-approved target scope under DEC-13 and DEC-14, but their implementation remains open. Other gaps remain unapproved, deferred, or subject to separate OWNER decisions.
 
 ## 5. Risks and required controls
 
@@ -363,9 +363,9 @@ After the request has been reasoned about and understood/handled, the temporary 
 - Do not assume full frame-by-frame analysis, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics. Those are not included in this decision.
 - Video analysis is an OWNER-approved product capability, not evidence that the current source or selected provider already implements it.
 
-**Reconciliation with existing documentation:** `docs/architecture/master-bot-ai-capability.md` currently documents text, image and bounded link understanding in its source-behavior inventory; it does not document a video-processing path. The real WhatsApp trial runbook's unsupported-media check is a test baseline, not a permanent product prohibition. The new OWNER decision supersedes that baseline only as intended product scope; implementation and verification remain open. ADR-018 / ADR-012 transient handling constraints continue to apply.
+**Reconciliation with existing documentation:** `docs/architecture/master-bot-ai-capability.md` now documents the implemented Group video path. Baileys downloads the video transiently; the adapter sends a Base64 `video_url` through `AiToolOrchestrator` to the explicitly configured visual-capable Alibaba Model Studio model. The real WhatsApp trial runbook's unsupported-media check is a test baseline, not a permanent product prohibition. The implementation remains subject to ADR-018 / ADR-012 transient handling constraints.
 
-**DEC-12 disposition:** OWNER scope approved; source implementation, provider capability, media extraction/processing limits, and runtime verification remain open.
+**DEC-12 disposition:** OWNER scope approved and implementation committed in source. Exact-HEAD CI, live provider/model compatibility, and real WhatsApp end-to-end verification remain open.
 
 ### 6.13 OWNER clarification received — 2027-01-01 (DEC-13, Audio Understanding)
 
@@ -401,8 +401,8 @@ After the request has been reasoned about and understood/handled, the temporary 
 
 The following distinctions are mandatory when updating implementation and related documentation:
 
-1. **Current source behavior is not the approved target scope.** The current `master-bot-ai-capability.md` inventory establishes text, image and bounded link handling in the inspected path. It does not establish that video, audio or document understanding is implemented.
-2. **Approved target scope is now broader.** DEC-12, DEC-13 and DEC-14 approve basic visual video understanding, spoken-content audio understanding, and question-driven document understanding for Group AI. They do not mark any of these capabilities IMPLEMENTED or VERIFIED.
+1. **Current source behavior is not the approved target scope.** The current `master-bot-ai-capability.md` inventory establishes text, image, bounded link, and now basic visual video handling in the inspected Group AI path. Audio and document understanding remain unimplemented.
+2. **Approved target scope is now broader.** DEC-12 basic visual video understanding is implemented in source, with exact-HEAD CI/runtime verification pending. DEC-13 spoken-content audio understanding and DEC-14 question-driven document understanding remain approved but not implemented.
 3. **No conflict with transient data policy.** ADR-012 and ADR-018 continue to govern media/message handling: content may be processed transiently for the active operation only. No message, media, transcript, extracted document text, prompt, response, or conversation history may be retained as an archive in databases, durable queues, logs or traces.
 4. **No conflict with the orchestration boundary.** All AI-generated user-facing answers, including answers derived from video, audio or documents, must pass through AI Orchestration. Provider adapters are internal; feature/transport code must not expose raw provider output.
 5. **PD-016 / ADR-016 remain controlling.** These media capabilities are input-understanding capabilities for the current request and relevant context, not authorization to create a general-purpose chatbot, persistent memory, or unrestricted tool execution.
@@ -552,7 +552,7 @@ Tasks:
 | AI-W19 | Enforce per-question Search attempt budget | AI-W17, AI-W18 | Exactly one attempt per provider at most, one sequential fallback pass across remaining approved providers, early stop on adequate evidence, and immediate stop on cancellation/deadline | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W20 | Search result RAM-only lifecycle and non-persistence verification | AI-W14, AI-W17 | Search results/source references exist only in RAM for the current operation and are discarded; no result content or source references appear in DB, queues, caches, logs or traces | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W21 | Per-group daily Search quota and AI continuity | AI-W15, AI-W19 | Maximum 10 Search operations per group per UTC day; atomic counting; fallback attempts count within one operation; reset at 00:00 UTC; after exhaustion only Search is disabled and AI continues normally | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
-| AI-W22 | Group AI basic video understanding | DEC-12, AI-W04 | Implement a transient visual-video input path that answers the user's question; validate provider capability and approved format/duration limits; do not imply audio or advanced frame analytics | **OWNER SCOPE APPROVED / IMPLEMENTATION OPEN** |
+| AI-W22 | Group AI basic video understanding | DEC-12, AI-W04 | WhatsApp video mention/caption ingestion, transient bounded download, explicit visual model routing, video input through mandatory AI Orchestration, visual-only answer policy, and failure/limit handling | **IMPLEMENTED IN SOURCE / EXACT-HEAD VERIFICATION OPEN** |
 | AI-W23 | Group AI spoken-audio understanding | DEC-13, AI-W04 | Understand/transcribe spoken content sufficiently to answer what was said; define supported formats/languages/duration and verify transient processing without speaker/biometric analytics | **OWNER SCOPE APPROVED / IMPLEMENTATION OPEN** |
 | AI-W24 | Group AI question-driven document understanding | DEC-14, AI-W04 | Extract/read document content and answer the specific question only; define supported formats/size/page limits and verify no automatic full-document explanation or archive | **OWNER SCOPE APPROVED / IMPLEMENTATION OPEN** |
 | AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
