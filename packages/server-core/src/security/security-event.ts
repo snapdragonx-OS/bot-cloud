@@ -54,14 +54,12 @@ export interface SecurityEventRecord {
 const SAFE_CODE = /^[a-z][a-z0-9_]{0,63}$/;
 const SAFE_REFERENCE = /^[A-Za-z0-9_-]{8,128}$/;
 
-function optionalSafeCode(value: string | undefined, field: string): string | undefined {
-  if (value === undefined) return undefined;
+function safeCode(value: string, field: string): string {
   if (!SAFE_CODE.test(value)) throw new Error(`Security event ${field} must be a categorical code.`);
   return value;
 }
 
-function optionalSafeReference(value: string | undefined, field: string): string | undefined {
-  if (value === undefined) return undefined;
+function safeReference(value: string, field: string): string {
   if (!SAFE_REFERENCE.test(value)) throw new Error(`Security event ${field} must be an opaque reference.`);
   return value;
 }
@@ -81,14 +79,14 @@ export function createSecurityEvent(input: SecurityEventInput, context: Security
     env: context.env,
     event_code: input.event_code,
     severity: input.severity,
-    ...(input.error_code ? { error_code: optionalSafeCode(input.error_code, 'error_code') } : {}),
+    ...(input.error_code ? { error_code: safeCode(input.error_code, 'error_code') } : {}),
     ...(input.correlation_id
-      ? { correlation_id: optionalSafeReference(input.correlation_id, 'correlation_id') }
+      ? { correlation_id: safeReference(input.correlation_id, 'correlation_id') }
       : {}),
-    ...(input.job_id ? { job_id: optionalSafeReference(input.job_id, 'job_id') } : {}),
-    ...(input.tenant_ref ? { tenant_ref: optionalSafeReference(input.tenant_ref, 'tenant_ref') } : {}),
+    ...(input.job_id ? { job_id: safeReference(input.job_id, 'job_id') } : {}),
+    ...(input.tenant_ref ? { tenant_ref: safeReference(input.tenant_ref, 'tenant_ref') } : {}),
     ...('reason_code' in input && input.reason_code
-      ? { reason_code: optionalSafeCode(input.reason_code, 'reason_code') }
+      ? { reason_code: safeCode(input.reason_code, 'reason_code') }
       : {}),
   };
   return record;
