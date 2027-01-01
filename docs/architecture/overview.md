@@ -2,9 +2,9 @@
 
 **Status:** DRAFT — high-level architecture with approved product boundaries  
 **Version:** 0.3  
-**Implementation status:** IN PROGRESS — foundation slice only  
+**Implementation status:** Foundation components are materially implemented; remaining engineering gaps and verification gates are tracked in [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md). This is not a production-readiness claim.  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-26
+**Last updated:** 2027-01-01
 
 ## 1. Architectural objective
 
@@ -29,7 +29,7 @@ The OWNER has approved:
 - **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, with implementation and technical safeguards defined in ADR-018.
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-025](decisions/ADR-025-inbound-ready-runtime-only.md) for individual decisions and their status.
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-026](decisions/ADR-026-outbound-delivery-receipt-retention.md) for individual decisions and their status.
 
 Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp socket runtime/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
