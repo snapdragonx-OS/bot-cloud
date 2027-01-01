@@ -51,7 +51,7 @@ This section records the OWNER-approved target product scope and the current imp
 
 ### 8.1 Video Understanding — DEC-12
 
-- **Implemented in source; exact-HEAD CI/runtime verification pending.** A valid Group AI mention on a WhatsApp video message downloads the video transiently and routes it through AI Orchestration to the configured visual-capable model.
+- **Implemented in source; CI passed on exact source HEAD `8da415c5300fb62dc9f9caf10d3bad5f486fd85b` (2027-01-01).** The run passed package/application type-checks, all 43 test files (302 tests), lint, formatting, application builds and BullMQ PostgreSQL verification. Live Model Studio compatibility and real WhatsApp end-to-end verification remain open.
 - The model receives the user's caption/question plus a video data URI; the adapter requests visual sampling at 1 FPS.
 - Application limits: one video per request; MP4, MOV, AVI, MKV, FLV or WMV; maximum input size 7,000,000 bytes minus one byte; 120-second Group AI request deadline. The provider/model enforces its own duration and additional input limits.
 - This does not include full frame-by-frame output, scene-transition analysis, OCR/text extraction, audio/dialogue understanding, or other advanced video analytics.
