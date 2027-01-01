@@ -1,3 +1,5 @@
+> **HISTORICAL IMPLEMENTATION LOG — 2026-12-26:** This log records the work and branch state from its date. It is not the current implementation checklist. Later source work, CI evidence, and current open gates are reconciled in [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md). Do not repeat completed foundation work from this historical log.
+
 # Implementation Work Log — 2026-12-26
 
 **Project:** Bot Cloud  
