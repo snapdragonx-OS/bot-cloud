@@ -130,16 +130,19 @@ export class AiRuntimeService {
     ) {
       throw new Error('AI input or media attachment is required.');
     }
-    const fallbackInput = audios?.length
-      ? 'Transkripsikan ucapan dalam audio ini.'
-      : videos?.length
-        ? 'Jelaskan isi visual video ini.'
-        : 'Tolong jelaskan gambar ini.';
-    const mediaInstructions = audios?.length
-      ? 'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. '
-      : videos?.length
-        ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
-        : '';
+    let fallbackInput = 'Tolong jelaskan gambar ini.';
+    if (videos?.length) fallbackInput = 'Jelaskan isi visual video ini.';
+    if (audios?.length) fallbackInput = 'Transkripsikan ucapan dalam audio ini.';
+
+    let mediaInstructions = '';
+    if (videos?.length) {
+      mediaInstructions =
+        'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. ';
+    }
+    if (audios?.length) {
+      mediaInstructions =
+        'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. ';
+    }
     const result = await this.orchestrator.run(
       audios?.length
         ? { providerId: this.route.providerId, model: this.audioModel! }
