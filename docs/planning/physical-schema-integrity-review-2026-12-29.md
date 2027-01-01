@@ -1,7 +1,9 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This document contains earlier branch/commit findings and is retained for history, design rationale, and its specifically scoped evidence. Its original implementation-status and pending-CI statements are not authoritative for the current branch. Reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status. Implemented work must not be reopened; only the explicitly listed verification, external, or OWNER gates remain open.
+
 # Physical Schema Integrity Review — 2026-12-29
 
 **Document ID:** DB-REVIEW-001  
-**Status:** ENGINEERING REVIEW — canonical identity and OWN BOT revocation decisions approved; live database verification and implementation remain open  
+**Status:** ENGINEERING REVIEW — canonical identity and OWN BOT revocation source implementation present; live database verification remains open  
 **Version:** 0.1  
 **Reviewed ref:** `sanjidewe/foundation-remediation`  
 **Reviewed commit:** `256c6d6ed18f280b5ab4559d9a97753c356cf708`  
@@ -14,7 +16,7 @@ This review reconciles the checked-in Drizzle schema, the active Drizzle migrati
 
 It is a source-level review only. It does not inspect a live Neon database, query production/test rows, execute migrations, prove that deployed databases have the same schema, or authorize a migration. The reviewed source ref is recorded above so later verification can be tied to an exact baseline.
 
-No foreign key, cascade rule, retention period, or backup behavior is changed by this document. OWNER decisions for canonical bot identity and irreversible OWN BOT revocation are recorded in OD-019; their implementation is still pending.
+No foreign key, cascade rule, retention period, or backup behavior is changed by this document. OWNER decisions for canonical bot identity and irreversible OWN BOT revocation are recorded in OD-019; their source implementation is present on the current branch; remaining verification is tracked in the current backlog.
 
 ## 2. Physical table inventory
 
