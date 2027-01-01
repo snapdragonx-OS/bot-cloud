@@ -65,7 +65,7 @@ function createGroupCommandServices(botId: string, getTransport: () => BaileysTr
 @Injectable()
 export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(WhatsAppRuntimeService.name);
-  private transport?: BaileysTransport;
+  private transport: BaileysTransport | undefined;
   private database?: DatabaseHandle;
   private runtimeLeaseDatabase?: DatabaseHandle;
   private masterRuntimeLease?: PostgresOwnedBotRuntimeLease;
