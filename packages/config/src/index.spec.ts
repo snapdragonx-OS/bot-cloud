@@ -55,6 +55,27 @@ describe('loadRuntimeEnvironment', () => {
     ).toThrow('video model requires complete Alibaba Model Studio provider configuration');
   });
 
+  it('accepts a separately configured Alibaba audio understanding model', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
+      }),
+    ).toMatchObject({ ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding' });
+  });
+
+  it('rejects an audio model when the Alibaba provider is not fully configured', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
+      }),
+    ).toThrow('media understanding model requires complete Alibaba Model Studio provider configuration');
+  });
+
   it('accepts separate pooled and direct PostgreSQL URLs', () => {
     expect(
       loadRuntimeEnvironment({
