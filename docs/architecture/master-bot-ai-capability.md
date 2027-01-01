@@ -32,7 +32,7 @@ The current source contains an approved Private Chat AI workflow path (for examp
 - Group mention requests resolve the sender through `UserAccountRepository`; the resulting `accountId` and persisted `actorRole` are passed into `AiToolOrchestrator` and its tool-execution context. Private AI workflows resolve and pass the same trusted account context through the approved workflow path. Group requests without a resolved account do not invoke AI.
 - No conversation history is read from prior/subsequent messages or persisted to PostgreSQL.
 - Concurrent requests across different groups or different users in the same group never share state.
-- Every request has a bounded timeout (30s) and cleans up its temporary RAM entry in `finally`.
+- Every request has a bounded timeout (30s for text/image and 120s for video) and cleans up its temporary RAM entry in `finally`.
 - Responses are routed strictly back to the originating `chatId` within the active `runWithQuotedMessage` context.
 
 ## 6. ADR-025 Compliance
@@ -47,7 +47,7 @@ The current source contains an approved Private Chat AI workflow path (for examp
 - Full workspace package build (`npm run build:packages`), API build (`npm run build -w @bot-cloud/api`), and Vitest suite (`npm test`).
 ## 8. OWNER-approved Group AI media scope — 2027-01-01
 
-This section records approved target product scope separately from the current source behavior described in Sections 1–7. The capabilities below are **OWNER APPROVED / IMPLEMENTATION NOT ESTABLISHED**; they must not be described as currently implemented until source and runtime evidence exists.
+This section records the OWNER-approved target product scope and the current implementation state separately from the source-behavior inventory in Sections 1–7.
 
 ### 8.1 Video Understanding — DEC-12
 
@@ -77,5 +77,5 @@ This section records approved target product scope separately from the current s
 - Preserve the invoking user's question and the exact referenced/replied-to message under the existing Group AI context requirements.
 - Video processing is transient and bounded by the application limits above. `ALIBABA_MODEL_STUDIO_VIDEO_MODEL` must name a Model Studio model that supports video input (for example, `qwen3-vl-plus`); the normal text model is not assumed to support video. If no video model is configured, the user receives a clear unavailable message and the provider is not called. The provider applies model-specific duration limits.
 - Audio and document formats/limits remain open for DEC-13 and DEC-14.
-- This section does not change the current-source inventory in Section 4 or claim implementation. It records the OWNER-approved target scope only.
+- DEC-12 is implemented in source as described above; this section does not claim exact-HEAD CI or live WhatsApp/provider verification. DEC-13 and DEC-14 remain approved target scope only, with implementation open.
 
