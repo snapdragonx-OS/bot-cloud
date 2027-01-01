@@ -90,6 +90,7 @@ export type {
   PairingSessionStatus,
 } from './owned-bot-session-manager.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
+export { redactSensitiveValues } from './security/redact-sensitive-values.js';
 export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
 export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
