@@ -168,7 +168,7 @@ export interface BaileysTransportCallbacks {
   readonly onCredentialsPersistenceError?: (error: unknown) => void;
   readonly onOutboundAttemptStarted?: (attempt: OutboundAttemptStarted) => Promise<void>;
   readonly onOutboundAttemptUpdated?: (update: OutboundAttemptUpdated) => Promise<void>;
-  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus) => Promise<void>;
+  readonly onOutboundProviderStatus?: (status: OutboundProviderStatus, isReplay?: boolean) => Promise<void>;
   readonly onOutboundReceiptProcessingError?: (error: unknown) => void;
 }
 
@@ -225,21 +225,42 @@ export function startBaileysTransport(
     return quoted;
   };
   const trackedOutbound = new Map<string, string>();
-  const earlyOutboundStatuses = new Map<string, OutboundProviderStatus>();
+  const earlyOutboundStatuses = new Map<string, Map<OutboundReceiptStatus, OutboundProviderStatus>>();
+  // Baileys may report the same message state through both messages.update and
+  // message-receipt.update. The receipt model is message-level, so persist each
+  // status transition once per bot/message while preserving distinct transitions.
+  const reportedOutboundStatuses = new Map<string, Set<OutboundReceiptStatus>>();
   const outboundKey = (messageId: string): string => `${botId}:${messageId}`;
   const reportReceiptError = (error: unknown): void => callbacks.onOutboundReceiptProcessingError?.(error);
-  const persistProviderStatus = (status: OutboundProviderStatus): void => {
-    void callbacks.onOutboundProviderStatus?.(status).catch(reportReceiptError);
+  const persistProviderStatus = (status: OutboundProviderStatus, isReplay = false): void => {
+    void callbacks.onOutboundProviderStatus?.(status, isReplay).catch(reportReceiptError);
   };
   const rememberProviderStatus = (status: OutboundProviderStatus): void => {
     const key = outboundKey(status.providerMessageId);
+    let reported = reportedOutboundStatuses.get(key);
+    if (!reported) {
+      reported = new Set<OutboundReceiptStatus>();
+      reportedOutboundStatuses.set(key, reported);
+    }
+    if (reported.has(status.status)) return;
+    reported.add(status.status);
+
     if (!trackedOutbound.has(key)) {
-      // Persist against existing receipts too, so late ACKs after a process restart are not lost.
+      // Persist late receipts after restart, and retain them for replay after a
+      // newly-started send attaches its provider ID to the durable attempt.
       persistProviderStatus(status);
-      earlyOutboundStatuses.set(key, status);
+      let early = earlyOutboundStatuses.get(key);
+      if (!early) {
+        early = new Map<OutboundReceiptStatus, OutboundProviderStatus>();
+        earlyOutboundStatuses.set(key, early);
+      }
+      early.set(status.status, status);
       if (earlyOutboundStatuses.size > 10_000) {
         const oldest = earlyOutboundStatuses.keys().next().value;
-        if (oldest !== undefined) earlyOutboundStatuses.delete(oldest);
+        if (oldest !== undefined) {
+          earlyOutboundStatuses.delete(oldest);
+          reportedOutboundStatuses.delete(oldest);
+        }
       }
       return;
     }
@@ -264,11 +285,16 @@ export function startBaileysTransport(
     const early = earlyOutboundStatuses.get(key);
     if (early) {
       earlyOutboundStatuses.delete(key);
-      persistProviderStatus(early);
+      // These statuses were already observed before the attempt was attached.
+      // Replay them for durable receipt matching without emitting duplicate logs.
+      for (const status of early.values()) persistProviderStatus(status, true);
     }
     if (trackedOutbound.size > 10_000) {
       const oldest = trackedOutbound.keys().next().value;
-      if (oldest !== undefined) trackedOutbound.delete(oldest);
+      if (oldest !== undefined) {
+        trackedOutbound.delete(oldest);
+        reportedOutboundStatuses.delete(oldest);
+      }
     }
   };
   const trackOutbound = async <T>(
