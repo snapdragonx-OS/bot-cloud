@@ -155,6 +155,77 @@ describe('AlibabaModelStudioProvider', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('sends transient audio to the dedicated Model Studio audio-understanding endpoint', async () => {
+    const audio = Buffer.from('temporary-audio-bytes');
+    const fetchImpl: typeof fetch = vi.fn(async (input, init) => {
+      expect(input).toBe('https://workspace.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation');
+      expect(init?.headers).toMatchObject({ 'X-DashScope-SSE': 'disable' });
+      expect(JSON.parse(String(init?.body))).toEqual({
+        model: 'qwen-audio-3.1-understanding',
+        input: {
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: 'Transcribe the speech accurately.\n\nApa isi voice note ini?' },
+              {
+                type: 'input_audio',
+                input_audio: {
+                  data: 'data:audio/ogg;base64,' + audio.toString('base64'),
+                  format: 'ogg',
+                },
+              },
+            ],
+          }],
+        },
+        parameters: { incremental_output: false },
+      });
+      return new Response(
+        JSON.stringify({
+          output: { choices: [{ message: { content: [{ text: 'Hallo.' }] } }] },
+          request_id: 'audio-request-id',
+        }),
+        { status: 200 },
+      );
+    });
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen-audio-3.1-understanding', {
+        input: 'Apa isi voice note ini?',
+        instructions: 'Transcribe the speech accurately.',
+        correlationId: 'audio-request-1',
+        audios: [{ data: audio, mimeType: 'audio/ogg; codecs=opus', format: 'ogg' }],
+      }),
+    ).resolves.toMatchObject({
+      outputText: 'Hallo.',
+      finishReason: 'completed',
+      providerRequestId: 'audio-request-id',
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it('rejects invalid or oversized audio before calling Model Studio', async () => {
+    const fetchImpl: typeof fetch = vi.fn();
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen-audio-3.1-understanding', {
+        input: 'Transcribe.',
+        correlationId: 'audio-too-large',
+        audios: [{ data: Buffer.alloc(7_000_001), mimeType: 'audio/ogg', format: 'ogg' }],
+      }),
+    ).rejects.toThrow('supported local Base64 input limit');
+    await expect(
+      provider.generate('qwen-audio-3.1-understanding', {
+        input: 'Transcribe.',
+        correlationId: 'audio-mixed',
+        images: [{ data: Buffer.from('image'), mimeType: 'image/png' }],
+        audios: [{ data: Buffer.from('audio'), mimeType: 'audio/ogg', format: 'ogg' }],
+      }),
+    ).rejects.toThrow('no mixed media');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('rejects missing credentials and non-HTTPS endpoints', () => {
     expect(() => new AlibabaModelStudioProvider({ ...options, apiKey: ' ' })).toThrow('API key is required');
     expect(() => new AlibabaModelStudioProvider({ ...options, baseUrl: 'http://localhost:3000/v1' })).toThrow(
