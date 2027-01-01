@@ -156,6 +156,7 @@ describe('MasterBotAiService', () => {
       '169.254.1.1',
       '172.16.0.1',
       '192.0.2.1',
+      '192.88.99.1',
       '192.168.1.1',
       '198.18.0.1',
       '198.51.100.1',
@@ -164,6 +165,11 @@ describe('MasterBotAiService', () => {
       '240.0.0.1',
       '::',
       '::1',
+      '64:ff9b::a00:1',
+      '64:ff9b:1::1',
+      '2001:20::1',
+      '2002:7f00:1::',
+      '3fff::1',
       'fc00::1',
       'fe80::1',
       'ff02::1',
@@ -174,6 +180,7 @@ describe('MasterBotAiService', () => {
       expect(isPrivateOrReservedHostname(address), address).toBe(true);
     expect(isPrivateOrReservedHostname('93.184.216.34')).toBe(false);
     expect(isPrivateOrReservedHostname('2606:4700:4700::1111')).toBe(false);
+    expect(isPrivateOrReservedHostname('2001:4860:4860::8888')).toBe(false);
   });
 
   it('rejects mixed public/private DNS answers and never calls the transport', async () => {
