@@ -10,7 +10,7 @@ Bot Cloud is a WhatsApp-integrated platform for operating user-configured bot ex
 **Production status:** Not production-ready; separate runtime, external, security, and OWNER acceptance gates remain open.  
 **Current implementation status:** Use the [Development Implementation Backlog](docs/planning/development-implementation-backlog-2027-01-01.md) as the authoritative source-status register. Implemented work must not be re-opened as missing merely because a separate verification or approval gate remains open.
 
-The repository has moved beyond an empty bootstrap. It contains the seven-workspace monorepo, NestJS API foundation, worker process shell, Next.js informational website, shared TypeScript packages, Drizzle/PostgreSQL database layer, Baileys transport foundation, AI provider adapter boundary, and automated verification scripts.
+The repository has moved beyond an empty bootstrap. It contains the seven-workspace monorepo, NestJS API foundation, Worker application with a registered retention consumer, Next.js informational website, shared TypeScript packages, Drizzle/PostgreSQL database layer, Baileys transport foundation, AI provider adapter boundary, and automated verification scripts.
 
 ### Implemented foundations
 
