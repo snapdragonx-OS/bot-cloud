@@ -86,7 +86,7 @@ Assign status to a clearly defined capability, not as a blanket label for a whol
 | ID | Capability | Current state and gap | Status |
 |---|---|---|---|
 | AI-PAR-01 | One mandatory orchestration boundary for all AI-generated user-facing outputs | runWorkflow() uses AiToolOrchestrator, while runMasterChat() calls AiProviderGateway directly. OWNER has clarified that all AI output paths must pass through AI Orchestration so reasoning, capabilities, output style and response shaping are centrally governed. Provider Gateway remains an internal provider-communication layer, not a feature-to-user output path. | **PARTIAL — OWNER DIRECTION RECORDED** |
-| AI-PAR-02 | Alignment of private and group Master Bot AI behavior with PD-016 / ADR-016 and OWNER clarification | OWNER clarified that Master Chat UI is a temporary interface that may change; in private chat, AI is an accessory used only by tools that require AI. In groups, users may invoke Master Bot AI by authentic WhatsApp username mention for contextual questions (example: asking whether referenced content is real), broadly comparable to Groq-style mention interaction on X. Exact group response scope and context rules remain open. | **PARTIAL — OWNER DIRECTION RECORDED; GROUP CONTRACT OPEN** |
+| AI-PAR-02 | Alignment of private and group Master Bot AI behavior with PD-016 / ADR-016 and OWNER clarification | OWNER clarified that Master Chat UI is a temporary interface that may change; in private chat, AI is an accessory used only by tools that require AI. In groups, users may invoke Master Bot AI by authentic WhatsApp username mention for contextual questions. OWNER selected full contextual group AI and relevant-conversation context, with strict preservation of the mentioned/replied-to message and the invoking user's accompanying question. Context and event metadata are transient in RAM only and must be discarded after reasoning/understanding; no database persistence is permitted. | **PARTIAL — OWNER DIRECTION RECORDED; IMPLEMENTATION VERIFICATION OPEN** |
 | AI-PAR-03 | Multi-provider runtime readiness | Gateway supports registration of multiple providers, but current AiRuntimeService registers only alibaba-cloud. | **PARTIAL** |
 | AI-PAR-04 | Provider capability declaration/negotiation | Normalized contracts exist, but a complete explicit capability model and feature-to-provider compatibility policy have not been established. | **PARTIAL** |
 | AI-PAR-05 | Tool catalogue coverage | OWN BOT status tool exists. A complete, approved inventory of AI-callable tools and feature contracts is not established. | **PARTIAL** |
@@ -123,6 +123,7 @@ Risk ratings below are engineering assessments for prioritization, not pre-exist
 |---|---|---|---|---|
 | AI-R-01 | Direct Master Chat provider path bypasses orchestrator | AI behavior may bypass intended tool allowlist, authorization and bounded execution boundary; product-policy mismatch | Workflow path uses orchestrator; Master Chat calls gateway directly | Resolve behavior against PD-016 first; then ensure every approved AI operation uses authorized execution boundary |
 | AI-R-13 | Concurrent group mentions overwrite, block or misattribute one another | One user's mention may capture or suppress another user's valid mention; response may refer to the wrong message/user or remain stuck | Per-request transient context exists in source, but required close-succession/concurrency/failure-isolation evidence is not established | Isolate every accepted mention by event/request identity; test overlapping mentions, independent failure/timeout, correct quote attribution and response routing |
+| AI-R-14 | Relevant context selection drops the referenced message or invoking question, or persists transient context | AI may answer the wrong question, lose the message being evaluated, misattribute context, or create an unintended conversation archive | OWNER requires referenced message(s) and invoking question to be mandatory context; context/mention metadata must remain RAM-only and be discarded after handling. End-to-end evidence is not established | Preserve mandatory context under token/window budgeting; use only relevant bounded surrounding context; prove no DB/durable-log persistence and cleanup on every terminal path |
 | AI-R-02 | Untrusted or incorrectly sourced actor context | Cross-account access or privilege escalation if caller supplies forged account/role | Registry validates supplied values but does not authenticate provenance | Inventory all context construction sites; prove server-side identity provenance; negative tests for forged account/role |
 | AI-R-03 | Incomplete tenant isolation evidence | A future tool may access another USER's resource | One status tool is account-scoped; universal coverage not proven | Repository/tool ownership matrix and two-account negative tests for every AI-callable resource |
 | AI-R-04 | Unapproved or overly broad tool catalogue | AI may expose product behavior not approved by OWNER | Current catalogue is narrow; feature contracts remain separate | Only register tools mapped to approved feature contracts and explicit role/resource permissions |
@@ -180,6 +181,28 @@ The OWNER provided the following explicit direction during the AI-orchestration 
 
 **DEC-02 disposition:** Capability option C selected by OWNER. Independent per-mention recognition and processing is an explicit acceptance requirement. Implementation maturity and runtime proof remain **VERIFICATION OPEN**; the current source's per-request context isolation is useful evidence but does not alone prove the concurrent multi-mention scenarios above.
 
+### 6.3 OWNER clarification received — 2027-01-01 (Group context policy; relevant context and RAM-only lifecycle)
+
+**Selected context policy: Option B — Relevant Conversation Context.** When a user invokes group AI, orchestration may use a bounded set of prior group messages that are relevant to the current request. The purpose is to understand the discussion and answer accurately; it is not permission to ingest the entire group history indiscriminately.
+
+**Critical context-preservation requirement:** The exact message or messages mentioned/replied to by the invoking user must remain available as first-class context throughout the request. The invoking user's own question/instruction accompanying the mention must also be preserved. Relevant surrounding messages are supplementary context and must never replace, truncate away, or obscure either the referenced message or the user's question. The system must retain correct attribution of the requester, referenced-message author, referenced message identity, and group identity for each independent invocation.
+
+**Transient metadata and context — RAM only:** Request metadata and conversation context used for reasoning are temporary runtime data held in RAM. They must not be written to a database or otherwise converted into a persistent conversation archive. This includes mention/request metadata and the transient contextual message material assembled for the invocation. The lifecycle is explicitly:
+
+**REASONING → UNDERSTAND → DISCARD**
+
+After the request has been reasoned about and understood/handled, the temporary context and metadata must be discarded. This requirement does not prohibit separately approved, non-conversational operational metrics, but no message content or mention-context metadata may be persisted under the guise of observability. Any such operational telemetry must be independently allowlisted and must not reconstruct the conversation.
+
+**Engineering and acceptance implications:**
+1. Build each request context from the current mention event, the exact referenced/replied-to message(s), the invoking user's accompanying question, and only a bounded set of relevant surrounding messages.
+2. Preserve the target message and the user's question as mandatory context fields; context-window budgeting must not silently drop either. If the complete mandatory context cannot fit, fail safely or apply an explicitly approved reduction strategy rather than answering as if the target/question were present.
+3. Keep the context bound to the individual invocation identity described in DEC-02; concurrent requests must not share mutable context buffers or attribution state.
+4. Keep all assembled context and metadata in RAM only. Do not store them in database tables, persistent queues, transcript stores, or durable logs. Ensure cleanup on success, error, timeout and cancellation.
+5. Add tests proving that relevant preceding messages improve interpretation without causing the mentioned message or invoking question to be lost; include conflicting/ambiguous surrounding context and concurrent mentions.
+6. Verify persistence boundaries directly, including database writes and logs/traces, so message bodies and mention-context metadata cannot leak into durable storage.
+
+**Group context decision disposition:** Relevant Conversation Context (Option B) selected. Exact numeric context limits, relevance-selection policy, and any media-specific context handling remain implementation/specification details to be proposed and reviewed; they must not weaken the mandatory preservation and RAM-only requirements above.
+
 ## 7. Ordered AI-orchestration work plan
 
 Work is ordered by dependency. Do not skip an OWNER gate to make downstream tasks appear complete.
@@ -221,7 +244,7 @@ Tasks:
 3. Route every AI-generated user-facing output through the common orchestration boundary for reasoning, capability selection, instruction/style policy, output shaping and validation.
 4. Keep provider gateway/adapters internal to orchestration; prohibit feature/transport code from forwarding raw provider output directly to users.
 5. Route AI tool proposals through the provider-neutral contract, tool registry, role/resource checks and bounded orchestrator.
-6. Define separate private and group context/response contracts after OWNER clarification; preserve current-input/minimum-context and transient-only handling consistent with ADR-012/016.
+6. Define separate private and group context/response contracts after OWNER clarification. For group requests, preserve the exact referenced message(s) and invoking question, add only bounded relevant surrounding context, keep request/context metadata in RAM only, and discard it after handling; prove cleanup on success and every failure/cancellation path.
 7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
 **Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
@@ -308,6 +331,7 @@ Tasks:
 | AI-W03 | Approved AI tool scope/feature mapping | AI-W01 | Every registered tool maps to approved contract | **PARTIAL** |
 | AI-W04 | Universal orchestration-boundary enforcement | AI-W02, AI-W03 | All approved AI paths use governed boundary | **PARTIAL** |
 | AI-W13 | Group mention event isolation and concurrency verification | AI-W01, AI-W04 | Distinct mentions from different users are independently identified, processed and replied to without overwrite, starvation or misattribution | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
+| AI-W14 | Group relevant-context preservation and RAM-only lifecycle | AI-W13, AI-W04 | Exact referenced message(s) and invoking question remain mandatory; only relevant bounded context is added; context/mention metadata is never persisted and is discarded after handling | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
 | AI-W06 | Tenant-isolation matrix and negative tests | AI-W03, AI-W05 | Every AI tool resource path tested | **VERIFICATION OPEN** |
 | AI-W07 | Side-effect/idempotency/confirmation policy | AI-DEC-07, AI-DEC-08 | Per-tool safety contract approved | **OWNER DECISION REQUIRED** |
