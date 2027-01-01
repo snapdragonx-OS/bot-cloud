@@ -36,6 +36,9 @@ The current source contains a Master Bot AI processing path for eligible Private
 - No offline queueing, history catch-up, or replay is performed.
 
 
+## 7. Verification
+- Unit, isolation, concurrency, SSRF, and OWN BOT access-denial tests in `apps/api/src/ai/master-bot-ai.service.spec.ts`.
+- Full workspace package build (`npm run build:packages`), API build (`npm run build -w @bot-cloud/api`), and Vitest suite (`npm test`).
 ## 8. OWNER-approved Group AI media scope — 2027-01-01
 
 This section records approved target product scope separately from the current source behavior described in Sections 1–7. The capabilities below are **OWNER APPROVED / IMPLEMENTATION NOT ESTABLISHED**; they must not be described as currently implemented until source and runtime evidence exists.
@@ -68,6 +71,3 @@ This section records approved target product scope separately from the current s
 - Provider capability, supported media/document formats, size/duration/page limits, extraction strategy, and failure behavior require technical specification and verification before implementation.
 - This section does not change the current-source inventory in Section 4 or claim implementation. It records the OWNER-approved target scope only.
 
-## 7. Verification
-- Unit, isolation, concurrency, SSRF, and OWN BOT access-denial tests in `apps/api/src/ai/master-bot-ai.service.spec.ts`.
-- Full workspace package build (`npm run build:packages`), API build (`npm run build -w @bot-cloud/api`), and Vitest suite (`npm test`).
