@@ -257,3 +257,44 @@ This order is a proposed engineering sequence, not a change to product priority 
 - [WP-05 AI Boundary and Security Engineering Review](../security/wp-05-ai-boundary-security-engineering-review-2027-01-01.md)
 - [Approved product decisions](../product/decisions.md)
 - [Approved architecture decisions](../architecture/decisions/)
+
+## 9. Implementation execution update — 2027-01-01
+
+This section records the Development Engineering implementation pass on branch `sanjidewe/continue-01012027`. It does not replace test, CI, live-integration, deployment, or OWNER approval evidence.
+
+| Work package | Source implementation status | Verification / gate |
+|---|---|---|
+| DE-01 | Implemented socket shutdown acknowledgement and keep Master Bot lease held until shutdown completes, including reconnect ordering. | Runtime/two-process verification not run. |
+| DE-02 | Enforced Zod Object schemas and strict unknown-key rejection centrally in the tool registry. Documented trusted account/role provenance at the current application call site. | Full call-site negative-test review and test execution not run. |
+| DE-03 | Scoped OWN BOT revoke/abandon deletion to the owner account and moved recover/cancel ownership checks before runtime lease acquisition, with recheck after lease acquisition. | Full repository matrix and two-account test execution remain open. |
+| DE-04 | Existing migration/preflight implementation retained; no additional source gap was established in this pass. | Disposable PostgreSQL T18–T22 upgrade fixtures and physical-schema checks not run. |
+| DE-05 | Expanded receipt retention cleanup to include terminal success statuses so a failed immediate delete can converge on a later cleanup pass. | Partial-failure and multi-worker overlap tests not run. |
+| DE-06 | Added a bounded safe error formatter, content-free structured security-event record builder, and non-throwing event emitter. API startup/runtime paths now use the safe formatter. | OWNER supplied eight concrete event codes while describing nine as approved. The missing ninth code must be specified before the taxonomy is locked. Hostless configuration/retention remains external. |
+| DE-07 | Extended IPv6 special-use deny ranges; expanded deterministic deny/public vectors; added a local slow-drip test against the actual pinned HTTP transport and URL rejection tests. | Tests have been authored but not executed. Independent IANA registry review and live DNS-rebinding evidence remain separate security gates. |
+
+**No tests, builds, CI runs, WhatsApp live checks, production database operations, or deployment were performed as part of this implementation pass.** Test files added or updated are source changes, not test results.
+
+### DE-06 event-code clarification
+
+The event codes explicitly present in the preceding OWNER-approved proposal are:
+
+1. `RUNTIME_LEASE_LOST`
+2. `IDENTITY_MISMATCH`
+3. `AUTH_STATE_PERSISTENCE_FAILED`
+4. `OUTBOUND_RECEIPT_PERSISTENCE_FAILED`
+5. `TENANT_ACCESS_DENIED`
+6. `TOOL_EXECUTION_REJECTED`
+7. `AI_LINK_FETCH_REJECTED`
+8. `WORKER_JOB_FAILED`
+
+The proposal says nine codes, but only these eight are named. No ninth code has been invented. The structured event contract currently contains these eight until OWNER supplies the missing code.
+
+### Current implementation commits
+
+The following commit sequence records the implementation work. The latest branch HEAD must be checked before using this list as a final commit range:
+
+- DE-01: `d27956a2c94d72d70848acfb86b63f1f86d53569`
+- DE-02: `16738026a70630c22bb156e068c5edc6f77f617c`
+- DE-03: `0dcd19fa5b6e6b8ea06bd48ee64761f214f21936`
+- DE-05: `0914f236e17cb3437d1fb99f6ed74fc373124878`
+- DE-06 / DE-07: subsequent commits on this branch; see the branch history for exact HEAD and changed paths.
