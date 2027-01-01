@@ -13,7 +13,12 @@ import {
   DrizzleUserAccountRepository,
   type DatabaseHandle,
 } from '@bot-cloud/database';
-import { GroupAuthorizationService, OwnedBotService, OwnedBotSessionManager } from '@bot-cloud/server-core';
+import {
+  GroupAuthorizationService,
+  OwnedBotService,
+  OwnedBotSessionManager,
+  redactSensitiveValues,
+} from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
 import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
 import {
@@ -39,13 +44,9 @@ const MASTER_BOT_ID = 'master-bot';
 function safeOperationalError(error: unknown): string {
   if (!(error instanceof Error)) return 'Unknown error';
   const cause = error.cause instanceof Error ? `; cause=${error.cause.name}: ${error.cause.message}` : '';
-  const summary = `${error.message}${cause}`
-    .replace(/\b[A-Za-z0-9._:-]{6,}@(s\.whatsapp\.net|g\.us|lid)\b/gi, '[REDACTED]')
-    .replace(/\b\+?\d[\d\s().-]{6,}\d\b/g, '[REDACTED]')
-    .replace(/\bBearer\s+[^\s]+/gi, '***')
-    .replace(/\b(api[_-]?key|token|secret|password)\s*[=:]\s*[^\s,;]+/gi, '$1=[REDACTED]')
-    .slice(0, 240);
-  return `${error.name}: ${summary}`;
+  const name = redactSensitiveValues(error.name).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || 'Error';
+  const summary = redactSensitiveValues(`${error.message}${cause}`).slice(0, 240);
+  return `${name}: ${summary}`;
 }
 
 function createGroupCommandServices(botId: string, getTransport: () => BaileysTransport) {
@@ -169,7 +170,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const onOutboundProviderStatus = async (status: OutboundProviderStatus): Promise<void> => {
       await outboundDeliveryReceiptRepository.recordProviderStatus(status);
       this.logger.log(
-        `Outbound provider status: bot=${status.botId} message=${status.providerMessageId} status=${status.status}${status.failureCode ? ` code=${status.failureCode}` : ''}`,
+        `Outbound provider status: bot=${status.botId} status=${status.status}${status.failureCode ? ` code=${status.failureCode}` : ''}`,
       );
     };
     const onOutboundReceiptProcessingError = (error: unknown): void => {
