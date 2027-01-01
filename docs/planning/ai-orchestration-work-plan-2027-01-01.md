@@ -1,0 +1,335 @@
+# AI Orchestration — Work Documentation and Implementation Plan
+
+**Repository:** snapdragonx-OS/bot-cloud  
+**Target branch:** sanjidewe/AI-orchestration  
+**Scope:** AI orchestration  
+**Document type:** Engineering work baseline, implementation status, risk register, decision register, and ordered work plan  
+**Status date:** 2027-01-01  
+**Change authority:** OWNER retains authority over product decisions  
+**Posture:** This document records source evidence and plans work. It does not authorize a product change, feature expansion, deployment, or production operation.
+
+---
+
+## 1. Purpose
+
+This document establishes one scope-focused engineering reference for AI orchestration on the target branch. It distinguishes:
+
+1. Capabilities already implemented in source.
+2. Capabilities partially implemented or not yet mature.
+3. Capabilities not implemented in the inspected AI-orchestration paths.
+4. Verification and external/security gates that must not be mislabeled as missing source code.
+5. Decisions requiring clarification before implementation can safely proceed.
+6. An ordered work plan with completion evidence.
+
+This is an engineering status and work plan. It is not a new product specification and does not amend any approved Product Decision (PD), Architecture Decision Record (ADR), OWNER instruction, or feature contract.
+
+## 2. Product and scope protection
+
+The following rules are mandatory throughout this work:
+
+- Do not change, reinterpret, weaken, or silently extend OWNER-approved product decisions.
+- PD-016 and ADR-016 remain controlling: AI is for reasoning about the current input and selecting/operating authorized platform tools; it is not an open-ended chatbot product and has no persistent conversational memory.
+- ADR-010 remains controlling: Alibaba Cloud is the initial provider behind a provider-neutral adapter. It does not authorize a specific model, API surface, region, SDK, routing policy, or commercial choice beyond what is explicitly approved.
+- ADR-012 remains controlling: no internal transcript archive or persistent conversational memory; process only the minimum current input/context needed for the approved operation.
+- Existing source behavior is evidence of implementation, not proof that OWNER approved that behavior as a product capability.
+- Where source behavior conflicts with an approved product decision, record the mismatch and obtain the required OWNER/product clarification. Do not silently change product behavior as part of an engineering cleanup.
+- Do not implement feature-specific tools or user-facing behavior without an approved feature contract and acceptance criteria.
+- Keep non-AI-orchestration product areas outside this document's implementation scope unless an explicit dependency is needed to explain an AI boundary.
+
+### 2.1 Scope boundary: absence must not be inferred outside scope
+
+This work plan is limited to AI orchestration. A capability not discussed or not inspected here is **not** thereby declared absent from Bot Cloud.
+
+In particular, do not treat the following as “not implemented” merely because they are outside this work scope: WhatsApp transport and product flows, BOT PRIVATE/BOT GRUP feature definitions, OWN BOT lifecycle, database/domain capabilities, Worker functions, website, billing/commercial policy, deployment infrastructure, and other product functions. Where an AI integration dependency touches one of those areas, record only the specific integration boundary and refer to its own specification/backlog.
+
+## 3. Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| **IMPLEMENTED** | Source implementation exists for the described capability and the inspected code supports the claim. Does not automatically mean runtime, production, security, or product acceptance is complete. |
+| **PARTIAL** | Some source implementation exists, but integration, coverage, behavior, policy alignment, or required maturity is incomplete. |
+| **NOT IMPLEMENTED** | The capability is not present in the inspected AI-orchestration implementation. This is not a claim about unrelated/out-of-scope areas. |
+| **VERIFICATION OPEN** | Source exists, but the required test/runtime/security evidence has not been established for the target branch or environment. |
+| **OWNER DECISION REQUIRED** | Work is blocked on an unresolved product, permission, capability, or risk decision. Engineering must not guess. |
+| **EXTERNAL GATE** | Requires authorized provider, security reviewer, deployment environment, account, or operational evidence beyond ordinary source changes. |
+| **OUT OF SCOPE / DEFERRED** | Not included in this AI-orchestration work plan. It is not a negative implementation finding. |
+
+Assign status to a clearly defined capability, not as a blanket label for a whole subsystem.
+
+## 4. Current implementation baseline
+
+### 4.1 Implemented
+
+| ID | Capability | Current evidence / location | Status |
+|---|---|---|---|
+| AI-IMP-01 | Provider-neutral provider contract and gateway | packages/server-core/src/ai-provider-gateway.ts | **IMPLEMENTED** |
+| AI-IMP-02 | Explicit provider registration, routing by provider ID, model identifier validation | ai-provider-gateway.ts | **IMPLEMENTED** |
+| AI-IMP-03 | Alibaba Model Studio provider adapter | packages/server-core/src/providers/alibaba-model-studio.provider.ts | **IMPLEMENTED** |
+| AI-IMP-04 | Runtime configuration for initial Alibaba provider and model | apps/api/src/ai/ai-runtime.service.ts | **IMPLEMENTED** |
+| AI-IMP-05 | Normalized provider request/response and tool-call contracts | gateway and Alibaba adapter | **IMPLEMENTED** |
+| AI-IMP-06 | Tool registry with unique registration and lookup | packages/server-core/src/tool-execution-registry.ts | **IMPLEMENTED** |
+| AI-IMP-07 | Central strict-object schema validation and Zod input parsing | tool-execution-registry.ts | **IMPLEMENTED** |
+| AI-IMP-08 | Registered-tool allowlist and role checks before execution | tool-execution-registry.ts | **IMPLEMENTED** |
+| AI-IMP-09 | Account ID and correlation ID presence validation in tool context | tool-execution-registry.ts | **IMPLEMENTED** |
+| AI-IMP-10 | Bounded tool-call orchestration loop | packages/server-core/src/ai-tool-orchestrator.ts | **IMPLEMENTED** |
+| AI-IMP-11 | Duplicate tool-call ID rejection and bounded round/call limits | ai-tool-orchestrator.ts | **IMPLEMENTED** |
+| AI-IMP-12 | Provider continuation with assistant tool calls and tool results | Alibaba adapter and orchestrator | **IMPLEMENTED** |
+| AI-IMP-13 | OWN BOT status read tool, scoped by authenticated account context | apps/api/src/ai/ai-runtime.service.ts | **IMPLEMENTED** |
+| AI-IMP-14 | Master Bot AI service identity restriction and transient request context | apps/api/src/ai/master-bot-ai.service.ts | **IMPLEMENTED** |
+| AI-IMP-15 | Text and image input path to provider | Master Bot AI service, runtime, Alibaba adapter | **IMPLEMENTED** |
+| AI-IMP-16 | Bounded safe link extraction/fetch path with SSRF-oriented controls | Master Bot AI service | **IMPLEMENTED** |
+| AI-IMP-17 | Request timeout/cancellation and temporary context cleanup | Master Bot AI service and provider adapter | **IMPLEMENTED** |
+| AI-IMP-18 | Automated test source for gateway, adapter, registry, orchestrator, runtime and Master Bot AI | Corresponding spec files | **IMPLEMENTED** |
+
+### 4.2 Partially implemented / not yet mature
+
+| ID | Capability | Current state and gap | Status |
+|---|---|---|---|
+| AI-PAR-01 | One mandatory orchestration boundary for all AI operations | runWorkflow() uses AiToolOrchestrator, while runMasterChat() calls AiProviderGateway directly. AI calls are not uniformly governed by the orchestrator. | **PARTIAL** |
+| AI-PAR-02 | Alignment of active Master Bot behavior with PD-016 / ADR-016 | Current general conversational instructions in runMasterChat() conflict with the approved bounded reasoning/tool-use policy. Existing behavior must not be treated as OWNER-approved product behavior. | **PARTIAL — OWNER CLARIFICATION REQUIRED** |
+| AI-PAR-03 | Multi-provider runtime readiness | Gateway supports registration of multiple providers, but current AiRuntimeService registers only alibaba-cloud. | **PARTIAL** |
+| AI-PAR-04 | Provider capability declaration/negotiation | Normalized contracts exist, but a complete explicit capability model and feature-to-provider compatibility policy have not been established. | **PARTIAL** |
+| AI-PAR-05 | Tool catalogue coverage | OWN BOT status tool exists. A complete, approved inventory of AI-callable tools and feature contracts is not established. | **PARTIAL** |
+| AI-PAR-06 | Trusted actor/account provenance | Registry validates context fields and roles but relies on callers to supply trusted accountId and actorRole. Full call-site provenance evidence remains open. | **PARTIAL / VERIFICATION OPEN** |
+| AI-PAR-07 | Tenant isolation across every AI-callable resource path | Account-scoped status tool evidence exists; a complete repository/tool ownership matrix and two-account negative evidence remain open. | **PARTIAL / VERIFICATION OPEN** |
+| AI-PAR-08 | Side-effecting tool safety | Registry authorization and strict schemas exist; universal idempotency, confirmation, replay protection, and failure semantics for future side-effecting tools are not established. | **PARTIAL** |
+| AI-PAR-09 | Usage and token accounting | Provider usage normalization/centralized accounting has not been demonstrated end-to-end. | **PARTIAL** |
+| AI-PAR-10 | AI execution observability | Correlation IDs and safe security-event infrastructure exist; complete AI request/tool/provider lifecycle metrics and trace coverage have not been demonstrated. | **PARTIAL** |
+| AI-PAR-11 | Error/log redaction assurance | Safe formatting and structured security-event code exist; comprehensive canary evidence across every AI logging/error/trace boundary remains open. | **PARTIAL / VERIFICATION OPEN** |
+| AI-PAR-12 | SSRF assurance | Defensive source controls and regression tests exist; independent IANA special-use review and separately authorized live-network DNS-rebinding evidence remain open. | **PARTIAL / EXTERNAL GATE** |
+| AI-PAR-13 | Test/CI proof for this target branch | Test source exists. A previously documented green CI run was tied to a different reference HEAD/branch; it must not be represented as target-branch verification without an exact matching run. | **PARTIAL / VERIFICATION OPEN** |
+| AI-PAR-14 | Production/security readiness | Engineering controls exist, but WP-05 explicitly remains NOT SECURITY APPROVED. | **PARTIAL / EXTERNAL GATE** |
+
+### 4.3 Not implemented in the inspected AI-orchestration paths
+
+These are capability gaps, not decisions to add them. Their need and priority must be decided before implementation.
+
+| ID | Capability | Current evidence | Status |
+|---|---|---|---|
+| AI-MISS-01 | Automatic provider fallback chain | Gateway rejects unknown/unregistered provider; no fallback chain established. | **NOT IMPLEMENTED** |
+| AI-MISS-02 | Provider health registry/health-based failover | No provider health/failover subsystem established in inspected AI runtime. | **NOT IMPLEMENTED** |
+| AI-MISS-03 | Cost-aware or capability-aware model routing policy | No such routing policy established. | **NOT IMPLEMENTED** |
+| AI-MISS-04 | Orchestration-level retry/backoff policy | No general retry policy established in inspected orchestration engine. | **NOT IMPLEMENTED** |
+| AI-MISS-05 | Central AI task/job lifecycle registry | No general AI task lifecycle subsystem established in inspected paths. | **NOT IMPLEMENTED** |
+| AI-MISS-06 | General human-approval workflow for sensitive AI tool actions | No general approval workflow established in inspected paths. | **NOT IMPLEMENTED** |
+
+No item above should be implemented automatically. A capability may be unnecessary, deferred, or prohibited by an OWNER decision.
+
+## 5. Risks and required controls
+
+Risk ratings below are engineering assessments for prioritization, not pre-existing repository P0/P1 classifications.
+
+| ID | Risk | Impact | Current control / gap | Required treatment |
+|---|---|---|---|---|
+| AI-R-01 | Direct Master Chat provider path bypasses orchestrator | AI behavior may bypass intended tool allowlist, authorization and bounded execution boundary; product-policy mismatch | Workflow path uses orchestrator; Master Chat calls gateway directly | Resolve behavior against PD-016 first; then ensure every approved AI operation uses authorized execution boundary |
+| AI-R-02 | Untrusted or incorrectly sourced actor context | Cross-account access or privilege escalation if caller supplies forged account/role | Registry validates supplied values but does not authenticate provenance | Inventory all context construction sites; prove server-side identity provenance; negative tests for forged account/role |
+| AI-R-03 | Incomplete tenant isolation evidence | A future tool may access another USER's resource | One status tool is account-scoped; universal coverage not proven | Repository/tool ownership matrix and two-account negative tests for every AI-callable resource |
+| AI-R-04 | Unapproved or overly broad tool catalogue | AI may expose product behavior not approved by OWNER | Current catalogue is narrow; feature contracts remain separate | Only register tools mapped to approved feature contracts and explicit role/resource permissions |
+| AI-R-05 | Repeated side effects or uncertain retry behavior | Duplicate changes, messages, or operations | Universal idempotency/confirmation contract not established | Define per-tool side-effect class, idempotency key, confirmation and retry semantics before enabling side effects |
+| AI-R-06 | Provider outage or rate limiting | AI operations fail or degrade | Timeout/error handling exists; fallback/health/retry policy absent | Decide whether fallback/retry is required; do not silently switch provider/model |
+| AI-R-07 | Provider capability mismatch | Tool calls or multimodal requests fail for a selected model | Alibaba adapter and current tests exist; capability model incomplete | Validate exact selected model/API capabilities; fail explicitly when unsupported |
+| AI-R-08 | Prompt injection through user input, image or retrieved link content | Model may propose unauthorized or irrelevant tool calls | Tool registry remains backend enforcement boundary; full regression suite not established | Treat external content as untrusted; test tool boundary against injection; never delegate authorization to prompts |
+| AI-R-09 | SSRF or DNS/address-classification bypass | Internal network access or data exposure | Pinned transport and address checks exist; independent review open | Complete independent IANA review and authorized network test; preserve bounded size/time/redirect behavior |
+| AI-R-10 | Sensitive data in logs/errors/traces | Message, credential, token, image, URL or identity leakage | Redaction utilities/security-event contract exist; end-to-end canary evidence open | Canary tests across logs/errors/traces; retain only allowlisted operational metadata |
+| AI-R-11 | Inaccurate status reporting | Source presence or a green CI run may be mistaken for runtime/security/product approval | Multiple status dimensions defined here | Report source, CI, runtime, security and OWNER approval separately |
+| AI-R-12 | Scope creep into product decisions | Engineering work changes user-facing behavior without OWNER authorization | PD/ADR change-control already exists | Stop at unresolved product boundary; record decision request; no implicit product changes |
+
+## 6. OWNER decisions and clarifications required
+
+These questions are deliberately separated from implementation tasks. No answer is assumed in this document.
+
+| Decision ID | Question requiring clarification | Why it matters | Safe default until decided |
+|---|---|---|---|
+| AI-DEC-01 | How should active Master Bot runMasterChat() be reconciled with approved PD-016 / ADR-016? Should current free-form response path be retired/replaced by bounded reasoning and approved tool selection, or is there a separately approved exception documented elsewhere? | Direct source/product-policy conflict. | Do not expand or treat free-form chat as approved product capability; do not silently disable/change current behavior without OWNER direction. |
+| AI-DEC-02 | Is current initial AI scope limited to OWN BOT status reasoning, or are there other already-approved AI operations/tools? If others exist, identify their approved specifications. | Prevents inventing feature scope and registering unapproved actions. | Keep current registered tool set; inventory other product capabilities without exposing them to AI. |
+| AI-DEC-03 | Is a second provider required in the current implementation milestone, or is provider-neutral architecture plus Alibaba as sole initial runtime provider sufficient? | ADR-010 requires replaceability but does not require multiple live providers immediately. | Preserve adapter abstraction; do not add a vendor or production fallback without approval. |
+| AI-DEC-04 | Are provider fallback, automatic retries, and health-based routing required? If yes, what failure classes, retry limits, provider priority and switching constraints apply? | Automatic switching can change cost, model behavior, data region and reliability assumptions. | Fail explicitly; do not silently switch provider/model. |
+| AI-DEC-05 | Which exact Alibaba product/API surface, region, model(s), and structured tool-calling capability are approved for initial runtime? | ADR-010 leaves these details open; they affect compatibility and operations. | Keep current configuration as implementation evidence, not final OWNER model/API approval. |
+| AI-DEC-06 | What AI usage data may be retained (e.g. token counts, provider/model ID, latency, outcome, tool name), and what are its purpose, access and retention period? | Needed for usage accounting and observability without retaining prompts/responses. | Do not persist prompt, model output, transcript, image bytes or full message payload; add no new usage fields until purpose/retention is agreed. |
+| AI-DEC-07 | Which tool actions, if any, require user confirmation or OWNER approval before execution? | Required to design safe side-effecting tools. | No new side-effecting AI tool is enabled until its feature contract defines authorization, confirmation, idempotency and failure behavior. |
+| AI-DEC-08 | Is a general human-approval workflow needed, or should approval remain feature-specific and outside the AI engine? | Avoids building a generic product workflow without need. | Do not build a general approval subsystem absent approved use cases. |
+| AI-DEC-09 | What is the acceptable operational target for AI latency, provider timeout, request concurrency and per-account limits? | Needed for capacity, timeout and abuse controls. | Preserve existing bounded timeouts; do not invent commercial quotas or product limits. |
+| AI-DEC-10 | Who will provide independent WP-05 security review and authorize any live-network SSRF/DNS-rebinding exercise? | Security approval cannot be self-declared by source implementation or ordinary CI. | Keep security status NOT SECURITY APPROVED until independent evidence and required OWNER risk acceptance exist. |
+
+A decision is closed only when the OWNER's answer is recorded in the canonical decision process and affected specifications are updated. This work plan itself does not close any decision.
+
+## 7. Ordered AI-orchestration work plan
+
+Work is ordered by dependency. Do not skip an OWNER gate to make downstream tasks appear complete.
+
+### Phase 0 — Establish branch baseline and traceability
+
+**Goal:** Tie every status claim to target branch, exact source and approved requirement.
+
+Tasks:
+1. Record target branch HEAD SHA and audit date.
+2. Inventory AI source, tests, runtime call sites, configuration, docs and security review.
+3. Map each AI behavior to PD-016, ADR-010, ADR-012, ADR-016 and any approved feature contract.
+4. Reconcile stale implementation-status statements in related docs only through a separate controlled documentation update; do not rewrite approved decisions.
+5. Record exact-HEAD CI evidence separately from tests merely present in source.
+
+**Acceptance evidence:** branch/HEAD recorded; file and call-site inventory; requirement-to-source traceability matrix; no claim that out-of-scope capabilities are absent.
+
+### Phase 1 — Close product-boundary questions
+
+**Goal:** Resolve ambiguities before changing AI execution behavior.
+
+Tasks:
+1. Submit AI-DEC-01 to OWNER for Master Chat/PD-016 conflict resolution.
+2. Confirm AI tool scope and feature-contract mapping (AI-DEC-02).
+3. Confirm initial provider/model/API selection and whether multiple live providers are required now (AI-DEC-03 to AI-DEC-05).
+4. Confirm allowed usage metadata and retention (AI-DEC-06).
+5. Confirm confirmation/approval policy for side-effecting tools (AI-DEC-07 and AI-DEC-08).
+6. Confirm operational targets and independent security-review owner (AI-DEC-09 and AI-DEC-10).
+
+**Acceptance evidence:** decisions recorded in canonical OWNER decision process; related PD/ADR/specification changes approved where necessary; unresolved items remain blocked.
+
+### Phase 2 — Make the orchestration boundary consistent
+
+**Goal:** Ensure every approved AI operation follows the same backend-governed boundary.
+
+Tasks:
+1. Trace all AI provider invocations in API and shared packages.
+2. Classify each call as reasoning-only, tool-selection, or approved non-tool provider capability.
+3. After AI-DEC-01, refactor only the approved path so AI tool proposals pass through provider-neutral contract, tool registry, role/resource checks and bounded orchestrator.
+4. Prevent direct feature modules from invoking provider adapters or vendor SDKs.
+5. Ensure current-input/minimum-context behavior and transient-only content handling remain consistent with ADR-012/016.
+6. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
+
+**Acceptance evidence:** complete provider invocation call-site inventory; every approved tool-enabled AI path proven to pass through orchestrator and registry; no unauthorized direct provider invocation from feature/domain code; regression tests; no product behavior changed beyond explicit OWNER approval.
+
+### Phase 3 — Harden actor, role and tenant trust boundaries
+
+**Goal:** Make authorization reliable independently of model output.
+
+Tasks:
+1. Trace all construction sites for ToolExecutionContext.
+2. Prove account and role originate from trusted server-side identity/account resolution.
+3. Ensure model input/output cannot set or override actor identity, account identity, role, or resource ownership.
+4. Inventory every registered tool's role, account scope, resource ownership and data classification.
+5. Add two-account negative tests for every AI-callable resource path.
+6. Ensure strict object validation, unknown-tool rejection, malformed-input rejection and duplicate-call protection remain enforced.
+7. For each future side-effecting tool, define idempotency, confirmation, authorization and failure semantics before registration.
+
+**Acceptance evidence:** context provenance matrix; tool permission/resource matrix; two-account negative test results; forged role/account and prompt-injection regression tests; no tool can authorize itself based on model-supplied values.
+
+### Phase 4 — Complete provider contract and capability validation
+
+**Goal:** Make provider integration predictable without prematurely adding vendors.
+
+Tasks:
+1. Review normalized provider request, response, error and usage contracts.
+2. Define explicit provider capability representation only after required capabilities are agreed.
+3. Validate exact selected Alibaba API surface/model for structured tool selection, input/output constraints, image support if approved, timeouts and error behavior.
+4. Add provider contract tests using a mock provider.
+5. If AI-DEC-03 approves a second provider, add it as a separate adapter and run the same contract tests; do not leak provider-specific types into domain logic.
+6. Add fallback, retry or health-based routing only if AI-DEC-04 explicitly approves the behavior and constraints.
+7. Never silently change provider/model in a way that changes data region, cost, capability or behavior.
+
+**Acceptance evidence:** provider contract test suite; selected model/API compatibility evidence; explicit unsupported-capability behavior; if approved, second adapter tests without domain-logic changes; if not approved, document deliberate single-provider runtime state as a decision, not a defect.
+
+### Phase 5 — Complete operational accounting and observability
+
+**Goal:** Make AI execution measurable without creating a message archive.
+
+Tasks:
+1. Propose an allowlisted AI operational event schema.
+2. Include only approved metadata such as opaque correlation/tenant reference, provider/model identifier, tool name, latency, token/usage counters and outcome, subject to AI-DEC-06.
+3. Exclude prompts, generated text, transcripts, image bytes, full provider payloads, credentials, raw URLs and unnecessary personal identifiers.
+4. Add safe error mapping for provider failures, malformed responses, timeout, cancellation and tool rejection.
+5. Add bounded metrics for provider availability/latency, tool outcomes, request failure and usage where approved.
+6. Define retention and access policy before persistence is enabled.
+
+**Acceptance evidence:** approved event schema and retention; canary tests proving secrets/prompts/message bodies/provider fragments do not leak; timeout/cancellation/malformed-output/safe-error tests; no transcript or persistent conversational-memory subsystem.
+
+### Phase 6 — Security assurance and regression completion
+
+**Goal:** Close technical evidence gaps without self-approving security.
+
+Tasks:
+1. Complete prompt-injection tests against tool allowlist, role checks, account scope and untrusted link/image context.
+2. Complete provider timeout, abort, malformed response, oversized response and sanitized-error tests.
+3. Complete AI logging/error/trace canary scans.
+4. Complete SSRF regression review, independent IANA special-use address review and separately authorized network-level tests.
+5. Review tool schemas, actor provenance, tenant matrix and side-effect idempotency.
+6. Submit complete evidence pack to an independent security reviewer.
+7. Obtain OWNER acceptance for residual risks where required.
+
+**Acceptance evidence:** relevant unit/integration/security test output tied to exact HEAD; independent review findings and closure evidence; OWNER residual-risk decisions where required; security approval remains separate from engineering implementation status.
+
+### Phase 7 — Target-branch verification and readiness review
+
+**Goal:** Establish a truthful readiness statement for this branch.
+
+Tasks:
+1. Run configured package/application builds, type checks, lint, formatting and relevant test suites in approved development environment.
+2. Record exact branch HEAD and CI run URL.
+3. Run authorized integration tests against controlled provider mocks or non-production provider credentials.
+4. Verify no prompts, transcripts, message bodies or image bytes are persisted in DB, queues, logs or traces.
+5. Review all open risks, OWNER decisions and external gates.
+6. Publish final AI-orchestration readiness report with source, test, runtime, security and product-approval statuses separated.
+
+**Acceptance evidence:** green exact-HEAD configured CI; test coverage and integration evidence; no unresolved P1 trust-boundary blocker for approved AI scope; explicit OWNER decisions; independent security disposition; no deployment/production-readiness claim without separate authorization.
+
+## 8. Work tracking checklist
+
+| Work ID | Work item | Dependency | Completion condition | Initial status |
+|---|---|---|---|---|
+| AI-W01 | Branch baseline and AI call-site inventory | None | Exact HEAD, files, callers and tests recorded | **PARTIAL** |
+| AI-W02 | OWNER resolution of Master Chat vs PD-016 | AI-W01 | Canonical decision recorded | **OWNER DECISION REQUIRED** |
+| AI-W03 | Approved AI tool scope/feature mapping | AI-W01 | Every registered tool maps to approved contract | **PARTIAL** |
+| AI-W04 | Universal orchestration-boundary enforcement | AI-W02, AI-W03 | All approved AI paths use governed boundary | **PARTIAL** |
+| AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
+| AI-W06 | Tenant-isolation matrix and negative tests | AI-W03, AI-W05 | Every AI tool resource path tested | **VERIFICATION OPEN** |
+| AI-W07 | Side-effect/idempotency/confirmation policy | AI-DEC-07, AI-DEC-08 | Per-tool safety contract approved | **OWNER DECISION REQUIRED** |
+| AI-W08 | Provider/model/capability validation | AI-DEC-03 to AI-DEC-05 | Selected API/model validated | **PARTIAL** |
+| AI-W09 | Multi-provider/fallback decision | AI-DEC-03, AI-DEC-04 | Need and constraints recorded | **OWNER DECISION REQUIRED** |
+| AI-W10 | Usage and observability contract | AI-DEC-06, AI-DEC-09 | Allowlisted schema and retention approved | **OWNER DECISION REQUIRED** |
+| AI-W11 | Security regression and redaction evidence | AI-W04 to AI-W10 | Required tests and independent review evidence | **PARTIAL / EXTERNAL GATE** |
+| AI-W12 | Exact-HEAD CI and readiness review | AI-W04 to AI-W11 | Branch-specific verification report | **VERIFICATION OPEN** |
+
+## 9. Completion criteria for AI orchestration scope
+
+AI orchestration must not be declared complete merely because the provider gateway, one adapter, orchestrator class or unit tests exist.
+
+The scope can be considered engineering-complete only when all applicable criteria below are satisfied:
+
+1. Every approved AI invocation has a documented call path and approved purpose.
+2. Every approved tool-enabled path passes through the common orchestration and backend authorization boundary.
+3. Actor/account/role context is derived from trusted server-side identity resolution.
+4. Every registered tool maps to an approved feature contract, role policy and resource-ownership rule.
+5. Tool inputs are strictly validated; unknown tools and unauthorized actions fail closed.
+6. Side-effecting tools have explicit confirmation, idempotency and failure semantics before enablement.
+7. Provider/model capability is verified for exact selected configuration; unsupported capabilities fail explicitly.
+8. Usage/observability data is allowlisted and retained only under an approved purpose/retention policy.
+9. Prompts, model outputs, transcripts, message bodies and image bytes are not persisted as conversational history.
+10. Relevant failure, timeout, cancellation, malformed-response, prompt-injection, tenant-isolation and redaction tests pass at exact target HEAD.
+11. Required SSRF and other security evidence has been independently reviewed.
+12. All OWNER decisions affecting scope or behavior are recorded and all remaining external gates are visible.
+13. CI, runtime verification, security approval and product approval are reported as separate states.
+
+A criterion that does not apply because OWNER has explicitly deferred or rejected the capability must be recorded as **DEFERRED / NOT REQUIRED BY APPROVED SCOPE**, not silently omitted.
+
+## 10. Related canonical documents
+
+- Product decisions: docs/product/decisions.md — especially PD-008, PD-010 and PD-016.
+- ADR-010: docs/architecture/decisions/ADR-010-alibaba-ai-provider.md.
+- ADR-012: docs/architecture/decisions/ADR-012-whatsapp-owned-message-content.md.
+- ADR-016: docs/architecture/decisions/ADR-016-ai-reasoning-and-tool-execution-only.md.
+- Master Bot AI source-behavior description: docs/architecture/master-bot-ai-capability.md.
+- AI boundary security review: docs/security/wp-05-ai-boundary-security-engineering-review-2027-01-01.md.
+- Development implementation backlog: docs/planning/development-implementation-backlog-2027-01-01.md.
+- DE-09 / DE-10 feature readiness inventory: docs/planning/de09-de10-feature-readiness-inventory-2027-01-01.md.
+- OWNER decision register: docs/planning/owner-decision-register.md.
+- Decision log: docs/planning/decision-log.md.
+
+If an older document says an AI source component is “not started” while current source proves that it exists, treat the older statement as a historical status snapshot and reconcile it through the normal documentation process. Do not alter the approved decision itself.
+
+## 11. Change control and audit trail
+
+- This document is an engineering plan and status record only.
+- Any change to approved product behavior requires explicit OWNER approval and canonical PD/ADR/feature-specification updates.
+- Any new provider, model, region, API surface, tool capability, permission, retention behavior or side effect must follow its applicable decision/approval process.
+- No production deployment, production data operation, live WhatsApp test, live network security exercise or provider spend is authorized by this document.
+- Status updates must include date, target branch HEAD, evidence link/path, test or review result, and any remaining blocker.
+- Keep source implementation, verification, external review, security approval and OWNER approval as separate facts.
