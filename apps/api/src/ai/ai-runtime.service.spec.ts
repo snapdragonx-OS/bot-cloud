@@ -211,9 +211,7 @@ describe('AiRuntimeService', () => {
         undefined,
         undefined,
         undefined,
-        [
-          { data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' },
-        ],
+        [{ data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' }],
       ),
     ).resolves.toContain('belum diaktifkan');
 
