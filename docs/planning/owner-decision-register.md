@@ -151,7 +151,7 @@ The register contains 24 Owner decisions (OD-001 through OD-024), in addition to
   - Historical OD-010 allowance for event receipts is superseded for inbound WhatsApp messages by OD-018 / ADR-025. Do not retain inbound message IDs or receipts; only bounded in-memory duplicate suppression while READY is permitted.
   - Do not store message payloads permanently without a defined need.
   - Cleanup must account for active processes and data dependencies.
-  - Exact operational metadata retention durations are approved in OD-022: application logs 7 days, security events 7 days, completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts: SUCCESS deleted after confirmation; FAILED and UNKNOWN retained for a maximum of 7 days, with hourly cleanup in batches of at most 1,000 rows. Source implementation is present and configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`; Hostless configuration/retention evidence and separately scoped failure-path/overlap verification remain open.
+  - Exact operational metadata retention durations are approved in OD-022: application logs 14 days, security events 14 days (OWNER amendment 2026-12-31 aligning Hostless platform history), completed BullMQ jobs 24 hours, failed BullMQ jobs 7 days, and outbound delivery receipts: SUCCESS deleted after confirmation; FAILED and UNKNOWN retained for a maximum of 7 days, with hourly cleanup in batches of at most 1,000 rows. Source implementation is present and configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`; Hostless configuration/retention evidence and separately scoped failure-path/overlap verification remain open.
 
 ### E. AI PROVIDER AND OPERATIONS
 
@@ -368,8 +368,8 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 - **Approved retention schedule:**
   | Data category | Retention |
   |---|---:|
-  | Application Logs | 7 days |
-  | Security Events | 7 days |
+  | Application Logs | 14 days (amended 2026-12-31; Hostless-aligned) |
+  | Security Events | 14 days (amended 2026-12-31; Hostless-aligned) |
   | Completed BullMQ Jobs | 24 hours |
   | Failed BullMQ Jobs | 7 days |
   | Outbound Delivery Receipts | SUCCESS: delete after confirmation; FAILED/UNKNOWN: maximum 7 days |
