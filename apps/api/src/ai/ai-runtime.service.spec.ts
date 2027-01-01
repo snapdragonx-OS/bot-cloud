@@ -166,7 +166,16 @@ describe('AiRuntimeService', () => {
     const controller = new AbortController();
 
     await expect(
-      runtime.runMasterChat('Apa isi voice note ini?', 'audio-request-1', 'account-1', 'USER', undefined, controller.signal, undefined, [audio]),
+      runtime.runMasterChat(
+        'Apa isi voice note ini?',
+        'audio-request-1',
+        'account-1',
+        'USER',
+        undefined,
+        controller.signal,
+        undefined,
+        [audio],
+      ),
     ).resolves.toBe('Audio tersebut mengatakan Hallo.');
 
     expect(run).toHaveBeenCalledWith(
@@ -194,9 +203,18 @@ describe('AiRuntimeService', () => {
     const run = vi.spyOn(runtime.orchestrator, 'run');
 
     await expect(
-      runtime.runMasterChat('Transkripsikan audio ini.', 'audio-request-2', 'account-1', 'USER', undefined, undefined, undefined, [
-        { data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' },
-      ]),
+      runtime.runMasterChat(
+        'Transkripsikan audio ini.',
+        'audio-request-2',
+        'account-1',
+        'USER',
+        undefined,
+        undefined,
+        undefined,
+        [
+          { data: Buffer.from('audio-bytes'), mimeType: 'audio/ogg', format: 'ogg' },
+        ],
+      ),
     ).resolves.toContain('belum diaktifkan');
 
     expect(run).not.toHaveBeenCalled();
