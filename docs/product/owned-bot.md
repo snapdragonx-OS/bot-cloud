@@ -90,7 +90,7 @@ Not yet implemented by this foundation:
 - Encrypted per-OWN-BOT auth-state persistence, key management, rotation, and recovery.
 - Reconnect scheduler, session health monitoring, and socket ownership coordination.
 - Full message routing and outbound delivery through OWN BOT.
-- Group behavior and group permission/tool execution integration.
+- Complete, formally catalog-gated SHARED GRUP capability execution and its per-capability acceptance contract. Existing source includes admin-only `.gc open` / `.gc close` commands and JOIN GRUP invite handling; see the DE-09 readiness inventory. Their presence does not by itself close the SHARED GRUP feature contract.
 - User-facing Master Bot conversation flow and management commands.
 - Production deployment and compliance/security readiness.
 
