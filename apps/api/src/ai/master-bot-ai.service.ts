@@ -6,10 +6,13 @@ import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole } from '@bot-cloud/contracts';
 import {
+  MAX_AI_AUDIO_BYTES,
   MAX_AI_VIDEO_BYTES,
+  SUPPORTED_AI_AUDIO_FORMATS,
   SUPPORTED_AI_VIDEO_MIME_TYPES,
   type AiProviderImageInput,
   type AiProviderVideoInput,
+  type AiProviderAudioInput,
 } from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
@@ -18,6 +21,7 @@ export const MAX_LINK_BYTES = 256 * 1024;
 const LINK_FETCH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const VIDEO_REQUEST_TIMEOUT_MS = 120_000;
+const AUDIO_REQUEST_TIMEOUT_MS = 120_000;
 const MAX_URLS_PER_MESSAGE = 2;
 
 export interface MasterAiRequestContext {
@@ -52,6 +56,8 @@ export interface MasterAiMentionInput {
   readonly imageMimeType?: string;
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly videoMimeType?: string;
+  readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly audioMimeType?: string;
 }
 
 export type DnsLookupFn = (
@@ -98,6 +104,7 @@ export function detectMasterBotGroupMention(
     ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
+    ...(content.audioMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
   ];
   const mentionedByJid = mentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
@@ -421,21 +428,24 @@ export class MasterBotAiService {
       attachmentReferences: [
         ...(input.downloadImage ? [`image:${input.messageId}`] : []),
         ...(input.downloadVideo ? [`video:${input.messageId}`] : []),
+        ...(input.downloadAudio ? [`audio:${input.messageId}`] : []),
       ],
     };
     this.activeRequests.set(requestId, context);
 
     const controller = new AbortController();
     const timeoutMs =
-      this.linkOptions.requestTimeoutMs ?? (input.downloadVideo ? VIDEO_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+      this.linkOptions.requestTimeoutMs ?? (input.downloadAudio ? AUDIO_REQUEST_TIMEOUT_MS : input.downloadVideo ? VIDEO_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
 
     try {
       const images: AiProviderImageInput[] = [];
       const videos: AiProviderVideoInput[] = [];
-      if (input.downloadImage && input.downloadVideo) {
-        throw new Error('A Group AI request cannot contain both an image and a video attachment.');
+      const audios: AiProviderAudioInput[] = [];
+      const attachmentCount = Number(Boolean(input.downloadImage)) + Number(Boolean(input.downloadVideo)) + Number(Boolean(input.downloadAudio));
+      if (attachmentCount > 1) {
+        throw new Error('A Group AI request can contain only one media attachment.');
       }
       if (input.downloadImage) {
         const data = await input.downloadImage();
@@ -463,6 +473,30 @@ export class MasterBotAiService {
         }
       }
 
+      if (input.downloadAudio) {
+        const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
+        const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
+          'audio/aac': 'aac', 'audio/amr': 'amr', 'audio/flac': 'flac', 'audio/mp4': 'm4a',
+          'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/opus': 'opus',
+          'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/x-ms-wma': 'wma',
+        };
+        const format = formatByMime[mimeType];
+        if (!format) return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
+        try {
+          const data = await withDeadline(input.downloadAudio(controller.signal), timeoutMs, 'AI request timed out.');
+          if (data.length === 0 || data.length > MAX_AI_AUDIO_BYTES) {
+            return 'Ukuran audio terlalu besar. Untuk saat ini, kirim audio maksimal 7 MB.';
+          }
+          audios.push({ data, mimeType, format });
+        } catch (error) {
+          if (controller.signal.aborted) return 'Waktu untuk mengunduh dan memahami audio habis. Coba kirim audio yang lebih pendek.';
+          if (error instanceof Error && error.message.includes('maximum allowed size')) {
+            return 'Ukuran audio terlalu besar. Untuk saat ini, kirim audio maksimal 7 MB.';
+          }
+          throw error;
+        }
+      }
+
       const urls = extractUrlsFromText(input.text);
       const linkSummaries =
         urls.length > 0
@@ -476,7 +510,7 @@ export class MasterBotAiService {
             )
           : [];
 
-      const promptParts = [input.text.trim() || 'Tolong jelaskan pesan/gambar ini.'];
+      const promptParts = [input.text.trim() || (audios.length ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.' : 'Tolong jelaskan pesan/gambar/video ini.')];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }
@@ -489,6 +523,7 @@ export class MasterBotAiService {
         images,
         controller.signal,
         videos,
+        audios,
       );
     } finally {
       clearTimeout(timer);
