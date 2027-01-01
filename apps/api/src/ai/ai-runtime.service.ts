@@ -129,7 +129,13 @@ export class AiRuntimeService {
           ? { providerId: this.route.providerId, model: this.videoModel! }
           : this.route,
       {
-        input: input.trim() || (audios?.length ? 'Transkripsikan ucapan dalam audio ini.' : videos?.length ? 'Jelaskan isi visual video ini.' : 'Tolong jelaskan gambar ini.'),
+        input:
+          input.trim() ||
+          (audios?.length
+            ? 'Transkripsikan ucapan dalam audio ini.'
+            : videos?.length
+              ? 'Jelaskan isi visual video ini.'
+              : 'Tolong jelaskan gambar ini.'),
         correlationId,
         ...(signal ? { signal } : {}),
         ...(images && images.length > 0 ? { images } : {}),
@@ -142,8 +148,8 @@ export class AiRuntimeService {
           (audios?.length
             ? 'Pahami hanya kata-kata dan makna ucapan yang benar-benar terdengar dalam audio. Tuliskan/transkripsikan ucapan secara akurat dan jawab pertanyaan pengguna berdasarkan isi ucapan. Jika ucapan tidak jelas, tandai bagian yang tidak dapat dipastikan. Jangan mengidentifikasi pembicara, menyimpulkan identitas atau biometrik suara, menilai emosi, karakteristik vokal, atau mengklasifikasikan sumber suara. '
             : videos?.length
-            ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
-            : '') +
+              ? 'Analisis hanya informasi visual yang terlihat pada video untuk menjawab pertanyaan pengguna. Jangan mengklaim memahami audio, dialog, OCR, atau detail yang tidak terlihat. Jika bukti visual tidak cukup, katakan dengan jujur. '
+              : '') +
           'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
           'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
       },
