@@ -2,8 +2,8 @@
 
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/continue-01012027`  
-**Baseline branch:** `main`  
-**Baseline commit:** `0f0b3166f75d5f5367e90580cf48f774d206de5f`  
+**Reference branch:** `sanjidewe/continue-01012027`  
+**Reference HEAD:** `0f0b3166f75d5f5367e90580cf48f774d206de5f`  
 **Purpose:** Reconcile stale implementation-status documentation and provide an evidence-based backlog for work that can be completed in the Development Engineering environment.  
 **Scope:** Documentation and implementation planning only. This document does not authorize source-code implementation, live WhatsApp testing, production database changes, or deployment.
 
@@ -24,7 +24,7 @@ Do not reopen an implemented component merely because an older plan still says i
 
 ## 2. Baseline facts
 
-At baseline commit `41a34e3ecdfd30abc6ba64bbbda7416bb11a151a`:
+At reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`:
 
 - The repository has a monorepo workspace containing API, Worker, Website, shared packages, database, contracts, and server-core components.
 - Database canonical identity relationships, foreign keys, supporting indexes, MASTER identity deletion protection, and corresponding Drizzle declarations are present in source.
@@ -294,7 +294,7 @@ The proposal says nine codes, but only these eight are named. No ninth code has 
 
 ### Current implementation commits
 
-The following commit sequence records the implementation work. The latest branch HEAD must be checked before using this list as a final commit range:
+The following commit sequence records the implementation work. This is a historical implementation commit list, not a complete range through the reference HEAD:
 
 - DE-01: `d27956a2c94d72d70848acfb86b63f1f86d53569`
 - DE-02: `16738026a70630c22bb156e068c5edc6f77f617c`
