@@ -36,25 +36,23 @@ At baseline commit `41a34e3ecdfd30abc6ba64bbbda7416bb11a151a`:
 
 ## 3. Development Engineering backlog
 
-### DE-01 — Master Bot cross-process socket ownership
+### DE-01 — Master Bot cross-process ownership verification
 
 **Priority:** P1 — High  
-**State:** IMPLEMENTATION OPEN / source gap identified  
+**State:** SOURCE IMPLEMENTED / RUNTIME VERIFICATION OPEN  
 **Area:** API WhatsApp runtime
 
-**Current evidence:** OWN BOT has a PostgreSQL session-level advisory lease. The Master Bot runtime path in `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts` must be checked against the single-owner invariant; the prior WP-02 audit identifies missing equivalent cross-process enforcement for Master Bot.
+**Current evidence:** `apps/api/src/whatsapp/runtime/whatsapp-runtime.service.ts` creates a `PostgresOwnedBotRuntimeLease` for the canonical `master-bot` identity, acquires it before starting the socket, handles lease loss by marking the runtime not-ready and stopping the local transport, and releases it during shutdown or startup failure. The earlier WP-02 finding that this lease was absent is stale relative to baseline commit `41a34e3ecdfd30abc6ba64bbbda7416bb11a151a`.
 
 **Work to complete:**
-1. Reuse or adapt the existing advisory-lease abstraction for the canonical `master-bot` identity.
-2. Acquire ownership before creating/restoring the Master Bot socket.
-3. Keep the lease for the entire socket lifetime.
-4. On lease loss, fail closed: stop/dispose the socket and make the runtime not-ready.
-5. Release the lease only after socket shutdown has completed.
-6. Preserve startup failure and graceful shutdown ordering.
+1. Review existing tests and identify uncovered lease lifecycle branches.
+2. Add deterministic two-runtime contention coverage using isolated PostgreSQL.
+3. Cover lease loss while the socket is active, startup failure after acquisition, reconnect after contention, and graceful shutdown ordering.
+4. Ensure the lease remains held until socket shutdown has completed.
 
 **Development acceptance evidence:**
-- Unit tests for acquire success, contention, lease loss, startup failure, and release ordering.
-- Two-runtime integration test using isolated PostgreSQL proving only one Master Bot socket owner can start.
+- Unit/integration tests for acquire success, contention, lease loss, startup failure, and release ordering.
+- Two-runtime integration test proving only one Master Bot socket owner can start.
 - No production credentials or production database are used.
 
 ### DE-02 — Tool execution trust boundary and strict schemas
