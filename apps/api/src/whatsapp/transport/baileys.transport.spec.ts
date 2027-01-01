@@ -1,14 +1,44 @@
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import type makeWASocket from '@whiskeysockets/baileys';
 import { WAMessageStatus, type AuthenticationState } from '@whiskeysockets/baileys';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  collectMediaWithinLimit,
   extractNativeFlowResponseId,
   isEligibleBaileysUpsert,
   startBaileysTransport,
   toProviderTimestampMs,
 } from './baileys.transport.js';
+
+describe('Inbound media collection', () => {
+  it('collects a video stream within its configured byte limit', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 32);
+    stream.write(Buffer.from('video-'));
+    stream.end(Buffer.from('bytes'));
+
+    await expect(result).resolves.toEqual(Buffer.from('video-bytes'));
+  });
+
+  it('destroys an oversized video stream and rejects it', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 4);
+    stream.end(Buffer.from('oversized'));
+
+    await expect(result).rejects.toThrow('Inbound media exceeds the maximum allowed size.');
+  });
+
+  it('aborts a pending media stream when the request signal is cancelled', async () => {
+    const stream = new PassThrough();
+    const controller = new AbortController();
+    const result = collectMediaWithinLimit(stream, 32, controller.signal);
+    controller.abort(new Error('request cancelled'));
+
+    await expect(result).rejects.toThrow('request cancelled');
+  });
+});
 
 describe('Baileys provider message timestamp', () => {
   it('converts valid Unix-second timestamps to milliseconds', () => {
