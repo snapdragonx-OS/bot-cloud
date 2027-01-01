@@ -4,7 +4,6 @@ import { UnrecoverableError } from 'bullmq';
 import type { Job } from 'bullmq';
 
 import { RegisteredJobRegistry, UnrecoverableJobError } from './job-registry.js';
-import { loadRuntimeEnvironment } from '@bot-cloud/config';
 import { emitSecurityEvent } from '@bot-cloud/server-core';
 import { RETENTION_QUEUE_NAME } from './worker.constants.js';
 
@@ -42,7 +41,7 @@ export class RegisteredJobProcessor extends WorkerHost {
         error_code: category === 'unrecoverable' ? 'worker_job_unrecoverable' : 'worker_job_retryable',
         ...(job?.id ? { job_id: String(job.id) } : {}),
       },
-      { service: 'worker', env: loadRuntimeEnvironment().NODE_ENV },
+      { service: 'worker', env: process.env.NODE_ENV ?? 'unknown' },
       (record) => process.stderr.write(record + '\\n'),
     );
     process.stderr.write(
