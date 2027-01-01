@@ -18,6 +18,8 @@ import {
   OwnedBotService,
   OwnedBotSessionManager,
   safeOperationalErrorText,
+  emitSecurityEvent,
+  type SecurityEventInput,
 } from '@bot-cloud/server-core';
 import { BaileysBotSessionAdapter } from '../transport/baileys-session.adapter.js';
 import { loadMasterBotAuthState } from '../auth/baileys-auth-state.js';
@@ -76,6 +78,14 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterIdentityMismatch = false;
   private masterSocketGeneration = 0;
   private masterReadyBoundaryMs: number | undefined;
+
+  private logSecurityEvent(event: SecurityEventInput): void {
+    emitSecurityEvent(
+      event,
+      { service: 'api', env: this.environment.NODE_ENV },
+      (record) => this.logger.error(record),
+    );
+  }
 
   constructor(
     private readonly environment: RuntimeEnvironment,
@@ -170,6 +180,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       );
     };
     const onOutboundReceiptProcessingError = (error: unknown): void => {
+      this.logSecurityEvent({
+        event_code: 'OUTBOUND_RECEIPT_PERSISTENCE_FAILED',
+        severity: 'error',
+        error_code: 'receipt_persistence_failed',
+      });
       this.logger.error(`Outbound receipt persistence failed: ${safeOperationalError(error)}`);
     };
     const leaseDatabaseUrl = this.environment.DATABASE_DIRECT_URL ?? databaseUrl;
@@ -192,6 +207,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
       this.masterSocketOpen = false;
       void this.transport?.closeAndWait().catch((closeError: unknown) => {
         this.logger.error(`Master Bot transport shutdown after lease loss failed: ${safeOperationalError(closeError)}`);
+      });
+      this.logSecurityEvent({
+        event_code: 'RUNTIME_LEASE_LOST',
+        severity: 'error',
+        error_code: 'master_runtime_lease_lost',
       });
       this.logger.error(`Master Bot runtime lease lost; local socket is stopping: ${safeOperationalError(error)}`);
       scheduleMasterReconnect();
@@ -525,6 +545,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
             },
             onCredentialsPersistenceError: (error) => {
               reloadMasterAuthState = true;
+              this.logSecurityEvent({
+                event_code: 'AUTH_STATE_PERSISTENCE_FAILED',
+                severity: 'error',
+                error_code: 'master_auth_state_persistence_failed',
+              });
               this.logger.error(`Master Bot credential persistence failed: ${safeOperationalError(error)}`);
             },
             onConnection: (connection, _identity, phoneNumber) => {
@@ -542,6 +567,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
                   const reason = phoneNumber
                     ? 'Connected account does not match MASTER_BOT_WHATSAPP_NUMBER.'
                     : 'Connected account phone number could not be verified.';
+                  this.logSecurityEvent({
+                    event_code: 'IDENTITY_MISMATCH',
+                    severity: 'error',
+                    error_code: 'master_identity_verification_failed',
+                  });
                   this.logger.error(`${reason} Disconnecting the Master Bot transport.`);
                   this.transport?.close();
                   return;
