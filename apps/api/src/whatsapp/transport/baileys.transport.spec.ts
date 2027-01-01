@@ -373,13 +373,28 @@ describe('Baileys transport inbound lifecycle gates', () => {
           key: { id: 'image-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
           message: { imageMessage: { mimetype: 'image/jpeg' } },
         },
+        {
+          key: { id: 'audio-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { audioMessage: { mimetype: 'audio/ogg; codecs=opus', ptt: true } },
+        },
+        {
+          key: { id: 'quoted-audio-1', remoteJid: '628222222222@s.whatsapp.net', fromMe: false },
+          message: {
+            extendedTextMessage: {
+              text: '@123456789 apa isi voice note ini?',
+              contextInfo: { quotedMessage: { audioMessage: { mimetype: 'audio/ogg; codecs=opus', ptt: true } } },
+            },
+          },
+        },
       ],
     });
 
-    await vi.waitFor(() => expect(onInboundMessage).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(onInboundMessage).toHaveBeenCalledTimes(5));
     const textMessage = onInboundMessage.mock.calls[0]?.[0];
     const videoMessage = onInboundMessage.mock.calls[1]?.[0];
     const imageMessage = onInboundMessage.mock.calls[2]?.[0];
+    const audioMessage = onInboundMessage.mock.calls[3]?.[0];
+    const quotedAudioMessage = onInboundMessage.mock.calls[4]?.[0];
 
     expect(textMessage?.downloadImage).toBeUndefined();
     expect(textMessage?.downloadVideo).toBeUndefined();
@@ -387,6 +402,13 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(videoMessage?.downloadImage).toBeUndefined();
     expect(imageMessage?.downloadImage).toEqual(expect.any(Function));
     expect(imageMessage?.downloadVideo).toBeUndefined();
+    expect(audioMessage?.downloadAudio).toEqual(expect.any(Function));
+    expect(audioMessage?.audioMimeType).toBe('audio/ogg; codecs=opus');
+    expect(quotedAudioMessage?.downloadAudio).toEqual(expect.any(Function));
+    expect(quotedAudioMessage?.audioMimeType).toBe('audio/ogg; codecs=opus');
+    expect(textMessage?.downloadAudio).toBeUndefined();
+    expect(videoMessage?.downloadAudio).toBeUndefined();
+    expect(imageMessage?.downloadAudio).toBeUndefined();
   });
 
   it('records an outbound attempt before sending and updates it only after provider acknowledgement', async () => {
