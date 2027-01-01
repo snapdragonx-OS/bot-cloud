@@ -116,10 +116,7 @@ export class AiRuntimeService {
     if (videos?.length && !this.videoModel) {
       return 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
-    if (
-      (videos?.length && images?.length) ||
-      (audios?.length && (images?.length || videos?.length))
-    ) {
+    if ((videos?.length && images?.length) || (audios?.length && (images?.length || videos?.length))) {
       throw new Error('Only one media attachment is supported per request.');
     }
     if (
