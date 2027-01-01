@@ -442,8 +442,7 @@ export class MasterBotAiService {
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
       }
       if (input.downloadVideo) {
-        const mimeType =
-          (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
         if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
           return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
         }
