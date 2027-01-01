@@ -24,6 +24,7 @@ The current source contains a Master Bot AI processing path for eligible Private
 - **Image Understanding**: Downloads the image attached to the mention message and includes it in the normalized orchestration request. `AiToolOrchestrator` invokes `AiProviderGateway` internally; the feature service does not call the gateway directly.
 - **Link Understanding**: Extracts `http:`/`https:` URLs from the mention message and fetches bounded text/HTML summaries with SSRF protection (blocking `localhost`, loopback, link-local, and private/reserved IP ranges), 5-second timeout, and 256 KB size limit. The resulting request, including any link summary, is passed through `AiToolOrchestrator` before a user-facing answer is returned.
 - **Mandatory Orchestration**: `runWorkflow()` and `runMasterChat()` both invoke `AiToolOrchestrator`. `AiRuntimeService` keeps its `AiProviderGateway` private; feature and transport code receive no direct gateway access.
+- **Group Tool Isolation**: Group AI supplies an empty per-request tool allowlist. The orchestrator advertises no platform tools for Group AI and rejects any unapproved tool proposal even if a provider returns one. Private platform workflows retain their separately authorized tool scope.
 
 ## 5. Request Context Isolation & Temporary RAM Lifecycle
 - Each mention creates an isolated, immutable `MasterAiRequestContext` in RAM (`requestId`, `botIdentity`, `chatId`, `chatType`, `messageId`, `senderId`, `receivedAt`, `content`, `mentionMetadata`, `attachmentReferences`).
