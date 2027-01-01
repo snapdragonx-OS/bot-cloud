@@ -413,3 +413,8 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
   - OWN BOT revocation and account deletion continue to take precedence over ordinary retention.
   - Implementation, regression tests, and CI verification must be tracked separately; this approval does not authorize production database mutation or deployment.
 - **Authority:** OWNER approval on 2026-12-31; see ADR-026.
+
+
+## Implementation-status reconciliation — 2027-01-01
+
+This register remains authoritative for OWNER policy decisions; it is not the source-of-truth for current code implementation status. Any older statements above that say implementation or verification is outstanding are historical unless they match the current [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md). In particular, approved retention policy OD-022 and outbound receipt behavior OD-024 have source implementation, and the configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). Do not re-open implementation tasks already recorded as SOURCE IMPLEMENTED. Keep OWNER policy approval, source implementation, automated CI evidence, live/runtime verification, and operational acceptance as separate statuses. No policy decision is changed by this addendum.
