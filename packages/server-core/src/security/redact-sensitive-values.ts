@@ -47,8 +47,8 @@ function safeText(value: unknown): string {
 function summarizeError(error: unknown, depth: number, seen: WeakSet<object>): string {
   if (depth > MAX_ERROR_DEPTH) return '[CAUSE_DEPTH_LIMIT]';
   if (error === null || error === undefined) return 'Unknown error';
-  if (typeof error === 'string') return error.slice(0, MAX_ERROR_TEXT_LENGTH);
-  if (typeof error !== 'object' && typeof error !== 'function') return safeText(error);
+  if (typeof error === 'string') return '[NON_ERROR_THROWN_STRING]';
+  if (typeof error !== 'object' && typeof error !== 'function') return '[NON_ERROR_THROWN_VALUE]';
 
   try {
     const object = error as object;
@@ -65,14 +65,13 @@ function summarizeError(error: unknown, depth: number, seen: WeakSet<object>): s
     if (typeof Headers !== 'undefined' && error instanceof Headers) return '[Headers redacted]';
 
     const name = safeText(safeRead(error, 'name')) || 'Error';
-    const message = safeText(safeRead(error, 'message'));
-    const parts = [name, message].filter(Boolean);
+    // Error messages are untrusted and may contain prompts, message bodies,
+    // provider payloads, URLs, or identifiers. Log type/cause metadata only.
+    const parts = [name];
 
     const errors = safeRead(error, 'errors');
     if (Array.isArray(errors)) {
-      const nested = errors
-        .slice(0, 8)
-        .map((item) => summarizeError(item, depth + 1, seen));
+      const nested = errors.slice(0, 8).map((item) => summarizeError(item, depth + 1, seen));
       parts.push(`AggregateError[${nested.join(' | ')}]`);
     }
 
