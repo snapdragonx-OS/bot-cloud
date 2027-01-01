@@ -158,14 +158,14 @@ The synchronous processing decision is a design constraint, not proof of reliabi
 
 ## 15. Foundation engineering design reference
 
-The detailed proposed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Technical compatibility evidence is still required to close the relevant G0 blockers.
+The detailed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). The approved workspace/toolchain implementation is present and configured CI passed at the reference HEAD; only specific runtime/security/operational evidence in the current backlog remains open.
 
 
 ## 16. OWN BOT multi-session and shared capability architecture
 
-OWN BOT is a separate sender/session model. Each USER may have one OWN BOT number in the initial release; the USER may disconnect it at any time. The requested number is not trusted as proof of ownership. A pairing adapter must complete the WhatsApp linked-device authorization flow and provide a verified number match before the domain lifecycle may transition from PAIRING to CONNECTED.
+OWN BOT is a separate sender/session model. Each USER may have one OWN BOT number in the initial release. There is no ordinary disconnect state/action: REVOKED is the only terminal lifecycle state, while temporary transport loss preserves the logical session. The requested number is not trusted as proof of ownership. The implemented pairing flow completes WhatsApp linked-device authorization and validates provider identity before the domain lifecycle may transition from PAIRING to CONNECTED.
 
-The runtime must distinguish the Master Bot session from each OWN BOT session. Each session requires an isolated auth-state namespace, one active socket owner, independent connection health/reconnect handling, and ownership-scoped routing. Disconnecting one OWN BOT must close/revoke only that session and must not affect the Master Bot or other OWN BOT sessions.
+The runtime must distinguish the Master Bot session from each OWN BOT session. Each session requires an isolated auth-state namespace, one active socket owner, independent connection health/reconnect handling, and ownership-scoped routing. Revoking one OWN BOT must stop and permanently remove only that session and its bot-scoped data; it must not affect the Master Bot or other OWN BOT sessions.
 
 The shared capability catalog contains two capability families: SHARED PRIVATE and SHARED GRUP. Both are modeled in the architecture; only SHARED GRUP is enabled in the initial release. Capability implementations remain platform-managed and are invoked through backend permission checks. SHARED PRIVATE must be denied while disabled. See [OWN BOT Specification](../product/owned-bot.md), [ADR-024](decisions/ADR-024-owned-bot-and-shared-capabilities.md), and [OWN BOT Implementation Plan](../planning/owned-bot-implementation-plan.md).
 
