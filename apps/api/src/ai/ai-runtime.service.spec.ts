@@ -103,6 +103,70 @@ describe('AiRuntimeService', () => {
     );
   });
 
+  it('routes video understanding through the explicitly configured visual model and orchestrator', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
+      response: { outputText: 'Seseorang sedang berjalan.', toolCalls: [], finishReason: 'completed' },
+      toolExecutions: [],
+      limitReached: false,
+    });
+    const video = { data: Buffer.from('video-bytes'), mimeType: 'video/mp4' };
+    const controller = new AbortController();
+
+    await expect(
+      runtime.runMasterChat(
+        'Apa yang terlihat?',
+        'video-request-1',
+        'account-1',
+        'USER',
+        undefined,
+        controller.signal,
+        [video],
+      ),
+    ).resolves.toBe('Seseorang sedang berjalan.');
+
+    expect(run).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledWith(
+      { providerId: 'alibaba-cloud', model: 'qwen3-vl-plus' },
+      expect.objectContaining({
+        input: 'Apa yang terlihat?',
+        correlationId: 'video-request-1',
+        videos: [video],
+        signal: controller.signal,
+        instructions: expect.stringContaining('Analisis hanya informasi visual'),
+      }),
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'video-request-1', allowedToolNames: [] },
+    );
+  });
+
+  it('does not call the provider when video model configuration is absent', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run');
+
+    await expect(
+      runtime.runMasterChat('Jelaskan video ini.', 'video-request-2', 'account-1', 'USER', undefined, undefined, [
+        { data: Buffer.from('video-bytes'), mimeType: 'video/mp4' },
+      ]),
+    ).resolves.toContain('belum diaktifkan');
+
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('registers Alibaba Model Studio when complete deployment settings are present', () => {
     const runtime = new AiRuntimeService(
       loadRuntimeEnvironment({
