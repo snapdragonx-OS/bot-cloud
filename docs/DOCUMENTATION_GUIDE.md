@@ -22,6 +22,10 @@ The OWNER is the approval authority for product scope and product behavior. Tech
 
 ## 3. Documentation hierarchy
 
+**Current-status rule (2027-01-01):** The Development Implementation Backlog is the authoritative source-implementation status register. Product Decisions and the OWNER Decision Register govern policy approval; ADRs govern architecture decisions; work-package and dated audit documents preserve evidence/history. A dated snapshot must carry its branch/commit and must be marked historical when a newer exact-HEAD reconciliation supersedes its status. Never copy an old “not implemented”, “CI pending”, or “not tested” statement into a current work list without checking the current source and exact-HEAD CI evidence. Distinguish SOURCE IMPLEMENTED from CI CONFIRMED, runtime verification, security approval, deployment, and OWNER acceptance.
+
+
+
 Use these records for different purposes:
 
 1. **Detailed specification:** The canonical description of how an approved feature or flow must behave.

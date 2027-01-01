@@ -10,7 +10,7 @@
 
 Bot Cloud uses npm Workspaces (ADR-019) for a planned repository containing the public static website, NestJS/Baileys backend runtime, background worker, and shared packages.
 
-The repository has not yet been bootstrapped. Its actual workspace membership, package boundaries, dependency direction, and build/test dependency graph are not yet established. Selecting a dedicated task orchestrator before those details exist would add tooling and configuration without demonstrated need.
+Historical context (2026-12-25): the repository had not yet been bootstrapped. The workspace structure and dependency graph have since been established under ADR-021 and implemented in the repository. Selecting a dedicated task orchestrator before those details exist would add tooling and configuration without demonstrated need.
 
 The OWNER approved a simple initial approach: use npm scripts and do not add Turborepo for the initial foundation.
 
@@ -25,7 +25,7 @@ The OWNER approved a simple initial approach: use npm scripts and do not add Tur
 
 ## Rationale
 
-- The repository is documentation-only and has no measured build/test graph yet.
+- At the time this ADR was written, the repository had no measured build/test graph. The approved npm scripts approach has since been implemented in the monorepo and is exercised by configured CI.
 - npm scripts are already available with the selected package manager and do not add another tool dependency.
 - Explicit scripts keep the initial developer workflow understandable and inspectable.
 - The decision avoids premature optimization while preserving the option to introduce a task orchestrator if implementation evidence justifies it.
@@ -52,4 +52,4 @@ Before the Foundation Readiness Gate:
 ## Approval
 
 - **OWNER approval:** On 2026-12-25, the OWNER approved using npm scripts without Turborepo for the initial foundation.
-- **Implementation status:** NOT STARTED — this ADR records the decision only; no application source code or build scripts are created by this record.
+- **Implementation status (2027-01-01):** npm scripts and workspace orchestration are implemented in the repository. Configured CI successfully runs shared-package build, package/application type-check, tests, lint, formatting, application builds, and BullMQ PostgreSQL verification at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)).

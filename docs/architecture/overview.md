@@ -2,9 +2,9 @@
 
 **Status:** DRAFT — high-level architecture with approved product boundaries  
 **Version:** 0.3  
-**Implementation status:** IN PROGRESS — foundation slice only  
+**Implementation status:** Foundation components are materially implemented; remaining engineering gaps and verification gates are tracked in [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md). This is not a production-readiness claim.  
 **Approval authority:** OWNER  
-**Last updated:** 2026-12-26
+**Last updated:** 2027-01-01
 
 ## 1. Architectural objective
 
@@ -29,7 +29,7 @@ The OWNER has approved:
 - **WhatsApp Business App primary device + Baileys companion device** as the selected connection model, with implementation and technical safeguards defined in ADR-018.
 - **WhatsApp as the sole product operations channel** for OWNER and USER. The public website has no backend, dashboard, login, or user-specific data (ADR-011 / ADR-015).
 
-See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-025](decisions/ADR-025-inbound-ready-runtime-only.md) for individual decisions and their status.
+See [ADR-001](decisions/ADR-001-typescript-javascript.md) through [ADR-026](decisions/ADR-026-outbound-delivery-receipt-retention.md) for individual decisions and their status.
 
 Use one cohesive NestJS backend codebase with explicit domain modules. The WhatsApp socket runtime/API application and background workers may run as separate processes while sharing domain modules. The public static website is a separate static artifact and does not need a Node.js request-time server. Do not create microservices for each feature at the beginning. Extract a module only when measured operational or scaling requirements justify it.
 
@@ -117,16 +117,16 @@ The website uses the approved Next.js 16 / React 19 foundation as a static expor
 
 ## 12. Remaining architecture validation
 
-This document records the approved high-level architecture, not a complete detailed implementation design. Remaining work includes:
-- The repository/workspace layout and package responsibilities are approved by ADR-021. Root/workspace scripts and dependency/build order must be implemented and verified against that structure.
-- NestJS NodeAdapter and the Vitest/ESLint/Prettier toolchain are OWNER-approved in ADR-023; compatibility validation and exact version pinning remain. ESM is the proposed server module baseline.
-- OWNER and Master Bot WhatsApp numbers are deployment-configured through `OWNER_WHATSAPP_NUMBER` and `MASTER_BOT_WHATSAPP_NUMBER`. Only the configured OWNER identity may authorize OWNER-level recovery; changing a number requires redeployment. USER account lifecycle beyond first-contact enrollment remains open.
-- Baileys QR/pairing, auth-state protection, reconnect, Node.js 26/Hostless compatibility, and group capability validation.
-- Synchronous online-only inbound processing is selected by ADR-022/ADR-025; readiness/freshness rejection, no-replay behavior, group prefix filtering, and memory-only duplicate suppression while READY remain technical validation items.
-- Exact Alibaba product/model/region and tool-calling capability.
-- Hostless resource mapping for static website, NestJS API/WhatsApp socket runtime, and worker.
-- CI/CD responsibility is selected by ADR-022; workflow implementation, backup/recovery policy (deferred by OWNER), observability, and operational evidence remain open.
+The architecture foundation and the approved seven-workspace structure are implemented in source. Configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). The following are actual remaining validation or decision items; they must not be treated as missing implementation where source is already present:
 
+- **Workspace and toolchain:** ADR-019 through ADR-023 are implemented; configured CI verifies package/application builds, type-checking, tests, lint, and formatting.
+- **Identity and lifecycle:** canonical OWNER/USER and bot identity, ownership constraints, account-scoped OWN BOT lifecycle, and configured identity routing exist in source. Broader repository-wide tenant-isolation evidence and deferred USER lifecycle semantics remain open.
+- **WhatsApp transport:** Baileys adapter, pairing, encrypted auth-state persistence, reconnect, READY/freshness barriers, serialized credential writes, and socket-lease lifecycle paths exist in source. Dedicated live WhatsApp and multi-process contention verification remain open and require authorized non-production activity.
+- **Inbound boundary:** synchronous READY-only processing and stale-event rejection are implemented and included in configured CI. Live Baileys history-sync/reconnect verification remains separate.
+- **AI provider:** Alibaba is the approved initial provider direction. Exact per-capability API/model/region/endpoint and data-processing validation remain engineering selections; this does not reopen provider direction.
+- **Hostless operations:** resource mapping, deployment configuration, log availability/retention, connection-capacity sizing, and runtime rollback evidence remain external operational work.
+- **Backup/recovery:** OD-009 explicitly does not authorize backup/PITR for the current phase. The accepted recovery model is fresh-database bootstrap with permanent loss of prior database contents and user re-registration/reconnection. Do not list backup/PITR design as an unresolved blocker.
+- **Foundation Readiness Gate:** remains NOT PASSED until its exact remaining evidence and OWNER acceptance are satisfied. This does not make the already implemented foundation source absent.
 
 ## 13. Approved workspace and runtime boundaries
 
@@ -150,23 +150,23 @@ ADR-022 records the OWNER's foundation decisions:
 - Current WhatsApp message content is processed synchronously in process memory. BullMQ is limited to durable metadata-only background work. No full message body, transcript, prompt/response, media payload, or complete provider event object may enter durable queue data, database records, logs, traces, or error reports.
 - Integration testing uses a dedicated test WhatsApp Business account/number and isolated credentials/auth state. Production session credentials must never be reused in development or test.
 - GitHub Actions performs CI on pull requests. Hostless is the deployment/CD authority; PR preview environments are used only if supported. Avoid duplicate deployment pipelines.
-- Backup/recovery targets remain undecided and are explicitly excluded from the current OWNER approval. No RPO, RTO, PITR duration, or backup retention period is approved by this decision.
-- The metadata inventory and proposed retention schedule require a separate OWNER review before any retention period is treated as approved.
+- OD-009 explicitly rejects scheduled backup/PITR for the current phase and accepts permanent loss of prior database contents if the database is lost. The recovery path is fresh database bootstrap and user re-registration/reconnection. This is an approved policy, not an undecided G2 blocker.
+- OD-022 and OD-024 approve the operational metadata and outbound receipt retention schedule. The source cleanup is implemented and configured CI passed; only specifically listed operational verification remains.
 
 The synchronous processing decision is a design constraint, not proof of reliability. Foundation tests must measure event latency, process-crash behavior, reconnect behavior, duplicate handling, and outbound ambiguity. If synchronous processing cannot meet documented acceptance criteria, stop and present evidence plus a separately reviewed alternative; do not silently introduce durable message-body queues or an ephemeral store.
 
 
 ## 15. Foundation engineering design reference
 
-The detailed proposed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). Technical compatibility evidence is still required to close the relevant G0 blockers.
+The detailed TypeScript/module configuration, approved adapter and test-tool choices, process lifecycle, environment configuration, identity/data model, synchronous message reliability constraints, queue taxonomy, and security baseline are recorded in [Foundation Engineering Baseline](foundation-engineering-baseline.md). The approved workspace/toolchain implementation is present and configured CI passed at the reference HEAD; only specific runtime/security/operational evidence in the current backlog remains open.
 
 
 ## 16. OWN BOT multi-session and shared capability architecture
 
-OWN BOT is a separate sender/session model. Each USER may have one OWN BOT number in the initial release; the USER may disconnect it at any time. The requested number is not trusted as proof of ownership. A pairing adapter must complete the WhatsApp linked-device authorization flow and provide a verified number match before the domain lifecycle may transition from PAIRING to CONNECTED.
+OWN BOT is a separate sender/session model. Each USER may have one OWN BOT number in the initial release. There is no ordinary disconnect state/action: REVOKED is the only terminal lifecycle state, while temporary transport loss preserves the logical session. The requested number is not trusted as proof of ownership. The implemented pairing flow completes WhatsApp linked-device authorization and validates provider identity before the domain lifecycle may transition from PAIRING to CONNECTED.
 
-The runtime must distinguish the Master Bot session from each OWN BOT session. Each session requires an isolated auth-state namespace, one active socket owner, independent connection health/reconnect handling, and ownership-scoped routing. Disconnecting one OWN BOT must close/revoke only that session and must not affect the Master Bot or other OWN BOT sessions.
+The runtime must distinguish the Master Bot session from each OWN BOT session. Each session requires an isolated auth-state namespace, one active socket owner, independent connection health/reconnect handling, and ownership-scoped routing. Revoking one OWN BOT must stop and permanently remove only that session and its bot-scoped data; it must not affect the Master Bot or other OWN BOT sessions.
 
 The shared capability catalog contains two capability families: SHARED PRIVATE and SHARED GRUP. Both are modeled in the architecture; only SHARED GRUP is enabled in the initial release. Capability implementations remain platform-managed and are invoked through backend permission checks. SHARED PRIVATE must be denied while disabled. See [OWN BOT Specification](../product/owned-bot.md), [ADR-024](decisions/ADR-024-owned-bot-and-shared-capabilities.md), and [OWN BOT Implementation Plan](../planning/owned-bot-implementation-plan.md).
 
-The current server-core lifecycle slice is provider-neutral and repository-backed by an interface. It does not yet implement durable database storage, live multi-session Baileys pairing, socket revocation, message routing, or SHARED GRUP execution. These are subsequent implementation stages, not completed capabilities.
+**Implementation reconciliation at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`:** The earlier statement that server-core only had an interface-backed lifecycle slice and lacked durable persistence/multi-session runtime is obsolete. The repository now contains database-backed canonical identity and OWN BOT lifecycle, encrypted auth-state persistence, Baileys runtime/session integration, pairing/reconnect lifecycle, and shared-capability/group-join paths. The exact source status and remaining scope are recorded in [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md) and [DE-09 / DE-10 Feature Readiness Inventory](../planning/de09-de10-feature-readiness-inventory-2027-01-01.md). This does not claim every product capability, live WhatsApp scenario, or production gate is complete.

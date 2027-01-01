@@ -1,3 +1,5 @@
+> **IMPLEMENTATION RECONCILIATION — 2027-01-01:** This threat model remains a DRAFT security assessment and residual-risk acceptance record. It is not a claim that controls are absent. Several controls (identity/tenant checks in specific paths, strict tool schemas, SSRF filtering and pinned transport, redaction, structured security events, and runtime lease/readiness barriers) are implemented and pass configured CI at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`. Control-by-control coverage, independent security review, and OWNER residual-risk acceptance remain open. See [DE-06/DE-07](../planning/development-implementation-backlog-2027-01-01.md) and [WP-05](wp-05-ai-boundary-security-engineering-review-2027-01-01.md). Do not equate pending security approval with missing implementation.
+
 # Foundation Security Threat Model
 
 **Document ID:** SEC-THREAT-001  

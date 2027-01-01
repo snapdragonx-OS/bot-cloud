@@ -1,9 +1,11 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This work-package record is retained for its detailed findings and implementation rationale. Its older branch/commit and pre-latest-CI status statements are historical. The current reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed all configured CI checks in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status and remaining gates. Do not repeat source implementation already recorded as complete.
+
 # WP-02 — WhatsApp Transport and Runtime Lifecycle Audit
 
 **Project:** BOT CLOUD  
 **Work package:** WP-02 — WhatsApp Transport and Runtime Lifecycle  
 **Priority:** P1  
-**Status:** IMPLEMENTATION IN PROGRESS — D01 and D02 approved; first source changes and focused tests committed; full verification pending  
+**Status:** SOURCE IMPLEMENTED for the approved lease, credential-persistence READY barrier, and lifecycle drain changes; configured CI passed at later reference HEAD; dedicated runtime/multi-process verification remains open  
 **Audit date:** 2026-12-31  
 **Repository:** `snapdragonx-OS/bot-cloud`  
 **Working branch:** `sanjidewe/audit-worklog-2026-12-31`  
@@ -93,7 +95,7 @@ Lifecycle operations are serialized per bot, but `shutdown()` clears timers/maps
 
 **Impact:** a shutdown race could leave an operation incomplete or allow an in-flight operation to continue after the process has relinquished ownership. No runtime incident is established by the source observation.
 
-**Implementation:** initial shutdown barrier committed: shutdown rejects new lifecycle queue work, clears retry timers and readiness, waits for already-enqueued lifecycle promises to settle, stops registered transports, then releases leases. Pending credential-generation state is also cleared. **Verification pending:** deterministic blocked start/reconnect/revoke race tests and CI have not yet been run against current HEAD.
+**Implementation:** initial shutdown barrier committed: shutdown rejects new lifecycle queue work, clears retry timers and readiness, waits for already-enqueued lifecycle promises to settle, stops registered transports, then releases leases. Pending credential-generation state is also cleared. **Verification remaining:** deterministic blocked start/reconnect/revoke race tests and dedicated multi-process runtime verification.
 
 **OWNER disposition required:** no product decision is implicated. Engineering can implement after confirming the intended graceful-shutdown invariant remains consistent with ADR-018.
 
@@ -109,7 +111,7 @@ The transport invokes auth persistence asynchronously for each `creds.update`. I
 
 **Proposed correction:** test ordering and failure behavior under delayed/rejected credential writes. If the invariant is that the latest credential snapshot must be durable before further inbound work, add a generation-scoped persistence barrier and revoke READY while it is unresolved. Preserve serialized writes and fail-closed behavior.
 
-**OWNER decision:** APPROVED on 2026-12-31. Initial implementation committed: Baileys transport emits synchronous persistence-pending and post-save callbacks; Master Bot and OWN BOT revoke inbound READY while writes are pending and restore it only after successful serialized persistence, scoped to the active socket generation. Persistence failure retains the existing close/fail-closed path. Focused transport and adapter tests were added. **CI status:** run `52922450930` stopped at API type-check due to TS2412 on the new optional phone field; changed the field declaration to explicit `string | undefined` in commit `cb57143bcead5e90ba6470ca25ff945da3369c3e`. CI has not yet reported a run for the corrected HEAD.
+**OWNER decision:** APPROVED on 2026-12-31. Initial implementation committed: Baileys transport emits synchronous persistence-pending and post-save callbacks; Master Bot and OWN BOT revoke inbound READY while writes are pending and restore it only after successful serialized persistence, scoped to the active socket generation. Persistence failure retains the existing close/fail-closed path. Focused transport and adapter tests were added. **CI status:** run `52922450930` stopped at API type-check due to TS2412 on the new optional phone field; changed the field declaration to explicit `string | undefined` in commit `cb57143bcead5e90ba6470ca25ff945da3369c3e`. That earlier CI state is superseded: configured CI passed at later reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)).
 
 ### WP02-F04 — Current tests establish many lifecycle branches but do not establish live Baileys behavior or multi-process Master Bot exclusivity
 

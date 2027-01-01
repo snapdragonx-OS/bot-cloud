@@ -1,3 +1,5 @@
+> **HISTORICAL DECISION-RECONCILIATION BASELINE — 2026-12-30:** This document records governance rules and decisions as of its named date. Its general rules remain useful, but its current engineering work list is superseded by the [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) and [Documentation Reconciliation](documentation-reconciliation-2027-01-01.md). Do not treat any older implementation/CI-pending statement here as current status.
+
 # BOT CLOUD — Decision Reconciliation and Reporting Baseline
 
 **Date:** 2026-12-30  

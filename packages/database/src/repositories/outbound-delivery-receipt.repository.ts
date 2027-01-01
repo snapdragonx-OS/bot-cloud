@@ -6,6 +6,15 @@ import type { DatabaseClient } from './types.js';
 export type OutboundMessageType = 'TEXT' | 'BUTTONS' | 'LIST' | 'IMAGE' | 'DOCUMENT';
 export type OutboundDeliveryStatus = 'UNKNOWN' | 'SERVER_ACK' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED';
 
+const EXPIRABLE_RECEIPT_STATUSES: readonly OutboundDeliveryStatus[] = [
+  'UNKNOWN',
+  'SERVER_ACK',
+  'DELIVERED',
+  'READ',
+  'PLAYED',
+  'FAILED',
+];
+
 export interface OutboundDeliveryReceiptRecord {
   readonly id: string;
   readonly botId: string;
@@ -164,7 +173,7 @@ export class DrizzleOutboundDeliveryReceiptRepository {
       .from(outboundDeliveryReceipts)
       .where(
         and(
-          inArray(outboundDeliveryReceipts.status, ['FAILED', 'UNKNOWN']),
+          inArray(outboundDeliveryReceipts.status, [...EXPIRABLE_RECEIPT_STATUSES]),
           lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before),
         ),
       )
@@ -174,13 +183,15 @@ export class DrizzleOutboundDeliveryReceiptRepository {
     if (ids.length === 0) return 0;
 
     // Re-check status and cutoff in the DELETE so a concurrent provider update
-    // cannot cause a newly changed/non-expired receipt to be removed.
+    // cannot cause a newly changed/non-expired receipt to be removed. Include
+    // successful terminal states as a recovery path when immediate deletion
+    // after provider confirmation previously failed.
     const deleted = await this.db
       .delete(outboundDeliveryReceipts)
       .where(
         and(
           inArray(outboundDeliveryReceipts.id, ids),
-          inArray(outboundDeliveryReceipts.status, ['FAILED', 'UNKNOWN']),
+          inArray(outboundDeliveryReceipts.status, [...EXPIRABLE_RECEIPT_STATUSES]),
           lt(sql`COALESCE(${outboundDeliveryReceipts.outcomeAt}, ${outboundDeliveryReceipts.attemptedAt})`, before),
         ),
       )

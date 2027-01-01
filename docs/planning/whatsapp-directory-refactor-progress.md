@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This work-package record is retained for its detailed findings and implementation rationale. Its older branch/commit and pre-latest-CI status statements are historical. The current reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed all configured CI checks in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status and remaining gates. Do not repeat source implementation already recorded as complete.
+
 # WhatsApp Directory Refactor Progress
 
 Date: 2026-12-29  
@@ -23,7 +25,7 @@ Baseline commit: `b14089f9913a76bbe7820d782bb74b3b49d885d7`
 | 2. Define domain boundaries and migration plan | DONE | Separate `private`, `group`, `onboarding`, `auth`, `transport`, `inbound`, and `runtime` directories. |
 | 3. Move files and implement Group Command Registry | DONE | All 24 files moved. Exact registry currently contains `.gc open` and `.gc close`. |
 | 4. Add/update regression tests | DONE (not yet executed) | Added exact-match registry tests and updated group/READY/freshness tests. |
-| 5. Run typecheck, tests, lint, formatting, and build | PENDING | CI push trigger now includes `feature/**`; verify the workflow run after this commit. |
+| 5. Run typecheck, tests, lint, formatting, and build | SUPERSEDED BY LATER CI | Reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). |
 
 ## Directory layout
 

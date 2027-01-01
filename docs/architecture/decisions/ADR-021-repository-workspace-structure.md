@@ -15,7 +15,7 @@ Bot Cloud is a foundation-first monorepo. Its initial runtime responsibilities a
 - provider-neutral domain/application logic shared by the API and worker;
 - shared contracts, database access, and validated runtime configuration.
 
-The repository is currently documentation-only. This ADR defines the approved target structure and dependency boundaries; it does not create directories, authorize application source code, or finalize unapproved product modules.
+Historical context (2026-12-25): the repository was documentation-only when this ADR was drafted. The seven approved workspaces and their application/package boundaries have since been created and are present in the repository. This ADR continues to govern their responsibility boundaries; it does not approve unapproved product modules.
 
 ## Decision
 
@@ -134,7 +134,7 @@ This is the canonical target tree. Add source files, subfolders, and workspace p
 - Root and workspace scripts use npm only, with explicit task order and no dedicated task orchestrator initially under ADR-020.
 - The exact workspace package names, package.json exports, TypeScript project references/build mode, test tooling, and NestJS module composition are implementation details to validate during bootstrap. They must respect the boundaries in this ADR.
 - This ADR resolves the target repository layout and package ownership question in G0-04. Runtime compatibility and build verification remain required before the Foundation Readiness Gate.
-- This ADR does not authorize application source-code bootstrap or product feature implementation.
+- This ADR originally recorded the target structure before bootstrap. The approved workspace structure is now implemented; it does not authorize unapproved product feature scope.
 
 ## Validation plan
 
@@ -152,4 +152,4 @@ Before the Foundation Readiness Gate:
 ## Approval
 
 - **OWNER approval:** On 2026-12-25, the OWNER approved the grouped structure with `apps/api`, `apps/worker`, `apps/website`, and `packages/server-core` plus shared contracts, database, and configuration packages. The OWNER requested clear responsibility boundaries and removal of redundant or superseded documentation.
-- **Implementation status:** NOT STARTED — this ADR records the target structure only; no application directories or source code have been created.
+- **Implementation status (2027-01-01):** The approved seven-workspace structure is implemented. Configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)).

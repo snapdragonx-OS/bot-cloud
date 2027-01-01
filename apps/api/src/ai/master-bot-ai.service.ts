@@ -187,9 +187,13 @@ export function isPrivateOrReservedHostname(hostname: string): boolean {
       [
         ['::', 128],
         ['::1', 128],
+        ['64:ff9b::', 96],
         ['64:ff9b:1::', 48],
         ['100::', 64],
         ['2001:db8::', 32],
+        ['2001:20::', 28],
+        ['2002::', 16],
+        ['3fff::', 20],
         ['fc00::', 7],
         ['fe80::', 10],
         ['ff00::', 8],
@@ -206,7 +210,7 @@ export function isPrivateOrReservedHostname(hostname: string): boolean {
   return false;
 }
 
-async function pinnedHttpGet(
+export async function pinnedHttpGet(
   parsed: URL,
   pinnedAddress: string,
   pinnedFamily: number,
@@ -226,17 +230,25 @@ async function pinnedHttpGet(
       action();
     };
     const isHttps = parsed.protocol === 'https:';
+    const requestHostname = parsed.hostname.replace(/^\[|\]$/g, '');
+    const isIpAddress = net.isIP(requestHostname) !== 0;
     const transport = isHttps ? https : http;
     const req = transport.request(
       {
         protocol: parsed.protocol,
-        hostname: parsed.hostname,
+        hostname: requestHostname,
         port: parsed.port || (isHttps ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         headers: { host: parsed.host, 'user-agent': 'BotCloud-LinkReader/1.0' },
-        ...(isHttps ? { servername: parsed.hostname } : {}),
-        lookup: (_host, _opts, cb) => cb(null, pinnedAddress, pinnedFamily),
+        ...(isHttps && !isIpAddress ? { servername: requestHostname } : {}),
+        lookup: (_host, options, cb) => {
+          if (options.all) {
+            cb(null, [{ address: pinnedAddress, family: pinnedFamily }]);
+            return;
+          }
+          cb(null, pinnedAddress, pinnedFamily);
+        },
       },
       (res) => {
         const status = res.statusCode ?? 0;
@@ -291,27 +303,29 @@ export async function fetchSafeLinkSummary(
   if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) {
     return `[Link ditolak karena protokol/kredensial tidak didukung: ${rawUrl}]`;
   }
-  if (isPrivateOrReservedHostname(parsed.hostname)) {
-    return `[Link ditolak oleh proteksi SSRF: ${parsed.hostname}]`;
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (isPrivateOrReservedHostname(hostname)) {
+    return `[Link ditolak oleh proteksi SSRF: ${hostname}]`;
   }
 
-  const lookupFn: DnsLookupFn = options.dnsLookup ?? ((hostname, opts) => dns.lookup(hostname, opts));
+  const lookupFn: DnsLookupFn = options.dnsLookup ?? ((value, opts) => dns.lookup(value, opts));
 
   let resolvedRecords: readonly { readonly address: string; readonly family: number }[];
-  if (net.isIP(parsed.hostname) !== 0) {
-    resolvedRecords = [{ address: parsed.hostname, family: net.isIP(parsed.hostname) }];
+  const literalFamily = net.isIP(hostname);
+  if (literalFamily !== 0) {
+    resolvedRecords = [{ address: hostname, family: literalFamily }];
   } else {
     try {
       resolvedRecords = await withDeadline(
-        lookupFn(parsed.hostname, { all: true }),
+        lookupFn(hostname, { all: true }),
         LINK_FETCH_TIMEOUT_MS,
         'DNS lookup timed out.',
       );
     } catch {
-      return `[Link gagal di-resolve DNS: ${parsed.hostname}]`;
+      return `[Link gagal di-resolve DNS: ${hostname}]`;
     }
     if (resolvedRecords.length === 0 || resolvedRecords.some((rec) => isPrivateOrReservedHostname(rec.address))) {
-      return `[Link ditolak oleh proteksi SSRF/DNS: ${parsed.hostname}]`;
+      return `[Link ditolak oleh proteksi SSRF/DNS: ${hostname}]`;
     }
   }
 

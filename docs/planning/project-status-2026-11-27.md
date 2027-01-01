@@ -1,3 +1,5 @@
+> **HISTORICAL SNAPSHOT — NOT CURRENT STATUS:** This report is dated 2026-11-27 and its 64% estimate, branch references, implementation gaps, and CI/formatting observations describe only that historical point in time. They are superseded by the current [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) and [Documentation Reconciliation](documentation-reconciliation-2027-01-01.md). Do not create new implementation work from this report without checking current source status. Preserve it only as project history.
+
 # Project Status Report — 2026-11-27
 
 **Repository:** `snapdragonx-OS/bot-cloud`  

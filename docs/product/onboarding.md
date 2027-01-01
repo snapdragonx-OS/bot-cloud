@@ -5,7 +5,7 @@
 **Version:** 0.5  
 **Owner / approval authority:** OWNER  
 **Related decisions:** PD-006, PD-007, PD-012, PD-013, PD-019, PD-021  
-**Last updated:** 2026-12-29
+**Last updated:** 2027-01-01
 
 ## 1. Entry condition
 
@@ -112,4 +112,4 @@ Use the Baileys linked-device transport defined in ADR-018. Enforce ADR-025 onli
 
 - **Approved scope:** Automatic first-interaction USER enrollment, OWNER-specific routing, locale selection (ID/EN) before role-specific interaction, saved locale preference, initial USER prompt, click-first OWNER/USER main-menu navigation, and the three initial choices with BOT PRIVATE first.
 - **Remaining scope:** OWNER actions and detailed subsequent USER flows, language-change behavior, final English copy, and menu state lifecycle.
-- **Implementation status:** IN PROGRESS — click-first Interactive List transport and onboarding integration implemented on a dedicated feature branch; local verification and real WhatsApp test remain pending.
+- **Implementation status:** Approved locale-selection, identity-role routing, initial USER prompt, and click-first three-choice main menu are implemented in source; click-first Interactive List transport and onboarding integration are present. The remaining approved flow gaps are listed in Section 7 and the [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md) (DE-08). Source presence is not evidence of live WhatsApp verification; real-account testing remains a separate authorized activity.

@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This document contains earlier branch/commit findings and is retained for history, design rationale, and its specifically scoped evidence. Its original implementation-status and pending-CI statements are not authoritative for the current branch. Reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status. Implemented work must not be reopened; only the explicitly listed verification, external, or OWNER gates remain open.
+
 > **HISTORICAL SNAPSHOT — NOT CURRENT STATUS (2026-12-30):** This checklist predates the current decision reconciliation. It must not be used as an active blocker register without row-by-row correction. The FND-12 backup/restore requirement is **SUPERSEDED BY OD-009**: no backup/PITR/restore mechanism is authorized for the current phase; fresh database bootstrap and accepted permanent loss are the policy. OD-007 rotation and OD-022 retention durations are also settled. See [Decision Reconciliation and Reporting Baseline](decision-reconciliation-and-reporting-baseline-2026-12-30.md) and [OWNER Decision Register](owner-decision-register.md). Do not ask the Owner to decide these items again.
 
 # Pre-Feature Foundation Completion Report — 2026-12-29
@@ -6,7 +8,7 @@
 **Snapshot date:** 2026-12-29  
 **Repository:** snapdragonx-OS/bot-cloud  
 **Working branch:** sanjidewe/continue-development  
-**Status:** BLOCKED — mandatory foundation completion work remains  
+**Status:** HISTORICAL CHECKLIST — original blockers are superseded by the current implementation backlog; do not execute its rows without checking current source status.  
 **Decision authority:** OWNER  
 **Companion report:** [Project Foundation Status — 2026-12-29](project-foundation-status-2026-12-29.md)
 

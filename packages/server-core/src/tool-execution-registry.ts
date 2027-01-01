@@ -44,11 +44,18 @@ export class ToolExecutionRegistry {
     if (definition.allowedRoles.length === 0) {
       throw new Error('Tool must declare at least one allowed role.');
     }
+    if (!(definition.inputSchema instanceof z.ZodObject)) {
+      throw new Error('Tool input schema must be a Zod object.');
+    }
+
+    // Tool calls are untrusted provider input. Enforce strict object parsing
+    // centrally so a future tool cannot silently strip unexpected properties.
+    const strictInputSchema = definition.inputSchema.strict();
 
     this.tools.set(definition.name, {
       description: definition.description,
       allowedRoles: [...new Set(definition.allowedRoles)],
-      inputSchema: definition.inputSchema,
+      inputSchema: strictInputSchema,
       execute: async (input, context) => definition.execute(input as TInput, context),
     });
   }

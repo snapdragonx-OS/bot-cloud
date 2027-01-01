@@ -1,3 +1,5 @@
+> **QUESTION GOVERNANCE — 2027-01-01:** Ask only questions still unresolved in the canonical Product Decisions, OWNER Decision Register, and current backlog. Do not ask the OWNER to re-decide settled policies or to re-authorize implementation already completed. Any historical question whose answer is now recorded in PD/OD/ADR is archival and must not be presented again unless a change is requested.
+
 # Discovery Question Bank
 
 **Status:** DRAFT — working question catalogue  

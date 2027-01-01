@@ -1,3 +1,5 @@
+> **HISTORICAL BRANCH AUDIT:** This audit's branch and SHA are not the current branch reference. Its evidence remains useful for chronology and detailed findings, but current implementation status and CI are superseded by the [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`, whose configured CI passed in run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Do not use this older branch's open/pending labels as current implementation work.
+
 # BOT CLOUD — Branch Implementation Audit and Documentation Reconciliation
 
 **Audit date:** 2027-01-01  

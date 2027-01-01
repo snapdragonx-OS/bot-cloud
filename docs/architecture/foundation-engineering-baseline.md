@@ -1,3 +1,5 @@
+> **STATUS RECONCILIATION — 2027-01-01:** This baseline is a design record, not a current implementation checklist. Its initial recommendations and pre-implementation language are historical. Approved choices and implemented foundation components must not be treated as blocked or absent. Use [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md) for current source status and exact-HEAD CI evidence; only the specific verification and approval gates listed there remain open.
+
 # Foundation Engineering Baseline
 
 **Document ID:** ENG-BASELINE-001  

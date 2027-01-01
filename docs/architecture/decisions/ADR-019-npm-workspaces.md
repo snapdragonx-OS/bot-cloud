@@ -8,7 +8,7 @@
 
 ## Context
 
-Bot Cloud is planned as a single repository containing multiple application processes and shared packages, including the public Next.js website, the NestJS/Baileys backend runtime, background workers, and shared contracts/configuration.
+Historical context (2026-12-25): Bot Cloud was planned as a single repository containing multiple application processes and shared packages. The approved npm Workspaces monorepo has since been bootstrapped with the seven workspace members defined in ADR-021.
 
 The OWNER's Windows development environment was checked on 2026-12-25 and reported Node.js 26.13.1, npm 11.20.0, and Corepack 0.32.0. The `pnpm` command was not available in the current PowerShell environment. Both npm and pnpm support workspaces, but introducing a second package manager would add an installation and maintenance step.
 
@@ -37,7 +37,7 @@ The OWNER's Windows development environment was checked on 2026-12-25 and report
 - Setup instructions and CI workflows must use npm.
 - pnpm is not selected and must not be introduced into the repository without a new OWNER-approved decision.
 - Exact workspace folder layout, package naming, shared-package boundaries, dependency direction, build order, and script conventions remain engineering design tasks under G0-03 and G0-04. Initial task orchestration is selected separately in ADR-020.
-- This decision does not authorize source-code bootstrap or approve product feature implementation.
+- This decision originally selected the package manager and did not itself authorize source bootstrap. The approved workspace has since been implemented under the separate foundation authorization; product-feature scope remains governed by OWNER-approved specifications.
 
 ## Validation plan
 
@@ -54,3 +54,8 @@ Before the Foundation Readiness Gate:
 
 - **OWNER approval:** On 2026-12-25, the OWNER selected npm after reviewing the available environment and package-manager options.
 - **Implementation status:** NOT STARTED — this ADR records the decision only; no package installation or source-code bootstrap is authorized by this record.
+
+
+## Implementation status update — 2027-01-01
+
+The npm Workspaces package-manager baseline is implemented in the repository. The seven approved workspaces and root lockfile are present, and configured CI passed clean install, package/application type-checking, tests, lint, formatting, and builds at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). This does not authorize unapproved product features.

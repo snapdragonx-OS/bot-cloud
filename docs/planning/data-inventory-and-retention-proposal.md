@@ -1,3 +1,5 @@
+> **CURRENT-STATUS RECONCILIATION — 2027-01-01:** This document contains earlier branch/commit findings and is retained for history, design rationale, and its specifically scoped evidence. Its original implementation-status and pending-CI statements are not authoritative for the current branch. Reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` passed configured CI run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338). Use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md) for current source status. Implemented work must not be reopened; only the explicitly listed verification, external, or OWNER gates remain open.
+
 # Data Inventory and Retention Proposal
 
 **Document ID:** DATA-INVENTORY-001  
@@ -9,22 +11,22 @@
 
 ## 1. Purpose and decision boundary
 
-This document records the data currently represented by the Phase 1 database schema and the additional metadata categories described by the approved architecture. It identifies purpose, source, sensitivity, access, dependencies, deletion behavior, and the retention decision still required for each category.
+This document records the data currently represented by the Phase 1 database schema and the additional metadata categories described by the approved architecture. It identifies purpose, source, sensitivity, access, dependencies, deletion behavior, and the applicable approved retention rule or remaining category-specific question for each category.
 
-This is an inventory and proposal, not authorization to collect additional data or apply a retention period. OD-010 approves a hybrid, minimization-first retention policy but does not approve exact durations. No numeric retention period is proposed as an approved value here. Every proposed period remains **OWNER DECISION REQUIRED**.
+This is an inventory and proposal, not authorization to collect additional data. OD-022 approves the operational retention schedule (including application/security logs, BullMQ jobs, and failed/unknown outbound receipts); OD-024 approves success deletion and bounded hourly receipt cleanup. Any category not covered by those decisions must remain explicitly unresolved rather than inheriting an invented duration.
 
-The inventory is based on the current Drizzle schema under `packages/database/src/schema/`, the Phase 1 migration, the Foundation Engineering Baseline, and the Owner Decision Register. It must be reconciled again against the physical schema, queue job schemas, provider integrations, and deployment configuration before production use.
+The inventory is based on the Drizzle schema under `packages/database/src/schema/`, active migrations, queue job schemas, provider integrations, and the OWNER Decision Register. Source implementation and configured CI are reconciled in the current backlog; physical non-production database reconciliation and deployment evidence remain separate pre-production checks.
 
 ## 2. Rules that apply to every data category
 
 1. **No durable message content.** Do not persist inbound or outbound message bodies, media, transcripts, prompts/responses, complete provider event objects, or persistent conversation history in PostgreSQL, BullMQ, logs, traces, or error reports.
 2. **Purpose limitation.** Store a field only where an approved runtime or security requirement needs it. A convenient field is not sufficient justification.
 3. **Minimum access.** Restrict identity and connection data to the API/runtime paths that need it. Restrict encrypted WhatsApp auth state to the WhatsApp runtime and tightly controlled operational access.
-4. **No invented retention period.** Until OWNER approval, production retention and deletion schedules must not be inferred from this proposal.
+4. **Use approved retention only.** Apply OD-022 and OD-024 exactly where they cover a category. Do not invent a retention duration for any category not covered by an approved decision.
 5. **Dependency-aware deletion.** Deletion must account for foreign keys, active sessions, security investigations, and legal obligations. Do not preserve unrelated personal data merely because a dependent record exists.
 6. **Inbound message receipt exclusion.** Under ADR-025, do not persist inbound message IDs/receipts or retain them for cross-restart deduplication. Messages received while unavailable are ignored, never replayed, and require no inbound receipt retention schedule.
 7. **Permanent account deletion.** OD-016 requires immediate permanent deletion rather than Trash/Archive. A dependency may require a controlled deletion sequence, but it is not permission to retain the account indefinitely.
-8. **Backup is separate.** Backup/recovery is deferred under G2-02. If backup is later approved, its lifecycle must prevent deleted data from being unintentionally reintroduced after restore.
+8. **Backup is excluded for the current phase.** OD-009 does not authorize backup/PITR and accepts permanent loss of prior database contents after catastrophic database loss. The recovery path is fresh database bootstrap and user re-registration/reconnection. Do not track backup/PITR as an unresolved decision.
 9. **Content-free diagnostics.** Logs and errors may contain only the minimum operational fields needed to diagnose failures. Never log secrets, auth state, message content, full provider events, or connection strings.
 10. **Shared encryption key.** OD-007 selects one auth-state encryption key across environments. Access must be restricted and its wider compromise blast radius documented; this inventory does not redefine key scope or rotation policy.
 
@@ -77,7 +79,7 @@ These categories are architectural requirements or proposals, not confirmation t
 
 | Category | Minimum permitted content | Purpose | Sensitivity / access | Deletion dependency | Retention proposal |
 |---|---|---|---|---|---|
-| Outbound delivery receipt | Local attempt ID, bot ID, optional USER account ID, provider message ID if returned, message type, status (`UNKNOWN`, `SERVER_ACK`, `DELIVERED`, `READ`, `PLAYED`, `FAILED`), bounded failure code/reason, and timestamps. No recipient identifier or rendered message body. | Record provider-confirmed outcome and explain failures. | Operational metadata; API delivery path and restricted support. | No automatic retry, manual resend, or recovery action. OWN BOT revocation and USER account deletion remove associated records. | Under OD-024 / ADR-026: delete provider-confirmed `SUCCESS` after confirmation; retain `FAILED` and `UNKNOWN` for a maximum of seven days. Hourly cleanup deletes at most 1,000 eligible receipt rows per execution. Source implementation and PostgreSQL integration coverage exist on the current WP-03 branch; current-branch CI and interruption/overlap failure-path verification remain pending. |
+| Outbound delivery receipt | Local attempt ID, bot ID, optional USER account ID, provider message ID if returned, message type, status (`UNKNOWN`, `SERVER_ACK`, `DELIVERED`, `READ`, `PLAYED`, `FAILED`), bounded failure code/reason, and timestamps. No recipient identifier or rendered message body. | Record provider-confirmed outcome and explain failures. | Operational metadata; API delivery path and restricted support. | No automatic retry, manual resend, or recovery action. OWN BOT revocation and USER account deletion remove associated records. | Under OD-024 / ADR-026: delete provider-confirmed `SUCCESS` after confirmation; retain `FAILED` and `UNKNOWN` for a maximum of seven days. Hourly cleanup deletes at most 1,000 eligible receipt rows per execution. Source implementation and PostgreSQL integration coverage exist on the current WP-03 branch; the configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`; interruption/overlap failure-path verification remains separately open. |
 | BullMQ job metadata | Allowlisted job type, internal IDs, bounded status/attempt metadata, due time, and approved scalar fields. No message content, auth state, arbitrary nested payload, or provider event. | Execute approved durable background work. | Operational metadata; worker and restricted operations. | Completed jobs: 24 hours from completion. Failed jobs: 7 days from terminal failure. Cleanup must not remove active work; inbound messages and message-dependent work are prohibited from BullMQ under OD-018. |
 | Application logs | Timestamp, severity, service, request/correlation ID, stable error code, sanitized operational context. | Diagnose operational failures. | May become personal data if identifiers are included; restricted operator access. | No separate app-side log store is identified or authorized; logs are accessed through Hostless Logs. Verify actual project membership/access controls. | OD-022 (as amended by OWNER on 2026-12-31) aligns application-log retention with Hostless's documented 14-day platform history, measured from the platform's event/log history window. Hostless is the OWNER-confirmed destination and collects app/Worker/Cron stdout/stderr. Actual project access controls and log emission/redaction remain subject to verification. Exclude secrets, message content, full JIDs/LIDs/phone numbers, auth state, connection strings, and raw provider errors. |
 | Security events | Minimum event type, actor/account reference where necessary, target reference, outcome, timestamp, and reason code. | Detect/triage unauthorized access and suspicious activity. | Security-sensitive; restricted security/OWNER access. | No dedicated security-event table is authorized; approved events should be emitted as sanitized Hostless log events only after source/event coverage is verified. | OD-022 (as amended by OWNER on 2026-12-31) aligns security-event log retention with Hostless's documented 14-day platform history. Hostless log collection does not itself emit security events: event coverage, restricted access, and redaction remain subject to source and project verification. Security events must be deliberately emitted as sanitized log events; do not create a separate event store under this decision. Account deletion and applicable legal retention obligations or specifically documented lawful holds require a documented process; avoid storing message bodies as evidence. |
@@ -122,7 +124,7 @@ The exact ordering, transactional boundaries, active-job behavior, security-even
 
 The Owner-approved schedule under OD-022 uses lifecycle-driven deletion for account/bot data and bounded time-based cleanup for operational records:
 
-| Data category | Proposed basis | Required OWNER decision |
+| Data category | Approved basis / current implementation | Remaining verification or decision |
 |---|---|---|
 | Active account and identity | Retain while account is active and required for identity resolution. | Account deletion remains governed by OD-016; remove dependent identity data as part of permanent account deletion. |
 | Provisioned OWN BOT connection and phone/identity metadata | Retain only while needed for safe lifecycle completion, conflict prevention, or approved support. | No separate disconnect retention: keep metadata while provisioned; remove all bot-scoped metadata with REVOKED. |
@@ -131,9 +133,9 @@ The Owner-approved schedule under OD-022 uses lifecycle-driven deletion for acco
 | Outbound delivery receipts | SUCCESS: delete after confirmation; FAILED/UNKNOWN: maximum 7 days. | OD-024 / ADR-026 govern status-specific retention. The cutoff uses `COALESCE(outcome_at, attempted_at)`; no automatic retry or manual resend under OD-005. |
 | Completed BullMQ jobs | 24 hours from completion. | OD-022 approves the duration; cleanup must not remove active work. |
 | Failed BullMQ jobs | 7 days from terminal failure. | OD-022 approves the duration; metadata-only jobs, never inbound message work. |
-| Application logs | 14 days, aligned with Hostless's documented platform log history. | OWNER amended OD-022 on 2026-12-31 to align this category with the deployment platform. Verify project access controls and content-free redaction. |
-| Security events | 14 days, aligned with Hostless's documented platform log history for sanitized security-event log entries. | OWNER amended OD-022 on 2026-12-31. Events must be deliberately emitted, purpose-limited, and access-restricted. Applicable legal obligations and specifically documented lawful holds under OD-016 still apply. |
-| Backups | Separate lifecycle; currently deferred. | Decide only through G2-02; define how account/data deletion is preserved across restore. |
+| Application logs | 14 days, aligned with Hostless's documented platform log history. | Duration is OWNER-approved by the 2026-12-31 OD-022 amendment. Verify actual Hostless project settings, access controls, and content-free redaction. |
+| Security events | 14 days, aligned with Hostless's documented platform log history for sanitized security-event log entries. | Duration is OWNER-approved by the 2026-12-31 OD-022 amendment. Source event construction/emission and API/Worker integrations exist; verify actual Hostless settings, event coverage, access controls, and redaction. Applicable legal obligations and documented lawful holds under OD-016 still apply. |
+| Backups | Not authorized for the current phase under OD-009. | No backup/PITR or restore workflow is an active requirement. The approved recovery model is fresh-database bootstrap with accepted permanent loss and user re-registration/reconnection. Revisit only after a new OWNER decision. |
 
 ## 7. Required technical verification
 
@@ -150,7 +152,7 @@ Before G0-14 or G0-13 can close, collect evidence for:
 - [ ] Account and bot deletion tests cover active sockets, in-flight work, dependent configuration, and failure during cleanup.
 - [ ] Restore/deletion behavior is tested only after backup/recovery is separately approved; no backup policy is implied here.
 - [x] Outbound delivery receipt retention source implementation: SUCCESS deletion after confirmation; FAILED/UNKNOWN seven-day cutoff; hourly cleanup capped at 1,000 receipts per execution; PostgreSQL integration coverage includes a 1,005-row backlog across repeated passes.
-- [ ] Verify cleanup under injected database interruption, success-status/delete partial failure, scheduler restart, and cross-instance overlap; confirm current-branch CI.
+- [ ] Verify cleanup under injected database interruption, success-status/delete partial failure, scheduler restart, and cross-instance overlap. Configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)).
 - [ ] Verify Hostless project access controls, API/Worker stdout/stderr structured event coverage, and security-event emission/redaction.
 - [x] OWNER disposition recorded: application logs and security-event logs align with Hostless's documented 14-day platform history; verify actual project settings and event coverage before operational closure.
 
@@ -162,10 +164,10 @@ Before G0-14 or G0-13 can close, collect evidence for:
 | DATA-RET-02 | Event/idempotency receipt window. | CLOSED — not applicable under ADR-025; inbound receipts are not authorized. |
 | DATA-RET-03 | Outbound receipt duration and handling of failed/`UNKNOWN` delivery. | CLOSED — 7-day metadata-only receipt retention; `UNKNOWN` remains unknown until provider confirmation; no automatic retry or manual resend under OD-005. |
 | DATA-RET-04 | Completed/failed BullMQ job retention and cleanup schedule. | CLOSED by OD-022: completed 24 hours; failed 7 days. |
-| DATA-RET-05 | Application log retention and access roles. | Duration CLOSED by amended OD-022 (14 days, Hostless-aligned); verify access controls in engineering. |
-| DATA-RET-06 | Security-event retention, legal hold criteria, and deletion authority. | Duration CLOSED by amended OD-022 (14 days, Hostless-aligned); applicable legal obligations and documented lawful holds remain under OD-016. |
+| DATA-RET-05 | Application log retention and access roles. | Duration CLOSED by amended OD-022 (14 days, Hostless-aligned); verify actual Hostless access controls and settings. |
+| DATA-RET-06 | Security-event retention, legal hold criteria, and deletion authority. | Duration CLOSED by amended OD-022 (14 days, Hostless-aligned); applicable legal obligations and documented lawful holds remain under OD-016. Source event emission is implemented; verify actual settings/access controls and complete event coverage. |
 | DATA-RET-07 | Auth-state deletion timing and key rotation/revocation policy. | Auth-state retained until REVOKED/account deletion; key rotation/revocation policy remains OWNER decision |
-| DATA-RET-08 | Account deletion exceptions and dependency/restore safeguards. | OWNER; backup portion remains deferred under G2-02 |
+| DATA-RET-08 | Account deletion exceptions and dependency safeguards. | OWNER for any lawful exception. Backup/restore safeguards are not applicable to the current OD-009 no-backup/PITR phase. |
 | DATA-RET-09 | Whether any future feature may store temporary media artifacts. | OWNER, per feature scope |
 
 ## 9. Approval record
@@ -216,4 +218,4 @@ OD-018 / ADR-025 continues to prohibit durable inbound message IDs/receipts and 
 
 OD-019 / OD-020 revocation takes precedence over normal retention: all OWN BOT-scoped data and runtime artifacts must be removed as part of permanent revocation, without waiting for the ordinary TTL. Account deletion and applicable legal obligations remain governed by OD-016. Any lawful hold must be specifically documented and narrowly scoped; no general indefinite retention exception is implied.
 
-The schedule is **OWNER-APPROVED**, including the 2026-12-31 amendment aligning application logs and security-event logs with Hostless's documented 14-day platform history. Outbound receipt cleanup and its seven-day boundary are implemented in source with PostgreSQL integration coverage; current-branch CI and interruption/overlap verification remain pending. Application-log/security-event emission, project access controls, structured logging, and redaction remain engineering verification work.
+The schedule is **OWNER-APPROVED**, including the 2026-12-31 amendment aligning application logs and security-event logs with Hostless's documented 14-day platform history. Outbound receipt cleanup and its seven-day boundary are implemented in source with PostgreSQL integration coverage; the configured CI passed at the reference HEAD; interruption/overlap verification remains separately open. Application-log/security-event emission, project access controls, structured logging, and redaction remain engineering verification work.

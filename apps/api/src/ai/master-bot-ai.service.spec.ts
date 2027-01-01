@@ -1,9 +1,12 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import {
   detectMasterBotGroupMention,
   fetchSafeLinkSummary,
   isPrivateOrReservedHostname,
   MasterBotAiService,
+  pinnedHttpGet,
 } from './master-bot-ai.service.js';
 
 describe('MasterBotAiService', () => {
@@ -156,6 +159,7 @@ describe('MasterBotAiService', () => {
       '169.254.1.1',
       '172.16.0.1',
       '192.0.2.1',
+      '192.88.99.1',
       '192.168.1.1',
       '198.18.0.1',
       '198.51.100.1',
@@ -164,6 +168,11 @@ describe('MasterBotAiService', () => {
       '240.0.0.1',
       '::',
       '::1',
+      '64:ff9b::a00:1',
+      '64:ff9b:1::1',
+      '2001:20::1',
+      '2002:7f00:1::',
+      '3fff::1',
       'fc00::1',
       'fe80::1',
       'ff02::1',
@@ -174,6 +183,7 @@ describe('MasterBotAiService', () => {
       expect(isPrivateOrReservedHostname(address), address).toBe(true);
     expect(isPrivateOrReservedHostname('93.184.216.34')).toBe(false);
     expect(isPrivateOrReservedHostname('2606:4700:4700::1111')).toBe(false);
+    expect(isPrivateOrReservedHostname('2001:4860:4860::8888')).toBe(false);
   });
 
   it('rejects mixed public/private DNS answers and never calls the transport', async () => {
@@ -202,6 +212,25 @@ describe('MasterBotAiService', () => {
     });
     expect(result).toContain('safe content');
     expect(httpGetImpl).toHaveBeenCalledWith(new URL('https://safe.example.com/'), '93.184.216.34', 4, 5_000);
+  });
+
+  it('normalizes bracketed public IPv6 literals before pinned transport', async () => {
+    const dnsLookup = vi.fn();
+    const httpGetImpl = vi.fn().mockResolvedValue({
+      status: 200,
+      contentType: 'text/plain',
+      body: Buffer.from('ipv6 content'),
+      exceeded: false,
+    });
+    const result = await fetchSafeLinkSummary('https://[2606:4700:4700::1111]/', { dnsLookup, httpGetImpl });
+    expect(result).toContain('ipv6 content');
+    expect(dnsLookup).not.toHaveBeenCalled();
+    expect(httpGetImpl).toHaveBeenCalledWith(
+      new URL('https://[2606:4700:4700::1111]/'),
+      '2606:4700:4700::1111',
+      6,
+      5_000,
+    );
   });
 
   it('does not follow redirects and enforces the transport byte limit', async () => {
@@ -236,4 +265,37 @@ describe('MasterBotAiService', () => {
     });
     expect(result).toContain('gagal di-resolve DNS');
   }, 6_000);
+
+  it('bounds the actual pinned HTTP socket by an absolute deadline under slow-drip responses', async () => {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/plain' });
+      response.write('x');
+      interval = setInterval(() => response.write('x'), 5);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+
+    try {
+      await expect(
+        pinnedHttpGet(new URL(`http://link-reader.test:${address.port}/slow`), '127.0.0.1', 4, 60),
+      ).rejects.toThrow('Link fetch timed out.');
+    } finally {
+      if (interval) clearInterval(interval);
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 2_000);
+
+  it('rejects URL credentials and non-HTTP protocols before DNS or transport', async () => {
+    const dnsLookup = vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]);
+    const httpGetImpl = vi.fn();
+    await expect(fetchSafeLinkSummary('file:///etc/passwd', { dnsLookup, httpGetImpl })).resolves.toContain(
+      'protokol/kredensial',
+    );
+    await expect(fetchSafeLinkSummary('https://user:pass@example.com/', { dnsLookup, httpGetImpl })).resolves.toContain(
+      'protokol/kredensial',
+    );
+    expect(dnsLookup).not.toHaveBeenCalled();
+    expect(httpGetImpl).not.toHaveBeenCalled();
+  });
 });

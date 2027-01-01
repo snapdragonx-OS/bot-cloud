@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-30  
 **Decision coverage:** OD-003, OD-005, OD-019, OD-022, OD-024, PD-008, PD-010  
-**Status:** Implementation reference for the current branch
+**Status:** Current operational reference; source behavior and configured CI reconciled at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338))
 
 ## 1. Active interaction context (OD-003)
 

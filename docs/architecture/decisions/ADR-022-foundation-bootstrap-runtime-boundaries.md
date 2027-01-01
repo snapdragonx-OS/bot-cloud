@@ -1,3 +1,5 @@
+> **IMPLEMENTATION STATUS RECONCILIATION — 2027-01-01:** This ADR records the OWNER's foundation authorization and runtime boundaries. Its original conditional G0 bootstrap wording is historical: the approved foundation has since been implemented in the repository and configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). The Foundation Readiness Gate, live runtime, external operations, and OWNER acceptance remain distinct and are not declared passed by this note. Product-feature and production authorization exclusions remain in force.
+
 # ADR-022: OWNER Identity and Runtime Boundaries
 
 - **Status:** APPROVED
@@ -95,7 +97,7 @@ Do not duplicate canonical decisions across files. Other documents summarize and
 
 ## Consequences
 
-- G0-01 is resolved as a conditional authorization; execution remains blocked until all G0 blockers are closed. G0-10 is resolved at policy level: the configured OWNER WhatsApp number is the sole OWNER identity and only that identity may authorize recovery. Deployment configuration and runtime validation remain implementation tasks.
+- G0-01 was a conditional authorization at the time of the original decision. The foundation implementation has since proceeded under subsequent OWNER handover and implementation work; remaining readiness criteria are tracked separately and must not be used to describe existing source as absent. G0-10 is resolved at policy level: the configured OWNER WhatsApp number is the sole OWNER identity and only that identity may authorize recovery. Deployment configuration and runtime validation remain implementation tasks.
 - G0-14 remains open for metadata inventory and separate retention approval.
 - G0-15 and G0-16 are resolved at policy level; technical reliability and job taxonomy remain validation tasks.
 - G1-13 is resolved at decision level; the test account must still be provisioned and isolation verified.

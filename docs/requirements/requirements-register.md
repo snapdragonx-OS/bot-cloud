@@ -1,3 +1,5 @@
+> **IMPLEMENTATION STATUS NOTE — 2027-01-01:** This register defines requirement approval and traceability; it is not a current implementation backlog. A requirement may be APPROVED while its implementation is SOURCE IMPLEMENTED and/or its additional verification is still OPEN. Do not treat older “in progress” labels here as proof that current source implementation is absent. Reconcile current implementation against [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md) and exact-HEAD CI evidence.
+
 # Requirements Register
 
 **Status:** IN REVIEW — approved foundation constraints registered; detailed technical requirements remain in progress  

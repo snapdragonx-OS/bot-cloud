@@ -90,6 +90,20 @@ export type {
   PairingSessionStatus,
 } from './owned-bot-session-manager.js';
 export { decryptAuthState, encryptAuthState } from './security/auth-state-encryption.js';
+export { redactSensitiveValues, safeOperationalErrorText } from './security/redact-sensitive-values.js';
+export {
+  createSecurityEvent,
+  emitSecurityEvent,
+  serializeSecurityEvent,
+  SECURITY_EVENT_CODES,
+} from './security/security-event.js';
+export type {
+  SecurityEventCode,
+  SecurityEventContext,
+  SecurityEventInput,
+  SecurityEventRecord,
+  SecurityEventSeverity,
+} from './security/security-event.js';
 export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js';
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
 export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
