@@ -1,3 +1,5 @@
+> **IMPLEMENTATION STATUS RECONCILIATION — 2027-01-01:** The initial OWN BOT implementation is no longer merely a proposed/pending foundation slice. Canonical identity, persistent repository/schema, encrypted auth-state, Baileys pairing/runtime, and lifecycle handling are present in source. Do not use any early “not yet implemented” checklist in this specification to reopen those completed source tasks. Current source status and remaining DE-03/DE-09 gates are in [Development Implementation Backlog](../planning/development-implementation-backlog-2027-01-01.md). Product details not explicitly approved remain TBD; implementation presence does not approve new product scope.
+
 # OWN BOT Product Specification
 
 **Status:** OWNER-approved initial product direction; detailed operational flow in progress  
@@ -84,7 +86,7 @@ Included in the initial OWN BOT foundation:
 - SHARED GRUP enabled; SHARED PRIVATE disabled.
 - Ownership and session-isolation boundaries.
 
-Not yet implemented by this foundation:
+Historical initial implementation checklist (not a current missing-work list; see the reconciliation above):
 - Durable database repository and migrations.
 - Live QR/pairing orchestration and multi-session Baileys runtime.
 - Encrypted per-OWN-BOT auth-state persistence, key management, rotation, and recovery.
