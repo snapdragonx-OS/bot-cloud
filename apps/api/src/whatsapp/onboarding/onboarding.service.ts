@@ -297,44 +297,6 @@ export class WhatsAppOnboardingService {
       return;
     }
 
-    if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
-      const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
-      const lower = rawText.trim().toLowerCase();
-      const isCommandOrMenu =
-        lower.startsWith('.') ||
-        lower.startsWith('own-bot:') ||
-        lower.startsWith('option:') ||
-        lower.startsWith('locale:') ||
-        lower.startsWith('ai:') ||
-        lower === 'menu';
-      const account = await this.userAccountRepository.findByIdentity(message.sender);
-      const pending = account
-        ? await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id)
-        : undefined;
-      const pendingJoin = account ? this.pendingJoinRequests.get(account.id) : undefined;
-      if (account && account.locale && !isCommandOrMenu && !pending && !pendingJoin) {
-        const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
-        const reply = await this.masterBotAi.handleMention({
-          botId: message.botId,
-          accountId: account.id,
-          actorRole: account.role,
-          chatId: message.chatJid,
-          chatType: 'private',
-          messageId: message.providerMessageId,
-          senderId: message.sender.value,
-          receivedAt: message.receivedAt,
-          text: mention.mentioned ? mention.cleanedText : rawText,
-          mentionMetadata: {
-            mentionedByJid: mention.mentionedByJid,
-          },
-          ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
-          ...(message.content.imageMessage?.mimetype ? { imageMimeType: message.content.imageMessage.mimetype } : {}),
-        });
-        await this.messenger.sendText(message.chatJid, reply);
-        return;
-      }
-    }
-
     const mediaDownloaderKey = this.getMediaDownloaderKey(message.sender, message.providerMessageId);
     if (message.downloadImage) this.mediaDownloaders.set(mediaDownloaderKey, message.downloadImage);
     try {
