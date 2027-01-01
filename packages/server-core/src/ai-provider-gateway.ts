@@ -20,8 +20,8 @@ export interface AiProviderImageInput {
   readonly mimeType: string;
 }
 
-/** Transient video payload; implementations must not persist the supplied bytes. */
-export const MAX_AI_VIDEO_BYTES = 7 * 1024 * 1024 - 1;
+/** Maximum local video size accepted by the provider's Base64 input method (< 7 MB). */
+export const MAX_AI_VIDEO_BYTES = 7_000_000 - 1;
 export const SUPPORTED_AI_VIDEO_MIME_TYPES = [
   'video/mp4',
   'video/quicktime',
@@ -31,6 +31,7 @@ export const SUPPORTED_AI_VIDEO_MIME_TYPES = [
   'video/x-ms-wmv',
 ] as const;
 
+/** Transient video payload; implementations must not persist the supplied bytes. */
 export interface AiProviderVideoInput {
   readonly data: Buffer;
   readonly mimeType: string;
