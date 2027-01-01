@@ -1,4 +1,10 @@
-import type { AiProvider, AiProviderRequest, AiProviderResponse } from '../ai-provider-gateway.js';
+import {
+  MAX_AI_VIDEO_BYTES,
+  SUPPORTED_AI_VIDEO_MIME_TYPES,
+  type AiProvider,
+  type AiProviderRequest,
+  type AiProviderResponse,
+} from '../ai-provider-gateway.js';
 
 export interface AlibabaModelStudioProviderOptions {
   readonly apiKey: string;
@@ -77,10 +83,10 @@ export class AlibabaModelStudioProvider implements AiProvider {
       );
     } else if (hasVideos) {
       const video = request.videos![0]!;
-      if (!/^video\/(mp4|quicktime|x-msvideo|x-matroska|x-flv|x-ms-wmv)$/.test(video.mimeType)) {
+      if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(video.mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
         throw new Error('Unsupported video MIME type for visual understanding.');
       }
-      if (!Buffer.isBuffer(video.data) || video.data.length === 0 || video.data.length >= 7 * 1024 * 1024) {
+      if (!Buffer.isBuffer(video.data) || video.data.length === 0 || video.data.length > MAX_AI_VIDEO_BYTES) {
         throw new Error('Video exceeds the supported local Base64 input limit.');
       }
       content.push(
