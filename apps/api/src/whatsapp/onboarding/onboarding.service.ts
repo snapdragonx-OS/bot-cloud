@@ -295,9 +295,7 @@ export class WhatsAppOnboardingService {
                 ? { videoMimeType: message.content.videoMessage.mimetype }
                 : {}),
               ...(message.downloadAudio ? { downloadAudio: message.downloadAudio } : {}),
-              ...(message.content.audioMessage?.mimetype
-                ? { audioMimeType: message.content.audioMessage.mimetype }
-                : {}),
+              ...(message.audioMimeType ? { audioMimeType: message.audioMimeType } : {}),
             });
             await this.messenger.sendText(message.chatJid, reply);
           }
