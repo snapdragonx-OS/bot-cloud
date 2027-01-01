@@ -2,6 +2,8 @@
 
 This directory contains the maintained product, planning, requirements, architecture, and specification records for Bot Cloud.
 
+> **Current implementation work reference (2027-01-01):** Use the [Development Implementation Backlog](planning/development-implementation-backlog-2027-01-01.md) for source-confirmed implementation gaps that can be addressed in Development Engineering. Older status snapshots and work plans are historical unless explicitly reconciled against the baseline commit recorded in that backlog. This documentation update does not authorize real WhatsApp testing, production changes, or deployment.
+
 ## Start here
 
 1. [Documentation Guide](DOCUMENTATION_GUIDE.md) — rules for writing, reviewing, approving, and maintaining project documentation.
@@ -12,13 +14,14 @@ This directory contains the maintained product, planning, requirements, architec
 6. [OWN BOT Specification](product/owned-bot.md) — USER-owned WhatsApp number, independent session, and shared capability rollout.
 7. [Discovery Roadmap](planning/discovery-roadmap.md) — the order of product and technical discovery.
 8. [Question Bank](planning/question-bank.md) — unresolved questions; answered items must not be asked again.
-9. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — authoritative snapshot separating implemented foundation, readiness, verification, and OWNER decisions.
+9. [Development Implementation Backlog — 2027-01-01](planning/development-implementation-backlog-2027-01-01.md) — current source-evidence-based implementation work for Development Engineering; separates code work from runtime, external, and OWNER gates.
+10. [Project Foundation Status — 2026-12-29](planning/project-foundation-status-2026-12-29.md) — historical snapshot; do not use as current branch status without exact-commit reconciliation.
 10. [Pre-Feature Foundation Completion Report — 2026-12-29](planning/pre-feature-foundation-completion-2026-12-29.md) — mandatory work, correct execution environment, responsible owner, and closure criteria before feature development.
 11. [Pre-Implementation Blocker Register](planning/pre-implementation-blocker-register.md) — audited blockers, recommendations, and readiness evidence across bootstrap, integration, and release gates.
 12. [Foundation Engineering and Readiness Plan](planning/foundation-readiness-plan.md) — foundation-first workstreams and the mandatory readiness gate before product feature development.
 13. [Foundation Audit Work Log and Execution Control — 2026-12-31](planning/foundation-audit-worklog-2026-12-31.md) — current branch-scoped audit findings, evidence labels, consolidated work packages, sequencing, and closure criteria.
 14. [Branch Implementation Audit and Documentation Reconciliation — 2027-01-01](planning/branch-implementation-audit-reconciliation-2027-01-01.md) — exact-HEAD source/CI evidence and reconciled WP-01, WP-02, WP-03, and WP-05 implementation statuses.
-14. [WP-01 Database Referential Integrity and Data Lifecycle Design — 2026-12-31](planning/wp-01-database-referential-integrity-design-2026-12-31.md) — canonical bot-ID semantic map, proposed foreign keys/indexes, migration preflight, cascade behavior, and PostgreSQL test matrix; design only, not an applied migration.
+15. [WP-01 Database Referential Integrity and Data Lifecycle Design — 2026-12-31](planning/wp-01-database-referential-integrity-design-2026-12-31.md) — canonical bot-ID semantic map, proposed foreign keys/indexes, migration preflight, cascade behavior, and PostgreSQL test matrix; design only, not an applied migration.
 15. [Open Questions](planning/open-questions.md) — unresolved items and validation tasks.
 16. [Implementation Work Log — 2026-12-26](planning/implementation-log-2026-12-26.md) — foundation implementation, dependency remediation, and verification evidence.
 17. [Requirements Register](requirements/requirements-register.md) — central index of approved, testable requirements.
@@ -98,5 +101,6 @@ This directory contains the maintained product, planning, requirements, architec
 - The Decision Log records historical rationale and does not independently redefine approved product decisions.
 - Open Questions records unresolved matters. An item there is not an approved requirement.
 - Architecture documents must trace back to approved product requirements and validated external constraints.
-- The Pre-Implementation Blocker Register distinguishes OWNER decisions, technical validations, and deferred product scope. Foundation bootstrap is authorized only within ADR-022; product-feature implementation remains gated.
+- The [Development Implementation Backlog](planning/development-implementation-backlog-2027-01-01.md) is the current engineering work reference for source gaps; it does not override approved product requirements or OWNER decisions.
+- Historical readiness plans and dated work logs must be reconciled against the exact target branch/commit before their status claims are reused.
 - Chat discussions are working inputs. Approved decisions must be reflected in this repository.
