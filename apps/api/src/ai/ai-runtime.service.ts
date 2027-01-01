@@ -117,7 +117,7 @@ export class AiRuntimeService {
       return 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
     if ((videos?.length && images?.length) || (audios?.length && (images?.length || videos?.length))) {
-      throw new Error('Image and video attachments cannot be mixed in one request.');
+      throw new Error('Only one media attachment is supported per request.');
     }
     if (!input.trim() && (!images || images.length === 0) && (!videos || videos.length === 0) && (!audios || audios.length === 0)) {
       throw new Error('AI input or media attachment is required.');
