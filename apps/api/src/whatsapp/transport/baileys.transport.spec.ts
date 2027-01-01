@@ -30,6 +30,23 @@ describe('Inbound media collection', () => {
     await expect(result).rejects.toThrow('Inbound video exceeds the maximum allowed size.');
   });
 
+  it('collects an audio stream within its configured byte limit', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 32, undefined, 'audio');
+    stream.write(Buffer.from('voice-'));
+    stream.end(Buffer.from('note'));
+
+    await expect(result).resolves.toEqual(Buffer.from('voice-note'));
+  });
+
+  it('destroys an oversized audio stream and rejects it', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 4, undefined, 'audio');
+    stream.end(Buffer.from('oversized'));
+
+    await expect(result).rejects.toThrow('Inbound audio exceeds the maximum allowed size.');
+  });
+
   it('aborts a pending media stream when the request signal is cancelled', async () => {
     const stream = new PassThrough();
     const controller = new AbortController();
