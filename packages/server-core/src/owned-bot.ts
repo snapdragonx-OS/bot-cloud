@@ -27,7 +27,11 @@ export interface OwnedBotRepository {
     expectedLifecycleVersion?: number,
     expectedStatus?: OwnedBotConnectionStatus,
   ): Promise<void>;
-  deleteByBotId(botId: string): Promise<void>;
+  /**
+   * Supply userAccountId for request-scoped deletion. Omit it only for trusted
+   * internal lifecycle cleanup that already holds canonical bot ownership.
+   */
+  deleteByBotId(botId: string, userAccountId?: string): Promise<void>;
 }
 
 export interface OwnedBotIdGenerator {
@@ -167,7 +171,7 @@ export class OwnedBotService {
     if (existing.status !== 'PAIRING') {
       throw new Error('Only an unpaired OWN BOT request may be abandoned.');
     }
-    await this.options.repository.deleteByBotId(existing.id);
+    await this.options.repository.deleteByBotId(existing.id, input.userAccountId);
   }
 
   async revoke(input: { readonly userAccountId: string; readonly botId: string }): Promise<void> {
@@ -178,7 +182,7 @@ export class OwnedBotService {
     if (existing.id !== input.botId) {
       throw new Error('Unauthorized: OWN BOT does not belong to this user.');
     }
-    await this.options.repository.deleteByBotId(existing.id);
+    await this.options.repository.deleteByBotId(existing.id, userAccountId);
   }
 
   private async requireOwnedBot(userAccountId: string): Promise<OwnedBotRecord> {
