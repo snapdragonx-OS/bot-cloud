@@ -64,27 +64,25 @@ This section records the OWNER-approved target product scope and the current imp
 - Example: if a voice note says “Hallo” and the user asks what the voice note contains, answer that it says “Hallo”.
 - This approval does not include speaker identity recognition, voice biometrics, emotion detection, sound-source classification, or broad audio analytics.
 
-### 8.3 Audio Understanding — DEC-13
-
 - **Implemented in source; CI verification pending on the resulting branch HEAD.** The WhatsApp transport recognizes audio-message mention metadata, downloads one audio stream with a 7,000,000-byte cap, and passes it transiently through `AiToolOrchestrator` to the explicitly configured audio model.
 - The provider adapter calls the dedicated Model Studio Audio Understanding API using `input_audio` and a Base64 data URI. The documented Singapore model is `qwen-audio-3.1-understanding`.
 - Application formats: AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM and WMA. Application source-size cap: 7,000,000 bytes. Request deadline: 120 seconds. The provider enforces a maximum duration of 10 minutes. Unsupported formats, oversized inputs, missing model configuration and timeout are handled without storing media.
 - The model is instructed to transcribe/understand audible spoken content and answer the current question. Speaker identity, speaker diarization, voice biometrics, emotion, vocal characteristics, sound-source classification and broad audio analytics are excluded.
 - No audio file, transcript, extracted text, prompt or response archive is persisted. The audio bytes exist only in the active request's bounded RAM lifecycle. Provider output is returned through the orchestration boundary.
 
-### 8.4 Document Understanding — DEC-14
+### 8.3 Document Understanding — DEC-14
 
 - Read and understand a supplied document and answer the user's specific question based on its contents.
 - Return only information relevant to the question asked.
 - Do not automatically explain or summarize the entire document.
 - If the answer is not present or cannot be established from the document, say so; do not fabricate an answer.
 
-### 8.5 Shared constraints
+### 8.4 Shared constraints
 
 - All three capabilities are invoked as part of a current Group AI request and remain subject to the mandatory AI Orchestration boundary.
 - Process message/media/document content transiently for the active operation only. ADR-012 and ADR-018 remain controlling; do not create persistent message, media, transcript, extracted-document-text, prompt, response, or conversation archives.
 - Preserve the invoking user's question and the exact referenced/replied-to message under the existing Group AI context requirements.
 - Video processing is transient and bounded by the application limits above. `ALIBABA_MODEL_STUDIO_VIDEO_MODEL` must name a Model Studio model that supports video input (for example, `qwen3-vl-plus`); the normal text model is not assumed to support video. If no video model is configured, the user receives a clear unavailable message and the provider is not called. The provider applies model-specific duration limits.
-- Audio format and application size/deadline limits are recorded above as engineering safeguards; provider duration limits apply. Document formats/limits remain open for DEC-14.
-- DEC-12 is implemented in source as described above; this section does not claim exact-HEAD CI or live WhatsApp/provider verification. DEC-13 is implemented in source as described above, with exact-HEAD CI and live WhatsApp/provider verification still open. DEC-14 remains approved target scope only, with implementation open.
+- Audio format and application size/deadline limits are recorded above as engineering safeguards; provider duration limits apply. `ALIBABA_MODEL_STUDIO_AUDIO_MODEL` must name a Model Studio audio-understanding model (for example, `qwen-audio-3.1-understanding`). If it is not configured, audio understanding remains disabled and no provider request is made. Document formats/limits remain open for DEC-14.
+- DEC-12 is implemented in source and passed exact-HEAD CI; live WhatsApp/provider verification remains open. DEC-13 is implemented in source as described above; exact-HEAD CI and live WhatsApp/provider verification remain open. DEC-14 remains approved target scope only, with implementation open.
 
