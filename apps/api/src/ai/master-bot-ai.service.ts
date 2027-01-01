@@ -5,7 +5,12 @@ import https from 'node:https';
 import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole } from '@bot-cloud/contracts';
-import { MAX_AI_VIDEO_BYTES, SUPPORTED_AI_VIDEO_MIME_TYPES, type AiProviderImageInput, type AiProviderVideoInput } from '@bot-cloud/server-core';
+import {
+  MAX_AI_VIDEO_BYTES,
+  SUPPORTED_AI_VIDEO_MIME_TYPES,
+  type AiProviderImageInput,
+  type AiProviderVideoInput,
+} from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
 export const MASTER_BOT_ID = 'master-bot';
@@ -421,7 +426,8 @@ export class MasterBotAiService {
     this.activeRequests.set(requestId, context);
 
     const controller = new AbortController();
-    const timeoutMs = this.linkOptions.requestTimeoutMs ?? (input.downloadVideo ? VIDEO_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
+    const timeoutMs =
+      this.linkOptions.requestTimeoutMs ?? (input.downloadVideo ? VIDEO_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
 
@@ -436,7 +442,8 @@ export class MasterBotAiService {
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
       }
       if (input.downloadVideo) {
-        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        const mimeType =
+          (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
         if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
           return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
         }
@@ -447,7 +454,9 @@ export class MasterBotAiService {
           }
           videos.push({ data, mimeType });
         } catch (error) {
-          if (controller.signal.aborted) return 'Waktu untuk mengunduh dan memahami video habis. Coba video yang lebih pendek atau lebih kecil.';
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami video habis. Coba video yang lebih pendek atau lebih kecil.';
+          }
           if (error instanceof Error && error.message.includes('maximum allowed size')) {
             return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
           }
