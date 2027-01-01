@@ -5,6 +5,8 @@ export interface ToolExecutionContext {
   readonly accountId: string;
   readonly actorRole: BotCloudRole;
   readonly correlationId: string;
+  /** Optional per-request tool allowlist; an empty list disables all tools. */
+  readonly allowedToolNames?: readonly string[];
 }
 
 export interface ToolDefinition<TInput = unknown, TOutput = unknown> {
@@ -67,9 +69,12 @@ export class ToolExecutionRegistry {
       .sort();
   }
 
-  listAvailableDefinitions(role: BotCloudRole): readonly AvailableToolDefinition[] {
+  listAvailableDefinitions(
+    role: BotCloudRole,
+    allowedToolNames?: readonly string[],
+  ): readonly AvailableToolDefinition[] {
     return [...this.tools.entries()]
-      .filter(([, tool]) => tool.allowedRoles.includes(role))
+      .filter(([name, tool]) => tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)))
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([name, tool]) => ({
         name,
@@ -81,6 +86,9 @@ export class ToolExecutionRegistry {
   async execute(name: string, input: unknown, context: ToolExecutionContext): Promise<unknown> {
     if (!context.accountId.trim() || !context.correlationId.trim()) {
       throw new Error('Tool execution requires authenticated account context and correlation ID.');
+    }
+    if (context.allowedToolNames !== undefined && !context.allowedToolNames.includes(name)) {
+      throw new Error('Tool is not allowed in this AI execution context.');
     }
     const tool = this.tools.get(name);
     if (!tool) throw new Error('Tool is not registered.');
