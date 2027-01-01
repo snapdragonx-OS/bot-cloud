@@ -368,6 +368,91 @@ describe('Baileys transport inbound lifecycle gates', () => {
     );
   });
 
+  it('deduplicates the same READ status emitted by both Baileys receipt event streams', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue({ key: { id: 'outbound-read-dedupe' } }),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      { onInboundMessage: vi.fn().mockResolvedValue(undefined), onOutboundProviderStatus },
+      'test-bot',
+      1,
+      () => socket,
+    );
+    const quotedMessage = {
+      key: { id: 'inbound-read-dedupe', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    await transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendText('628222222222@s.whatsapp.net', 'response'),
+    );
+
+    ev.emit('messages.update', [
+      { key: { id: 'outbound-read-dedupe' }, update: { status: WAMessageStatus.READ } },
+    ]);
+    ev.emit('message-receipt.update', [
+      { key: { id: 'outbound-read-dedupe' }, receipt: { readTimestamp: 1_800_000_000 } },
+    ]);
+
+    await vi.waitFor(() => expect(onOutboundProviderStatus).toHaveBeenCalledOnce());
+    expect(onOutboundProviderStatus).toHaveBeenCalledWith({
+      botId: 'test-bot',
+      providerMessageId: 'outbound-read-dedupe',
+      status: 'READ',
+    }, false);
+  });
+
+  it('replays an early receipt for persistence without treating replay as a new provider event', async () => {
+    const ev = new EventEmitter();
+    let resolveSend!: (value: unknown) => void;
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockImplementation(
+        () => new Promise((resolve) => { resolveSend = resolve; }),
+      ),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onOutboundProviderStatus = vi.fn().mockResolvedValue(undefined);
+    const transport = startBaileysTransport(
+      {} as AuthenticationState,
+      { onInboundMessage: vi.fn().mockResolvedValue(undefined), onOutboundProviderStatus },
+      'test-bot',
+      1,
+      () => socket,
+    );
+    const quotedMessage = {
+      key: { id: 'inbound-early-receipt', remoteJid: '628222222222@s.whatsapp.net' },
+      message: { conversation: 'input' },
+    } as never;
+    const sending = transport.runWithQuotedMessage(quotedMessage, () =>
+      transport.sendText('628222222222@s.whatsapp.net', 'response'),
+    );
+    await vi.waitFor(() => expect(socket.sendMessage).toHaveBeenCalledOnce());
+
+    ev.emit('messages.update', [
+      { key: { id: 'outbound-early-receipt' }, update: { status: WAMessageStatus.READ } },
+    ]);
+    await vi.waitFor(() => expect(onOutboundProviderStatus).toHaveBeenCalledOnce());
+    resolveSend({ key: { id: 'outbound-early-receipt' } });
+    await sending;
+
+    expect(onOutboundProviderStatus).toHaveBeenCalledTimes(2);
+    expect(onOutboundProviderStatus.mock.calls[0]?.[1]).toBe(false);
+    expect(onOutboundProviderStatus.mock.calls[1]?.[1]).toBe(true);
+  });
+
   it('accepts a late receipt update for an outbound message from a previous process', async () => {
     const ev = new EventEmitter();
     const socket = {
