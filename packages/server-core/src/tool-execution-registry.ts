@@ -74,7 +74,9 @@ export class ToolExecutionRegistry {
     allowedToolNames?: readonly string[],
   ): readonly AvailableToolDefinition[] {
     return [...this.tools.entries()]
-      .filter(([name, tool]) => tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)))
+      .filter(
+        ([name, tool]) => tool.allowedRoles.includes(role) && (allowedToolNames === undefined || allowedToolNames.includes(name)),
+      )
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([name, tool]) => ({
         name,
