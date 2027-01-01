@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSecurityEvent, emitSecurityEvent, serializeSecurityEvent, SECURITY_EVENT_CODES } from './security-event.js';
+import {
+  createSecurityEvent,
+  emitSecurityEvent,
+  serializeSecurityEvent,
+  SECURITY_EVENT_CODES,
+} from './security-event.js';
 
 describe('structured security event contract', () => {
   it('defines the currently listed baseline event codes', () => {
@@ -78,10 +83,7 @@ describe('structured security event contract', () => {
       ),
     ).toThrow('opaque reference');
     expect(() =>
-      createSecurityEvent(
-        { event_code: 'WORKER_JOB_FAILED', severity: 'error' },
-        { service: '', env: 'test' },
-      ),
+      createSecurityEvent({ event_code: 'WORKER_JOB_FAILED', severity: 'error' }, { service: '', env: 'test' }),
     ).toThrow('service and env are required');
   });
 });

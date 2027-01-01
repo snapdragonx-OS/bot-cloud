@@ -80,11 +80,7 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
   private masterReadyBoundaryMs: number | undefined;
 
   private logSecurityEvent(event: SecurityEventInput): void {
-    emitSecurityEvent(
-      event,
-      { service: 'api', env: this.environment.NODE_ENV },
-      (record) => this.logger.error(record),
-    );
+    emitSecurityEvent(event, { service: 'api', env: this.environment.NODE_ENV }, (record) => this.logger.error(record));
   }
 
   constructor(

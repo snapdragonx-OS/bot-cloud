@@ -86,14 +86,10 @@ export function createSecurityEvent(input: SecurityEventInput, context: Security
     event_code: input.event_code,
     severity: input.severity,
     ...(input.error_code ? { error_code: safeCode(input.error_code, 'error_code') } : {}),
-    ...(input.correlation_id
-      ? { correlation_id: safeReference(input.correlation_id, 'correlation_id') }
-      : {}),
+    ...(input.correlation_id ? { correlation_id: safeReference(input.correlation_id, 'correlation_id') } : {}),
     ...(input.job_id ? { job_id: safeJobId(input.job_id) } : {}),
     ...(input.tenant_ref ? { tenant_ref: safeReference(input.tenant_ref, 'tenant_ref') } : {}),
-    ...('reason_code' in input && input.reason_code
-      ? { reason_code: safeCode(input.reason_code, 'reason_code') }
-      : {}),
+    ...('reason_code' in input && input.reason_code ? { reason_code: safeCode(input.reason_code, 'reason_code') } : {}),
   };
   return record;
 }

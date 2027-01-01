@@ -289,12 +289,12 @@ describe('MasterBotAiService', () => {
   it('rejects URL credentials and non-HTTP protocols before DNS or transport', async () => {
     const dnsLookup = vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]);
     const httpGetImpl = vi.fn();
-    await expect(
-      fetchSafeLinkSummary('file:///etc/passwd', { dnsLookup, httpGetImpl }),
-    ).resolves.toContain('protokol/kredensial');
-    await expect(
-      fetchSafeLinkSummary('https://user:pass@example.com/', { dnsLookup, httpGetImpl }),
-    ).resolves.toContain('protokol/kredensial');
+    await expect(fetchSafeLinkSummary('file:///etc/passwd', { dnsLookup, httpGetImpl })).resolves.toContain(
+      'protokol/kredensial',
+    );
+    await expect(fetchSafeLinkSummary('https://user:pass@example.com/', { dnsLookup, httpGetImpl })).resolves.toContain(
+      'protokol/kredensial',
+    );
     expect(dnsLookup).not.toHaveBeenCalled();
     expect(httpGetImpl).not.toHaveBeenCalled();
   });
