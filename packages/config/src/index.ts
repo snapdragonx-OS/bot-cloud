@@ -53,10 +53,15 @@ const runtimeEnvironmentSchema = z
     ];
     const configuredCount = providerSettings.filter((setting) => setting !== undefined).length;
 
-    if ((value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) && configuredCount !== providerSettings.length) {
+    if (
+      (value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) &&
+      configuredCount !== providerSettings.length
+    ) {
       context.addIssue({
         code: 'custom',
-        path: [value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ? 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL' : 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL'],
+        path: [
+          value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ? 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL' : 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL',
+        ],
         message: value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL
           ? 'An audio model requires complete Alibaba Model Studio provider configuration.'
           : 'A video model requires complete Alibaba Model Studio provider configuration.',
