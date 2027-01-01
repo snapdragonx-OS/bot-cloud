@@ -438,13 +438,10 @@ export class MasterBotAiService {
     this.activeRequests.set(requestId, context);
 
     const controller = new AbortController();
-    const timeoutMs =
-      this.linkOptions.requestTimeoutMs ??
-      (input.downloadAudio
-        ? AUDIO_REQUEST_TIMEOUT_MS
-        : input.downloadVideo
-          ? VIDEO_REQUEST_TIMEOUT_MS
-          : REQUEST_TIMEOUT_MS);
+    let defaultTimeoutMs = REQUEST_TIMEOUT_MS;
+    if (input.downloadVideo) defaultTimeoutMs = VIDEO_REQUEST_TIMEOUT_MS;
+    if (input.downloadAudio) defaultTimeoutMs = AUDIO_REQUEST_TIMEOUT_MS;
+    const timeoutMs = this.linkOptions.requestTimeoutMs ?? defaultTimeoutMs;
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
 
@@ -452,10 +449,7 @@ export class MasterBotAiService {
       const images: AiProviderImageInput[] = [];
       const videos: AiProviderVideoInput[] = [];
       const audios: AiProviderAudioInput[] = [];
-      const attachmentCount =
-        Number(Boolean(input.downloadImage)) +
-        Number(Boolean(input.downloadVideo)) +
-        Number(Boolean(input.downloadAudio));
+      const attachmentCount = [input.downloadImage, input.downloadVideo, input.downloadAudio].filter(Boolean).length;
       if (attachmentCount > 1) {
         throw new Error('A Group AI request can contain only one media attachment.');
       }
@@ -486,8 +480,7 @@ export class MasterBotAiService {
       }
 
       if (input.downloadAudio) {
-        const mimeType =
-          (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
+        const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
         const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
           'audio/aac': 'aac',
           'audio/amr': 'amr',
