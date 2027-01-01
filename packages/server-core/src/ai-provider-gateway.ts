@@ -37,6 +37,18 @@ export interface AiProviderVideoInput {
   readonly mimeType: string;
 }
 
+/** Bounded transient audio payload for speech-content understanding. */
+export const MAX_AI_AUDIO_BYTES = 7_000_000;
+export const SUPPORTED_AI_AUDIO_FORMATS = [
+  'aac', 'amr', 'flac', 'm4a', 'mp3', 'ogg', 'opus', 'wav', 'webm', 'wma',
+] as const;
+
+export interface AiProviderAudioInput {
+  readonly data: Buffer;
+  readonly mimeType: string;
+  readonly format: (typeof SUPPORTED_AI_AUDIO_FORMATS)[number];
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
@@ -45,6 +57,7 @@ export interface AiProviderRequest {
   readonly signal?: AbortSignal;
   readonly images?: readonly AiProviderImageInput[];
   readonly videos?: readonly AiProviderVideoInput[];
+  readonly audios?: readonly AiProviderAudioInput[];
   readonly tools?: readonly AiProviderTool[];
   readonly continuation?: readonly AiProviderContinuationMessage[];
 }
