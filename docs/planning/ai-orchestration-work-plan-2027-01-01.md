@@ -124,6 +124,7 @@ Risk ratings below are engineering assessments for prioritization, not pre-exist
 | AI-R-01 | Direct Master Chat provider path bypasses orchestrator | AI behavior may bypass intended tool allowlist, authorization and bounded execution boundary; product-policy mismatch | Workflow path uses orchestrator; Master Chat calls gateway directly | Resolve behavior against PD-016 first; then ensure every approved AI operation uses authorized execution boundary |
 | AI-R-13 | Concurrent group mentions overwrite, block or misattribute one another | One user's mention may capture or suppress another user's valid mention; response may refer to the wrong message/user or remain stuck | Per-request transient context exists in source, but required close-succession/concurrency/failure-isolation evidence is not established | Isolate every accepted mention by event/request identity; test overlapping mentions, independent failure/timeout, correct quote attribution and response routing |
 | AI-R-14 | Relevant context selection drops the referenced message or invoking question, or persists transient context | AI may answer the wrong question, lose the message being evaluated, misattribute context, or create an unintended conversation archive | OWNER requires referenced message(s) and invoking question to be mandatory context; context/mention metadata must remain RAM-only and be discarded after handling. End-to-end evidence is not established | Preserve mandatory context under token/window budgeting; use only relevant bounded surrounding context; prove no DB/durable-log persistence and cleanup on every terminal path |
+| AI-R-15 | Unnecessary or irrelevant external Search invocation | Search calls waste quota/cost, add latency, expose unnecessary query context and distract from ordinary conversation | OWNER selected conditional search only, with explicit relevance/necessity gating; unrestricted model-initiated search is prohibited | Enforce backend policy gate, narrow queries, deny subjective/common/casual prompts, and prove both positive and negative search-decision cases
 | AI-R-02 | Untrusted or incorrectly sourced actor context | Cross-account access or privilege escalation if caller supplies forged account/role | Registry validates supplied values but does not authenticate provenance | Inventory all context construction sites; prove server-side identity provenance; negative tests for forged account/role |
 | AI-R-03 | Incomplete tenant isolation evidence | A future tool may access another USER's resource | One status tool is account-scoped; universal coverage not proven | Repository/tool ownership matrix and two-account negative tests for every AI-callable resource |
 | AI-R-04 | Unapproved or overly broad tool catalogue | AI may expose product behavior not approved by OWNER | Current catalogue is narrow; feature contracts remain separate | Only register tools mapped to approved feature contracts and explicit role/resource permissions |
@@ -203,6 +204,30 @@ After the request has been reasoned about and understood/handled, the temporary 
 
 **Group context decision disposition:** Relevant Conversation Context (Option B) selected. Exact numeric context limits, relevance-selection policy, and any media-specific context handling remain implementation/specification details to be proposed and reviewed; they must not weaken the mandatory preservation and RAM-only requirements above.
 
+### 6.4 OWNER clarification received — 2027-01-01 (External search policy; gated and relevance-controlled)
+
+**Selected policy: Option B — Search only when genuinely necessary.** The OWNER expects external search capability to be available through an approved Search API/tool, but AI must not have unrestricted discretion to call it for ordinary conversation. Search is a controlled capability governed by AI Orchestration, not an automatic step for every question or every mention.
+
+**OWNER restriction — no unnecessary search:** AI must not call Search for subjective opinions, personal/social remarks, ordinary conversational questions, general/common knowledge that can be answered adequately without current external information, or questions whose answer does not materially depend on external facts. The OWNER's example is:
+- User A: “Saya ganteng.”
+- User B: “@bot apakah benar dia ganteng?”
+- Expected behavior: answer conversationally based on the nature of the question; do not call Search. This is a subjective/social question and internet search is neither necessary nor useful.
+
+**Search is permitted only when a request has a meaningful external-information need**, such as an explicit request to search/verify, a factual claim whose verification materially requires independent sources, or information that is time-sensitive/current and cannot be answered reliably from the supplied context and model knowledge. Even in those cases, the orchestration policy must assess whether a search would materially improve the answer before authorizing a tool call. Mentioning a bot or asking “is this true?” alone must not automatically trigger Search.
+
+**Mandatory orchestration controls:**
+1. Search must be exposed only as an explicitly registered and authorized tool through AI Orchestration; model-generated intent alone is not sufficient authorization.
+2. Before execution, apply a policy gate that evaluates user intent, factual/currentness requirement, relevance, expected information gain and whether the question can be answered without external lookup.
+3. Deny or skip Search for subjective/social prompts, casual banter, trivial/common questions and irrelevant or low-value lookups. Answer directly where appropriate; state uncertainty or limitations where necessary.
+4. Require a clear reason for each Search invocation and keep the query narrowly scoped to the user's actual question. Do not search broad group discussion or unrelated content.
+5. Search must not run merely because the user message contains a claim, a question mark, a mention, or the phrase “apakah benar”; the semantic purpose and need for external evidence must be assessed.
+6. Preserve the referenced message and invoking user's question when deciding whether search is warranted. Do not let surrounding group chatter create a spurious search need.
+7. Enforce tool authorization, query limits, timeout, cancellation and safe result handling in backend code; prompts are not the security boundary.
+8. Do not persist message content or transient mention/context metadata to database as part of search telemetry. Any operational metrics must be separately allowlisted and non-content-bearing, consistent with DEC-03.
+9. Add negative tests for subjective/social statements, common knowledge, casual chat, irrelevant claims, and ambiguous “is this true?” phrasing; add positive tests for explicit verification and genuinely time-sensitive factual questions. Tests must assert that Search is not called when unnecessary.
+
+**DEC-04 disposition:** Option B selected with a strict necessity/relevance gate and controlled Search API access. Exact Search provider/API, credentials, quota/rate limits, source-quality policy, and numeric invocation limits remain separate technical/OWNER decisions. This decision does not authorize unrestricted browsing or automatic search on every group mention.
+
 ## 7. Ordered AI-orchestration work plan
 
 Work is ordered by dependency. Do not skip an OWNER gate to make downstream tasks appear complete.
@@ -245,6 +270,7 @@ Tasks:
 4. Keep provider gateway/adapters internal to orchestration; prohibit feature/transport code from forwarding raw provider output directly to users.
 5. Route AI tool proposals through the provider-neutral contract, tool registry, role/resource checks and bounded orchestrator.
 6. Define separate private and group context/response contracts after OWNER clarification. For group requests, preserve the exact referenced message(s) and invoking question, add only bounded relevant surrounding context, keep request/context metadata in RAM only, and discard it after handling; prove cleanup on success and every failure/cancellation path.
+7. Implement a backend-enforced Search necessity/relevance gate; Search must be skipped for subjective, social, casual, common-knowledge and otherwise non-search-dependent questions, and used only when external/current evidence materially helps.
 7. Add architecture tests or dependency-boundary checks to prevent bypass paths being reintroduced.
 
 **Acceptance evidence:** complete provider invocation call-site inventory; every AI-generated user-facing output proven to pass through orchestration; every approved tool-enabled path proven to pass through registry and backend authorization; no raw provider output forwarded directly from feature/transport code; private/group contracts covered by regression tests; no product behavior changed beyond explicit OWNER approval.
@@ -332,6 +358,7 @@ Tasks:
 | AI-W04 | Universal orchestration-boundary enforcement | AI-W02, AI-W03 | All approved AI paths use governed boundary | **PARTIAL** |
 | AI-W13 | Group mention event isolation and concurrency verification | AI-W01, AI-W04 | Distinct mentions from different users are independently identified, processed and replied to without overwrite, starvation or misattribution | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W14 | Group relevant-context preservation and RAM-only lifecycle | AI-W13, AI-W04 | Exact referenced message(s) and invoking question remain mandatory; only relevant bounded context is added; context/mention metadata is never persisted and is discarded after handling | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
+| AI-W15 | Search API authorization and necessity/relevance gate | AI-W04, AI-W14 | Search calls are backend-authorized only when external/current evidence materially helps; negative tests prove no search for subjective, casual, common or irrelevant questions | **OWNER REQUIREMENT RECORDED / VERIFICATION OPEN** |
 | AI-W05 | Tool context provenance audit | AI-W01 | All caller sources proven trusted | **PARTIAL** |
 | AI-W06 | Tenant-isolation matrix and negative tests | AI-W03, AI-W05 | Every AI tool resource path tested | **VERIFICATION OPEN** |
 | AI-W07 | Side-effect/idempotency/confirmation policy | AI-DEC-07, AI-DEC-08 | Per-tool safety contract approved | **OWNER DECISION REQUIRED** |
