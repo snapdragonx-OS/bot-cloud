@@ -169,14 +169,14 @@ describe('AlibabaModelStudioProvider', () => {
             {
               role: 'user',
               content: [
-              { type: 'text', text: 'Transcribe the speech accurately.\n\nApa isi voice note ini?' },
-              {
-                type: 'input_audio',
-                input_audio: {
-                  data: 'data:audio/ogg;base64,' + audio.toString('base64'),
-                  format: 'ogg',
+                { type: 'text', text: 'Transcribe the speech accurately.\n\nApa isi voice note ini?' },
+                {
+                  type: 'input_audio',
+                  input_audio: {
+                    data: 'data:audio/ogg;base64,' + audio.toString('base64'),
+                    format: 'ogg',
+                  },
                 },
-              },
               ],
             },
           ],
