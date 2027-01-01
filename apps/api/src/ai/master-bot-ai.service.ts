@@ -392,6 +392,9 @@ export class MasterBotAiService {
     if (input.botId !== MASTER_BOT_ID) {
       throw new Error('AI capability is restricted to Master Bot.');
     }
+    if (input.chatType !== 'group') {
+      throw new Error('Contextual Master Bot AI is restricted to Group Chat; use an approved Private Chat workflow.');
+    }
     if (!this.aiRuntime.isConfigured) {
       return 'AI Master Bot belum dikonfigurasi pada deployment ini 😅';
     }
