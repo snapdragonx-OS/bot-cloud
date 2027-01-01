@@ -1,3 +1,5 @@
+> **IMPLEMENTATION STATUS UPDATE — 2027-01-01:** The source implementation described below is present, and configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). The paragraph below that says CI verification is pending is historical and superseded. Keep only failure-path/overlap and operational evidence gates open; do not reopen receipt-retention implementation.
+
 # ADR-026 — Outbound Delivery Receipt Minimization and Bounded Retention
 
 **Status:** ACCEPTED — OWNER APPROVED (2026-12-31)  
@@ -51,4 +53,4 @@ The OWNER approved reducing durable outbound receipt retention while preserving 
 
 ## Implementation status
 
-**Source implementation committed on the working branch; CI verification pending.** The repository now deletes provider-confirmed `DELIVERED`, `READ`, and `PLAYED` receipts, and the retention repository limits each FAILED/UNKNOWN deletion pass to 1,000 rows with status/cutoff rechecks. Worker integration coverage was added for success deletion, recent/expired FAILED retention, and a 1,005-row backlog across multiple passes. This is not yet VERIFIED until current-branch CI completes successfully. No production database mutation or deployment has been performed.
+**Source implementation committed on the working branch; CI verification pending.** The repository now deletes provider-confirmed `DELIVERED`, `READ`, and `PLAYED` receipts, and the retention repository limits each FAILED/UNKNOWN deletion pass to 1,000 rows with status/cutoff rechecks. Worker integration coverage was added for success deletion, recent/expired FAILED retention, and a 1,005-row backlog across multiple passes. Configured CI subsequently passed at the reference HEAD; only the separately listed operational/failure-path evidence remains open. No production database mutation or deployment has been performed.
