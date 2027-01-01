@@ -49,3 +49,8 @@ Exact compatible stable patch versions are selected and pinned during foundation
 - [ ] Pin a compatible Vitest / ESLint / typescript-eslint / Prettier toolchain in the root lockfile.
 - [ ] Run format, lint, type-check, unit, integration, and build commands locally and in GitHub Actions.
 - [ ] Verify no production WhatsApp credentials or auth state are available to CI.
+
+
+## Implementation and CI status update — 2027-01-01
+
+The approved NestJS NodeAdapter and Vitest/ESLint/Prettier quality toolchain are implemented in the repository. Configured CI passed type-checks, unit/integration tests, lint, formatting, and application builds at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). Any remaining runtime compatibility or security/load/recovery evidence is a separate verification gate, not missing toolchain implementation.
