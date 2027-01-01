@@ -13,71 +13,6 @@ export interface AlibabaModelStudioProviderOptions {
   readonly baseUrl: string;
   readonly timeoutMs?: number;
   readonly fetchImpl?: typeof fetch;
-  private async generateAudio(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
-    if (request.audios!.length !== 1) throw new Error('Only one audio attachment is supported per request.');
-    if (request.images?.length || request.videos?.length || request.tools?.length || request.continuation?.length) {
-      throw new Error('Audio understanding accepts one audio attachment and no mixed media or tool calls.');
-    }
-    const audio = request.audios![0]!;
-    if (!SUPPORTED_AI_AUDIO_FORMATS.includes(audio.format)) {
-      throw new Error('Unsupported audio format for speech understanding.');
-    }
-    if (!Buffer.isBuffer(audio.data) || audio.data.length === 0 || audio.data.length > MAX_AI_AUDIO_BYTES) {
-      throw new Error('Audio exceeds the supported local Base64 input limit.');
-    }
-    const mimeType = audio.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
-    if (!mimeType.startsWith('audio/')) throw new Error('Unsupported audio MIME type for speech understanding.');
-    const prompt = [request.instructions?.trim(), request.input.trim() || 'Transcribe the spoken content accurately.']
-      .filter(Boolean)
-      .join('\\n\\n');
-    const body = {
-      model,
-      input: {
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'input_audio', input_audio: {
-              data: `data:${mimeType};base64,${audio.data.toString('base64')}`,
-              format: audio.format,
-            } },
-          ],
-        }],
-      },
-      parameters: { incremental_output: false },
-    };
-    const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
-    const signal = request.signal ? AbortSignal.any([timeoutSignal, request.signal]) : timeoutSignal;
-    const response = await this.fetchImpl(this.audioEndpoint, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.apiKey}`,
-        'content-type': 'application/json',
-        'X-DashScope-SSE': 'disable',
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!response.ok) throw new Error(`Alibaba Model Studio audio request failed with HTTP ${response.status}.`);
-    let payload: unknown;
-    try { payload = await response.json(); } catch { throw new Error('Alibaba Model Studio returned invalid audio JSON.'); }
-    if (!isRecord(payload) || !isRecord(payload.output) || !Array.isArray(payload.output.choices) ||
-        !isRecord(payload.output.choices[0]) || !isRecord(payload.output.choices[0].message)) {
-      throw new Error('Alibaba Model Studio returned an invalid audio understanding response.');
-    }
-    const blocks = payload.output.choices[0].message.content;
-    const outputText = Array.isArray(blocks)
-      ? blocks.map((block) => isRecord(block) && typeof block.text === 'string' ? block.text : '').join('').trim()
-      : '';
-    if (!outputText) throw new Error('Alibaba Model Studio returned an empty audio understanding response.');
-    return {
-      outputText,
-      toolCalls: [],
-      finishReason: 'completed',
-      ...(typeof payload.request_id === 'string' ? { providerRequestId: payload.request_id } : {}),
-    };
-  }
-
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -278,4 +213,70 @@ export class AlibabaModelStudioProvider implements AiProvider {
       ...(typeof payload.id === 'string' ? { providerRequestId: payload.id } : {}),
     };
   }
+
+  private async generateAudio(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
+    if (request.audios!.length !== 1) throw new Error('Only one audio attachment is supported per request.');
+    if (request.images?.length || request.videos?.length || request.tools?.length || request.continuation?.length) {
+      throw new Error('Audio understanding accepts one audio attachment and no mixed media or tool calls.');
+    }
+    const audio = request.audios![0]!;
+    if (!SUPPORTED_AI_AUDIO_FORMATS.includes(audio.format)) {
+      throw new Error('Unsupported audio format for speech understanding.');
+    }
+    if (!Buffer.isBuffer(audio.data) || audio.data.length === 0 || audio.data.length > MAX_AI_AUDIO_BYTES) {
+      throw new Error('Audio exceeds the supported local Base64 input limit.');
+    }
+    const mimeType = audio.mimeType.split(';', 1)[0]?.trim().toLowerCase() ?? '';
+    if (!mimeType.startsWith('audio/')) throw new Error('Unsupported audio MIME type for speech understanding.');
+    const prompt = [request.instructions?.trim(), request.input.trim() || 'Transcribe the spoken content accurately.']
+      .filter(Boolean)
+      .join('\n\n');
+    const body = {
+      model,
+      input: {
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'input_audio', input_audio: {
+              data: `data:${mimeType};base64,${audio.data.toString('base64')}`,
+              format: audio.format,
+            } },
+          ],
+        }],
+      },
+      parameters: { incremental_output: false },
+    };
+    const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
+    const signal = request.signal ? AbortSignal.any([timeoutSignal, request.signal]) : timeoutSignal;
+    const response = await this.fetchImpl(this.audioEndpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.apiKey}`,
+        'content-type': 'application/json',
+        'X-DashScope-SSE': 'disable',
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) throw new Error(`Alibaba Model Studio audio request failed with HTTP ${response.status}.`);
+    let payload: unknown;
+    try { payload = await response.json(); } catch { throw new Error('Alibaba Model Studio returned invalid audio JSON.'); }
+    if (!isRecord(payload) || !isRecord(payload.output) || !Array.isArray(payload.output.choices) ||
+        !isRecord(payload.output.choices[0]) || !isRecord(payload.output.choices[0].message)) {
+      throw new Error('Alibaba Model Studio returned an invalid audio understanding response.');
+    }
+    const blocks = payload.output.choices[0].message.content;
+    const outputText = Array.isArray(blocks)
+      ? blocks.map((block) => isRecord(block) && typeof block.text === 'string' ? block.text : '').join('').trim()
+      : '';
+    if (!outputText) throw new Error('Alibaba Model Studio returned an empty audio understanding response.');
+    return {
+      outputText,
+      toolCalls: [],
+      finishReason: 'completed',
+      ...(typeof payload.request_id === 'string' ? { providerRequestId: payload.request_id } : {}),
+    };
+  }
+
 }
