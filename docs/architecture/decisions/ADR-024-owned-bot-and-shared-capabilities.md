@@ -1,6 +1,6 @@
 # ADR-024 — OWN BOT and Shared Capability Architecture
 
-**Status:** OWNER-approved; OWN BOT lifecycle/canonical identity source implementation and CI verification complete; OWNER local and non-production verification pending  
+**Status:** OWNER-approved; OWN BOT lifecycle/canonical identity source implementation and configured CI verification complete at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f`; OWNER local and non-production verification pending  
 **Date:** 2026-12-29  
 **Decision owners:** OWNER
 
