@@ -21,7 +21,7 @@ import type {
   ProviderIdentity,
   WhatsAppList,
 } from '@bot-cloud/contracts';
-import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
+import { DEFAULT_IMAGE_MAX_FILE_BYTES, MAX_AI_VIDEO_BYTES } from '@bot-cloud/server-core';
 
 export async function collectMediaWithinLimit(
   stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
@@ -489,7 +489,7 @@ export function startBaileysTransport(
         downloadVideo: async (signal) => {
           if (!message.message?.videoMessage) throw new Error('Inbound message does not contain a video.');
           const stream = await downloadContentFromMessage(message.message.videoMessage, 'video');
-          return collectMediaWithinLimit(stream, 7 * 1024 * 1024 - 1, signal);
+          return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal);
         },
       };
 
