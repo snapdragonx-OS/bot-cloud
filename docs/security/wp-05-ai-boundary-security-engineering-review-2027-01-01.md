@@ -169,3 +169,37 @@ The following remain OPEN:
 - OWNER review/acceptance of P0/P1 residual risks where required.
 
 Do not describe the controls already present in source as absent. Do not treat green CI as security approval, penetration-test evidence, or production authorization.
+
+---
+
+## Working-branch implementation update — 2027-01-01
+
+**Working branch:** `sanjidewe/continue-01012027`
+
+The following source changes were made after the review snapshot above. They update implementation evidence only; they do not grant security approval.
+
+### Tool and tenant boundary follow-up
+
+- `packages/server-core/src/tool-execution-registry.ts` now requires each registered input schema to be a Zod Object and applies `.strict()` centrally before execution. This closes the registry's prior silent unknown-key stripping behavior for registered tools.
+- `apps/api/src/whatsapp/onboarding/onboarding.service.ts` now documents that the account and role passed to the AI workflow are sourced from the verified provider-identity/account resolution and configured OWNER-identity resolution paths, not message text or model output. This documents the present caller provenance; it is not a general authentication mechanism inside the registry.
+- OWN BOT request deletion now includes owner-account scope in the database delete predicate. Recover and cancel operations verify ownership before acquiring the runtime lease and recheck after acquisition.
+
+### SSRF follow-up
+
+- The production transport remains a pinned HTTP(S) request with a custom lookup that returns only the validated address.
+- The special-use deny list now additionally rejects IPv4-mapped NAT64 prefix `64:ff9b::/96`, local-use NAT64 `64:ff9b:1::/48`, IPv6 ORCHIDv2 `2001:20::/28`, 6to4 `2002::/16`, and IPv6 documentation `3fff::/20`. Existing IPv4 `192.88.99.0/24` deny coverage now has an explicit regression vector.
+- Regression coverage now includes these ranges, a public IPv6 control, invalid URL scheme/credentials, and a slow-drip response against the actual pinned HTTP transport to exercise its absolute deadline.
+- These are implementation and test-source changes. The tests have not been executed in this pass. The independent IANA registry review and any separately authorized live DNS-rebinding exercise remain open.
+
+### Safe logging and security-event follow-up
+
+- `packages/server-core/src/security/redact-sensitive-values.ts` now provides bounded safe formatting for unknown thrown values, circular causes, nested causes, AggregateError, Buffer, Headers, URL, and URLSearchParams. Arbitrary error messages are excluded from operational log text because they may contain prompts, message bodies, URLs, provider payloads, or identifiers.
+- API startup and WhatsApp runtime error logging now use this formatter.
+- `packages/server-core/src/security/security-event.ts` defines an allowlisted structured record with UTC ISO-8601 timestamp, service, env, event_code, severity, optional error_code, categorical reason_code for tool/link rejection, job_id, correlation_id, and opaque tenant_ref. Its emitter is non-throwing so a logging failure cannot mask the original application error.
+- The OWNER-approved proposal names eight event codes while describing nine. The ninth event code is not specified and has not been invented; the event taxonomy remains provisional until OWNER clarification.
+
+### Verification disposition
+
+- No tests, builds, CI runs, live network checks, or deployment were executed during this implementation pass.
+- Authenticated tool-context provenance, full repository tenant isolation, live DNS rebinding, independent IANA special-use review, and OWNER residual-risk acceptance remain separate open items.
+- **Status remains: ENGINEERING REVIEW IN PROGRESS — NOT SECURITY APPROVED.**
