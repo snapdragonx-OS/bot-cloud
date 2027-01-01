@@ -97,3 +97,20 @@ export function createSecurityEvent(input: SecurityEventInput, context: Security
 export function serializeSecurityEvent(record: SecurityEventRecord): string {
   return JSON.stringify(record);
 }
+
+/**
+ * Best-effort error-path writer. Invalid metadata or a failing log sink must
+ * never replace or mask the original application failure.
+ */
+export function emitSecurityEvent(
+  input: SecurityEventInput,
+  context: SecurityEventContext,
+  write: (serialized: string) => void,
+): boolean {
+  try {
+    write(serializeSecurityEvent(createSecurityEvent(input, context)));
+    return true;
+  } catch {
+    return false;
+  }
+}
