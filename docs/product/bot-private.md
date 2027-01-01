@@ -68,4 +68,4 @@ Do not design the complete feature catalogue or choose implementation technologi
 
 ## 7. Implementation status
 
-**NOT STARTED.** This document records product discovery only; it does not authorize or specify implementation.
+**PRODUCT FEATURE SCOPE NOT APPROVED.** The current repository contains an Image Tools implementation exposed through the BOT PRIVATE navigation path, but the OWNER has not approved a BOT PRIVATE feature catalogue or MVP. Treat that source as implementation inventory only, not as an approved feature contract. See [DE-09 / DE-10 Feature Readiness Inventory](../planning/de09-de10-feature-readiness-inventory-2027-01-01.md). No new BOT PRIVATE feature implementation is authorized by this document.
