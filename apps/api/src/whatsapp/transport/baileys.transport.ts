@@ -21,13 +21,13 @@ import type {
   ProviderIdentity,
   WhatsAppList,
 } from '@bot-cloud/contracts';
-import { DEFAULT_IMAGE_MAX_FILE_BYTES, MAX_AI_VIDEO_BYTES } from '@bot-cloud/server-core';
+import { DEFAULT_IMAGE_MAX_FILE_BYTES, MAX_AI_AUDIO_BYTES, MAX_AI_VIDEO_BYTES } from '@bot-cloud/server-core';
 
 export async function collectMediaWithinLimit(
   stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
   maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
   signal?: AbortSignal,
-  mediaKind: 'image' | 'video' = 'image',
+  mediaKind: 'image' | 'video' | 'audio' = 'image',
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -70,6 +70,7 @@ export interface InboundWhatsAppMessage {
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
 }
 
 /**
@@ -496,6 +497,14 @@ export function startBaileysTransport(
               downloadVideo: async (signal?: AbortSignal) => {
                 const stream = await downloadContentFromMessage(message.message!.videoMessage!, 'video');
                 return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
+              },
+            }
+          : {}),
+        ...(message.message.audioMessage
+          ? {
+              downloadAudio: async (signal?: AbortSignal) => {
+                const stream = await downloadContentFromMessage(message.message!.audioMessage!, 'audio');
+                return collectMediaWithinLimit(stream, MAX_AI_AUDIO_BYTES, signal, 'audio');
               },
             }
           : {}),
