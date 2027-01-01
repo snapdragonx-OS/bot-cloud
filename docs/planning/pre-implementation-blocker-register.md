@@ -3,7 +3,7 @@
 # Pre-Implementation Blocker Register
 
 **Document ID:** REG-PREIMPL-001  
-**Status:** IN REVIEW — foundation implementation in progress; mandatory readiness evidence and OWNER acceptance remain open  
+**Status:** HISTORICAL REGISTER — use the current Development Implementation Backlog for active implementation status and remaining gates.  
 **Version:** 0.5  
 **Last updated:** 2026-12-29  
 **Decision authority:** OWNER  
