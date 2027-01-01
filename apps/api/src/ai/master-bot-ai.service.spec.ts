@@ -32,6 +32,121 @@ describe('MasterBotAiService', () => {
     expect(byJid.cleanedText).toBe('jelaskan ini');
   });
 
+  it('recognizes authentic Master Bot mentions on video messages and forwards the visual payload', async () => {
+    const detection = detectMasterBotGroupMention(
+      {
+        videoMessage: {
+          caption: '@628111111111 apa yang terlihat di video ini?',
+          contextInfo: { mentionedJid: ['628111111111@s.whatsapp.net'] },
+        },
+      },
+      '@628111111111 apa yang terlihat di video ini?',
+      ['628111111111'],
+    );
+    expect(detection.mentioned).toBe(true);
+    expect(detection.cleanedText).toBe('apa yang terlihat di video ini?');
+
+    const runMasterChat = vi.fn().mockResolvedValue('Seseorang sedang berjalan.');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+    const video = Buffer.from('temporary-video-bytes');
+
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-video-1',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'apa yang terlihat di video ini?',
+        mentionMetadata: { mentionedByJid: true },
+        downloadVideo: async () => video,
+        videoMimeType: 'video/mp4',
+      }),
+    ).resolves.toBe('Seseorang sedang berjalan.');
+
+    expect(runMasterChat).toHaveBeenCalledOnce();
+    expect(runMasterChat.mock.calls[0]?.[0]).toBe('apa yang terlihat di video ini?');
+    expect(runMasterChat.mock.calls[0]?.[6]).toEqual([{ data: video, mimeType: 'video/mp4' }]);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('rejects unsupported video types and oversized video before AI processing', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('not expected');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+    const base = {
+      botId: 'master-bot',
+      accountId: 'account-1',
+      actorRole: 'USER' as const,
+      chatId: 'group-a@g.us',
+      chatType: 'group' as const,
+      messageId: 'm-video-2',
+      senderId: 'user-1@s.whatsapp.net',
+      receivedAt: new Date(),
+      text: 'Jelaskan video ini.',
+      mentionMetadata: { mentionedByJid: true },
+    };
+
+    await expect(
+      service.handleMention({
+        ...base,
+        downloadVideo: async () => Buffer.from('video'),
+        videoMimeType: 'video/unsupported',
+      }),
+    ).resolves.toContain('Format video ini belum didukung');
+    await expect(
+      service.handleMention({
+        ...base,
+        messageId: 'm-video-3',
+        downloadVideo: async () => Buffer.alloc(7 * 1024 * 1024),
+        videoMimeType: 'video/mp4',
+      }),
+    ).resolves.toContain('di bawah 7 MB');
+
+    expect(runMasterChat).not.toHaveBeenCalled();
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('aborts and discards an in-flight video download when the Group AI deadline expires', async () => {
+    let observedAbort = false;
+    const service = new MasterBotAiService(
+      { isConfigured: true, runMasterChat: vi.fn().mockResolvedValue('not expected') },
+      { requestTimeoutMs: 25 },
+    );
+
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-video-timeout',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'Jelaskan video ini.',
+        mentionMetadata: { mentionedByJid: true },
+        videoMimeType: 'video/mp4',
+        downloadVideo: (signal) =>
+          new Promise<Buffer>((_resolve, reject) => {
+            signal?.addEventListener(
+              'abort',
+              () => {
+                observedAbort = true;
+                reject(signal.reason ?? new Error('aborted'));
+              },
+              { once: true },
+            );
+          }),
+      }),
+    ).resolves.toContain('Waktu untuk mengunduh');
+
+    expect(observedAbort).toBe(true);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
   it('rejects generic Private Chat requests; private AI must use approved platform workflows', async () => {
     const runMasterChat = vi.fn().mockResolvedValue('not expected');
     const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
