@@ -98,4 +98,4 @@ Before production:
 ## Approval
 
 - **OWNER approval:** Approved in project discussion on 2026-12-25 in response to the explicit decision to adopt BullMQ 6.x + @nestjs/bullmq 12.x using Neon PostgreSQL as the initial queue backend.
-- **Implementation status:** IN PROGRESS — registry, BullMQ PostgreSQL worker, and BullMQ job-retention cleanup are implemented; production connection-capacity and full worker integration verification remain pending.
+- **Implementation status (2027-01-01):** The Worker registry, BullMQ PostgreSQL backend integration, registered retention consumer, and bounded receipt/job retention cleanup are implemented in source. Configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). Production connection-capacity, representative workload, cross-instance overlap, and Hostless operational verification remain open.
