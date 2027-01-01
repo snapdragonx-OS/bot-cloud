@@ -1,6 +1,6 @@
 # Real WhatsApp Integration Test Runbook
 
-**Branch:** `dev/sanjidewe`  
+**Reference branch when this runbook was created:** `dev/sanjidewe` (historical). Run this procedure only against the currently authorized checkout/branch and dedicated non-production environment.  
 **Purpose:** OWNER-led, non-production verification of the Master Bot linked-device connection, encrypted auth-state migration, health/readiness, OWNER identity routing, first-contact USER enrollment, and explicit handling of unsupported inbound message types.
 
 This runbook is limited to foundation/integration verification. It does not authorize production WhatsApp use, BOT Private tool execution, BOT Grup feature testing, OWN BOT pairing, or any deferred product feature.
