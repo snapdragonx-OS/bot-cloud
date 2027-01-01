@@ -1,3 +1,5 @@
+> **SUPERSEDED PROCEDURE:** This pairing-only test is retained as historical reference. Use [Real WhatsApp Integration Test Runbook](real-whatsapp-trial-runbook.md) as the sole current procedure. The configured test-identity pairing/auth-state migration/restart scope is separately recorded as passed in the 2026-12-30 verification report; do not repeat it as an uncompleted task. Real-account end-to-end message verification remains a separate authorization gate.
+
 # Master Bot WhatsApp Pairing Test
 
 The former pairing-only procedure is superseded by the **Real WhatsApp Integration Test Runbook** in this directory.
