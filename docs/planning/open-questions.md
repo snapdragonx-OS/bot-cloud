@@ -1,3 +1,5 @@
+> **STATUS RECONCILIATION — 2027-01-01:** This register is for genuinely unresolved OWNER/product decisions and external verification questions only. Do not repeat questions already answered in approved PD/OD/ADR records, and do not list implemented source work as an open implementation task. For current implementation gaps and separate verification gates, use [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md). The approved initial onboarding/menu flow and foundational OWN BOT lifecycle are implemented; only the explicitly documented unspecified flows and evidence gates remain open.
+
 # Open Questions and Planning
 
 **Status:** ACTIVE — foundation decisions recorded; engineering validation and deferred product discovery remain  
