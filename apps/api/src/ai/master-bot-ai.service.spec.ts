@@ -51,6 +51,8 @@ describe('MasterBotAiService', () => {
 
     expect(reply).toBe('Udah dong! 😂');
     expect(runMasterChat).toHaveBeenCalledTimes(1);
+    expect(runMasterChat.mock.calls[0]?.[2]).toBe('account-1');
+    expect(runMasterChat.mock.calls[0]?.[3]).toBe('USER');
     expect(service.activeRequestCount).toBe(0);
   });
 
@@ -61,6 +63,8 @@ describe('MasterBotAiService', () => {
     await expect(
       service.handleMention({
         botId: 'own-bot-123',
+        accountId: 'account-denied',
+        actorRole: 'USER',
         chatId: '120363000000000000@g.us',
         chatType: 'group',
         messageId: 'm-1',
