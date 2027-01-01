@@ -3,7 +3,7 @@
 > **Implementation reconciliation — 2027-01-01:** This document describes the current source behavior, not an OWNER-approved expansion of product scope. The general conversational `runMasterChat` path must be reviewed against approved PD-016, which restricts AI to reasoning about current input and authorized tool selection/operation and rejects a free-form chatbot product. Do not treat the behavior described below as a resolved product decision. See the [DE-09 / DE-10 Feature Readiness Inventory](../planning/de09-de10-feature-readiness-inventory-2027-01-01.md).
 
 ## 1. Overview
-Master Bot provides interactive, natural, and humorous AI responses over WhatsApp in both Private Chat and Group Chat while preserving all existing Shared Capabilities and Manual Commands.
+The current source contains a Master Bot AI processing path for eligible Private Chat messages and authentic JID-mention Group Chat messages. This is a source-behavior description only. It must not be interpreted as approval for open-ended conversational product behavior: PD-016 remains the controlling product boundary and OWNER clarification is required for any conflict. The source behavior is inventoried in [DE-09 / DE-10 Feature Readiness Inventory](../planning/de09-de10-feature-readiness-inventory-2027-01-01.md).
 
 ## 2. AI Access Control Policy
 - **Master Bot (`master-bot`)**: AI Capability is **ENABLED** in both Private Chat and Group Chat.
