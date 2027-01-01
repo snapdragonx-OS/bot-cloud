@@ -4,6 +4,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
+import type { BotCloudRole } from '@bot-cloud/contracts';
 import type { AiProviderImageInput } from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
@@ -30,6 +31,8 @@ export interface MasterAiRequestContext {
 
 export interface MasterAiMentionInput {
   readonly botId: string;
+  readonly accountId: string;
+  readonly actorRole: BotCloudRole;
   readonly chatId: string;
   readonly chatType: 'private' | 'group';
   readonly messageId: string;
@@ -438,7 +441,14 @@ export class MasterBotAiService {
         promptParts.push('', ...linkSummaries);
       }
 
-      return await this.aiRuntime.runMasterChat(promptParts.join('\n'), requestId, images, controller.signal);
+      return await this.aiRuntime.runMasterChat(
+        promptParts.join('\n'),
+        requestId,
+        input.accountId,
+        input.actorRole,
+        images,
+        controller.signal,
+      );
     } finally {
       clearTimeout(timer);
       this.activeRequests.delete(requestId);
