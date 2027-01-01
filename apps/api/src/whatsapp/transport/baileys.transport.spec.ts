@@ -403,11 +403,14 @@ describe('Baileys transport inbound lifecycle gates', () => {
     ]);
 
     await vi.waitFor(() => expect(onOutboundProviderStatus).toHaveBeenCalledOnce());
-    expect(onOutboundProviderStatus).toHaveBeenCalledWith({
-      botId: 'test-bot',
-      providerMessageId: 'outbound-read-dedupe',
-      status: 'READ',
-    }, false);
+    expect(onOutboundProviderStatus).toHaveBeenCalledWith(
+      {
+        botId: 'test-bot',
+        providerMessageId: 'outbound-read-dedupe',
+        status: 'READ',
+      },
+      false,
+    );
   });
 
   it('replays an early receipt for persistence without treating replay as a new provider event', async () => {
@@ -419,7 +422,10 @@ describe('Baileys transport inbound lifecycle gates', () => {
       end: vi.fn(),
       requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
       sendMessage: vi.fn().mockImplementation(
-        () => new Promise((resolve) => { resolveSend = resolve; }),
+        () =>
+          new Promise((resolve) => {
+            resolveSend = resolve;
+          }),
       ),
       groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
       groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
