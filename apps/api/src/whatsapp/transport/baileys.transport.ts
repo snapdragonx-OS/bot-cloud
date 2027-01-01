@@ -24,23 +24,31 @@ import type {
 import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
 
 export async function collectMediaWithinLimit(
-  stream: AsyncIterable<Uint8Array> & { destroy?: () => unknown },
+  stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
   maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
+  signal?: AbortSignal,
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
+  const abort = () => stream.destroy?.(signal?.reason instanceof Error ? signal.reason : new Error('Media download aborted.'));
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
 
-  for await (const chunk of stream) {
+  try {
+    for await (const chunk of stream) {
     const buffer = Buffer.from(chunk);
     totalBytes += buffer.length;
     if (totalBytes > maxBytes) {
-      stream.destroy?.();
-      throw new Error('Inbound image exceeds the maximum allowed size.');
+      stream.destroy?.(new Error('Inbound media exceeds the maximum allowed size.'));
+      throw new Error('Inbound media exceeds the maximum allowed size.');
     }
     chunks.push(buffer);
+    }
+    if (signal?.aborted) throw signal.reason ?? new Error('Media download aborted.');
+    return Buffer.concat(chunks, totalBytes);
+  } finally {
+    signal?.removeEventListener('abort', abort);
   }
-
-  return Buffer.concat(chunks, totalBytes);
 }
 
 export interface InboundWhatsAppMessage {
@@ -59,6 +67,7 @@ export interface InboundWhatsAppMessage {
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+  readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
 }
 
 /**
@@ -476,6 +485,11 @@ export function startBaileysTransport(
           if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
           const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
           return collectMediaWithinLimit(stream);
+        },
+        downloadVideo: async (signal) => {
+          if (!message.message?.videoMessage) throw new Error('Inbound message does not contain a video.');
+          const stream = await downloadContentFromMessage(message.message.videoMessage, 'video');
+          return collectMediaWithinLimit(stream, 7 * 1024 * 1024 - 1, signal);
         },
       };
 
