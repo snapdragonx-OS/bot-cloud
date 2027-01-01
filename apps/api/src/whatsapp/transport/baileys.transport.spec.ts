@@ -27,7 +27,7 @@ describe('Inbound media collection', () => {
     const result = collectMediaWithinLimit(stream, 4, undefined, 'video');
     stream.end(Buffer.from('oversized'));
 
-    await expect(result).rejects.toThrow('Inbound media exceeds the maximum allowed size.');
+    await expect(result).rejects.toThrow('Inbound video exceeds the maximum allowed size.');
   });
 
   it('aborts a pending media stream when the request signal is cancelled', async () => {
