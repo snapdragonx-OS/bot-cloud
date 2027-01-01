@@ -73,6 +73,83 @@ describe('MasterBotAiService', () => {
     expect(service.activeRequestCount).toBe(0);
   });
 
+  it('recognizes authentic Master Bot mentions on voice notes and forwards transient audio', async () => {
+    const detection = detectMasterBotGroupMention(
+      {
+        audioMessage: {
+          ptt: true,
+          contextInfo: { mentionedJid: ['628111111111@s.whatsapp.net'] },
+        },
+      },
+      '',
+      ['628111111111'],
+    );
+    expect(detection.mentioned).toBe(true);
+    expect(detection.cleanedText).toBe('');
+
+    const runMasterChat = vi.fn().mockResolvedValue('Voice note tersebut mengatakan Hallo.');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+    const audio = Buffer.from('temporary-audio-bytes');
+
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-audio-1',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: '',
+        mentionMetadata: { mentionedByJid: true },
+        downloadAudio: async () => audio,
+        audioMimeType: 'audio/ogg; codecs=opus',
+      }),
+    ).resolves.toBe('Voice note tersebut mengatakan Hallo.');
+
+    expect(runMasterChat).toHaveBeenCalledOnce();
+    expect(runMasterChat.mock.calls[0]?.[0]).toContain('Transkripsikan ucapan');
+    expect(runMasterChat.mock.calls[0]?.[7]).toEqual([{ data: audio, mimeType: 'audio/ogg', format: 'ogg' }]);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('rejects unsupported and oversized audio before AI processing', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('not expected');
+    const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
+    const base = {
+      botId: 'master-bot',
+      accountId: 'account-1',
+      actorRole: 'USER' as const,
+      chatId: 'group-a@g.us',
+      chatType: 'group' as const,
+      messageId: 'm-audio-2',
+      senderId: 'user-1@s.whatsapp.net',
+      receivedAt: new Date(),
+      text: 'Transkripsikan audio ini.',
+      mentionMetadata: { mentionedByJid: true },
+    };
+
+    await expect(
+      service.handleMention({
+        ...base,
+        downloadAudio: async () => Buffer.from('audio'),
+        audioMimeType: 'audio/unsupported',
+      }),
+    ).resolves.toContain('Format audio ini belum didukung');
+    await expect(
+      service.handleMention({
+        ...base,
+        messageId: 'm-audio-3',
+        downloadAudio: async () => Buffer.alloc(7_000_001),
+        audioMimeType: 'audio/ogg',
+      }),
+    ).resolves.toContain('maksimal 7 MB');
+
+    expect(runMasterChat).not.toHaveBeenCalled();
+    expect(service.activeRequestCount).toBe(0);
+  });
+
   it('rejects unsupported video types and oversized video before AI processing', async () => {
     const runMasterChat = vi.fn().mockResolvedValue('not expected');
     const service = new MasterBotAiService({ isConfigured: true, runMasterChat });
