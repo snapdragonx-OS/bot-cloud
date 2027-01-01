@@ -80,7 +80,14 @@ describe('MasterBotAiService', () => {
   it('aborts in-flight provider requests on timeout via AbortSignal and cleans up RAM context', async () => {
     let observedAbort = false;
     const runMasterChat = vi.fn(
-      (_input: string, _correlationId: string, _accountId: string, _actorRole: string, _images?: unknown, signal?: AbortSignal) =>
+      (
+        _input: string,
+        _correlationId: string,
+        _accountId: string,
+        _actorRole: string,
+        _images?: unknown,
+        signal?: AbortSignal,
+      ) =>
         new Promise<string>((_resolve, reject) => {
           signal?.addEventListener('abort', () => {
             observedAbort = true;
