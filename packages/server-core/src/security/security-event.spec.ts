@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createSecurityEvent, serializeSecurityEvent, SECURITY_EVENT_CODES } from './security-event.js';
+import { createSecurityEvent, emitSecurityEvent, serializeSecurityEvent, SECURITY_EVENT_CODES } from './security-event.js';
 
 describe('structured security event contract', () => {
   it('defines the currently listed baseline event codes', () => {
@@ -49,6 +49,25 @@ describe('structured security event contract', () => {
         { service: 'api', env: 'test' },
       ),
     ).toThrow('categorical code');
+  });
+
+  it('does not throw when event metadata or the log sink fails', () => {
+    expect(
+      emitSecurityEvent(
+        { event_code: 'WORKER_JOB_FAILED', severity: 'error' },
+        { service: 'worker', env: 'test' },
+        () => {
+          throw new Error('sink failure');
+        },
+      ),
+    ).toBe(false);
+    expect(
+      emitSecurityEvent(
+        { event_code: 'WORKER_JOB_FAILED', severity: 'error', job_id: 'raw job id with spaces' },
+        { service: 'worker', env: 'test' },
+        () => undefined,
+      ),
+    ).toBe(false);
   });
 
   it('rejects raw or malformed contextual identifiers and missing service metadata', () => {
