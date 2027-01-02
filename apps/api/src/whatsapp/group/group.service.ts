@@ -261,9 +261,9 @@ export class OnboardingGroupService {
         const deleteStatus = input.quotedMessageKey
           ? deleted
             ? 'message deleted'
-            : `message deletion failed (${deleteError ?? 'unsupported'})`
+            : `❌ message deletion failed (${deleteError ?? 'unsupported'})`
           : 'no target message key to delete';
-        const removeStatus = removed ? 'participant removed' : `participant removal failed (${removeError})`;
+        const removeStatus = removed ? 'participant removed' : `❌ participant removal failed (${removeError})`;
         return `⛔ Ban result for ${target.targetJid}: ${deleteStatus}; ${removeStatus}.`;
       }
       case 'SET_ANTILINK': {
