@@ -675,12 +675,12 @@ export class WhatsAppOnboardingService {
           ? [
               'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim',
               '.gc close untuk membatasi pesan hanya bagi admin, atau .gc open',
-              'untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.',
+              'untuk mengizinkan semua anggota. Sanz Botz ⚡ juga harus menjadi admin grup.',
             ].join(' ')
           : [
               'Messaging settings are controlled inside the group. A group admin can',
               'send .gc close to restrict messages to admins, or .gc open to allow',
-              'all members. BOT CLOUD must also be a group admin.',
+              'all members. Sanz Botz ⚡ must also be a group admin.',
             ].join(' '),
       );
       return;
@@ -795,10 +795,10 @@ export class WhatsAppOnboardingService {
   private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
     const text = isOwner
       ? locale === 'id'
-        ? `BOT CLOUD — OWNER
+        ? `Sanz Botz ⚡ — OWNER
 
 Selamat datang kembali. Pilih menu untuk melanjutkan.`
-        : `BOT CLOUD — OWNER
+        : `Sanz Botz ⚡ — OWNER
 
 Welcome back. Choose a menu to continue.`
       : locale === 'id'
