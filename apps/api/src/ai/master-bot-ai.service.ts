@@ -518,7 +518,9 @@ export class MasterBotAiService {
         };
         const format = formatByMime[mimeType];
         if (!format) {
-          return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
+          return (
+            'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.'
+          );
         }
         try {
           const data = await withDeadline(input.downloadAudio(controller.signal), timeoutMs, 'AI request timed out.');
@@ -596,14 +598,12 @@ export class MasterBotAiService {
             )
           : [];
 
-      const promptParts = [
-        input.text.trim() ||
-          (audios.length
-            ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.'
-            : documents.length
-              ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
-              : 'Tolong jelaskan pesan/gambar/video ini.'),
-      ];
+      const defaultPrompt = audios.length
+        ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.'
+        : documents.length
+          ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
+          : 'Tolong jelaskan pesan/gambar/video ini.';
+      const promptParts = [input.text.trim() || defaultPrompt];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }
