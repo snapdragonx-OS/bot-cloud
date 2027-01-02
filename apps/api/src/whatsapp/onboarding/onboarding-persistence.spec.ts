@@ -197,10 +197,7 @@ describe('Phase 2 Persistence Enforcement', () => {
       receivedAt: new Date(),
     });
 
-    expect(messenger.sendText).toHaveBeenCalledWith(
-      user.value,
-      expect.stringContaining('https://wa.me/628111111111'),
-    );
+    expect(messenger.sendText).toHaveBeenCalledWith(user.value, expect.stringContaining('https://wa.me/628111111111'));
   });
 
   it('routes a native-flow BOT PRIVATE selection without requiring typed command text', async () => {

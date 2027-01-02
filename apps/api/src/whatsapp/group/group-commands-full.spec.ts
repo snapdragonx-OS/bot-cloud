@@ -71,7 +71,9 @@ describe('Group commands & moderation', () => {
     );
     expect(administration.leaveGroup).not.toHaveBeenCalled();
 
-    await expect(service.handleCommand(createContext({ isPlatformOwner: true }), cmd)).resolves.toBe('👋 Left the group.');
+    await expect(service.handleCommand(createContext({ isPlatformOwner: true }), cmd)).resolves.toBe(
+      '👋 Left the group.',
+    );
     expect(administration.leaveGroup).toHaveBeenCalledWith('12345@g.us');
   });
 
