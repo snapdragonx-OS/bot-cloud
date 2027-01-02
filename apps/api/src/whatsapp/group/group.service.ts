@@ -53,6 +53,10 @@ export type GroupTargetResolutionResult =
   | { readonly ok: true; readonly targetJid: string }
   | { readonly ok: false; readonly reason: string };
 
+function displayParticipantLabel(): string {
+  return 'anggota grup';
+}
+
 export function resolveGroupTargetParticipant(input: GroupCommandExecutionInput): GroupTargetResolutionResult {
   const mentions = [...new Set((input.mentionedJids ?? []).map((j) => j.trim()).filter(Boolean))];
   const quoted = input.quotedParticipantJid?.trim() || undefined;
@@ -197,8 +201,10 @@ export class OnboardingGroupService {
           throw new Error('Group metadata provider is not configured.');
         }
         const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
-        const admins = participants.filter((p) => p.isAdmin).map((p) => p.identity.value);
-        return admins.length > 0 ? `🛡️ Group admins (${admins.length}):\n${admins.join('\n')}` : '🔎 No admins found.';
+        const adminCount = participants.filter((participant) => participant.isAdmin).length;
+        return adminCount > 0
+          ? `🛡️ Ditemukan ${adminCount} admin di grup.`
+          : '🔎 Tidak ada admin yang ditemukan.';
       }
       case 'COUNT_GROUP_MEMBERS': {
         if (!this.metadataProvider) {
@@ -214,7 +220,7 @@ export class OnboardingGroupService {
           throw new Error('Promote operation is not supported by this transport.');
         }
         await this.administration.promoteParticipant(groupJid, target.targetJid);
-        return `⭐ Promoted ${target.targetJid} to admin.`;
+        return '⭐ Berhasil menjadikan anggota yang dipilih sebagai admin.';
       }
       case 'DEMOTE_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -223,7 +229,7 @@ export class OnboardingGroupService {
           throw new Error('Demote operation is not supported by this transport.');
         }
         await this.administration.demoteParticipant(groupJid, target.targetJid);
-        return `👤 Demoted ${target.targetJid} from admin.`;
+        return '👤 Berhasil mencabut status admin anggota yang dipilih.';
       }
       case 'KICK_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -232,7 +238,7 @@ export class OnboardingGroupService {
           throw new Error('Kick operation is not supported by this transport.');
         }
         await this.administration.removeParticipant(groupJid, target.targetJid);
-        return `❌ Removed ${target.targetJid} from the group.`;
+        return '❌ Berhasil mengeluarkan anggota yang dipilih dari grup.';
       }
       case 'BAN_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -264,7 +270,7 @@ export class OnboardingGroupService {
             : `❌ message deletion failed (${deleteError ?? 'unsupported'})`
           : 'no target message key to delete';
         const removeStatus = removed ? 'participant removed' : `❌ participant removal failed (${removeError})`;
-        return `⛔ Ban result for ${target.targetJid}: ${deleteStatus}; ${removeStatus}.`;
+        return `⛔ Hasil ban: ${deleteStatus}; ${removeStatus}.`;
       }
       case 'SET_ANTILINK': {
         await this.settingsStore.updateSettings(context.botId, groupJid, { antilinkEnabled: action.enabled });
