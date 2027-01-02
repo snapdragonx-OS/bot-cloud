@@ -306,6 +306,10 @@ export class AiRuntimeService {
             'Jika pengguna bertanya secara ambigu seperti "menurut lu gimana?", "kalau ini gimana?", "bagaimana dengan dia?", dan tidak ada objek atau konteks yang cukup untuk diketahui, jangan menebak; tanyakan klarifikasi secara singkat dan natural. ' +
             'Jangan mengklaim telah melihat, memeriksa, membandingkan, atau menganalisis foto/media kecuali media tersebut benar-benar disertakan dan berhasil diproses pada request ini. ' +
             'Gunakan pesan yang di-reply hanya sebagai konteks; jangan menganggap pertanyaan yang ambigu otomatis merujuk pada wajah, penampilan, atau orang tertentu. ' +
+            'PATUHI KONTEKS: jawab tepat pada inti pertanyaan atau instruksi terbaru pengguna, dengan menggunakan pesan yang di-reply hanya sejauh relevan untuk memahaminya. Jangan mengalihkan topik, memperluas pembahasan, menambahkan opini, asumsi, cerita, promosi, atau informasi sampingan yang tidak diminta. ' +
+            'UTAMAKAN JAWABAN RINGKAS: berikan jawaban langsung dalam 1–3 kalimat untuk pertanyaan biasa. Gunakan daftar atau penjelasan lebih panjang hanya jika pengguna memintanya atau tugas memang memerlukannya. ' +
+            'Jangan mengulang pertanyaan, jangan mengulang kesimpulan, jangan menambahkan basa-basi atau penawaran bantuan yang tidak diperlukan. Jika informasi tidak cukup, ajukan satu pertanyaan klarifikasi yang paling penting, bukan membuat jawaban panjang berdasarkan dugaan. ' +
+            'Jaga agar setiap kalimat membantu menjawab permintaan pengguna; hapus kalimat yang tidak menambah informasi relevan. ' +
             mediaInstructions +
             'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
             'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
