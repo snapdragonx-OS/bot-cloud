@@ -76,7 +76,9 @@ export interface InboundWhatsAppMessage {
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+  readonly imageMimeType?: string;
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly videoMimeType?: string;
   readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly audioMimeType?: string;
   readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
@@ -524,11 +526,18 @@ export function startBaileysTransport(
           }
         }
       }
-      const audioMessage =
-        message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
-      const documentMessage =
-        message.message.documentMessage ??
-        message.message.extendedTextMessage?.contextInfo?.quotedMessage?.documentMessage;
+      const quotedContent =
+        message.message.extendedTextMessage?.contextInfo?.quotedMessage ??
+        message.message.imageMessage?.contextInfo?.quotedMessage ??
+        message.message.videoMessage?.contextInfo?.quotedMessage ??
+        message.message.audioMessage?.contextInfo?.quotedMessage ??
+        message.message.documentMessage?.contextInfo?.quotedMessage;
+      // A user may mention the bot in a text reply to an earlier media message.
+      // In that case the quoted media, not the current text message, is the attachment to analyze.
+      const imageMessage = message.message.imageMessage ?? quotedContent?.imageMessage;
+      const videoMessage = message.message.videoMessage ?? quotedContent?.videoMessage;
+      const audioMessage = message.message.audioMessage ?? quotedContent?.audioMessage;
+      const documentMessage = message.message.documentMessage ?? quotedContent?.documentMessage;
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
@@ -538,20 +547,22 @@ export function startBaileysTransport(
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
-        ...(message.message.imageMessage
+        ...(imageMessage
           ? {
               downloadImage: async () => {
-                const stream = await mediaDownloader(message.message!.imageMessage!, 'image');
+                const stream = await mediaDownloader(imageMessage, 'image');
                 return collectMediaWithinLimit(stream);
               },
+              imageMimeType: imageMessage.mimetype ?? 'image/jpeg',
             }
           : {}),
-        ...(message.message.videoMessage
+        ...(videoMessage
           ? {
               downloadVideo: async (signal?: AbortSignal) => {
-                const stream = await mediaDownloader(message.message!.videoMessage!, 'video');
+                const stream = await mediaDownloader(videoMessage, 'video');
                 return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
               },
+              videoMimeType: videoMessage.mimetype ?? 'video/mp4',
             }
           : {}),
         ...(audioMessage
