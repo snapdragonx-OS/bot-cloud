@@ -706,16 +706,28 @@ describe('Baileys transport inbound lifecycle gates', () => {
       type: 'notify',
       messages: [
         {
-          key: { id: 'direct-pdf', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net', fromMe: false },
+          key: {
+            id: 'direct-pdf',
+            remoteJid: '120363000000000000@g.us',
+            participant: '628222222222@s.whatsapp.net',
+            fromMe: false,
+          },
           message: { documentMessage: { mimetype: 'application/pdf', fileName: 'direct.pdf' } },
         },
         {
-          key: { id: 'quoted-pdf', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net', fromMe: false },
+          key: {
+            id: 'quoted-pdf',
+            remoteJid: '120363000000000000@g.us',
+            participant: '628222222222@s.whatsapp.net',
+            fromMe: false,
+          },
           message: {
             extendedTextMessage: {
               text: '@628111111111 apa isi file ini?',
               contextInfo: {
-                quotedMessage: { documentMessage: { mimetype: 'application/pdf', fileName: 'quoted.pdf' } },
+                quotedMessage: {
+                  documentMessage: { mimetype: 'application/pdf', fileName: 'quoted.pdf' },
+                },
               },
             },
           },
