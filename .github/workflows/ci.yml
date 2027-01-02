@@ -68,10 +68,20 @@ jobs:
         run: npm run typecheck:apps
 
       - name: Unit and integration tests
+        id: unit_tests
         run: npm exec vitest run
+        continue-on-error: true
 
       - name: Lint
         run: npm run lint
+
+      - name: Enforce test-suite result
+        if: always()
+        run: |
+          if [ "${{ steps.unit_tests.outcome }}" != "success" ]; then
+            echo "Unit and integration tests did not pass."
+            exit 1
+          fi
 
       - name: Formatting
         run: npm run format:check
