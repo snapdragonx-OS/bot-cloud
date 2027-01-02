@@ -53,10 +53,6 @@ export type GroupTargetResolutionResult =
   | { readonly ok: true; readonly targetJid: string }
   | { readonly ok: false; readonly reason: string };
 
-function displayParticipantLabel(): string {
-  return 'anggota grup';
-}
-
 export function resolveGroupTargetParticipant(input: GroupCommandExecutionInput): GroupTargetResolutionResult {
   const mentions = [...new Set((input.mentionedJids ?? []).map((j) => j.trim()).filter(Boolean))];
   const quoted = input.quotedParticipantJid?.trim() || undefined;
