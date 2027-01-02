@@ -609,3 +609,40 @@ If an older document says an AI source component is “not started” while curr
 - No production deployment, production data operation, live WhatsApp test, live network security exercise or provider spend is authorized by this document.
 - Status updates must include date, target branch HEAD, evidence link/path, test or review result, and any remaining blocker.
 - Keep source implementation, verification, external review, security approval and OWNER approval as separate facts.
+
+
+---
+
+## OWNER decision reconciliation — 2027-01-02
+
+The OWNER completed the AI-orchestration decision session. The decisions below supersede the earlier statements in this work plan that these specific questions remain unanswered. The canonical record is [OWNER Decision Register](owner-decision-register.md), with chronological history in [Decision Log](decision-log.md).
+
+| Decision ID | OWNER decision | Engineering consequence |
+|---|---|---|
+| AI-DEC-01 | **B — Private AI and Group AI have the same AI capabilities**, differing only in interaction context and visibility. Fixed rule: Master Bot Group AI capabilities do not carry over to OWN BOT; non-AI group functions continue normally in OWN BOT. | Reconcile the capability contract and runtime boundaries. Do not copy Master Bot Group AI into OWN BOT or regress existing non-AI group functionality. |
+| AI-DEC-02 | **B — Engineering Approval.** Engineering may add/activate tools; high-risk tools or tools with side effects require OWNER approval. | Maintain tool registration, authorization, validation and risk classification. OWNER approval is required for high-risk/side-effecting tool additions. |
+| AI-DEC-03 | **B — Second live provider not required in this milestone.** | Keep multi-provider-ready architecture. A second live adapter is deferred; initial provider reliability remains required. |
+| AI-DEC-04 | **B — No Automatic Fallback.** | Do not automatically switch provider after failure. A request uses its selected/configured provider and reports failure. |
+| AI-DEC-06 | **PostgreSQL operational metadata, 7-day retention.** | Implement an allowlisted, content-minimized metadata record and automatic deletion after seven days. Do not store prompts, conversation contents, generated responses or media payloads. This AI-specific policy does not amend OD-022's general log/security-event retention. |
+| AI-DEC-07/08 | **B — Risk-based confirmation.** High-risk actions require user confirmation; low-risk actions may execute within approved tool permissions. | Add/verify per-tool risk classification and confirmation enforcement. Unknown/unclassified risk must fail closed rather than be treated as low risk. |
+| AI-DEC-09 | **A — Stability first.** Conservative concurrency; queue excess requests. | Capacity controls must protect server stability and avoid aggressive concurrency. Numeric latency/SLA targets were not selected by this answer. |
+| AI-DEC-10 | **B — Internal Engineering Review.** No independent reviewer is required; Engineering reports results to OWNER. | Keep test evidence and report findings. This does not close security findings or grant security/production approval. |
+
+### Updated decision disposition
+
+- **Resolved by OWNER:** AI-DEC-01, AI-DEC-02, AI-DEC-03, AI-DEC-04, AI-DEC-06, AI-DEC-07/08, AI-DEC-09 and AI-DEC-10.
+- **AI-DEC-05:** Specific Alibaba product/model/API selection remains an engineering evaluation under OD-011, not a separate OWNER decision unless it changes approved product, cost or data policy.
+- No numeric latency, SLA or per-account quota was approved by AI-DEC-09; engineering must not invent a product commitment.
+
+### Work-item status impact
+
+- **AI-W02:** OWNER policy clarification received. Engineering must reconcile Private/Group capability parity with the Master Bot-to-OWN BOT boundary and verify non-AI OWN BOT group functions remain unaffected.
+- **AI-W03:** Tool approval policy clarified. Engineering can manage ordinary tool additions; high-risk/side-effecting tools require OWNER approval. Per-tool contracts and inventory remain engineering work.
+- **AI-W07:** Risk-based confirmation policy decided. Per-tool risk classification, idempotency, replay protection and implementation evidence remain open.
+- **AI-W08:** Second provider is not required for this milestone. Initial provider/model capability validation remains engineering work.
+- **AI-W09:** Provider fallback decision closed: automatic fallback is not permitted. Remove any stale status implying this policy is still awaiting OWNER selection.
+- **AI-W10:** Metadata storage decision closed: PostgreSQL, seven-day retention. Schema, cleanup implementation and regression evidence remain engineering work.
+- **AI-W11 / WP-05:** Internal Engineering Review is the approved review model; an independent reviewer is not required. Security findings, live-network evidence where needed, remediation and OWNER reporting remain open. **Do not change WP-05 to SECURITY APPROVED without evidence and closure.**
+- **AI-W12:** Continue to use exact-HEAD CI evidence. The last verified successful CI reference before this documentation-only reconciliation is run [#1085](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53250724913) at HEAD `2e620dd68e163b2eb91bdb377b2aadb29e66673d`. The documentation commits in this reconciliation are newer and require their own exact-HEAD CI verification.
+
+These decisions close the OWNER-question stage only. They do not claim that the corresponding implementation, test, security, provider-live, or WhatsApp end-to-end work is complete.
