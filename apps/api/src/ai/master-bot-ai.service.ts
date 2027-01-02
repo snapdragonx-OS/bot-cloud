@@ -54,6 +54,7 @@ export interface MasterAiMentionInput {
   readonly receivedAt: Date;
   readonly text: string;
   readonly quotedText?: string;
+  readonly quotedSenderId?: string;
   readonly mentionMetadata: {
     readonly mentionedByJid: boolean;
   };
@@ -605,11 +606,20 @@ export class MasterBotAiService {
       const promptParts = [
         ...(input.quotedText?.trim()
           ? [
-              'KONTEKS PESAN YANG DI-REPLY:',
+              'PEMISAHAN PEMBICARA — WAJIB DIPATUHI:',
+              'PESAN YANG DI-REPLY ditulis oleh anggota grup lain. Penulis pesan yang di-reply bukan orang yang sedang bertanya kepada kamu.',
+              ...(input.quotedSenderId
+                ? [`Identitas internal penulis pesan yang di-reply: ${input.quotedSenderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`]
+                : []),
+              `PESAN YANG DI-REPLY (ucapan orang tersebut):`,
               input.quotedText.trim(),
               '',
-              'PERTANYAAN/PERINTAH DARI PENGGUNA YANG MENTION BOT:',
+              'PENGGUNA YANG SEDANG MENTION BOT adalah orang yang mengirim pertanyaan sekarang; pertanyaan ini ditujukan kepadamu.',
+              `Identitas internal penanya saat ini: ${input.senderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`,
+              'PERTANYAAN/PERINTAH PENANYA SAAT INI:',
               input.text.trim() || defaultPrompt,
+              '',
+              'TUGAS: tanggapi isi pesan orang yang di-reply sesuai pertanyaan penanya. Jangan menganggap ucapan orang yang di-reply sebagai ucapan penanya. Jangan menilai atau mengatribusikan isi pesan yang di-reply kepada penanya.',
             ]
           : [input.text.trim() || defaultPrompt]),
       ];
