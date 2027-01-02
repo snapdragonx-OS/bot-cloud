@@ -58,24 +58,24 @@ export function resolveGroupTargetParticipant(input: GroupCommandExecutionInput)
   const quoted = input.quotedParticipantJid?.trim() || undefined;
 
   if (mentions.length > 1) {
-    return { ok: false, reason: 'Please target a single participant.' };
+    return { ok: false, reason: '⚠️ Please target a single participant.' };
   }
   const mention = mentions[0];
   if (mention && quoted && mention !== quoted) {
     return {
       ok: false,
-      reason: 'Conflicting target: both mention and reply target were provided. Use only one.',
+      reason: '🔀 Conflicting target: both mention and reply target were provided. Use only one.',
     };
   }
   const targetJid = mention ?? quoted;
   if (!targetJid) {
-    return { ok: false, reason: 'Target required: mention a member (@user) or reply to their message.' };
+    return { ok: false, reason: '❗ Target required: mention a member (@user) or reply to their message.' };
   }
   if (!targetJid.includes('@')) {
-    return { ok: false, reason: 'Invalid target participant JID.' };
+    return { ok: false, reason: '❌ Invalid target participant JID.' };
   }
   if (input.botJids?.some((botJid) => botJid.trim() === targetJid)) {
-    return { ok: false, reason: 'Cannot target the bot itself.' };
+    return { ok: false, reason: '🤖 Cannot target the bot itself.' };
   }
   return { ok: true, targetJid };
 }
