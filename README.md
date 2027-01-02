@@ -174,6 +174,8 @@ The CI job builds shared packages once, reuses that output for package/applicati
 
 Start with the [Documentation Index](docs/README.md).
 
+Community participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). Contributors are expected to read and follow it.
+
 ### PRODUCT
 
 - [Product Overview](docs/product/overview.md)
