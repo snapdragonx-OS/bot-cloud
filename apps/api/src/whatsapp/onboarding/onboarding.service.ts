@@ -26,7 +26,7 @@ import {
 import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
 import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { OnboardingPrivateService, type PrivateBotSessionStore } from '../private/private.service.js';
-import { OnboardingGroupService } from '../group/group.service.js';
+import { OnboardingGroupService, type GroupSettingsStore } from '../group/group.service.js';
 import { GroupJoinService, type GroupInviteClient } from '../group/group-join.service.js';
 import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
@@ -208,6 +208,7 @@ export class WhatsAppOnboardingService {
     private readonly masterBotIdentities: readonly string[] = [],
     private readonly masterGroupInviteClient?: GroupInviteClient,
     groupJoinService?: GroupJoinService,
+    groupSettingsStore?: GroupSettingsStore,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -217,7 +218,7 @@ export class WhatsAppOnboardingService {
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
     this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
     this.ownBotInteractionStore = ownBotInteractionStore ?? new InMemoryOwnBotInteractionStore();
-    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
+    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration, groupAuthorization, groupSettingsStore);
     this.groupJoinService = groupJoinService ?? new GroupJoinService();
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
@@ -255,6 +256,24 @@ export class WhatsAppOnboardingService {
           message.content.videoMessage?.caption?.trim() ||
           message.content.documentMessage?.caption?.trim() ||
           '';
+        // Apply group moderation before command/AI processing. Admin exemption is
+        // resolved from live WhatsApp metadata inside the group service.
+        if (message.chatJid.endsWith('@g.us') && message.participantIdentity) {
+          const moderationResult = await this.groupService.enforceInboundModeration({
+            botId: message.botId,
+            groupJid: message.chatJid,
+            senderJid: message.sender.value,
+            text: rawText,
+            hasSticker: Boolean(message.content.stickerMessage),
+            messageKey: {
+              remoteJid: message.quotedMessage.key.remoteJid ?? message.chatJid,
+              id: message.quotedMessage.key.id ?? message.providerMessageId,
+              ...(message.quotedMessage.key.participant ? { participant: message.quotedMessage.key.participant } : {}),
+              ...(message.quotedMessage.key.fromMe !== undefined ? { fromMe: message.quotedMessage.key.fromMe } : {}),
+            },
+          });
+          if (moderationResult.deleted) return;
+        }
         const command = this.groupCommandRegistry.resolve(rawText);
         if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
           const context =
@@ -323,6 +342,16 @@ export class WhatsAppOnboardingService {
             const reply = await this.groupService.handleCommand(context, command, {
               ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
               ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
+              ...(contextInfo?.stanzaId
+                ? {
+                    quotedMessageKey: {
+                      remoteJid: contextInfo.remoteJid ?? message.chatJid,
+                      id: contextInfo.stanzaId,
+                      ...(contextInfo.participant ? { participant: contextInfo.participant } : {}),
+                      ...(contextInfo.fromMe !== undefined ? { fromMe: contextInfo.fromMe } : {}),
+                    },
+                  }
+                : {}),
               ...(quotedText ? { quotedText } : {}),
               ...(media ? { media } : {}),
             });
