@@ -13,6 +13,7 @@ import type {
 import type { UserAccountRecord } from '@bot-cloud/database';
 import {
   createBotExecutionContext,
+  GroupAuthorizationError,
   type GroupAuthorizationService,
   IdentityResolutionService,
   WhatsAppInboundPipeline,
