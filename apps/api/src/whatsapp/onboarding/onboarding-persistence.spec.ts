@@ -148,7 +148,7 @@ describe('Phase 2 Persistence Enforcement', () => {
 
     expect(messenger.sendList).toHaveBeenCalledWith(
       owner.value,
-      expect.stringContaining('BOT CLOUD — OWNER'),
+      expect.stringContaining('Sanz Botz ⚡ — OWNER'),
       expect.objectContaining({
         buttonText: 'Pilih Menu',
         sections: [
