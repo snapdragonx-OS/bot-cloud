@@ -125,11 +125,10 @@ describe('OnboardingGroupService silent response contract', () => {
       sendImage: vi.fn().mockResolvedValue(undefined),
       sendDocument: vi.fn().mockResolvedValue(undefined),
     };
-    const service = new OnboardingGroupService(
-      messenger,
-      new GroupAuthorizationService(metadata),
-      { setGroupMessagingMode: vi.fn(), deleteGroupMessage },
-    );
+    const service = new OnboardingGroupService(messenger, new GroupAuthorizationService(metadata), {
+      setGroupMessagingMode: vi.fn(),
+      deleteGroupMessage,
+    });
     await service.handleCommand(makeContext(admin), {
       command: '.antilink on',
       accessPolicy: 'ADMIN_ONLY',
@@ -137,14 +136,20 @@ describe('OnboardingGroupService silent response contract', () => {
     });
     const key = { remoteJid: '120363000@g.us', id: 'message-1', participant: member.value };
     const adminResult = await service.enforceInboundModeration({
-      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: admin.value,
-      text: 'example.com', messageKey: key,
+      botId: 'owned-bot-1',
+      groupJid: '120363000@g.us',
+      senderJid: admin.value,
+      text: 'example.com',
+      messageKey: key,
     });
     expect(adminResult.deleted).toBe(false);
     expect(deleteGroupMessage).not.toHaveBeenCalled();
     const memberResult = await service.enforceInboundModeration({
-      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: member.value,
-      text: 'example.com', messageKey: key,
+      botId: 'owned-bot-1',
+      groupJid: '120363000@g.us',
+      senderJid: member.value,
+      text: 'example.com',
+      messageKey: key,
     });
     expect(memberResult).toEqual({ deleted: true, reason: 'antilink' });
     expect(deleteGroupMessage).toHaveBeenCalledWith('120363000@g.us', key);
@@ -152,7 +157,8 @@ describe('OnboardingGroupService silent response contract', () => {
 
   it('does not delete messages when sender role cannot be verified', async () => {
     const metadata: GroupMetadataProvider = {
-      getGroupParticipants: vi.fn()
+      getGroupParticipants: vi
+        .fn()
         .mockResolvedValueOnce([{ identity: admin, isAdmin: true }])
         .mockRejectedValueOnce(new Error('metadata unavailable')),
     };
@@ -165,19 +171,21 @@ describe('OnboardingGroupService silent response contract', () => {
       sendImage: vi.fn().mockResolvedValue(undefined),
       sendDocument: vi.fn().mockResolvedValue(undefined),
     };
-    const service = new OnboardingGroupService(
-      messenger,
-      new GroupAuthorizationService(metadata),
-      { setGroupMessagingMode: vi.fn(), deleteGroupMessage },
-    );
+    const service = new OnboardingGroupService(messenger, new GroupAuthorizationService(metadata), {
+      setGroupMessagingMode: vi.fn(),
+      deleteGroupMessage,
+    });
     await service.handleCommand(makeContext(admin), {
       command: '.antisticker on',
       accessPolicy: 'ADMIN_ONLY',
       action: { type: 'SET_ANTISTICKER', enabled: true },
     });
     const result = await service.enforceInboundModeration({
-      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: member.value,
-      hasSticker: true, messageKey: { remoteJid: '120363000@g.us', id: 'sticker-1' },
+      botId: 'owned-bot-1',
+      groupJid: '120363000@g.us',
+      senderJid: member.value,
+      hasSticker: true,
+      messageKey: { remoteJid: '120363000@g.us', id: 'sticker-1' },
     });
     expect(result.deleted).toBe(false);
     expect(deleteGroupMessage).not.toHaveBeenCalled();

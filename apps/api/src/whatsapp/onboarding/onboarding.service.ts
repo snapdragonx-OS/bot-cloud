@@ -218,7 +218,13 @@ export class WhatsAppOnboardingService {
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
     this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
     this.ownBotInteractionStore = ownBotInteractionStore ?? new InMemoryOwnBotInteractionStore();
-    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration, groupAuthorization, groupSettingsStore);
+    this.groupService = new OnboardingGroupService(
+      this.messenger,
+      groupAuthorization,
+      groupAdministration,
+      groupAuthorization,
+      groupSettingsStore,
+    );
     this.groupJoinService = groupJoinService ?? new GroupJoinService();
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
