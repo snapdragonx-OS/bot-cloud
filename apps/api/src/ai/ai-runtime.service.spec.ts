@@ -103,6 +103,32 @@ describe('AiRuntimeService', () => {
     );
   });
 
+  it('routes image understanding through the configured visual model instead of the default text model', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
+      response: { outputText: 'Gambar berisi percakapan.', toolCalls: [], finishReason: 'completed' },
+      toolExecutions: [],
+      limitReached: false,
+    });
+    const image = { data: Buffer.from('image-bytes'), mimeType: 'image/jpeg' };
+    await expect(
+      runtime.runMasterChat('Ini apaan?', 'image-request-1', 'account-1', 'USER', [image]),
+    ).resolves.toBe('Gambar berisi percakapan.');
+    expect(run).toHaveBeenCalledWith(
+      { providerId: 'alibaba-cloud', model: 'qwen3-vl-plus' },
+      expect.objectContaining({ input: 'Ini apaan?', images: [image] }),
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'image-request-1', allowedToolNames: [] },
+    );
+  });
+
   it('routes video understanding through the explicitly configured visual model and orchestrator', async () => {
     const runtime = new AiRuntimeService(
       loadRuntimeEnvironment({
