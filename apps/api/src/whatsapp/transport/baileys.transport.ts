@@ -1,4 +1,12 @@
 import { randomUUID } from 'node:crypto';
+
+/** Prevent internal WhatsApp participant identifiers from leaking into user-facing replies. */
+export function sanitizeWhatsAppReplyText(value: string): string {
+  return value
+    .replace(/\\b\\d+(?::\\d+)?@(s\\.whatsapp\\.net|lid)\\b/gi, 'anggota grup')
+    .replace(/\\b\\d+@c\\.us\\b/gi, 'anggota grup');
+}
+
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pino from 'pino';
 import makeWASocket, {
@@ -634,7 +642,7 @@ export function startBaileysTransport(
     acceptGroupInvite: async (code: string) => socket.groupAcceptInvite(code),
     sendText: async (to, text) => {
       const quoted = requireQuotedMessage(to);
-      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }, { quoted }));
+      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text: sanitizeWhatsAppReplyText(text) }, { quoted }));
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
@@ -748,7 +756,7 @@ export function startBaileysTransport(
               deviceListMetadataVersion: 2,
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
-              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              body: proto.Message.InteractiveMessage.Body.create({ text: sanitizeWhatsAppReplyText(text) }),
               footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [{ name: 'single_select', buttonParamsJson }],
@@ -855,7 +863,7 @@ export function startBaileysTransport(
     sendButtons: async (to, text, buttons) => {
       const quoted = requireQuotedMessage(to);
       const payload = {
-        text,
+        text: sanitizeWhatsAppReplyText(text),
         footer: 'Sanz Botz ⚡',
         buttons: buttons.map((button) => ({
           buttonId: button.id,
@@ -871,7 +879,7 @@ export function startBaileysTransport(
       await trackOutbound(to, 'IMAGE', () =>
         socket.sendMessage(
           to,
-          { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
+          { image, mimetype: mimeType, ...(caption ? { caption: sanitizeWhatsAppReplyText(caption) } : {}) },
           quoted ? { quoted } : undefined,
         ),
       );
@@ -885,7 +893,7 @@ export function startBaileysTransport(
             document,
             fileName,
             mimetype: mimeType,
-            ...(caption ? { caption } : {}),
+            ...(caption ? { caption: sanitizeWhatsAppReplyText(caption) } : {}),
           },
           quoted ? { quoted } : undefined,
         ),
