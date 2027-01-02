@@ -55,9 +55,9 @@ export class GroupCommandRegistry {
     const trimmed = input.trim();
     const lower = trimmed.toLowerCase();
 
-    if (lower.startsWith('.h ')) {
+    if (/^\.h(?:\s|$)/i.test(trimmed)) {
       const def = this.commands.get('.h');
-      const text = trimmed.slice('.h '.length).trim();
+      const text = trimmed.slice(2).trim();
       return def ? { ...def, action: { type: 'HIDE_TAG', text } } : undefined;
     }
     if (lower.startsWith('.gc set name ')) {

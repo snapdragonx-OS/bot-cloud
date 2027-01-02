@@ -36,6 +36,10 @@ export interface GroupFeatureDefinition<TInput = unknown, TOutput = unknown> {
 export class GroupAuthorizationService {
   constructor(private readonly metadataProvider: GroupMetadataProvider) {}
 
+  getGroupParticipants(botId: string, groupJid: string) {
+    return this.metadataProvider.getGroupParticipants(botId, groupJid);
+  }
+
   async resolveParticipantRole(context: BotExecutionContext): Promise<GroupRole> {
     if (!context.isGroup || !context.chatJid.endsWith('@g.us')) {
       throw new GroupAuthorizationError('Invalid group context.');

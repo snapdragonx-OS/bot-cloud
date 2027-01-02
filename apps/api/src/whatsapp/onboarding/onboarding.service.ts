@@ -265,7 +265,23 @@ export class WhatsAppOnboardingService {
               participantIdentity: message.participantIdentity,
               outboundSender: this.messenger,
             });
-          await this.groupService.handleCommand(context, command);
+          const contextInfo = message.content.extendedTextMessage?.contextInfo;
+          const quotedMsg = contextInfo?.quotedMessage;
+          const quotedText =
+            quotedMsg?.conversation?.trim() ||
+            quotedMsg?.extendedTextMessage?.text?.trim() ||
+            quotedMsg?.imageMessage?.caption?.trim() ||
+            quotedMsg?.videoMessage?.caption?.trim() ||
+            quotedMsg?.documentMessage?.caption?.trim() ||
+            undefined;
+          const reply = await this.groupService.handleCommand(context, command, {
+            ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
+            ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
+            ...(quotedText ? { quotedText } : {}),
+          });
+          if (reply && command.action.type !== 'SET_MESSAGING_MODE') {
+            await this.messenger.sendText(message.chatJid, reply);
+          }
           return;
         }
 

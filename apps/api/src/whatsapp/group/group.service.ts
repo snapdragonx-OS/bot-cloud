@@ -123,13 +123,14 @@ export class OnboardingGroupService {
         if (!messageText) {
           return 'Usage: .h <text> or reply to a message with .h';
         }
-        if (!this.metadataProvider) {
+        const meta = this.metadataProvider ?? this.authorization;
+        if (!meta) {
           throw new Error('Group metadata provider is not configured.');
         }
         if (!this.administration.sendGroupMentionMessage) {
           throw new Error('Group mention messaging is not supported by this transport.');
         }
-        const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
+        const participants = await meta.getGroupParticipants(context.botId, groupJid);
         const mentions = [
           ...new Set(
             participants
