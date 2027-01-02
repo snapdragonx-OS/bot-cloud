@@ -44,7 +44,9 @@ import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js
 const MASTER_BOT_ID = 'master-bot';
 
 function safeOperationalError(error: unknown): string {
-  return safeOperationalErrorText(error).slice(0, 240);
+  const name = error instanceof Error && error.name ? `${error.name}: ` : '';
+  const message = error instanceof Error && error.message ? error.message : safeOperationalErrorText(error);
+  return `${name}${message}`.slice(0, 240);
 }
 
 function createGroupCommandServices(botId: string, getTransport: () => BaileysTransport) {
@@ -57,6 +59,35 @@ function createGroupCommandServices(botId: string, getTransport: () => BaileysTr
   const administration: GroupAdministration = {
     setGroupMessagingMode: async (groupJid, mode) => {
       await getTransport().setGroupMessagingMode(groupJid, mode);
+    },
+    leaveGroup: async (groupJid) => {
+      await getTransport().leaveGroup?.(groupJid);
+    },
+    getGroupInfo: async (groupJid) => {
+      const transport = getTransport();
+      if (!transport.getGroupInfo) throw new Error('Group info operation is not supported by this transport.');
+      return transport.getGroupInfo(groupJid);
+    },
+    setGroupSubject: async (groupJid, subject) => {
+      await getTransport().setGroupSubject?.(groupJid, subject);
+    },
+    setGroupDescription: async (groupJid, description) => {
+      await getTransport().setGroupDescription?.(groupJid, description);
+    },
+    promoteParticipant: async (groupJid, participantJid) => {
+      await getTransport().promoteParticipant?.(groupJid, participantJid);
+    },
+    demoteParticipant: async (groupJid, participantJid) => {
+      await getTransport().demoteParticipant?.(groupJid, participantJid);
+    },
+    removeParticipant: async (groupJid, participantJid) => {
+      await getTransport().removeParticipant?.(groupJid, participantJid);
+    },
+    deleteGroupMessage: async (groupJid, key) => {
+      await getTransport().deleteGroupMessage?.(groupJid, key);
+    },
+    sendGroupMentionMessage: async (groupJid, text, mentions) => {
+      await getTransport().sendGroupMentionMessage?.(groupJid, text, mentions);
     },
   };
   return { authorization, administration };
