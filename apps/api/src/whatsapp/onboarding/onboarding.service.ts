@@ -411,6 +411,7 @@ export class WhatsAppOnboardingService {
               receivedAt: message.receivedAt,
               text: mention.cleanedText,
               ...(quotedText ? { quotedText } : {}),
+              ...(quotedText && contextInfo?.participant ? { quotedSenderId: contextInfo.participant } : {}),
               mentionMetadata: {
                 mentionedByJid: mention.mentionedByJid,
               },
