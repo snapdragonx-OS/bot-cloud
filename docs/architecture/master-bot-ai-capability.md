@@ -94,3 +94,19 @@ This section records the OWNER-approved target product scope and the current imp
 - Document format and application limits are PDF only, under 7 MB, 50 pages and 120 seconds. `ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL` must name a Model Studio model that supports PDF understanding (for example, `qwen3.8-flash` in Singapore). If it is not configured, PDF understanding remains disabled and the document is not downloaded.
 - DEC-12 video, DEC-13 audio and DEC-14 PDF understanding are implemented in source and passed exact target branch CI at `d0a6a278824780041320df3565b9d2a2d24455db` in run [#1082](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53250495908). Live Model Studio and real WhatsApp end-to-end verification remain open for all three capabilities.
 
+
+## 9. OWNER AI-orchestration clarifications — 2027-01-02
+
+The OWNER has confirmed the following constraints:
+
+- Private AI and Group AI have the same AI capabilities; differences are limited to interaction context and visibility.
+- **Master Bot Group AI capabilities must not be inherited by OWN BOT.** Existing non-AI group functions must continue to work normally in OWN BOT. AI separation must not disable those functions.
+- Engineering may add and activate AI tools. High-risk tools and tools with side effects require Owner approval.
+- A second live AI provider is not required for the current milestone. Keep the provider-neutral multi-provider architecture ready for later integration.
+- No automatic provider fallback is permitted. A request must not silently switch to another provider after failure.
+- AI operational metadata is stored in PostgreSQL for seven days and then automatically deleted. Prompts, conversation contents, generated responses, and media payloads are not included in this storage.
+- High-risk side-effecting actions require user confirmation. Low-risk actions may execute directly within approved tool permissions.
+- AI concurrency must be conservative; prioritize server stability and queue excess requests.
+- Security testing may be conducted by internal Engineering without an independent reviewer. Engineering must report results to the Owner. This does not mean open security findings are closed or that production security approval has been granted.
+
+These decisions define policy direction. Existing implementation statements above remain evidence of current source behavior, not proof that every clarified behavior has already been implemented or verified. In particular, the AI capability parity rule and OWN BOT exclusion must be reconciled with the runtime and feature contracts without regressing non-AI group functionality.
