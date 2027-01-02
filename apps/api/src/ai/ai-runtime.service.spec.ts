@@ -147,6 +147,86 @@ describe('AiRuntimeService', () => {
     );
   });
 
+  it('routes question-driven PDF understanding through the configured document model and orchestrator', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL: 'qwen3.8-flash',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
+      response: { outputText: 'Tanggal laporan adalah 2 Januari 2027.', toolCalls: [], finishReason: 'completed' },
+      toolExecutions: [],
+      limitReached: false,
+    });
+    const document = {
+      data: Buffer.from('%PDF-1.7\\nminimal-pdf'),
+      mimeType: 'application/pdf' as const,
+      filename: 'report.pdf',
+      pageCount: 1,
+    };
+    const controller = new AbortController();
+
+    await expect(
+      runtime.runMasterChat(
+        'Kapan tanggal laporan?',
+        'document-request-1',
+        'account-1',
+        'USER',
+        undefined,
+        controller.signal,
+        undefined,
+        undefined,
+        [document],
+      ),
+    ).resolves.toBe('Tanggal laporan adalah 2 Januari 2027.');
+
+    expect(runtime.isDocumentConfigured).toBe(true);
+    expect(run).toHaveBeenCalledWith(
+      { providerId: 'alibaba-cloud', model: 'qwen3.8-flash' },
+      expect.objectContaining({
+        input: 'Kapan tanggal laporan?',
+        correlationId: 'document-request-1',
+        documents: [document],
+        signal: controller.signal,
+        instructions: expect.stringContaining('jangan otomatis merangkum'),
+      }),
+      { accountId: 'account-1', actorRole: 'USER', correlationId: 'document-request-1', allowedToolNames: [] },
+    );
+  });
+
+  it('does not call the provider when the document model configuration is absent', async () => {
+    const runtime = new AiRuntimeService(
+      loadRuntimeEnvironment({
+        ...baseEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+      }),
+    );
+    const run = vi.spyOn(runtime.orchestrator, 'run');
+
+    await expect(
+      runtime.runMasterChat(
+        'Apa isi PDF ini?',
+        'document-request-2',
+        'account-1',
+        'USER',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        [{ data: Buffer.from('%PDF-1.7\\nminimal-pdf'), mimeType: 'application/pdf', filename: 'x.pdf', pageCount: 1 }],
+      ),
+    ).resolves.toContain('belum diaktifkan');
+
+    expect(runtime.isDocumentConfigured).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('routes audio understanding through the explicitly configured audio model and orchestrator', async () => {
     const runtime = new AiRuntimeService(
       loadRuntimeEnvironment({
