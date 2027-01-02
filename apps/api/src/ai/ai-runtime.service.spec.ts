@@ -93,7 +93,7 @@ describe('AiRuntimeService', () => {
 
     expect(run).toHaveBeenCalledOnce();
     expect(run).toHaveBeenCalledWith(
-      runtime.route,
+      { providerId: 'alibaba-cloud', model: 'qwen3-vl-plus' },
       expect.objectContaining({
         input: 'Apa ini?',
         correlationId: 'request-1',
