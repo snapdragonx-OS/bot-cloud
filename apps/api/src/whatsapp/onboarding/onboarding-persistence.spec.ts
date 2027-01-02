@@ -148,21 +148,56 @@ describe('Phase 2 Persistence Enforcement', () => {
 
     expect(messenger.sendList).toHaveBeenCalledWith(
       owner.value,
-      expect.stringContaining('BOT CLOUD — OWNER'),
+      expect.stringContaining('Sanz Botz ⚡ — OWNER'),
       expect.objectContaining({
         buttonText: 'Pilih Menu',
         sections: [
           expect.objectContaining({
             rows: expect.arrayContaining([
               expect.objectContaining({ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE' }),
-              expect.objectContaining({ id: 'option:BOT_GRUP', title: 'BOT GRUP' }),
+              expect.objectContaining({ id: 'option:BOT_GRUP', title: '🌐 BOT GRUP' }),
               expect.objectContaining({ id: 'option:OWN_BOT', title: 'OWN BOT' }),
+              expect.objectContaining({ id: 'option:CHAT_OWNER', title: 'CHAT OWNER 👑' }),
             ]),
           }),
         ],
       }),
     );
     expect(messenger.sendText).not.toHaveBeenCalled();
+  });
+
+  it('opens the configured Owner WhatsApp chat link when CHAT OWNER is selected', async () => {
+    const messenger = makeSender();
+    const user: ProviderIdentity = { provider: 'baileys', kind: 'jid', value: '628333333333@s.whatsapp.net' };
+    const service = new WhatsAppOnboardingService('+628111111111', messenger, makePersistentStore());
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'chat-owner-locale',
+      chatJid: user.value,
+      isGroup: false,
+      sender: user,
+      content: {
+        interactiveResponseMessage: { nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'locale:id' }) } },
+      },
+      receivedAt: new Date(),
+    });
+
+    await service.handle({
+      botId: 'master-bot',
+      providerMessageId: 'chat-owner-select',
+      chatJid: user.value,
+      isGroup: false,
+      sender: user,
+      content: {
+        interactiveResponseMessage: {
+          nativeFlowResponseMessage: { paramsJson: JSON.stringify({ id: 'option:CHAT_OWNER' }) },
+        },
+      },
+      receivedAt: new Date(),
+    });
+
+    expect(messenger.sendText).toHaveBeenCalledWith(user.value, expect.stringContaining('https://wa.me/628111111111'));
   });
 
   it('routes a native-flow BOT PRIVATE selection without requiring typed command text', async () => {
@@ -320,7 +355,7 @@ describe('Phase 2 Persistence Enforcement', () => {
         content: { conversation: '.gc open' },
         receivedAt: new Date(),
       }),
-    ).rejects.toThrow('This feature is restricted to WhatsApp group administrators.');
+    ).resolves.toBeUndefined();
 
     expect(findByIdentity).not.toHaveBeenCalled();
     expect(setGroupMessagingMode).not.toHaveBeenCalled();

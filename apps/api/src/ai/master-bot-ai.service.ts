@@ -53,6 +53,8 @@ export interface MasterAiMentionInput {
   readonly senderId: string;
   readonly receivedAt: Date;
   readonly text: string;
+  readonly quotedText?: string;
+  readonly quotedSenderId?: string;
   readonly mentionMetadata: {
     readonly mentionedByJid: boolean;
   };
@@ -90,7 +92,7 @@ async function withDeadline<T>(operation: Promise<T>, timeoutMs: number, message
 function normalizeJidUser(jid: string): string {
   const atIndex = jid.indexOf('@');
   const local = atIndex >= 0 ? jid.slice(0, atIndex) : jid;
-  return (local.split(':')[0] ?? local).toLowerCase();
+  return (local.split(':')[0] ?? local).replace(/\D/g, '').toLowerCase();
 }
 
 /**
@@ -101,27 +103,40 @@ export function detectMasterBotGroupMention(
   content: proto.IMessage,
   text: string,
   botIdentities: readonly string[] = [],
+  resolvedMentionedJids: readonly string[] = [],
 ): { readonly mentioned: boolean; readonly mentionedByJid: boolean; readonly cleanedText: string } {
   const normalizedBotUsers = new Set(botIdentities.map(normalizeJidUser).filter(Boolean));
   if (normalizedBotUsers.size === 0) {
     return { mentioned: false, mentionedByJid: false, cleanedText: text.trim() };
   }
 
-  const mentionedJids = [
+  const contextMentionedJids = [
     ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.audioMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
   ];
-  const mentionedByJid = mentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
+  const normalizedMentionUsers = new Set(
+    [...contextMentionedJids, ...resolvedMentionedJids].map(normalizeJidUser).filter(Boolean),
+  );
+  // A resolved phone JID proves the LID mention refers to this bot.
+  const mentionedByJid =
+    contextMentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid))) ||
+    resolvedMentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
   if (!mentionedByJid) {
     return { mentioned: false, mentionedByJid: false, cleanedText: text.trim() };
   }
 
   let cleanedText = text;
+  // WhatsApp may render the same authentic mention with its LID rather than
+  // the configured phone number. Remove every JID represented in the mention
+  // metadata so internal numeric identities never enter the AI prompt.
+  for (const user of normalizedMentionUsers) {
+    cleanedText = cleanedText.replace(new RegExp(`@${user}(?!\\d)`, 'gi'), ' ');
+  }
   for (const user of normalizedBotUsers) {
-    cleanedText = cleanedText.replace(new RegExp(`(?:^|\\s)@${user}\\b`, 'gi'), ' ');
+    cleanedText = cleanedText.replace(new RegExp(`@${user}(?!\\d)`, 'gi'), ' ');
   }
   return {
     mentioned: true,
@@ -592,7 +607,28 @@ export class MasterBotAiService {
         : documents.length
           ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
           : 'Tolong jelaskan pesan/gambar/video ini.';
-      const promptParts = [input.text.trim() || defaultPrompt];
+      const promptParts = [
+        ...(input.quotedText?.trim()
+          ? [
+              'PEMISAHAN PEMBICARA — WAJIB DIPATUHI:',
+              'PESAN YANG DI-REPLY ditulis oleh anggota grup lain. Penulis pesan yang di-reply bukan orang yang sedang bertanya kepada kamu.',
+              ...(input.quotedSenderId
+                ? [
+                    `Identitas internal penulis pesan yang di-reply: ${input.quotedSenderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`,
+                  ]
+                : []),
+              `PESAN YANG DI-REPLY (ucapan orang tersebut):`,
+              input.quotedText.trim(),
+              '',
+              'PENGGUNA YANG SEDANG MENTION BOT adalah orang yang mengirim pertanyaan sekarang; pertanyaan ini ditujukan kepadamu.',
+              `Identitas internal penanya saat ini: ${input.senderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`,
+              'PERTANYAAN/PERINTAH PENANYA SAAT INI:',
+              input.text.trim() || defaultPrompt,
+              '',
+              'TUGAS: tanggapi isi pesan orang yang di-reply sesuai pertanyaan penanya. Jangan menganggap ucapan orang yang di-reply sebagai ucapan penanya. Jangan menilai atau mengatribusikan isi pesan yang di-reply kepada penanya.',
+            ]
+          : [input.text.trim() || defaultPrompt]),
+      ];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }

@@ -224,8 +224,10 @@ export class AiRuntimeService {
     if (documents?.length && !this.documentModel) {
       return 'Fitur pemahaman dokumen belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
-    if (videos?.length && !this.videoModel) {
-      return 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
+    if ((videos?.length || images?.length) && !this.videoModel) {
+      return images?.length
+        ? 'Fitur pemahaman gambar belum diaktifkan pada deployment ini. Silakan hubungi administrator.'
+        : 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
     if (
       (videos?.length && images?.length) ||
@@ -245,6 +247,7 @@ export class AiRuntimeService {
     }
     let fallbackInput = 'Tolong jelaskan gambar ini.';
     if (videos?.length) fallbackInput = 'Jelaskan isi visual video ini.';
+    if (images?.length) fallbackInput = 'Jelaskan isi gambar ini.';
     if (audios?.length) fallbackInput = 'Transkripsikan ucapan dalam audio ini.';
     if (documents?.length)
       fallbackInput =
@@ -267,7 +270,7 @@ export class AiRuntimeService {
       ? { providerId: this.route.providerId, model: this.documentModel! }
       : audios?.length
         ? { providerId: this.route.providerId, model: this.audioModel! }
-        : videos?.length
+        : videos?.length || images?.length
           ? { providerId: this.route.providerId, model: this.videoModel! }
           : this.route;
     const capability = documents?.length
@@ -295,9 +298,12 @@ export class AiRuntimeService {
           ...(audios && audios.length > 0 ? { audios } : {}),
           ...(documents && documents.length > 0 ? { documents } : {}),
           instructions:
-            'Kamu adalah Master Bot di WhatsApp. Berinteraksilah seperti pengguna WhatsApp biasa yang santai, natural, dan humoris. ' +
-            'Gunakan emoji secukupnya, boleh bercanda dan merespons candaan, serta jawab sapaan, pertanyaan sehari-hari, opini, atau penjelasan dengan gaya ramah. ' +
-            'Jika topik membutuhkan respons serius atau teknis, sesuaikan nada menjadi lebih jelas dan serius namun tetap hangat. ' +
+            'IDENTITAS: Nama publikmu Sanz Botz ⚡. Jika ditanya siapa owner secara langsung, jawab Sanji Dewe 😼. Jangan menyebut identitas atau owner kecuali relevan atau ditanya. Master Bot adalah nama internal dan tidak boleh menjadi identitas yang kamu tampilkan. ' +
+            'CARA BERKOMUNIKASI: Berbicaralah seperti orang normal di WhatsApp: santai, hangat, cerdas, dan natural. Ikuti bahasa, nada, dan tingkat formalitas pengguna. Jangan memaksakan slang, emoji, lelucon, roast, pujian, atau persona yang berlebihan. ' +
+            'PRIORITAS KONTEKS: Pahami dulu apa yang sebenarnya diminta pengguna. Pertanyaan/perintah terbaru adalah fokus utama. Jika ada pesan yang di-reply, gunakan isinya hanya untuk memahami rujukan seperti "ini", "dia", atau "menurutmu?"; jangan mengabaikannya dan jangan menganggapnya sebagai pertanyaan baru. Jawab hal yang ditanyakan, bukan topik lain. ' +
+            'JAWABAN: Berikan jawaban langsung dan secukupnya. Pertanyaan sederhana cukup dijawab singkat; pertanyaan yang membutuhkan penjelasan dijelaskan secukupnya dengan jelas. Jangan memaksakan batas satu kalimat untuk semua situasi, tetapi jangan memperpanjang jawaban tanpa alasan. Jangan mengulang pertanyaan, membuat pembukaan panjang, menambahkan kesimpulan berulang, atau menawarkan bantuan/pertanyaan lanjutan yang tidak diminta. ' +
+            'KETEPATAN: Jangan menebak maksud, fakta, orang, objek, atau detail yang tidak didukung pesan dan konteks reply. Jika konteks tetap tidak cukup untuk menjawab, tanyakan satu klarifikasi singkat. Jangan mengaku melihat atau menganalisis media yang tidak benar-benar diterima dan berhasil diproses. ' +
+            'BATAS TOPIK: Jangan menyisipkan nama owner, identitas bot, promosi, cerita, opini, candaan, atau informasi sampingan yang tidak diperlukan untuk menjawab. Berhenti setelah permintaan terjawab. ' +
             mediaInstructions +
             'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
             'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',

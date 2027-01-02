@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import QRCode from 'qrcode';
 import type { proto } from '@whiskeysockets/baileys';
+import { downloadMediaMessage } from '@whiskeysockets/baileys';
+import type { GroupMentionMedia } from '@bot-cloud/contracts';
 import type {
   BotCloudRole,
   BotOutboundSender,
@@ -11,6 +14,7 @@ import type {
 import type { UserAccountRecord } from '@bot-cloud/database';
 import {
   createBotExecutionContext,
+  GroupAuthorizationError,
   type GroupAuthorizationService,
   IdentityResolutionService,
   WhatsAppInboundPipeline,
@@ -23,7 +27,7 @@ import {
 import type { OwnedBotRuntimeService } from '../runtime/owned-bot-runtime.service.js';
 import type { InboundWhatsAppMessage } from '../transport/baileys.transport.js';
 import { OnboardingPrivateService, type PrivateBotSessionStore } from '../private/private.service.js';
-import { OnboardingGroupService } from '../group/group.service.js';
+import { OnboardingGroupService, type GroupSettingsStore } from '../group/group.service.js';
 import { GroupJoinService, type GroupInviteClient } from '../group/group-join.service.js';
 import { GroupCommandRegistry } from '../group/commands/group-command.registry.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
@@ -166,7 +170,7 @@ function parseOption(input: string): string | undefined {
   const match = input
     .trim()
     .toUpperCase()
-    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT|CHAT_OWNER)$/);
   return match?.[1];
 }
 
@@ -174,6 +178,7 @@ function parseOption(input: string): string | undefined {
  * Live onboarding orchestration backed by persistent PostgreSQL user_accounts / user_identities.
  */
 export class WhatsAppOnboardingService {
+  private readonly logger = new Logger(WhatsAppOnboardingService.name);
   private readonly ownerIdentities: readonly ProviderIdentity[];
   private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
@@ -205,6 +210,7 @@ export class WhatsAppOnboardingService {
     private readonly masterBotIdentities: readonly string[] = [],
     private readonly masterGroupInviteClient?: GroupInviteClient,
     groupJoinService?: GroupJoinService,
+    groupSettingsStore?: GroupSettingsStore,
   ) {
     if (!userAccountRepository) {
       throw new Error('userAccountRepository is required for WhatsAppOnboardingService.');
@@ -214,7 +220,13 @@ export class WhatsAppOnboardingService {
     this.identityResolution = new IdentityResolutionService(this.userAccountRepository);
     this.privateService = new OnboardingPrivateService(this.messenger, privateBotSessionStore);
     this.ownBotInteractionStore = ownBotInteractionStore ?? new InMemoryOwnBotInteractionStore();
-    this.groupService = new OnboardingGroupService(this.messenger, groupAuthorization, groupAdministration);
+    this.groupService = new OnboardingGroupService(
+      this.messenger,
+      groupAuthorization,
+      groupAdministration,
+      groupAuthorization,
+      groupSettingsStore,
+    );
     this.groupJoinService = groupJoinService ?? new GroupJoinService();
 
     this.pipeline = new WhatsAppInboundPipeline<proto.IMessage>({
@@ -252,6 +264,24 @@ export class WhatsAppOnboardingService {
           message.content.videoMessage?.caption?.trim() ||
           message.content.documentMessage?.caption?.trim() ||
           '';
+        // Apply group moderation before command/AI processing. Admin exemption is
+        // resolved from live WhatsApp metadata inside the group service.
+        if (message.chatJid.endsWith('@g.us') && message.participantIdentity) {
+          const moderationResult = await this.groupService.enforceInboundModeration({
+            botId: message.botId,
+            groupJid: message.chatJid,
+            senderJid: message.sender.value,
+            text: rawText,
+            hasSticker: Boolean(message.content.stickerMessage),
+            messageKey: {
+              remoteJid: message.chatJid,
+              id: message.providerMessageId,
+              ...(message.participantIdentity?.value ? { participant: message.participantIdentity.value } : {}),
+              fromMe: false,
+            },
+          });
+          if (moderationResult.deleted) return;
+        }
         const command = this.groupCommandRegistry.resolve(rawText);
         if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
           const context =
@@ -265,15 +295,111 @@ export class WhatsAppOnboardingService {
               participantIdentity: message.participantIdentity,
               outboundSender: this.messenger,
             });
-          await this.groupService.handleCommand(context, command);
+          const contextInfo = message.content.extendedTextMessage?.contextInfo;
+          const quotedMsg = contextInfo?.quotedMessage;
+          const quotedText =
+            quotedMsg?.conversation?.trim() ||
+            quotedMsg?.extendedTextMessage?.text?.trim() ||
+            quotedMsg?.imageMessage?.caption?.trim() ||
+            quotedMsg?.videoMessage?.caption?.trim() ||
+            quotedMsg?.documentMessage?.caption?.trim() ||
+            undefined;
+          let media: GroupMentionMedia | undefined;
+          if (command.action.type === 'HIDE_TAG') {
+            const mediaSource =
+              message.content.imageMessage || message.content.videoMessage || message.content.documentMessage
+                ? message.content
+                : quotedMsg;
+            if (mediaSource?.imageMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'image',
+                data,
+                mimeType: mediaSource.imageMessage.mimetype || 'image/jpeg',
+              };
+            } else if (mediaSource?.videoMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'video',
+                data,
+                mimeType: mediaSource.videoMessage.mimetype || 'video/mp4',
+              };
+            } else if (mediaSource?.documentMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'document',
+                data,
+                mimeType: mediaSource.documentMessage.mimetype || 'application/octet-stream',
+                ...(mediaSource.documentMessage.fileName ? { fileName: mediaSource.documentMessage.fileName } : {}),
+              };
+            }
+          }
+          try {
+            const reply = await this.groupService.handleCommand(context, command, {
+              ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
+              ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
+              ...(contextInfo?.stanzaId
+                ? {
+                    quotedMessageKey: {
+                      remoteJid: contextInfo.remoteJid ?? message.chatJid,
+                      id: contextInfo.stanzaId,
+                      ...(contextInfo.participant ? { participant: contextInfo.participant } : {}),
+                    },
+                  }
+                : {}),
+              ...(quotedText ? { quotedText } : {}),
+              ...(media ? { media } : {}),
+            });
+            if (reply && command.action.type !== 'SET_MESSAGING_MODE') {
+              await this.messenger.sendText(message.chatJid, reply);
+            }
+          } catch (error) {
+            if (error instanceof GroupAuthorizationError) {
+              return;
+            }
+            throw error;
+          }
           return;
         }
 
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
-          const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
+          const contextInfo =
+            message.content.extendedTextMessage?.contextInfo ??
+            message.content.imageMessage?.contextInfo ??
+            message.content.videoMessage?.contextInfo ??
+            message.content.audioMessage?.contextInfo ??
+            message.content.documentMessage?.contextInfo;
+          const quotedMessage = contextInfo?.quotedMessage;
+          const quotedText = quotedMessage
+            ? readText(quotedMessage) ||
+              quotedMessage.imageMessage?.caption?.trim() ||
+              quotedMessage.videoMessage?.caption?.trim() ||
+              quotedMessage.documentMessage?.caption?.trim() ||
+              undefined
+            : undefined;
+          const mention = detectMasterBotGroupMention(
+            message.content,
+            rawText,
+            this.masterBotIdentities,
+            message.resolvedMentionedJids,
+          );
           if (mention.mentioned) {
             const account = await this.userAccountRepository.findByIdentity(message.sender);
-            if (!account) return;
+            if (!account) {
+              return;
+            }
             const reply = await this.masterBotAi.handleMention({
               botId: message.botId,
               accountId: account.id,
@@ -284,17 +410,15 @@ export class WhatsAppOnboardingService {
               senderId: message.sender.value,
               receivedAt: message.receivedAt,
               text: mention.cleanedText,
+              ...(quotedText ? { quotedText } : {}),
+              ...(quotedText && contextInfo?.participant ? { quotedSenderId: contextInfo.participant } : {}),
               mentionMetadata: {
                 mentionedByJid: mention.mentionedByJid,
               },
               ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
-              ...(message.content.imageMessage?.mimetype
-                ? { imageMimeType: message.content.imageMessage.mimetype }
-                : {}),
+              ...(message.imageMimeType ? { imageMimeType: message.imageMimeType } : {}),
               ...(message.downloadVideo ? { downloadVideo: message.downloadVideo } : {}),
-              ...(message.content.videoMessage?.mimetype
-                ? { videoMimeType: message.content.videoMessage.mimetype }
-                : {}),
+              ...(message.videoMimeType ? { videoMimeType: message.videoMimeType } : {}),
               ...(message.downloadAudio ? { downloadAudio: message.downloadAudio } : {}),
               ...(message.audioMimeType ? { audioMimeType: message.audioMimeType } : {}),
               ...(message.downloadDocument ? { downloadDocument: message.downloadDocument } : {}),
@@ -303,6 +427,7 @@ export class WhatsAppOnboardingService {
             });
             await this.messenger.sendText(message.chatJid, reply);
           }
+        } else if (message.botId === MASTER_BOT_ID) {
         }
       } finally {
         this.pendingGroupMessageIds.delete(deduplicationKey);
@@ -572,12 +697,12 @@ export class WhatsAppOnboardingService {
           ? [
               'Pengaturan pesan dilakukan di dalam grup. Admin grup dapat mengirim',
               '.gc close untuk membatasi pesan hanya bagi admin, atau .gc open',
-              'untuk mengizinkan semua anggota. BOT CLOUD juga harus menjadi admin grup.',
+              'untuk mengizinkan semua anggota. Sanz Botz ⚡ juga harus menjadi admin grup.',
             ].join(' ')
           : [
               'Messaging settings are controlled inside the group. A group admin can',
               'send .gc close to restrict messages to admins, or .gc open to allow',
-              'all members. BOT CLOUD must also be a group admin.',
+              'all members. Sanz Botz ⚡ must also be a group admin.',
             ].join(' '),
       );
       return;
@@ -588,6 +713,24 @@ export class WhatsAppOnboardingService {
     }
     const selectedOption = parseOption(input);
     if (selectedOption) {
+      if (selectedOption === 'CHAT_OWNER') {
+        const ownerNumber = this.ownerIdentities[0]?.value.split('@')[0];
+        if (!ownerNumber) {
+          await this.messenger.sendText(
+            sender.value,
+            interaction.locale === 'id' ? 'Kontak Owner belum tersedia.' : 'The Owner contact is unavailable.',
+          );
+          return;
+        }
+        const ownerChatUrl = `https://wa.me/${ownerNumber}`;
+        await this.messenger.sendText(
+          sender.value,
+          interaction.locale === 'id'
+            ? `Klik tautan berikut untuk langsung chat dengan Owner 👑:\n${ownerChatUrl}`
+            : `Tap the link below to chat directly with the Owner 👑:\n${ownerChatUrl}`,
+        );
+        return;
+      }
       if (selectedOption === 'BOT_PRIVATE') {
         await this.privateService.showMenu(sender.value, interaction.locale);
         return;
@@ -692,10 +835,10 @@ export class WhatsAppOnboardingService {
   private async sendMainMenu(to: string, locale: SupportedLocale, isOwner = false): Promise<void> {
     const text = isOwner
       ? locale === 'id'
-        ? `BOT CLOUD — OWNER
+        ? `Sanz Botz ⚡ — OWNER
 
 Selamat datang kembali. Pilih menu untuk melanjutkan.`
-        : `BOT CLOUD — OWNER
+        : `Sanz Botz ⚡ — OWNER
 
 Welcome back. Choose a menu to continue.`
       : locale === 'id'
@@ -715,13 +858,18 @@ Welcome back. Choose a menu to continue.`
             },
             {
               id: 'option:BOT_GRUP',
-              title: 'BOT GRUP',
+              title: '🌐 BOT GRUP',
               description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
             },
             {
               id: 'option:OWN_BOT',
               title: 'OWN BOT',
               description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
+            },
+            {
+              id: 'option:CHAT_OWNER',
+              title: 'CHAT OWNER 👑',
+              description: locale === 'id' ? 'Hubungi Owner secara langsung' : 'Contact the Owner directly',
             },
           ],
         },

@@ -32,6 +32,39 @@ describe('MasterBotAiService', () => {
     expect(byJid.cleanedText).toBe('jelaskan ini');
   });
 
+  it('removes the LID token from visible mention text so internal WhatsApp IDs do not reach the AI prompt', () => {
+    const detection = detectMasterBotGroupMention(
+      {
+        extendedTextMessage: {
+          text: '@23545497301209 apah iyah?',
+          contextInfo: { mentionedJid: ['23545497301209@lid'] },
+        },
+      },
+      '@23545497301209 apah iyah?',
+      ['+62 811-1111-1111'],
+      ['+6281111111111@s.whatsapp.net'],
+    );
+    expect(detection.mentioned).toBe(true);
+    expect(detection.cleanedText).toBe('apah iyah?');
+  });
+
+  it('matches a resolved LID mention when the configured phone number contains formatting characters', () => {
+    const detection = detectMasterBotGroupMention(
+      {
+        extendedTextMessage: {
+          text: '@6281111111111 halo',
+          contextInfo: { mentionedJid: ['123456789012345@lid'] },
+        },
+      },
+      '@6281111111111 halo',
+      ['+62 811-1111-1111'],
+      ['+6281111111111@s.whatsapp.net'],
+    );
+
+    expect(detection.mentioned).toBe(true);
+    expect(detection.cleanedText).toBe('halo');
+  });
+
   it('recognizes authentic Master Bot mentions on video messages and forwards the visual payload', async () => {
     const detection = detectMasterBotGroupMention(
       {

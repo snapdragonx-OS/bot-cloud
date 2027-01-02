@@ -1,4 +1,12 @@
 import { randomUUID } from 'node:crypto';
+
+/** Prevent internal WhatsApp participant identifiers from leaking into user-facing replies. */
+export function sanitizeWhatsAppReplyText(value: string): string {
+  return value
+    .replace(/\b\d+(?::\d+)?@(s\.whatsapp\.net|lid)\b/gi, 'anggota grup')
+    .replace(/\b\d+@c\.us\b/gi, 'anggota grup');
+}
+
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pino from 'pino';
 import makeWASocket, {
@@ -68,18 +76,42 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Phone-number identities resolved from WhatsApp LID mentions by the active socket. */
+  readonly resolvedMentionedJids?: readonly string[];
   /** Original provider envelope retained as the reply target across asynchronous processing. */
   readonly quotedMessage: WAMessage;
   /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+  readonly imageMimeType?: string;
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly videoMimeType?: string;
   readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly audioMimeType?: string;
   readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly documentMimeType?: string;
   readonly documentFileName?: string;
+}
+
+function unwrapWhatsAppMessageContent(content: proto.IMessage | null | undefined): proto.IMessage | undefined {
+  let current = content ?? undefined;
+  // WhatsApp may wrap quoted media in ephemeral, view-once, edited, or
+  // document-with-caption envelopes. Unwrap a bounded number of layers before
+  // looking for the actual image/video/audio/document payload.
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    const wrapped =
+      current.ephemeralMessage?.message ??
+      current.viewOnceMessage?.message ??
+      current.viewOnceMessageV2?.message ??
+      current.viewOnceMessageV2Extension?.message ??
+      current.documentWithCaptionMessage?.message ??
+      current.editedMessage?.message ??
+      current.deviceSentMessage?.message;
+    if (!wrapped) return current;
+    current = wrapped;
+  }
+  return current;
 }
 
 /**
@@ -180,6 +212,11 @@ export interface BaileysTransportCallbacks {
     phoneNumber?: string,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onInboundDiagnostic?: (diagnostic: {
+    readonly stage: 'baileys_message';
+    readonly outcome: 'dropped';
+    readonly reason: 'identity_missing' | 'provider_message_id_missing';
+  }) => void;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
   readonly onConnectionProcessingError?: (error: unknown) => void;
@@ -475,44 +512,92 @@ export function startBaileysTransport(
       });
   });
 
-  socket.ev.on('messages.upsert', (event) => {
-    if (!isEligibleBaileysUpsert(event.type, event.requestId)) return;
+  socket.ev.on('messages.upsert', async (event) => {
+    const eligible = isEligibleBaileysUpsert(event.type, event.requestId);
+    if (!eligible) return;
 
     for (const message of event.messages) {
-      if (message.key.fromMe || !message.message) continue;
+      if (message.key.fromMe || !message.message) {
+        continue;
+      }
 
       const providerMessageId = message.key.id;
       const identity = extractInboundIdentity(botId, message.key);
-      if (!identity || !providerMessageId) continue;
+      if (!identity || !providerMessageId) {
+        callbacks.onInboundDiagnostic?.({
+          stage: 'baileys_message',
+          outcome: 'dropped',
+          reason: !identity ? 'identity_missing' : 'provider_message_id_missing',
+        });
+        continue;
+      }
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
-      const audioMessage =
-        message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
-      const documentMessage =
-        message.message.documentMessage ??
-        message.message.extendedTextMessage?.contextInfo?.quotedMessage?.documentMessage;
+      const mentionedJids = [
+        ...(message.message.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.imageMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.videoMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.audioMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.documentMessage?.contextInfo?.mentionedJid ?? []),
+      ];
+      const resolvedMentionedJids: string[] = [];
+      const lidMapping = (
+        socket as unknown as {
+          signalRepository?: {
+            lidMapping?: { getPNForLID?: (lid: string) => Promise<string | undefined> };
+          };
+        }
+      ).signalRepository?.lidMapping;
+      if (lidMapping?.getPNForLID) {
+        for (const jid of mentionedJids) {
+          if (!jid.endsWith('@lid')) continue;
+          try {
+            const phoneJid = await lidMapping.getPNForLID(jid);
+            if (phoneJid) resolvedMentionedJids.push(phoneJid);
+          } catch {
+            // Keep the original mention and fail closed when Baileys has no LID mapping.
+          }
+        }
+      }
+      const currentContent = unwrapWhatsAppMessageContent(message.message) ?? message.message;
+      const quotedEnvelope =
+        currentContent.extendedTextMessage?.contextInfo?.quotedMessage ??
+        currentContent.imageMessage?.contextInfo?.quotedMessage ??
+        currentContent.videoMessage?.contextInfo?.quotedMessage ??
+        currentContent.audioMessage?.contextInfo?.quotedMessage ??
+        currentContent.documentMessage?.contextInfo?.quotedMessage;
+      const quotedContent = unwrapWhatsAppMessageContent(quotedEnvelope);
+      // A user may mention the bot in a text reply to an earlier media message.
+      // In that case the quoted media, not the current text message, is the attachment to analyze.
+      const imageMessage = currentContent.imageMessage ?? quotedContent?.imageMessage;
+      const videoMessage = currentContent.videoMessage ?? quotedContent?.videoMessage;
+      const audioMessage = currentContent.audioMessage ?? quotedContent?.audioMessage;
+      const documentMessage = currentContent.documentMessage ?? quotedContent?.documentMessage;
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
-        content: message.message,
+        content: currentContent,
+        ...(resolvedMentionedJids.length ? { resolvedMentionedJids } : {}),
         quotedMessage: message,
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
-        ...(message.message.imageMessage
+        ...(imageMessage
           ? {
               downloadImage: async () => {
-                const stream = await mediaDownloader(message.message!.imageMessage!, 'image');
+                const stream = await mediaDownloader(imageMessage, 'image');
                 return collectMediaWithinLimit(stream);
               },
+              imageMimeType: imageMessage.mimetype ?? 'image/jpeg',
             }
           : {}),
-        ...(message.message.videoMessage
+        ...(videoMessage
           ? {
               downloadVideo: async (signal?: AbortSignal) => {
-                const stream = await mediaDownloader(message.message!.videoMessage!, 'video');
+                const stream = await mediaDownloader(videoMessage, 'video');
                 return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
               },
+              videoMimeType: videoMessage.mimetype ?? 'video/mp4',
             }
           : {}),
         ...(audioMessage
@@ -562,7 +647,9 @@ export function startBaileysTransport(
     acceptGroupInvite: async (code: string) => socket.groupAcceptInvite(code),
     sendText: async (to, text) => {
       const quoted = requireQuotedMessage(to);
-      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text }, { quoted }));
+      await trackOutbound(to, 'TEXT', () =>
+        socket.sendMessage(to, { text: sanitizeWhatsAppReplyText(text) }, { quoted }),
+      );
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
@@ -586,9 +673,72 @@ export function startBaileysTransport(
         botIdentities.includes(jidNormalizedUser(participant.id)),
       );
       if (!botParticipant || (botParticipant.admin !== 'admin' && botParticipant.admin !== 'superadmin')) {
-        throw new Error('Bot Cloud must be a WhatsApp group administrator.');
+        throw new Error('Sanz Botz ⚡ must be a WhatsApp group administrator.');
       }
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
+    },
+    leaveGroup: async (groupJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupLeave(groupJid);
+    },
+    getGroupInfo: async (groupJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      const metadata = await socket.groupMetadata(groupJid);
+      const adminCount = metadata.participants.filter((p) => p.admin === 'admin' || p.admin === 'superadmin').length;
+      return {
+        groupJid,
+        subject: metadata.subject,
+        ...(metadata.desc ? { description: metadata.desc } : {}),
+        memberCount: metadata.participants.length,
+        adminCount,
+      };
+    },
+    setGroupSubject: async (groupJid: string, subject: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupUpdateSubject(groupJid, subject);
+    },
+    setGroupDescription: async (groupJid: string, description: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupUpdateDescription(groupJid, description);
+    },
+    promoteParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'promote');
+    },
+    demoteParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'demote');
+    },
+    removeParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'remove');
+    },
+    deleteGroupMessage: async (groupJid: string, key) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.sendMessage(groupJid, { delete: key });
+    },
+    sendGroupMentionMessage: async (groupJid: string, text: string, mentions: readonly string[], media) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      const quoted = replyContext.getStore();
+      const mentionList = [...mentions];
+      const safeText = sanitizeWhatsAppReplyText(text);
+      const payload =
+        media?.kind === 'image'
+          ? { image: media.data, caption: safeText, mimetype: media.mimeType, mentions: mentionList }
+          : media?.kind === 'video'
+            ? { video: media.data, caption: safeText, mimetype: media.mimeType, mentions: mentionList }
+            : media?.kind === 'document'
+              ? {
+                  document: media.data,
+                  caption: safeText,
+                  mimetype: media.mimeType,
+                  fileName: media.fileName ?? 'document',
+                  mentions: mentionList,
+                }
+              : { text: safeText, mentions: mentionList };
+      await trackOutbound(groupJid, 'TEXT', () =>
+        socket.sendMessage(groupJid, payload, quoted ? { quoted } : undefined),
+      );
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
       const quoted = requireQuotedMessage(to);
@@ -596,13 +746,13 @@ export function startBaileysTransport(
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
       const buttonParamsJson = JSON.stringify({
-        title: list.buttonText,
+        title: sanitizeWhatsAppReplyText(list.buttonText),
         sections: list.sections.map((section) => ({
-          title: section.title,
+          title: sanitizeWhatsAppReplyText(section.title),
           rows: section.rows.map((row) => ({
             id: row.id,
-            title: row.title,
-            ...(row.description ? { description: row.description } : {}),
+            title: sanitizeWhatsAppReplyText(row.title),
+            ...(row.description ? { description: sanitizeWhatsAppReplyText(row.description) } : {}),
           })),
         })),
       });
@@ -614,8 +764,8 @@ export function startBaileysTransport(
               deviceListMetadataVersion: 2,
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
-              body: proto.Message.InteractiveMessage.Body.create({ text }),
-              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              body: proto.Message.InteractiveMessage.Body.create({ text: sanitizeWhatsAppReplyText(text) }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [{ name: 'single_select', buttonParamsJson }],
                 messageParamsJson: '{}',
@@ -674,13 +824,16 @@ export function startBaileysTransport(
               deviceListMetadataVersion: 2,
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
-              body: proto.Message.InteractiveMessage.Body.create({ text }),
-              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              body: proto.Message.InteractiveMessage.Body.create({ text: sanitizeWhatsAppReplyText(text) }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [
                   {
                     name: 'cta_copy',
-                    buttonParamsJson: JSON.stringify({ display_text: buttonText, copy_code: copyCode }),
+                    buttonParamsJson: JSON.stringify({
+                      display_text: sanitizeWhatsAppReplyText(buttonText),
+                      copy_code: copyCode,
+                    }),
                   },
                 ],
                 messageParamsJson: '{}',
@@ -721,11 +874,11 @@ export function startBaileysTransport(
     sendButtons: async (to, text, buttons) => {
       const quoted = requireQuotedMessage(to);
       const payload = {
-        text,
-        footer: 'BOT CLOUD',
+        text: sanitizeWhatsAppReplyText(text),
+        footer: 'Sanz Botz ⚡',
         buttons: buttons.map((button) => ({
           buttonId: button.id,
-          buttonText: { displayText: button.label },
+          buttonText: { displayText: sanitizeWhatsAppReplyText(button.label) },
           type: 1,
         })),
         headerType: 1,
@@ -737,7 +890,7 @@ export function startBaileysTransport(
       await trackOutbound(to, 'IMAGE', () =>
         socket.sendMessage(
           to,
-          { image, mimetype: mimeType, ...(caption ? { caption } : {}) },
+          { image, mimetype: mimeType, ...(caption ? { caption: sanitizeWhatsAppReplyText(caption) } : {}) },
           quoted ? { quoted } : undefined,
         ),
       );
@@ -751,7 +904,7 @@ export function startBaileysTransport(
             document,
             fileName,
             mimetype: mimeType,
-            ...(caption ? { caption } : {}),
+            ...(caption ? { caption: sanitizeWhatsAppReplyText(caption) } : {}),
           },
           quoted ? { quoted } : undefined,
         ),

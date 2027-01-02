@@ -20,6 +20,7 @@ on:
       - main
       - 'sanjidewe/audit-worklog-2026-12-31'
       - 'sanjidewe/AI-orchestration'
+      - 'sanjidewe/group-fitures'
 
 permissions:
   contents: read
@@ -68,7 +69,9 @@ jobs:
         run: npm run typecheck:apps
 
       - name: Unit and integration tests
+        id: unit_tests
         run: npm exec vitest run
+        continue-on-error: true
 
       - name: Lint
         run: npm run lint
@@ -81,3 +84,11 @@ jobs:
 
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs
+
+      - name: Enforce test-suite result
+        if: always()
+        run: |
+          if [ "${{ steps.unit_tests.outcome }}" != "success" ]; then
+            echo "Unit and integration tests did not pass."
+            exit 1
+          fi

@@ -9,6 +9,7 @@ import {
   DrizzleOutboundDeliveryReceiptRepository,
   DrizzleOwnedBotRepository,
   DrizzlePendingOwnBotInteractionRepository,
+  DrizzleGroupConfigRepository,
   DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   type DatabaseHandle,
@@ -34,6 +35,7 @@ import {
 import { AuthStateIntegrityError, EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
+import type { GroupFeatureSettings, GroupSettingsStore } from '../group/group.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import { PostgresOwnedBotRuntimeLease } from './postgres-owned-bot-runtime-lease.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
@@ -44,7 +46,9 @@ import { createMasterInboundHandler } from '../inbound/master-inbound-handler.js
 const MASTER_BOT_ID = 'master-bot';
 
 function safeOperationalError(error: unknown): string {
-  return safeOperationalErrorText(error).slice(0, 240);
+  const name = error instanceof Error && error.name ? `${error.name}: ` : '';
+  const message = error instanceof Error && error.message ? error.message : safeOperationalErrorText(error);
+  return `${name}${message}`.slice(0, 240);
 }
 
 function createGroupCommandServices(botId: string, getTransport: () => BaileysTransport) {
@@ -57,6 +61,35 @@ function createGroupCommandServices(botId: string, getTransport: () => BaileysTr
   const administration: GroupAdministration = {
     setGroupMessagingMode: async (groupJid, mode) => {
       await getTransport().setGroupMessagingMode(groupJid, mode);
+    },
+    leaveGroup: async (groupJid) => {
+      await getTransport().leaveGroup?.(groupJid);
+    },
+    getGroupInfo: async (groupJid) => {
+      const transport = getTransport();
+      if (!transport.getGroupInfo) throw new Error('Group info operation is not supported by this transport.');
+      return transport.getGroupInfo(groupJid);
+    },
+    setGroupSubject: async (groupJid, subject) => {
+      await getTransport().setGroupSubject?.(groupJid, subject);
+    },
+    setGroupDescription: async (groupJid, description) => {
+      await getTransport().setGroupDescription?.(groupJid, description);
+    },
+    promoteParticipant: async (groupJid, participantJid) => {
+      await getTransport().promoteParticipant?.(groupJid, participantJid);
+    },
+    demoteParticipant: async (groupJid, participantJid) => {
+      await getTransport().demoteParticipant?.(groupJid, participantJid);
+    },
+    removeParticipant: async (groupJid, participantJid) => {
+      await getTransport().removeParticipant?.(groupJid, participantJid);
+    },
+    deleteGroupMessage: async (groupJid, key) => {
+      await getTransport().deleteGroupMessage?.(groupJid, key);
+    },
+    sendGroupMentionMessage: async (groupJid, text, mentions, media) => {
+      await getTransport().sendGroupMentionMessage?.(groupJid, text, mentions, media);
     },
   };
   return { authorization, administration };
@@ -123,6 +156,39 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
     const privateBotSessionRepository = new DrizzlePrivateBotSessionRepository(this.database.db);
     const pendingOwnBotInteractionRepository = new DrizzlePendingOwnBotInteractionRepository(this.database.db);
+    const groupConfigRepository = new DrizzleGroupConfigRepository(this.database.db);
+    const groupSettingsStore: GroupSettingsStore = {
+      getSettings: async (botId, groupJid): Promise<GroupFeatureSettings> => {
+        const record = await groupConfigRepository.findByBotAndGroup(botId, groupJid);
+        const stored = record?.settings ?? {};
+        return {
+          antilinkEnabled: stored.antilinkEnabled === true,
+          antistickerEnabled: stored.antistickerEnabled === true,
+          ...(typeof stored.rules === 'string' ? { rules: stored.rules } : {}),
+        };
+      },
+      updateSettings: async (botId, groupJid, patch): Promise<GroupFeatureSettings> => {
+        const existing = await groupConfigRepository.findByBotAndGroup(botId, groupJid);
+        const current = existing?.settings ?? {};
+        const next = {
+          antilinkEnabled: current.antilinkEnabled === true,
+          antistickerEnabled: current.antistickerEnabled === true,
+          ...(typeof current.rules === 'string' ? { rules: current.rules } : {}),
+          ...patch,
+        };
+        const now = new Date();
+        await groupConfigRepository.upsert({
+          id: existing?.id ?? randomUUID(),
+          botId,
+          groupJid,
+          enabled: existing?.enabled ?? true,
+          settings: next,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        });
+        return next;
+      },
+    };
     const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
 
     const onOutboundAttemptStarted = async (attempt: OutboundAttemptStarted): Promise<void> => {
@@ -250,6 +316,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         privateBotSessionRepository,
         pendingOwnBotInteractionRepository,
         this.aiRuntime,
+        undefined,
+        [],
+        undefined,
+        undefined,
+        groupSettingsStore,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
@@ -419,6 +490,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           return this.transport.acceptGroupInvite(code);
         },
       },
+      undefined,
+      groupSettingsStore,
     );
     onboardingRef.current = onboarding;
 
