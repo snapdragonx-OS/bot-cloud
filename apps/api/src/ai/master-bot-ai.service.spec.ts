@@ -42,7 +42,7 @@ describe('MasterBotAiService', () => {
       },
       '@23545497301209 apah iyah?',
       ['+62 811-1111-1111'],
-      ['+628111111111@s.whatsapp.net'],
+      ['+6281111111111@s.whatsapp.net'],
     );
     expect(detection.mentioned).toBe(true);
     expect(detection.cleanedText).toBe('apah iyah?');
@@ -52,13 +52,13 @@ describe('MasterBotAiService', () => {
     const detection = detectMasterBotGroupMention(
       {
         extendedTextMessage: {
-          text: '@628111111111 halo',
+          text: '@6281111111111 halo',
           contextInfo: { mentionedJid: ['123456789012345@lid'] },
         },
       },
-      '@628111111111 halo',
+      '@6281111111111 halo',
       ['+62 811-1111-1111'],
-      ['+628111111111@s.whatsapp.net'],
+      ['+6281111111111@s.whatsapp.net'],
     );
 
     expect(detection.mentioned).toBe(true);
