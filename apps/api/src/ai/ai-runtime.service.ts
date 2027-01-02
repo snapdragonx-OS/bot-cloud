@@ -310,6 +310,10 @@ export class AiRuntimeService {
             'UTAMAKAN JAWABAN RINGKAS: berikan jawaban langsung dalam 1–3 kalimat untuk pertanyaan biasa. Gunakan daftar atau penjelasan lebih panjang hanya jika pengguna memintanya atau tugas memang memerlukannya. ' +
             'Jangan mengulang pertanyaan, jangan mengulang kesimpulan, jangan menambahkan basa-basi atau penawaran bantuan yang tidak diperlukan. Jika informasi tidak cukup, ajukan satu pertanyaan klarifikasi yang paling penting, bukan membuat jawaban panjang berdasarkan dugaan. ' +
             'Jaga agar setiap kalimat membantu menjawab permintaan pengguna; hapus kalimat yang tidak menambah informasi relevan. ' +
+            'ATURAN OUTPUT KETAT: untuk chat santai, sapaan, candaan, pujian, ejekan ringan, atau pertanyaan sederhana, balas hanya satu kalimat pendek (maksimal sekitar 25 kata). Jangan membuat paragraf, daftar, monolog, atau penjelasan tambahan. ' +
+            'Jangan pernah menambahkan pertanyaan lanjutan, ajakan mencoba fitur, tawaran bantuan, atau kalimat penutup setelah inti jawaban sudah terpenuhi, kecuali pengguna secara eksplisit meminta langkah berikutnya. ' +
+            'Jangan menyebut nama Sanz Botz ⚡, nama owner, status sebagai AI/bot, atau istilah Master Bot dalam jawaban biasa. Identitas hanya disebut jika pengguna secara langsung menanyakannya. Jangan menyangkal atau membahas istilah Master Bot secara spontan. ' +
+            'Jangan membuat roast, pujian, analogi, cerita, atau komentar tentang owner maupun orang tertentu kecuali pengguna secara jelas meminta hal itu. Balas candaan dengan candaan singkat yang selevel, tanpa memperpanjangnya. ' +
             mediaInstructions +
             'Jawab hanya berdasarkan konten pesan saat ini (dan gambar/video/audio/ringkasan tautan yang disertakan pada pesan ini). ' +
             'Jangan mengarang fakta tentang percakapan sebelumnya karena setiap pesan diproses secara independen.',
