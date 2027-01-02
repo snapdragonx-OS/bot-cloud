@@ -180,12 +180,14 @@ describe('AlibabaModelStudioProvider', () => {
       provider.generate('qwen3.8-flash', {
         input: 'Question?',
         correlationId: 'document-page-limit',
-        documents: [{
-          data: Buffer.from('%PDF-1.7\\nminimal-pdf'),
-          mimeType: 'application/pdf',
-          filename: 'x.pdf',
-          pageCount: 51,
-        }],
+        documents: [
+          {
+            data: Buffer.from('%PDF-1.7\\nminimal-pdf'),
+            mimeType: 'application/pdf',
+            filename: 'x.pdf',
+            pageCount: 51,
+          },
+        ],
       }),
     ).rejects.toThrow('page limit');
     expect(fetchImpl).not.toHaveBeenCalled();
