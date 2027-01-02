@@ -50,8 +50,8 @@ RESULT : PASS
 EXAMPLE : .gc set rules ONLY FOR TEST BOT
 
 ## ANTILINK MODE
-RESULT : FAILED
-OUTPUT : when set up .antilink on the bot reply antilink enable , but when other user send link to group the bot didn't deleted link directly
+RESULT : PASS
+EXAMPLE : when set up .antilink on the bot reply antilink enable ( the bot will deleted link directly )
 
 ## KICK USER
 RESULT : PASS
@@ -62,5 +62,5 @@ RESULT : FAILED
 OUTPUT :OUTPUT : when set up .antisticker on the bot reply antisticker enable , but when other user send sticker to group the bot didn't deleted sticker directly
 
 ## BAN USER
-RESULT : PARTIALY
-OUTPUT : .ban @user or reply message user with .ban the bot only removed user from group and didn't deleted message the user
+RESULT : PASS
+EXAMPLE : .ban @user or reply message user with .ban ( the bot will removed user from group and deleted message the user )

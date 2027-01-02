@@ -609,7 +609,9 @@ export class MasterBotAiService {
               'PEMISAHAN PEMBICARA — WAJIB DIPATUHI:',
               'PESAN YANG DI-REPLY ditulis oleh anggota grup lain. Penulis pesan yang di-reply bukan orang yang sedang bertanya kepada kamu.',
               ...(input.quotedSenderId
-                ? [`Identitas internal penulis pesan yang di-reply: ${input.quotedSenderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`]
+                ? [
+                    `Identitas internal penulis pesan yang di-reply: ${input.quotedSenderId}. Gunakan hanya untuk membedakan pembicara; jangan pernah tampilkan atau sebutkan ID ini.`,
+                  ]
                 : []),
               `PESAN YANG DI-REPLY (ucapan orang tersebut):`,
               input.quotedText.trim(),

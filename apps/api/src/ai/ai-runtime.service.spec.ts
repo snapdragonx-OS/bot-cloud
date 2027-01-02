@@ -119,9 +119,9 @@ describe('AiRuntimeService', () => {
       limitReached: false,
     });
     const image = { data: Buffer.from('image-bytes'), mimeType: 'image/jpeg' };
-    await expect(
-      runtime.runMasterChat('Ini apaan?', 'image-request-1', 'account-1', 'USER', [image]),
-    ).resolves.toBe('Gambar berisi percakapan.');
+    await expect(runtime.runMasterChat('Ini apaan?', 'image-request-1', 'account-1', 'USER', [image])).resolves.toBe(
+      'Gambar berisi percakapan.',
+    );
     expect(run).toHaveBeenCalledWith(
       { providerId: 'alibaba-cloud', model: 'qwen3-vl-plus' },
       expect.objectContaining({ input: 'Ini apaan?', images: [image] }),

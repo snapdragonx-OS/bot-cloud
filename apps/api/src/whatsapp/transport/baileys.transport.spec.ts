@@ -15,17 +15,15 @@ import {
 
 describe('WhatsApp outbound reply sanitization', () => {
   it('replaces internal phone JIDs and LIDs without changing ordinary text', () => {
-    expect(
-      sanitizeWhatsAppReplyText(
-        'Promoted 628111111111@s.whatsapp.net and 23545497301209@lid; done.',
-      ),
-    ).toBe('Promoted anggota grup and anggota grup; done.');
+    expect(sanitizeWhatsAppReplyText('Promoted 628111111111@s.whatsapp.net and 23545497301209@lid; done.')).toBe(
+      'Promoted anggota grup and anggota grup; done.',
+    );
   });
 
   it('removes device-qualified JIDs and legacy c.us identities', () => {
-    expect(
-      sanitizeWhatsAppReplyText('Target 628111111111:4@s.whatsapp.net and 628111111111@c.us.'),
-    ).toBe('Target anggota grup and anggota grup.');
+    expect(sanitizeWhatsAppReplyText('Target 628111111111:4@s.whatsapp.net and 628111111111@c.us.')).toBe(
+      'Target anggota grup and anggota grup.',
+    );
   });
 });
 

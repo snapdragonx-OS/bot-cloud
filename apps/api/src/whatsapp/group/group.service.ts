@@ -198,9 +198,7 @@ export class OnboardingGroupService {
         }
         const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
         const adminCount = participants.filter((participant) => participant.isAdmin).length;
-        return adminCount > 0
-          ? `🛡️ Ditemukan ${adminCount} admin di grup.`
-          : '🔎 Tidak ada admin yang ditemukan.';
+        return adminCount > 0 ? `🛡️ Ditemukan ${adminCount} admin di grup.` : '🔎 Tidak ada admin yang ditemukan.';
       }
       case 'COUNT_GROUP_MEMBERS': {
         if (!this.metadataProvider) {

@@ -647,7 +647,9 @@ export function startBaileysTransport(
     acceptGroupInvite: async (code: string) => socket.groupAcceptInvite(code),
     sendText: async (to, text) => {
       const quoted = requireQuotedMessage(to);
-      await trackOutbound(to, 'TEXT', () => socket.sendMessage(to, { text: sanitizeWhatsAppReplyText(text) }, { quoted }));
+      await trackOutbound(to, 'TEXT', () =>
+        socket.sendMessage(to, { text: sanitizeWhatsAppReplyText(text) }, { quoted }),
+      );
     },
     runWithQuotedMessage: (message, operation) => replyContext.run(message, operation),
     getGroupParticipants: async (targetBotId, groupJid): Promise<readonly GroupParticipant[]> => {
@@ -828,7 +830,10 @@ export function startBaileysTransport(
                 buttons: [
                   {
                     name: 'cta_copy',
-                    buttonParamsJson: JSON.stringify({ display_text: sanitizeWhatsAppReplyText(buttonText), copy_code: copyCode }),
+                    buttonParamsJson: JSON.stringify({
+                      display_text: sanitizeWhatsAppReplyText(buttonText),
+                      copy_code: copyCode,
+                    }),
                   },
                 ],
                 messageParamsJson: '{}',
