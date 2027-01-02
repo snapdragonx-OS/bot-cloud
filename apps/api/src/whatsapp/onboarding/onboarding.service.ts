@@ -818,7 +818,7 @@ Welcome back. Choose a menu to continue.`
             },
             {
               id: 'option:BOT_GRUP',
-              title: 'BOT GRUP',
+              title: '🌐 BOT GRUP',
               description: locale === 'id' ? 'Fitur untuk grup WhatsApp' : 'WhatsApp group features',
             },
             {
