@@ -228,6 +228,7 @@ describe('Group commands & moderation', () => {
     const linkRes = await service.enforceInboundModeration({
       botId: 'bot-1',
       groupJid: '12345@g.us',
+      senderJid: 'member@s.whatsapp.net',
       text: 'check https://example.com',
       messageKey: key,
     });
@@ -238,6 +239,7 @@ describe('Group commands & moderation', () => {
     const linkOffRes = await service.enforceInboundModeration({
       botId: 'bot-1',
       groupJid: '12345@g.us',
+      senderJid: 'member@s.whatsapp.net',
       text: 'check https://example.com',
       messageKey: key,
     });
@@ -247,6 +249,7 @@ describe('Group commands & moderation', () => {
     const stickerRes = await service.enforceInboundModeration({
       botId: 'bot-1',
       groupJid: '12345@g.us',
+      senderJid: 'member@s.whatsapp.net',
       hasSticker: true,
       messageKey: key,
     });
