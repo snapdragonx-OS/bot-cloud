@@ -12,8 +12,7 @@ export const metadata: Metadata = {
   applicationName: 'Botz Cloud',
   openGraph: {
     title: 'Botz Cloud — WhatsApp Bot Workflows in the Cloud',
-    description:
-      'Bring your configured WhatsApp bot workflows together through one dedicated Master Bot.',
+    description: 'Bring your configured WhatsApp bot workflows together through one dedicated Master Bot.',
     type: 'website',
   },
 };
