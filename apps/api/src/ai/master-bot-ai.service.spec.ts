@@ -32,6 +32,23 @@ describe('MasterBotAiService', () => {
     expect(byJid.cleanedText).toBe('jelaskan ini');
   });
 
+  it('matches a resolved LID mention when the configured phone number contains formatting characters', () => {
+    const detection = detectMasterBotGroupMention(
+      {
+        extendedTextMessage: {
+          text: '@628111111111 halo',
+          contextInfo: { mentionedJid: ['123456789012345@lid'] },
+        },
+      },
+      '@628111111111 halo',
+      ['+62 811-1111-1111'],
+      ['+628111111111@s.whatsapp.net'],
+    );
+
+    expect(detection.mentioned).toBe(true);
+    expect(detection.cleanedText).toBe('halo');
+  });
+
   it('recognizes authentic Master Bot mentions on video messages and forwards the visual payload', async () => {
     const detection = detectMasterBotGroupMention(
       {
