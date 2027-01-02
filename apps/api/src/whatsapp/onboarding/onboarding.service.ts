@@ -381,63 +381,13 @@ export class WhatsAppOnboardingService {
             this.masterBotIdentities,
             message.resolvedMentionedJids,
           );
-          const mentionJids = [
-            ...(message.content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
-            ...(message.content.imageMessage?.contextInfo?.mentionedJid ?? []),
-            ...(message.content.videoMessage?.contextInfo?.mentionedJid ?? []),
-            ...(message.content.audioMessage?.contextInfo?.mentionedJid ?? []),
-            ...(message.content.documentMessage?.contextInfo?.mentionedJid ?? []),
-          ];
-          const identityKind = (jid: string): 'lid' | 'pn' | 'other' => {
-            if (jid.endsWith('@lid')) return 'lid';
-            if (jid.endsWith('@s.whatsapp.net')) return 'pn';
-            return 'other';
-          };
-          this.logger.log(
-            `Master Bot group AI diagnostic: ${JSON.stringify({
-              stage: 'mention_detection',
-              mentioned: mention.mentioned,
-              configuredIdentityCount: this.masterBotIdentities.length,
-              senderKind: message.sender.kind,
-              mentionCount: mentionJids.length,
-              mentionKinds: [...new Set(mentionJids.map(identityKind))],
-              resolvedMentionCount: message.resolvedMentionedJids?.length ?? 0,
-            })}`,
-          );
           if (!mention.mentioned) {
-            this.logger.log(
-              `Master Bot group AI diagnostic: ${JSON.stringify({
-                stage: 'mention_detection',
-                outcome: 'skipped',
-                reason: 'master_bot_mention_not_matched',
-              })}`,
-            );
           }
           if (mention.mentioned) {
             const account = await this.userAccountRepository.findByIdentity(message.sender);
-            this.logger.log(
-              `Master Bot group AI diagnostic: ${JSON.stringify({
-                stage: 'sender_account_lookup',
-                found: Boolean(account),
-                senderKind: message.sender.kind,
-              })}`,
-            );
             if (!account) {
-              this.logger.warn(
-                `Master Bot group AI diagnostic: ${JSON.stringify({
-                  stage: 'sender_account_lookup',
-                  outcome: 'skipped',
-                  reason: 'sender_account_not_found',
-                })}`,
-              );
               return;
             }
-            this.logger.log(
-              `Master Bot group AI diagnostic: ${JSON.stringify({
-                stage: 'ai_invocation',
-                outcome: 'started',
-              })}`,
-            );
             const reply = await this.masterBotAi.handleMention({
               botId: message.botId,
               accountId: account.id,
@@ -465,22 +415,9 @@ export class WhatsAppOnboardingService {
               ...(message.documentMimeType ? { documentMimeType: message.documentMimeType } : {}),
               ...(message.documentFileName ? { documentFileName: message.documentFileName } : {}),
             });
-            this.logger.log(
-              `Master Bot group AI diagnostic: ${JSON.stringify({
-                stage: 'ai_invocation',
-                outcome: 'completed',
-              })}`,
-            );
             await this.messenger.sendText(message.chatJid, reply);
           }
         } else if (message.botId === MASTER_BOT_ID) {
-          this.logger.warn(
-            `Master Bot group AI diagnostic: ${JSON.stringify({
-              stage: 'ai_invocation',
-              outcome: 'skipped',
-              reason: 'master_bot_ai_service_unavailable',
-            })}`,
-          );
         }
       } finally {
         this.pendingGroupMessageIds.delete(deduplicationKey);
