@@ -237,11 +237,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
     if (!SUPPORTED_AI_DOCUMENT_MIME_TYPES.includes(document.mimeType)) {
       throw new Error('Unsupported document MIME type.');
     }
-    if (
-      !Buffer.isBuffer(document.data) ||
-      document.data.length === 0 ||
-      document.data.length > MAX_AI_DOCUMENT_BYTES
-    ) {
+    if (!Buffer.isBuffer(document.data) || document.data.length === 0 || document.data.length > MAX_AI_DOCUMENT_BYTES) {
       throw new Error('PDF document exceeds the supported local Base64 input limit.');
     }
     if (document.data.subarray(0, 5).toString('ascii') !== '%PDF-') {
