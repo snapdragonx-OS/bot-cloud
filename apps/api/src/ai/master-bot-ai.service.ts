@@ -101,6 +101,7 @@ export function detectMasterBotGroupMention(
   content: proto.IMessage,
   text: string,
   botIdentities: readonly string[] = [],
+  resolvedMentionedJids: readonly string[] = [],
 ): { readonly mentioned: boolean; readonly mentionedByJid: boolean; readonly cleanedText: string } {
   const normalizedBotUsers = new Set(botIdentities.map(normalizeJidUser).filter(Boolean));
   if (normalizedBotUsers.size === 0) {
@@ -108,6 +109,7 @@ export function detectMasterBotGroupMention(
   }
 
   const mentionedJids = [
+    ...resolvedMentionedJids,
     ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
