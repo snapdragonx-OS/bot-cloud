@@ -169,7 +169,7 @@ function parseOption(input: string): string | undefined {
   const match = input
     .trim()
     .toUpperCase()
-    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT)$/);
+    .match(/^OPTION:(BOT_PRIVATE|BOT_GRUP|OWN_BOT|CHAT_OWNER)$/);
   return match?.[1];
 }
 
@@ -691,6 +691,24 @@ export class WhatsAppOnboardingService {
     }
     const selectedOption = parseOption(input);
     if (selectedOption) {
+      if (selectedOption === 'CHAT_OWNER') {
+        const ownerNumber = this.ownerIdentities[0]?.value.split('@')[0];
+        if (!ownerNumber) {
+          await this.messenger.sendText(
+            sender.value,
+            interaction.locale === 'id' ? 'Kontak Owner belum tersedia.' : 'The Owner contact is unavailable.',
+          );
+          return;
+        }
+        const ownerChatUrl = `https://wa.me/${ownerNumber}`;
+        await this.messenger.sendText(
+          sender.value,
+          interaction.locale === 'id'
+            ? `Klik tautan berikut untuk langsung chat dengan Owner 👑:\n${ownerChatUrl}`
+            : `Tap the link below to chat directly with the Owner 👑:\n${ownerChatUrl}`,
+        );
+        return;
+      }
       if (selectedOption === 'BOT_PRIVATE') {
         await this.privateService.showMenu(sender.value, interaction.locale);
         return;
@@ -825,6 +843,11 @@ Welcome back. Choose a menu to continue.`
               id: 'option:OWN_BOT',
               title: 'OWN BOT',
               description: locale === 'id' ? 'Hubungkan nomor WhatsApp milikmu' : 'Connect your own WhatsApp number',
+            },
+            {
+              id: 'option:CHAT_OWNER',
+              title: 'CHAT OWNER 👑',
+              description: locale === 'id' ? 'Hubungi Owner secara langsung' : 'Contact the Owner directly',
             },
           ],
         },
