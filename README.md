@@ -1,4 +1,12 @@
-# BOT CLOUD
+# BOTZ CLOUD ⚡
+
+<p align="center">
+  <img
+     src="asset/github/botz-cloud-hero-gh.png"
+    alt="Botz Cloud ⚡ By Sanji Dewe 😼"
+    width="100%"
+  />
+</p>
 
 Bot Cloud is a WhatsApp-integrated platform for operating user-configured bot experiences through WhatsApp. It is **not an AI chatbot product**: AI is a bounded reasoning component that interprets the current input and selects authorized tools; it does not provide an open-ended chat persona or persistent conversational memory.
 
