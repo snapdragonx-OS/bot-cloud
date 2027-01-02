@@ -115,7 +115,7 @@ export class OnboardingGroupService {
     switch (action.type) {
       case 'BOT_LEAVE': {
         if (!this.administration.leaveGroup) {
-          throw new Error('Group leave operation is not supported by this transport.');
+          throw new Error('⚠️ Group leave operation is not supported by this transport.');
         }
         await this.administration.leaveGroup(groupJid);
         return '👋 Left the group.';
