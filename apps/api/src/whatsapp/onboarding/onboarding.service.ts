@@ -318,14 +318,21 @@ export class WhatsAppOnboardingService {
               };
             }
           }
-          const reply = await this.groupService.handleCommand(context, command, {
-            ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
-            ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
-            ...(quotedText ? { quotedText } : {}),
-            ...(media ? { media } : {}),
-          });
-          if (reply && command.action.type !== 'SET_MESSAGING_MODE') {
-            await this.messenger.sendText(message.chatJid, reply);
+          try {
+            const reply = await this.groupService.handleCommand(context, command, {
+              ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
+              ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
+              ...(quotedText ? { quotedText } : {}),
+              ...(media ? { media } : {}),
+            });
+            if (reply && command.action.type !== 'SET_MESSAGING_MODE') {
+              await this.messenger.sendText(message.chatJid, reply);
+            }
+          } catch (error) {
+            if (error instanceof GroupAuthorizationError) {
+              return;
+            }
+            throw error;
           }
           return;
         }
