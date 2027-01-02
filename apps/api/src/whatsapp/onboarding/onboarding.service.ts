@@ -269,7 +269,7 @@ export class WhatsAppOnboardingService {
               remoteJid: message.quotedMessage.key.remoteJid ?? message.chatJid,
               id: message.quotedMessage.key.id ?? message.providerMessageId,
               ...(message.quotedMessage.key.participant ? { participant: message.quotedMessage.key.participant } : {}),
-              ...(message.quotedMessage.key.fromMe !== undefined ? { fromMe: message.quotedMessage.key.fromMe } : {}),
+              ...(typeof message.quotedMessage.key.fromMe === 'boolean' ? { fromMe: message.quotedMessage.key.fromMe } : {}),
             },
           });
           if (moderationResult.deleted) return;
