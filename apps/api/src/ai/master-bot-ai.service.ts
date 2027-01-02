@@ -620,13 +620,13 @@ export class MasterBotAiService {
           audios,
           documents,
         );
-      } catch {
+      } catch (error) {
         if (documents.length > 0) {
           return controller.signal.aborted
             ? 'Waktu untuk memahami PDF habis. Coba dokumen yang lebih kecil atau lebih sederhana.'
             : 'Maaf, PDF belum berhasil dipahami saat ini. Periksa kembali dokumennya lalu coba lagi.';
         }
-        throw new Error('Master Bot AI request failed.');
+        throw error;
       }
     } finally {
       clearTimeout(timer);
