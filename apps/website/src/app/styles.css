@@ -286,3 +286,20 @@ html { scroll-behavior: smooth; }
   .reveal { opacity: 1; transform: none; }
   .hero-orb { animation: none; }
 }
+
+
+/* Bilingual language selector */
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.language-switch { display: inline-flex; align-items: center; gap: 3px; padding: 3px; border: 1px solid rgba(255,255,255,.42); border-radius: 999px; background: rgba(0,48,105,.22); }
+.language-switch button { min-width: 34px; height: 29px; padding: 0 8px; border: 0; border-radius: 999px; color: rgba(255,255,255,.82); background: transparent; font: 800 10px 'DM Sans',sans-serif; cursor: pointer; transition: color .2s, background .2s; }
+.language-switch button:hover { color: #fff; background: rgba(255,255,255,.13); }
+.language-switch button.selected { color: #0874d4; background: #fff; box-shadow: 0 2px 8px rgba(0,35,80,.16); }
+.mobile-language-switch { justify-content: center; margin: 5px 2px 2px; padding: 5px; border-color: rgba(255,255,255,.22); }
+.mobile-language-switch button { flex: 1; height: 34px; }
+@media (max-width: 1100px) {
+  .header-actions { gap: 7px; }
+  .language-switch button { min-width: 30px; padding: 0 6px; }
+}
+@media (max-width: 820px) {
+  .header-actions { display: none; }
+}
