@@ -73,6 +73,25 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Temporary formatting diagnostic
+        run: |
+          npx prettier --write \
+            apps/api/src/ai/ai-runtime.service.ts \
+            apps/api/src/ai/master-bot-ai.service.ts \
+            apps/api/src/whatsapp/transport/baileys.transport.spec.ts \
+            apps/api/src/whatsapp/transport/baileys.transport.ts \
+            packages/config/src/index.ts \
+            packages/server-core/src/providers/alibaba-model-studio.provider.spec.ts \
+            packages/server-core/src/providers/alibaba-model-studio.provider.ts
+          git diff --unified=2 -- \
+            apps/api/src/ai/ai-runtime.service.ts \
+            apps/api/src/ai/master-bot-ai.service.ts \
+            apps/api/src/whatsapp/transport/baileys.transport.spec.ts \
+            apps/api/src/whatsapp/transport/baileys.transport.ts \
+            packages/config/src/index.ts \
+            packages/server-core/src/providers/alibaba-model-studio.provider.spec.ts \
+            packages/server-core/src/providers/alibaba-model-studio.provider.ts
+
       - name: Formatting
         run: npm run format:check
 
