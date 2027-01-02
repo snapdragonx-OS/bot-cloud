@@ -80,7 +80,7 @@ export function resolveGroupTargetParticipant(input: GroupCommandExecutionInput)
   return { ok: true, targetJid };
 }
 
-const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/i;
+const URL_PATTERN = /(?:https?:\/\/|www\.)\S+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?:\/\S*)?/i;
 
 /**
  * Executes registered Group Bot commands and inbound moderation (antilink/antisticker).
