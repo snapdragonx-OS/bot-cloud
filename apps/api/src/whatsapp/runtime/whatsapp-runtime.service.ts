@@ -86,8 +86,8 @@ function createGroupCommandServices(botId: string, getTransport: () => BaileysTr
     deleteGroupMessage: async (groupJid, key) => {
       await getTransport().deleteGroupMessage?.(groupJid, key);
     },
-    sendGroupMentionMessage: async (groupJid, text, mentions) => {
-      await getTransport().sendGroupMentionMessage?.(groupJid, text, mentions);
+    sendGroupMentionMessage: async (groupJid, text, mentions, media) => {
+      await getTransport().sendGroupMentionMessage?.(groupJid, text, mentions, media);
     },
   };
   return { authorization, administration };
