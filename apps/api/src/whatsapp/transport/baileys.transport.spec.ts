@@ -13,6 +13,22 @@ import {
 } from './baileys.transport.js';
 
 describe('Inbound media collection', () => {
+  it('collects a document stream within its configured byte limit', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 32, undefined, 'document');
+    stream.write(Buffer.from('%PDF-'));
+    stream.end(Buffer.from('document'));
+
+    await expect(result).resolves.toEqual(Buffer.from('%PDF-document'));
+  });
+
+  it('destroys an oversized document stream and rejects it', async () => {
+    const stream = new PassThrough();
+    const result = collectMediaWithinLimit(stream, 4, undefined, 'document');
+    stream.end(Buffer.from('oversized'));
+
+    await expect(result).rejects.toThrow('Inbound document exceeds the maximum allowed size.');
+  });
   it('collects a video stream within its configured byte limit', async () => {
     const stream = new PassThrough();
     const result = collectMediaWithinLimit(stream, 32);
@@ -658,6 +674,68 @@ describe('Baileys transport inbound lifecycle gates', () => {
     ).rejects.toThrow('provider send failed');
 
     expect(socket.sendMessage).toHaveBeenCalledOnce();
+  });
+
+  it('exposes bounded document downloads for direct and quoted PDF messages', async () => {
+    const ev = new EventEmitter();
+    const socket = {
+      ev,
+      user: { id: '628111111111@s.whatsapp.net' },
+      end: vi.fn(),
+      requestPairingCode: vi.fn().mockResolvedValue('ABCD-1234'),
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      groupMetadata: vi.fn().mockResolvedValue({ participants: [] }),
+      groupSettingUpdate: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ReturnType<typeof makeWASocket>;
+    const onInboundMessage = vi.fn().mockResolvedValue(undefined);
+    const mediaDownloader = vi.fn().mockImplementation(async () => {
+      const stream = new PassThrough();
+      stream.end(Buffer.from('%PDF-document'));
+      return stream;
+    });
+    startBaileysTransport(
+      {} as AuthenticationState,
+      { onInboundMessage },
+      'test-bot',
+      1,
+      () => socket,
+      mediaDownloader as never,
+    );
+
+    ev.emit('messages.upsert', {
+      type: 'notify',
+      messages: [
+        {
+          key: { id: 'direct-pdf', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net', fromMe: false },
+          message: { documentMessage: { mimetype: 'application/pdf', fileName: 'direct.pdf' } },
+        },
+        {
+          key: { id: 'quoted-pdf', remoteJid: '120363000000000000@g.us', participant: '628222222222@s.whatsapp.net', fromMe: false },
+          message: {
+            extendedTextMessage: {
+              text: '@628111111111 apa isi file ini?',
+              contextInfo: {
+                quotedMessage: { documentMessage: { mimetype: 'application/pdf', fileName: 'quoted.pdf' } },
+              },
+            },
+          },
+        },
+      ],
+    });
+
+    await vi.waitFor(() => expect(onInboundMessage).toHaveBeenCalledTimes(2));
+    const direct = onInboundMessage.mock.calls[0]?.[0];
+    const quoted = onInboundMessage.mock.calls[1]?.[0];
+    expect(direct.downloadDocument).toEqual(expect.any(Function));
+    expect(direct.documentMimeType).toBe('application/pdf');
+    expect(direct.documentFileName).toBe('direct.pdf');
+    expect(quoted.downloadDocument).toEqual(expect.any(Function));
+    expect(quoted.documentFileName).toBe('quoted.pdf');
+    await expect(direct.downloadDocument()).resolves.toEqual(Buffer.from('%PDF-document'));
+    expect(mediaDownloader).toHaveBeenCalledWith(
+      expect.objectContaining({ fileName: 'direct.pdf' }),
+      'document',
+    );
   });
 
   it('dispatches an ordinary notify event and converts its provider timestamp once', async () => {
