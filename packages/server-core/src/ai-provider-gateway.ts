@@ -58,6 +58,18 @@ export interface AiProviderAudioInput {
   readonly format: (typeof SUPPORTED_AI_AUDIO_FORMATS)[number];
 }
 
+/** PDF input is transient and must never be persisted by a provider adapter. */
+export const MAX_AI_DOCUMENT_BYTES = 7_000_000 - 1;
+export const MAX_AI_DOCUMENT_PAGES = 50;
+export const SUPPORTED_AI_DOCUMENT_MIME_TYPES = ['application/pdf'] as const;
+
+export interface AiProviderDocumentInput {
+  readonly data: Buffer;
+  readonly mimeType: (typeof SUPPORTED_AI_DOCUMENT_MIME_TYPES)[number];
+  readonly filename: string;
+  readonly pageCount: number;
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
@@ -67,6 +79,7 @@ export interface AiProviderRequest {
   readonly images?: readonly AiProviderImageInput[];
   readonly videos?: readonly AiProviderVideoInput[];
   readonly audios?: readonly AiProviderAudioInput[];
+  readonly documents?: readonly AiProviderDocumentInput[];
   readonly tools?: readonly AiProviderTool[];
   readonly continuation?: readonly AiProviderContinuationMessage[];
 }
