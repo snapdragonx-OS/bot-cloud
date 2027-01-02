@@ -744,10 +744,7 @@ describe('Baileys transport inbound lifecycle gates', () => {
     expect(quoted.downloadDocument).toEqual(expect.any(Function));
     expect(quoted.documentFileName).toBe('quoted.pdf');
     await expect(direct.downloadDocument()).resolves.toEqual(Buffer.from('%PDF-document'));
-    expect(mediaDownloader).toHaveBeenCalledWith(
-      expect.objectContaining({ fileName: 'direct.pdf' }),
-      'document',
-    );
+    expect(mediaDownloader).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'direct.pdf' }), 'document');
   });
 
   it('dispatches an ordinary notify event and converts its provider timestamp once', async () => {
