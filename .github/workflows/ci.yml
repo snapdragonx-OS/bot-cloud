@@ -19,6 +19,7 @@ on:
     branches:
       - main
       - 'sanjidewe/audit-worklog-2026-12-31'
+      - 'sanjidewe/AI-orchestration'
 
 permissions:
   contents: read

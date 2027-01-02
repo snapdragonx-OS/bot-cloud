@@ -21,26 +21,41 @@ import type {
   ProviderIdentity,
   WhatsAppList,
 } from '@bot-cloud/contracts';
-import { DEFAULT_IMAGE_MAX_FILE_BYTES } from '@bot-cloud/server-core';
+import {
+  DEFAULT_IMAGE_MAX_FILE_BYTES,
+  MAX_AI_AUDIO_BYTES,
+  MAX_AI_VIDEO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+} from '@bot-cloud/server-core';
 
 export async function collectMediaWithinLimit(
-  stream: AsyncIterable<Uint8Array> & { destroy?: () => unknown },
+  stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
   maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
+  signal?: AbortSignal,
+  mediaKind: 'image' | 'video' | 'audio' | 'document' = 'image',
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
+  const abort = () =>
+    stream.destroy?.(signal?.reason instanceof Error ? signal.reason : new Error('Media download aborted.'));
+  if (signal?.aborted) abort();
+  signal?.addEventListener('abort', abort, { once: true });
 
-  for await (const chunk of stream) {
-    const buffer = Buffer.from(chunk);
-    totalBytes += buffer.length;
-    if (totalBytes > maxBytes) {
-      stream.destroy?.();
-      throw new Error('Inbound image exceeds the maximum allowed size.');
+  try {
+    for await (const chunk of stream) {
+      const buffer = Buffer.from(chunk);
+      totalBytes += buffer.length;
+      if (totalBytes > maxBytes) {
+        stream.destroy?.(new Error(`Inbound ${mediaKind} exceeds the maximum allowed size.`));
+        throw new Error(`Inbound ${mediaKind} exceeds the maximum allowed size.`);
+      }
+      chunks.push(buffer);
     }
-    chunks.push(buffer);
+    if (signal?.aborted) throw signal.reason ?? new Error('Media download aborted.');
+    return Buffer.concat(chunks, totalBytes);
+  } finally {
+    signal?.removeEventListener('abort', abort);
   }
-
-  return Buffer.concat(chunks, totalBytes);
 }
 
 export interface InboundWhatsAppMessage {
@@ -59,6 +74,12 @@ export interface InboundWhatsAppMessage {
   readonly providerTimestampMs?: number;
   readonly receivedAt: Date;
   readonly downloadImage?: () => Promise<Buffer>;
+  readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly audioMimeType?: string;
+  readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly documentMimeType?: string;
+  readonly documentFileName?: string;
 }
 
 /**
@@ -207,6 +228,7 @@ export function startBaileysTransport(
   botId = 'master-bot',
   socketGeneration?: number,
   socketFactory: typeof makeWASocket = makeWASocket,
+  mediaDownloader: typeof downloadContentFromMessage = downloadContentFromMessage,
 ): BaileysTransport {
   const socket = socketFactory({
     auth,
@@ -464,6 +486,11 @@ export function startBaileysTransport(
       if (!identity || !providerMessageId) continue;
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
+      const audioMessage =
+        message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
+      const documentMessage =
+        message.message.documentMessage ??
+        message.message.extendedTextMessage?.contextInfo?.quotedMessage?.documentMessage;
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
@@ -472,11 +499,41 @@ export function startBaileysTransport(
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
         receivedAt: new Date(),
-        downloadImage: async () => {
-          if (!message.message?.imageMessage) throw new Error('Inbound message does not contain an image.');
-          const stream = await downloadContentFromMessage(message.message.imageMessage, 'image');
-          return collectMediaWithinLimit(stream);
-        },
+        ...(message.message.imageMessage
+          ? {
+              downloadImage: async () => {
+                const stream = await mediaDownloader(message.message!.imageMessage!, 'image');
+                return collectMediaWithinLimit(stream);
+              },
+            }
+          : {}),
+        ...(message.message.videoMessage
+          ? {
+              downloadVideo: async (signal?: AbortSignal) => {
+                const stream = await mediaDownloader(message.message!.videoMessage!, 'video');
+                return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
+              },
+            }
+          : {}),
+        ...(audioMessage
+          ? {
+              downloadAudio: async (signal?: AbortSignal) => {
+                const stream = await mediaDownloader(audioMessage, 'audio');
+                return collectMediaWithinLimit(stream, MAX_AI_AUDIO_BYTES, signal, 'audio');
+              },
+              audioMimeType: audioMessage.mimetype ?? 'audio/ogg',
+            }
+          : {}),
+        ...(documentMessage
+          ? {
+              downloadDocument: async (signal?: AbortSignal) => {
+                const stream = await mediaDownloader(documentMessage, 'document');
+                return collectMediaWithinLimit(stream, MAX_AI_DOCUMENT_BYTES, signal, 'document');
+              },
+              documentMimeType: documentMessage.mimetype ?? 'application/octet-stream',
+              ...(documentMessage.fileName ? { documentFileName: documentMessage.fileName } : {}),
+            }
+          : {}),
       };
 
       void callbacks.onInboundMessage(inbound).catch((error: unknown) => {

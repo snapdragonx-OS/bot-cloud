@@ -108,10 +108,23 @@ export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
 export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
 export { AiProviderGateway } from './ai-provider-gateway.js';
+export { inspectAiPdfDocument } from './ai-document.js';
+export {
+  MAX_AI_AUDIO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+  MAX_AI_DOCUMENT_PAGES,
+  SUPPORTED_AI_DOCUMENT_MIME_TYPES,
+  MAX_AI_VIDEO_BYTES,
+  SUPPORTED_AI_AUDIO_FORMATS,
+  SUPPORTED_AI_VIDEO_MIME_TYPES,
+} from './ai-provider-gateway.js';
 export type {
   AiProvider,
   AiProviderContinuationMessage,
   AiProviderImageInput,
+  AiProviderVideoInput,
+  AiProviderAudioInput,
+  AiProviderDocumentInput,
   AiProviderRequest,
   AiProviderResponse,
   AiProviderRoute,
@@ -124,8 +137,28 @@ export type {
   AiToolOrchestrationResult,
   AiToolOrchestratorOptions,
 } from './ai-tool-orchestrator.js';
-export { ToolExecutionRegistry } from './tool-execution-registry.js';
-export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
+export { ToolConfirmationRequiredError, ToolExecutionRegistry } from './tool-execution-registry.js';
+export type {
+  AvailableToolDefinition,
+  ToolDefinition,
+  ToolExecutionContext,
+  ToolRiskLevel,
+} from './tool-execution-registry.js';
+export {
+  AiSearchService,
+  InMemoryAtomicSearchQuotaStore,
+  MAX_GROUP_SEARCH_PER_UTC_DAY,
+  getUtcDayKey,
+  shouldTriggerSearch,
+} from './ai-search.js';
+export type {
+  ExecuteSearchParams,
+  ExecuteSearchResult,
+  SearchProvider,
+  SearchQuotaResult,
+  SearchQuotaStore,
+  SearchResultItem,
+} from './ai-search.js';
 
 export {
   DEFAULT_IMAGE_MAX_FILE_BYTES,

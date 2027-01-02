@@ -20,6 +20,56 @@ export interface AiProviderImageInput {
   readonly mimeType: string;
 }
 
+/** Maximum local video size accepted by the provider's Base64 input method (< 7 MB). */
+export const MAX_AI_VIDEO_BYTES = 7_000_000 - 1;
+export const SUPPORTED_AI_VIDEO_MIME_TYPES = [
+  'video/mp4',
+  'video/quicktime',
+  'video/x-msvideo',
+  'video/x-matroska',
+  'video/x-flv',
+  'video/x-ms-wmv',
+] as const;
+
+/** Transient video payload; implementations must not persist the supplied bytes. */
+export interface AiProviderVideoInput {
+  readonly data: Buffer;
+  readonly mimeType: string;
+}
+
+/** Bounded transient audio payload for speech-content understanding. */
+export const MAX_AI_AUDIO_BYTES = 7_000_000;
+export const SUPPORTED_AI_AUDIO_FORMATS = [
+  'aac',
+  'amr',
+  'flac',
+  'm4a',
+  'mp3',
+  'ogg',
+  'opus',
+  'wav',
+  'webm',
+  'wma',
+] as const;
+
+export interface AiProviderAudioInput {
+  readonly data: Buffer;
+  readonly mimeType: string;
+  readonly format: (typeof SUPPORTED_AI_AUDIO_FORMATS)[number];
+}
+
+/** PDF input is transient and must never be persisted by a provider adapter. */
+export const MAX_AI_DOCUMENT_BYTES = 7_000_000 - 1;
+export const MAX_AI_DOCUMENT_PAGES = 50;
+export const SUPPORTED_AI_DOCUMENT_MIME_TYPES = ['application/pdf'] as const;
+
+export interface AiProviderDocumentInput {
+  readonly data: Buffer;
+  readonly mimeType: (typeof SUPPORTED_AI_DOCUMENT_MIME_TYPES)[number];
+  readonly filename: string;
+  readonly pageCount: number;
+}
+
 export interface AiProviderRequest {
   /** The current request only; providers must not persist this payload. */
   readonly input: string;
@@ -27,6 +77,9 @@ export interface AiProviderRequest {
   readonly correlationId: string;
   readonly signal?: AbortSignal;
   readonly images?: readonly AiProviderImageInput[];
+  readonly videos?: readonly AiProviderVideoInput[];
+  readonly audios?: readonly AiProviderAudioInput[];
+  readonly documents?: readonly AiProviderDocumentInput[];
   readonly tools?: readonly AiProviderTool[];
   readonly continuation?: readonly AiProviderContinuationMessage[];
 }

@@ -205,3 +205,17 @@ The following source changes were made after the review snapshot above. They upd
 - No tests/builds/CI were executed during the original implementation pass. Later configured CI passed at the reference HEAD; live network checks and deployment were not performed.
 - Authenticated tool-context provenance, full repository tenant isolation, live DNS rebinding, independent IANA special-use review, and OWNER residual-risk acceptance remain separate open items.
 - **Status remains: ENGINEERING REVIEW IN PROGRESS — NOT SECURITY APPROVED.**
+
+
+---
+
+## OWNER security-review clarification — 2027-01-02
+
+The OWNER selected **AI-DEC-10 option B — Internal Engineering Review**.
+
+- Security testing and review may be performed by the internal Engineering team.
+- An independent security reviewer is not required by the OWNER decision.
+- Engineering must provide the OWNER with the security test-results report and retain reproducible evidence.
+- The existing WP-05 findings and verification gaps remain open until Engineering completes the applicable tests, records evidence, and documents remediation or residual risk.
+- This decision does not constitute security approval, production authorization, or automatic acceptance of P0/P1 risks.
+- The independent-reviewer requirement in earlier planning language is superseded by this OWNER clarification. The technical requirements for testing SSRF, DNS rebinding, tenant isolation, prompt injection, provenance, redaction, timeout and cancellation remain applicable as internal Engineering work.

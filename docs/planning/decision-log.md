@@ -174,3 +174,19 @@ The OWNER confirmed that the OWNER WhatsApp number and Master Bot WhatsApp numbe
 - **Consequences:** Keep BOT PRIVATE/BOT GRUP sender behavior unchanged. Isolate each OWN BOT session and ownership boundary. Do not mark a number connected until the number owner completes pairing and the provider-confirmed number matches the requested number. A user can have one OWN BOT number initially and disconnect it at any time.
 - **Related specification:** [OWN BOT Specification](../product/owned-bot.md).
 - **Technical record:** [ADR-024 — OWN BOT and Shared Capability Architecture](../architecture/decisions/ADR-024-owned-bot-and-shared-capabilities.md).
+
+
+---
+
+## 2027-01-02 — AI Orchestration Owner Decisions
+
+The OWNER confirmed the following AI-orchestration decisions during a one-at-a-time decision session. These clarify the existing AI-DEC entries in the [AI Orchestration Work Plan](ai-orchestration-work-plan-2027-01-01.md); they do not create new PD identifiers.
+
+- **AI-DEC-01 — Private AI and Group AI:** Option B. Private AI and Group AI have the same AI capabilities; differences are interaction context and visibility. Fixed boundary: Master Bot Group AI capabilities must not carry over to OWN BOT. Existing non-AI group functions must continue to work normally in OWN BOT.
+- **AI-DEC-02 — Tool approval:** Option B. Engineering may add and activate tools. High-risk tools or tools with side effects require Owner approval.
+- **AI-DEC-03 — Second provider:** Option B. A second live provider is not required in the current milestone. Keep the architecture multi-provider-ready; the second provider may be integrated later.
+- **AI-DEC-04 — Provider fallback:** Option B. No automatic provider fallback. A failed selected provider must not trigger a silent switch to another provider.
+- **AI-DEC-06 — Operational metadata:** Store AI operational metadata in PostgreSQL for seven days, then delete automatically. Do not store prompts, conversation contents, generated responses, or media payloads under this decision.
+- **AI-DEC-07/08 — Side-effect confirmation:** Option B. High-risk actions require user confirmation; low-risk actions may execute directly within approved tool permissions.
+- **AI-DEC-09 — Concurrency:** Option A. Use conservative concurrency, prioritize server stability, and queue excess requests.
+- **AI-DEC-10 — Security review:** Option B. Internal Engineering may conduct security testing without an independent reviewer; report results and retain evidence for the Owner. This is not a security approval or closure of outstanding findings.

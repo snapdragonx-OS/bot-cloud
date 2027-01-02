@@ -418,3 +418,64 @@ APPROVED does not automatically mean IMPLEMENTED or VERIFIED.
 ## Implementation-status reconciliation — 2027-01-01
 
 This register remains authoritative for OWNER policy decisions; it is not the source-of-truth for current code implementation status. Any older statements above that say implementation or verification is outstanding are historical unless they match the current [Development Implementation Backlog](development-implementation-backlog-2027-01-01.md). In particular, approved retention policy OD-022 and outbound receipt behavior OD-024 have source implementation, and the configured CI passed at reference HEAD `0f0b3166f75d5f5367e90580cf48f774d206de5f` (run [53098673338](https://github.com/snapdragonx-OS/bot-cloud/actions/runs/53098673338)). Do not re-open implementation tasks already recorded as SOURCE IMPLEMENTED. Keep OWNER policy approval, source implementation, automated CI evidence, live/runtime verification, and operational acceptance as separate statuses. No policy decision is changed by this addendum.
+
+
+---
+
+## AI Orchestration Owner Decisions — 2027-01-02
+
+The following decisions were explicitly made by the OWNER during the AI-orchestration review. They use the existing AI-DEC identifiers from the AI Orchestration Work Plan; they do not create duplicate OD or PD identifiers.
+
+### AI-DEC-01 — Private AI and Group AI capability contract
+- **Owner decision:** B — Private AI and Group AI have the same AI capabilities. Their differences are limited to interaction context and visibility.
+- **Additional fixed Owner rule:**
+  - Master Bot Group AI capabilities must not be inherited by or automatically carried over to OWN BOT.
+  - Non-AI group functions must continue to operate normally in OWN BOT.
+  - Separating AI capability must not disable or regress existing non-AI group functionality.
+- **Implementation constraint:** Capability parity between Private AI and Group AI does not authorize copying Master Bot Group AI into OWN BOT. Preserve the OWN BOT boundary and its non-AI shared group functions.
+
+### AI-DEC-02 — AI tool approval
+- **Owner decision:** B — Engineering Approval.
+- Engineering may add and activate tools based on technical requirements.
+- Owner approval is required for high-risk tools or tools with side effects.
+- Engineering remains responsible for tool safety, validation, authorization and compliance with the approved architecture.
+
+### AI-DEC-03 — Second AI provider
+- **Owner decision:** B — A second live provider is not mandatory for the current milestone.
+- Keep the architecture multi-provider-ready.
+- A second provider may be integrated in a later milestone.
+- The initial provider must operate reliably.
+- This does not authorize locking the architecture to one vendor.
+
+### AI-DEC-04 — Provider fallback and retry
+- **Owner decision:** B — No Automatic Fallback.
+- A request uses only its selected/configured provider.
+- If that provider fails, report the failure; do not silently switch to another provider.
+- Automatic provider fallback is not permitted.
+
+### AI-DEC-06 — AI operational metadata retention
+- **Owner decision:** Store AI operational metadata in PostgreSQL with a **7-day retention period**.
+- Delete eligible metadata automatically after seven days.
+- This decision covers operational metadata only. It does not authorize storing prompts, conversation contents, generated responses, media files, or media payloads.
+- The exact allowlisted metadata schema must remain content-minimized and sanitized. This AI-specific retention decision does not amend the general retention schedule in OD-022.
+
+### AI-DEC-07/08 — Confirmation for side-effecting actions
+- **Owner decision:** B — Risk-based confirmation.
+- High-risk actions require user confirmation before execution.
+- Low-risk actions may execute directly when allowed by the registered tool's permissions.
+- Engineering must classify tool risk. An unclassified tool must not be treated as automatically safe.
+
+### AI-DEC-09 — AI concurrency and performance posture
+- **Owner decision:** A — Stability first.
+- Use conservative concurrency limits.
+- Prioritize server stability.
+- Queue requests that exceed available processing capacity.
+- Do not aggressively increase concurrency at the expense of server stability.
+
+### AI-DEC-10 — Security review ownership
+- **Owner decision:** B — Internal Engineering Review.
+- Engineering may conduct the security tests internally; an independent reviewer is not required by this decision.
+- Engineering must provide the Owner with the test-results report and retain supporting evidence.
+- This decision does not itself close security findings or declare the system security-approved. Evidence and remediation status must be tracked separately.
+
+**Status:** The above Owner choices are recorded. Implementation, specification reconciliation, tests, and operational verification remain separate engineering statuses.

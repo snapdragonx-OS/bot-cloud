@@ -34,6 +34,69 @@ describe('loadRuntimeEnvironment', () => {
     });
   });
 
+  it('accepts a separately configured Alibaba visual understanding model', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus',
+      }),
+    ).toMatchObject({ ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus' });
+  });
+
+  it('rejects a video model when the Alibaba provider is not fully configured', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus',
+      }),
+    ).toThrow('video model requires complete Alibaba Model Studio provider configuration');
+  });
+
+  it('accepts a separately configured Alibaba PDF document understanding model', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL: 'qwen3.8-flash',
+      }),
+    ).toMatchObject({ ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL: 'qwen3.8-flash' });
+  });
+
+  it('rejects a document model when the Alibaba provider is not fully configured', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL: 'qwen3.8-flash',
+      }),
+    ).toThrow('document model requires complete Alibaba Model Studio provider configuration');
+  });
+
+  it('accepts a separately configured Alibaba audio understanding model', () => {
+    expect(
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        DASHSCOPE_API_KEY: 'test-key',
+        ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+        ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
+      }),
+    ).toMatchObject({ ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding' });
+  });
+
+  it('rejects an audio model when the Alibaba provider is not fully configured', () => {
+    expect(() =>
+      loadRuntimeEnvironment({
+        ...validEnvironment,
+        ALIBABA_MODEL_STUDIO_AUDIO_MODEL: 'qwen-audio-3.1-understanding',
+      }),
+    ).toThrow('audio model requires complete Alibaba Model Studio provider configuration');
+  });
+
   it('accepts separate pooled and direct PostgreSQL URLs', () => {
     expect(
       loadRuntimeEnvironment({

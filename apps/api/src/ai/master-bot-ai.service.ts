@@ -4,13 +4,28 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import type { proto } from '@whiskeysockets/baileys';
-import type { AiProviderImageInput } from '@bot-cloud/server-core';
+import type { BotCloudRole } from '@bot-cloud/contracts';
+import {
+  MAX_AI_AUDIO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+  inspectAiPdfDocument,
+  MAX_AI_VIDEO_BYTES,
+  SUPPORTED_AI_VIDEO_MIME_TYPES,
+  type AiProviderImageInput,
+  type AiProviderVideoInput,
+  type AiProviderAudioInput,
+  type AiProviderDocumentInput,
+  type SUPPORTED_AI_AUDIO_FORMATS,
+} from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
 
 export const MASTER_BOT_ID = 'master-bot';
 export const MAX_LINK_BYTES = 256 * 1024;
 const LINK_FETCH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+const VIDEO_REQUEST_TIMEOUT_MS = 120_000;
+const AUDIO_REQUEST_TIMEOUT_MS = 120_000;
+const DOCUMENT_REQUEST_TIMEOUT_MS = 120_000;
 const MAX_URLS_PER_MESSAGE = 2;
 
 export interface MasterAiRequestContext {
@@ -30,6 +45,8 @@ export interface MasterAiRequestContext {
 
 export interface MasterAiMentionInput {
   readonly botId: string;
+  readonly accountId: string;
+  readonly actorRole: BotCloudRole;
   readonly chatId: string;
   readonly chatType: 'private' | 'group';
   readonly messageId: string;
@@ -41,6 +58,13 @@ export interface MasterAiMentionInput {
   };
   readonly downloadImage?: () => Promise<Buffer>;
   readonly imageMimeType?: string;
+  readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly videoMimeType?: string;
+  readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly audioMimeType?: string;
+  readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly documentMimeType?: string;
+  readonly documentFileName?: string;
 }
 
 export type DnsLookupFn = (
@@ -87,6 +111,7 @@ export function detectMasterBotGroupMention(
     ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
+    ...(content.audioMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
   ];
   const mentionedByJid = mentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
@@ -373,7 +398,8 @@ export class MasterBotAiService {
   private readonly activeRequests = new Map<string, MasterAiRequestContext>();
 
   constructor(
-    private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'>,
+    private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'> &
+      Partial<Pick<AiRuntimeService, 'isAudioConfigured' | 'isDocumentConfigured'>>,
     private readonly linkOptions: {
       readonly httpGetImpl?: typeof pinnedHttpGet;
       readonly dnsLookup?: DnsLookupFn;
@@ -389,8 +415,17 @@ export class MasterBotAiService {
     if (input.botId !== MASTER_BOT_ID) {
       throw new Error('AI capability is restricted to Master Bot.');
     }
+    if (input.chatType !== 'group') {
+      throw new Error('Contextual Master Bot AI is restricted to Group Chat; use an approved Private Chat workflow.');
+    }
     if (!this.aiRuntime.isConfigured) {
       return 'AI Master Bot belum dikonfigurasi pada deployment ini 😅';
+    }
+    if (input.downloadAudio && this.aiRuntime.isAudioConfigured === false) {
+      return 'Fitur pemahaman audio belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
+    }
+    if (input.downloadDocument && this.aiRuntime.isDocumentConfigured === false) {
+      return 'Fitur pemahaman dokumen belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
 
     const requestId = randomUUID();
@@ -404,20 +439,139 @@ export class MasterBotAiService {
       receivedAt: input.receivedAt,
       content: input.text,
       mentionMetadata: input.mentionMetadata,
-      attachmentReferences: input.downloadImage ? [`image:${input.messageId}`] : [],
+      attachmentReferences: [
+        ...(input.downloadImage ? [`image:${input.messageId}`] : []),
+        ...(input.downloadVideo ? [`video:${input.messageId}`] : []),
+        ...(input.downloadAudio ? [`audio:${input.messageId}`] : []),
+        ...(input.downloadDocument ? [`document:${input.messageId}`] : []),
+      ],
     };
     this.activeRequests.set(requestId, context);
 
     const controller = new AbortController();
-    const timeoutMs = this.linkOptions.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+    let defaultTimeoutMs = REQUEST_TIMEOUT_MS;
+    if (input.downloadVideo) defaultTimeoutMs = VIDEO_REQUEST_TIMEOUT_MS;
+    if (input.downloadAudio) defaultTimeoutMs = AUDIO_REQUEST_TIMEOUT_MS;
+    if (input.downloadDocument) defaultTimeoutMs = DOCUMENT_REQUEST_TIMEOUT_MS;
+    const timeoutMs = this.linkOptions.requestTimeoutMs ?? defaultTimeoutMs;
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
 
     try {
       const images: AiProviderImageInput[] = [];
+      const videos: AiProviderVideoInput[] = [];
+      const audios: AiProviderAudioInput[] = [];
+      const documents: AiProviderDocumentInput[] = [];
+      const attachmentCount = [
+        input.downloadImage,
+        input.downloadVideo,
+        input.downloadAudio,
+        input.downloadDocument,
+      ].filter(Boolean).length;
+      if (attachmentCount > 1) {
+        throw new Error('A Group AI request can contain only one media attachment.');
+      }
       if (input.downloadImage) {
         const data = await input.downloadImage();
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
+      }
+      if (input.downloadVideo) {
+        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
+          return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
+        }
+        try {
+          const data = await withDeadline(input.downloadVideo(controller.signal), timeoutMs, 'AI request timed out.');
+          if (data.length === 0 || data.length > MAX_AI_VIDEO_BYTES) {
+            return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
+          }
+          videos.push({ data, mimeType });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami video habis. Coba video yang lebih pendek atau lebih kecil.';
+          }
+          if (error instanceof Error && error.message.includes('maximum allowed size')) {
+            return 'Ukuran video terlalu besar. Untuk saat ini, kirim video di bawah 7 MB.';
+          }
+          throw error;
+        }
+      }
+
+      if (input.downloadAudio) {
+        const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
+        const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
+          'audio/aac': 'aac',
+          'audio/amr': 'amr',
+          'audio/flac': 'flac',
+          'audio/mp4': 'm4a',
+          'audio/mpeg': 'mp3',
+          'audio/ogg': 'ogg',
+          'audio/opus': 'opus',
+          'audio/wav': 'wav',
+          'audio/x-wav': 'wav',
+          'audio/webm': 'webm',
+          'audio/x-ms-wma': 'wma',
+        };
+        const format = formatByMime[mimeType];
+        if (!format) {
+          return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
+        }
+        try {
+          const data = await withDeadline(input.downloadAudio(controller.signal), timeoutMs, 'AI request timed out.');
+          if (data.length === 0 || data.length > MAX_AI_AUDIO_BYTES) {
+            return 'Ukuran audio terlalu besar. Untuk saat ini, kirim audio maksimal 7 MB.';
+          }
+          audios.push({ data, mimeType, format });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami audio habis. Coba kirim audio yang lebih pendek.';
+          }
+          if (error instanceof Error && error.message.includes('maximum allowed size')) {
+            return 'Ukuran audio terlalu besar. Untuk saat ini, kirim audio maksimal 7 MB.';
+          }
+          throw error;
+        }
+      }
+
+      if (input.downloadDocument) {
+        const mimeType = (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+        const filename = (input.documentFileName ?? 'document.pdf')
+          .replaceAll('/', '_')
+          .replaceAll('\\', '_')
+          .replace(/[\x00-\x1f\x7f]/g, '_')
+          .slice(-128);
+        if (mimeType !== 'application/pdf' || !filename.toLowerCase().endsWith('.pdf')) {
+          return 'Format dokumen ini belum didukung. Untuk saat ini, kirim dokumen PDF.';
+        }
+        try {
+          const data = await withDeadline(
+            input.downloadDocument(controller.signal),
+            timeoutMs,
+            'AI document download timed out.',
+          );
+          if (data.length === 0 || data.length > MAX_AI_DOCUMENT_BYTES) {
+            return 'Ukuran PDF terlalu besar. Untuk saat ini, kirim PDF di bawah 7 MB.';
+          }
+          const pageCount = await withDeadline(inspectAiPdfDocument(data), timeoutMs, 'AI PDF inspection timed out.');
+          documents.push({ data, mimeType: 'application/pdf', filename, pageCount });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami PDF habis. Coba dokumen yang lebih kecil atau lebih sederhana.';
+          }
+          if (error instanceof Error && error.message.includes('input size')) {
+            return 'Ukuran PDF terlalu besar. Untuk saat ini, kirim PDF di bawah 7 MB.';
+          }
+          if (error instanceof Error && error.message.includes('page limit')) {
+            return 'Jumlah halaman PDF melebihi batas 50 halaman.';
+          }
+          if (error instanceof Error && error.message.includes('invalid, encrypted')) {
+            return 'PDF tidak dapat dibaca. Pastikan file tidak rusak atau dilindungi kata sandi.';
+          }
+          if (error instanceof Error && error.message.includes('not a valid PDF')) {
+            return 'File yang dikirim bukan PDF yang valid.';
+          }
+          throw error;
+        }
       }
 
       const urls = extractUrlsFromText(input.text);
@@ -433,12 +587,36 @@ export class MasterBotAiService {
             )
           : [];
 
-      const promptParts = [input.text.trim() || 'Tolong jelaskan pesan/gambar ini.'];
+      const defaultPrompt = audios.length
+        ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.'
+        : documents.length
+          ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
+          : 'Tolong jelaskan pesan/gambar/video ini.';
+      const promptParts = [input.text.trim() || defaultPrompt];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }
 
-      return await this.aiRuntime.runMasterChat(promptParts.join('\n'), requestId, images, controller.signal);
+      try {
+        return await this.aiRuntime.runMasterChat(
+          promptParts.join('\n'),
+          requestId,
+          input.accountId,
+          input.actorRole,
+          images,
+          controller.signal,
+          videos,
+          audios,
+          documents,
+        );
+      } catch (error) {
+        if (documents.length > 0) {
+          return controller.signal.aborted
+            ? 'Waktu untuk memahami PDF habis. Coba dokumen yang lebih kecil atau lebih sederhana.'
+            : 'Maaf, PDF belum berhasil dipahami saat ini. Periksa kembali dokumennya lalu coba lagi.';
+        }
+        throw error;
+      }
     } finally {
       clearTimeout(timer);
       this.activeRequests.delete(requestId);

@@ -41,6 +41,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({ query: z.string().min(1) }),
       execute,
     });
@@ -79,6 +80,7 @@ describe('AiToolOrchestrator', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => 'recovered',
     });
@@ -102,6 +104,7 @@ describe('AiToolOrchestrator', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: vi.fn(async () => 'recovered'),
     });
@@ -115,6 +118,34 @@ describe('AiToolOrchestrator', () => {
     ).rejects.toThrow('not authorized');
   });
 
+  it('enforces a per-request tool allowlist for advertised and executed tools', async () => {
+    const generate = vi.fn<AiProvider['generate']>().mockResolvedValue({
+      toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
+      finishReason: 'tool-calls',
+    });
+    const { registry, orchestrator } = setup(generate);
+    const execute = vi.fn(async () => ({ ok: true }));
+    registry.register({
+      name: 'user.ping',
+      description: 'Ping the service.',
+      allowedRoles: ['USER'],
+      riskLevel: 'low',
+      inputSchema: z.object({}),
+      execute,
+    });
+
+    await expect(
+      orchestrator.run(
+        { providerId: 'test-provider', model: 'test-model' },
+        { input: 'Ping.', correlationId: context.correlationId },
+        { ...context, allowedToolNames: [] },
+      ),
+    ).rejects.toThrow('not allowed in this AI execution context.');
+
+    expect(generate.mock.calls[0]?.[1].tools).toEqual([]);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('stops after the configured maximum tool rounds', async () => {
     const generate = vi.fn<AiProvider['generate']>().mockResolvedValue({
       toolCalls: [{ id: 'call-1', name: 'user.ping', input: {} }],
@@ -125,6 +156,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.ping',
       description: 'Ping the service.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => ({ ok: true }),
     });
@@ -157,6 +189,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.ping',
       description: 'Ping the service.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => ({ ok: true }),
     });

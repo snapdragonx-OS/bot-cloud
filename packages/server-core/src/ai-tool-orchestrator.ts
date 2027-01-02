@@ -64,7 +64,7 @@ export class AiToolOrchestrator {
       throw new Error('Tool execution context is incomplete.');
     }
 
-    const availableTools = this.toolRegistry.listAvailableDefinitions(context.actorRole);
+    const availableTools = this.toolRegistry.listAvailableDefinitions(context.actorRole, context.allowedToolNames);
     const providerRequest: AiProviderRequest = {
       ...request,
       tools: availableTools,

@@ -246,7 +246,12 @@ export class WhatsAppOnboardingService {
 
       this.pendingGroupMessageIds.add(deduplicationKey);
       try {
-        const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
+        const rawText =
+          readText(message.content) ||
+          message.content.imageMessage?.caption?.trim() ||
+          message.content.videoMessage?.caption?.trim() ||
+          message.content.documentMessage?.caption?.trim() ||
+          '';
         const command = this.groupCommandRegistry.resolve(rawText);
         if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
           const context =
@@ -267,8 +272,12 @@ export class WhatsAppOnboardingService {
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
           const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
           if (mention.mentioned) {
+            const account = await this.userAccountRepository.findByIdentity(message.sender);
+            if (!account) return;
             const reply = await this.masterBotAi.handleMention({
               botId: message.botId,
+              accountId: account.id,
+              actorRole: account.role,
               chatId: message.chatJid,
               chatType: 'group',
               messageId: message.providerMessageId,
@@ -282,6 +291,15 @@ export class WhatsAppOnboardingService {
               ...(message.content.imageMessage?.mimetype
                 ? { imageMimeType: message.content.imageMessage.mimetype }
                 : {}),
+              ...(message.downloadVideo ? { downloadVideo: message.downloadVideo } : {}),
+              ...(message.content.videoMessage?.mimetype
+                ? { videoMimeType: message.content.videoMessage.mimetype }
+                : {}),
+              ...(message.downloadAudio ? { downloadAudio: message.downloadAudio } : {}),
+              ...(message.audioMimeType ? { audioMimeType: message.audioMimeType } : {}),
+              ...(message.downloadDocument ? { downloadDocument: message.downloadDocument } : {}),
+              ...(message.documentMimeType ? { documentMimeType: message.documentMimeType } : {}),
+              ...(message.documentFileName ? { documentFileName: message.documentFileName } : {}),
             });
             await this.messenger.sendText(message.chatJid, reply);
           }
@@ -291,42 +309,6 @@ export class WhatsAppOnboardingService {
         this.rememberGroupMessageId(deduplicationKey);
       }
       return;
-    }
-
-    if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
-      const rawText = readText(message.content) || message.content.imageMessage?.caption?.trim() || '';
-      const lower = rawText.trim().toLowerCase();
-      const isCommandOrMenu =
-        lower.startsWith('.') ||
-        lower.startsWith('own-bot:') ||
-        lower.startsWith('option:') ||
-        lower.startsWith('locale:') ||
-        lower.startsWith('ai:') ||
-        lower === 'menu';
-      const account = await this.userAccountRepository.findByIdentity(message.sender);
-      const pending = account
-        ? await this.ownBotInteractionStore.findPending(this.messenger.botId, account.id)
-        : undefined;
-      const pendingJoin = account ? this.pendingJoinRequests.get(account.id) : undefined;
-      if (account && account.locale && !isCommandOrMenu && !pending && !pendingJoin) {
-        const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
-        const reply = await this.masterBotAi.handleMention({
-          botId: message.botId,
-          chatId: message.chatJid,
-          chatType: 'private',
-          messageId: message.providerMessageId,
-          senderId: message.sender.value,
-          receivedAt: message.receivedAt,
-          text: mention.mentioned ? mention.cleanedText : rawText,
-          mentionMetadata: {
-            mentionedByJid: mention.mentionedByJid,
-          },
-          ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
-          ...(message.content.imageMessage?.mimetype ? { imageMimeType: message.content.imageMessage.mimetype } : {}),
-        });
-        await this.messenger.sendText(message.chatJid, reply);
-        return;
-      }
     }
 
     const mediaDownloaderKey = this.getMediaDownloaderKey(message.sender, message.providerMessageId);
