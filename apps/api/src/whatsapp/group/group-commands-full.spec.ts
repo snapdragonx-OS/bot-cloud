@@ -71,7 +71,7 @@ describe('Group commands & moderation', () => {
     );
     expect(administration.leaveGroup).not.toHaveBeenCalled();
 
-    await expect(service.handleCommand(createContext({ isPlatformOwner: true }), cmd)).resolves.toBe('Left the group.');
+    await expect(service.handleCommand(createContext({ isPlatformOwner: true }), cmd)).resolves.toBe('👋 Left the group.');
     expect(administration.leaveGroup).toHaveBeenCalledWith('12345@g.us');
   });
 
@@ -165,7 +165,7 @@ describe('Group commands & moderation', () => {
     expect(admins).not.toContain('member@s.whatsapp.net');
 
     const count = await service.handleCommand(ctx, registry.resolve('.gc count')!);
-    expect(count).toBe('This group has 2 members.');
+    expect(count).toBe('🔢 This group has 2 members.');
   });
 
   it('executes .h hide-tag with direct text, reply copy, deduplication, and error handling', async () => {
