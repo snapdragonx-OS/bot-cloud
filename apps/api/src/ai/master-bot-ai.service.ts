@@ -476,11 +476,8 @@ export class MasterBotAiService {
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
       }
       if (input.downloadVideo) {
-        const mimeType =
-          (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
-        if (
-          !SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])
-        ) {
+        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
           return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
         }
         try {
@@ -501,8 +498,7 @@ export class MasterBotAiService {
       }
 
       if (input.downloadAudio) {
-        const mimeType =
-          (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
+        const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
         const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
           'audio/aac': 'aac',
           'audio/amr': 'amr',
@@ -518,9 +514,7 @@ export class MasterBotAiService {
         };
         const format = formatByMime[mimeType];
         if (!format) {
-          return (
-            'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.'
-          );
+          return 'Format audio ini belum didukung. Kirim voice note/audio AAC, AMR, FLAC, M4A, MP3, OGG, OPUS, WAV, WEBM, atau WMA.';
         }
         try {
           const data = await withDeadline(input.downloadAudio(controller.signal), timeoutMs, 'AI request timed out.');
@@ -540,8 +534,7 @@ export class MasterBotAiService {
       }
 
       if (input.downloadDocument) {
-        const mimeType =
-          (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+        const mimeType = (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
         const filename = (input.documentFileName ?? 'document.pdf')
           .replaceAll('/', '_')
           .replaceAll('\\', '_')
@@ -559,11 +552,7 @@ export class MasterBotAiService {
           if (data.length === 0 || data.length > MAX_AI_DOCUMENT_BYTES) {
             return 'Ukuran PDF terlalu besar. Untuk saat ini, kirim PDF di bawah 7 MB.';
           }
-          const pageCount = await withDeadline(
-            inspectAiPdfDocument(data),
-            timeoutMs,
-            'AI PDF inspection timed out.',
-          );
+          const pageCount = await withDeadline(inspectAiPdfDocument(data), timeoutMs, 'AI PDF inspection timed out.');
           documents.push({ data, mimeType: 'application/pdf', filename, pageCount });
         } catch (error) {
           if (controller.signal.aborted) {
