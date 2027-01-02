@@ -250,6 +250,7 @@ export class WhatsAppOnboardingService {
           readText(message.content) ||
           message.content.imageMessage?.caption?.trim() ||
           message.content.videoMessage?.caption?.trim() ||
+          message.content.documentMessage?.caption?.trim() ||
           '';
         const command = this.groupCommandRegistry.resolve(rawText);
         if (command && message.chatJid.endsWith('@g.us') && message.participantIdentity) {
@@ -296,6 +297,9 @@ export class WhatsAppOnboardingService {
                 : {}),
               ...(message.downloadAudio ? { downloadAudio: message.downloadAudio } : {}),
               ...(message.audioMimeType ? { audioMimeType: message.audioMimeType } : {}),
+              ...(message.downloadDocument ? { downloadDocument: message.downloadDocument } : {}),
+              ...(message.documentMimeType ? { documentMimeType: message.documentMimeType } : {}),
+              ...(message.documentFileName ? { documentFileName: message.documentFileName } : {}),
             });
             await this.messenger.sendText(message.chatJid, reply);
           }
