@@ -68,6 +68,8 @@ export interface InboundWhatsAppMessage {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly content: proto.IMessage;
+  /** Phone-number identities resolved from WhatsApp LID mentions by the active socket. */
+  readonly resolvedMentionedJids?: readonly string[];
   /** Original provider envelope retained as the reply target across asynchronous processing. */
   readonly quotedMessage: WAMessage;
   /** Unix timestamp in milliseconds supplied by the WhatsApp message envelope. */
@@ -476,7 +478,7 @@ export function startBaileysTransport(
       });
   });
 
-  socket.ev.on('messages.upsert', (event) => {
+  socket.ev.on('messages.upsert', async (event) => {
     const eligible = isEligibleBaileysUpsert(event.type, event.requestId);
     callbacks.onInboundDiagnostic?.({
       stage: 'baileys_upsert',
@@ -519,6 +521,32 @@ export function startBaileysTransport(
       });
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
+      const mentionedJids = [
+        ...(message.message.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.imageMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.videoMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.audioMessage?.contextInfo?.mentionedJid ?? []),
+        ...(message.message.documentMessage?.contextInfo?.mentionedJid ?? []),
+      ];
+      const resolvedMentionedJids: string[] = [];
+      const lidMapping = (
+        socket as unknown as {
+          signalRepository?: {
+            lidMapping?: { getPNForLID?: (lid: string) => Promise<string | undefined> };
+          };
+        }
+      ).signalRepository?.lidMapping;
+      if (lidMapping?.getPNForLID) {
+        for (const jid of mentionedJids) {
+          if (!jid.endsWith('@lid')) continue;
+          try {
+            const phoneJid = await lidMapping.getPNForLID(jid);
+            if (phoneJid) resolvedMentionedJids.push(phoneJid);
+          } catch {
+            // Keep the original mention and fail closed when Baileys has no LID mapping.
+          }
+        }
+      }
       const audioMessage =
         message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
       const documentMessage =
@@ -528,6 +556,7 @@ export function startBaileysTransport(
         ...identity,
         providerMessageId,
         content: message.message,
+        ...(resolvedMentionedJids.length ? { resolvedMentionedJids } : {}),
         quotedMessage: message,
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
         ...(socketGeneration !== undefined ? { socketGeneration } : {}),
