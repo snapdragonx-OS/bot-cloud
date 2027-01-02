@@ -395,8 +395,6 @@ export class WhatsAppOnboardingService {
             this.masterBotIdentities,
             message.resolvedMentionedJids,
           );
-          if (!mention.mentioned) {
-          }
           if (mention.mentioned) {
             const account = await this.userAccountRepository.findByIdentity(message.sender);
             if (!account) {
