@@ -21,13 +21,18 @@ import type {
   ProviderIdentity,
   WhatsAppList,
 } from '@bot-cloud/contracts';
-import { DEFAULT_IMAGE_MAX_FILE_BYTES, MAX_AI_AUDIO_BYTES, MAX_AI_VIDEO_BYTES } from '@bot-cloud/server-core';
+import {
+  DEFAULT_IMAGE_MAX_FILE_BYTES,
+  MAX_AI_AUDIO_BYTES,
+  MAX_AI_VIDEO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+} from '@bot-cloud/server-core';
 
 export async function collectMediaWithinLimit(
   stream: AsyncIterable<Uint8Array> & { destroy?: (error?: Error) => unknown },
   maxBytes = DEFAULT_IMAGE_MAX_FILE_BYTES,
   signal?: AbortSignal,
-  mediaKind: 'image' | 'video' | 'audio' = 'image',
+  mediaKind: 'image' | 'video' | 'audio' | 'document' = 'image',
 ): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let totalBytes = 0;
@@ -72,6 +77,9 @@ export interface InboundWhatsAppMessage {
   readonly downloadVideo?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly audioMimeType?: string;
+  readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly documentMimeType?: string;
+  readonly documentFileName?: string;
 }
 
 /**
@@ -220,6 +228,7 @@ export function startBaileysTransport(
   botId = 'master-bot',
   socketGeneration?: number,
   socketFactory: typeof makeWASocket = makeWASocket,
+  mediaDownloader: typeof downloadContentFromMessage = downloadContentFromMessage,
 ): BaileysTransport {
   const socket = socketFactory({
     auth,
@@ -479,6 +488,8 @@ export function startBaileysTransport(
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
       const audioMessage =
         message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
+      const documentMessage =
+        message.message.documentMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.documentMessage;
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
@@ -490,7 +501,7 @@ export function startBaileysTransport(
         ...(message.message.imageMessage
           ? {
               downloadImage: async () => {
-                const stream = await downloadContentFromMessage(message.message!.imageMessage!, 'image');
+                const stream = await mediaDownloader(message.message!.imageMessage!, 'image');
                 return collectMediaWithinLimit(stream);
               },
             }
@@ -498,7 +509,7 @@ export function startBaileysTransport(
         ...(message.message.videoMessage
           ? {
               downloadVideo: async (signal?: AbortSignal) => {
-                const stream = await downloadContentFromMessage(message.message!.videoMessage!, 'video');
+                const stream = await mediaDownloader(message.message!.videoMessage!, 'video');
                 return collectMediaWithinLimit(stream, MAX_AI_VIDEO_BYTES, signal, 'video');
               },
             }
@@ -506,10 +517,20 @@ export function startBaileysTransport(
         ...(audioMessage
           ? {
               downloadAudio: async (signal?: AbortSignal) => {
-                const stream = await downloadContentFromMessage(audioMessage, 'audio');
+                const stream = await mediaDownloader(audioMessage, 'audio');
                 return collectMediaWithinLimit(stream, MAX_AI_AUDIO_BYTES, signal, 'audio');
               },
               audioMimeType: audioMessage.mimetype ?? 'audio/ogg',
+            }
+          : {}),
+        ...(documentMessage
+          ? {
+              downloadDocument: async (signal?: AbortSignal) => {
+                const stream = await mediaDownloader(documentMessage, 'document');
+                return collectMediaWithinLimit(stream, MAX_AI_DOCUMENT_BYTES, signal, 'document');
+              },
+              documentMimeType: documentMessage.mimetype ?? 'application/octet-stream',
+              ...(documentMessage.fileName ? { documentFileName: documentMessage.fileName } : {}),
             }
           : {}),
       };
