@@ -126,17 +126,17 @@ describe('Group commands & moderation', () => {
 
     await expect(
       service.handleCommand(ctx, registry.resolve('.promote')!, { mentionedJids: ['member@s.whatsapp.net'] }),
-    ).resolves.toContain('Promoted');
+    ).resolves.toBe('⭐ Berhasil menjadikan anggota yang dipilih sebagai admin.');
     expect(administration.promoteParticipant).toHaveBeenCalledWith('12345@g.us', 'member@s.whatsapp.net');
 
     await expect(
       service.handleCommand(ctx, registry.resolve('.demote')!, { quotedParticipantJid: 'member@s.whatsapp.net' }),
-    ).resolves.toContain('Demoted');
+    ).resolves.toBe('👤 Berhasil mencabut status admin anggota yang dipilih.');
     expect(administration.demoteParticipant).toHaveBeenCalledWith('12345@g.us', 'member@s.whatsapp.net');
 
     await expect(
       service.handleCommand(ctx, registry.resolve('.kick')!, { mentionedJids: ['member@s.whatsapp.net'] }),
-    ).resolves.toContain('Removed');
+    ).resolves.toBe('❌ Berhasil mengeluarkan anggota yang dipilih dari grup.');
     expect(administration.removeParticipant).toHaveBeenCalledWith('12345@g.us', 'member@s.whatsapp.net');
 
     vi.mocked(administration.deleteGroupMessage!).mockRejectedValueOnce(new Error('not allowed'));
@@ -163,8 +163,9 @@ describe('Group commands & moderation', () => {
     expect(info).toContain('Rules: No spam');
 
     const admins = await service.handleCommand(ctx, registry.resolve('.gc admins')!);
-    expect(admins).toContain('admin@s.whatsapp.net');
-    expect(admins).not.toContain('member@s.whatsapp.net');
+    expect(admins).toBe('🛡️ Ditemukan 1 admin di grup.');
+    expect(admins).not.toContain('@s.whatsapp.net');
+    expect(admins).not.toContain('@lid');
 
     const count = await service.handleCommand(ctx, registry.resolve('.gc count')!);
     expect(count).toBe('🔢 This group has 2 members.');
