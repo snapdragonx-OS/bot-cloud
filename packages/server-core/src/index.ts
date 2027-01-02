@@ -137,8 +137,28 @@ export type {
   AiToolOrchestrationResult,
   AiToolOrchestratorOptions,
 } from './ai-tool-orchestrator.js';
-export { ToolExecutionRegistry } from './tool-execution-registry.js';
-export type { AvailableToolDefinition, ToolDefinition, ToolExecutionContext } from './tool-execution-registry.js';
+export { ToolConfirmationRequiredError, ToolExecutionRegistry } from './tool-execution-registry.js';
+export type {
+  AvailableToolDefinition,
+  ToolDefinition,
+  ToolExecutionContext,
+  ToolRiskLevel,
+} from './tool-execution-registry.js';
+export {
+  AiSearchService,
+  InMemoryAtomicSearchQuotaStore,
+  MAX_GROUP_SEARCH_PER_UTC_DAY,
+  getUtcDayKey,
+  shouldTriggerSearch,
+} from './ai-search.js';
+export type {
+  ExecuteSearchParams,
+  ExecuteSearchResult,
+  SearchProvider,
+  SearchQuotaResult,
+  SearchQuotaStore,
+  SearchResultItem,
+} from './ai-search.js';
 
 export {
   DEFAULT_IMAGE_MAX_FILE_BYTES,

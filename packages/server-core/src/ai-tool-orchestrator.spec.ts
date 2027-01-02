@@ -41,6 +41,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({ query: z.string().min(1) }),
       execute,
     });
@@ -79,6 +80,7 @@ describe('AiToolOrchestrator', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => 'recovered',
     });
@@ -102,6 +104,7 @@ describe('AiToolOrchestrator', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: vi.fn(async () => 'recovered'),
     });
@@ -126,6 +129,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.ping',
       description: 'Ping the service.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute,
     });
@@ -152,6 +156,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.ping',
       description: 'Ping the service.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => ({ ok: true }),
     });
@@ -184,6 +189,7 @@ describe('AiToolOrchestrator', () => {
       name: 'user.ping',
       description: 'Ping the service.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => ({ ok: true }),
     });

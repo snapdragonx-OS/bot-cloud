@@ -1,18 +1,30 @@
 import type { BotCloudRole } from '@bot-cloud/contracts';
 import { z } from 'zod';
 
+export type ToolRiskLevel = 'low' | 'high';
+
+export class ToolConfirmationRequiredError extends Error {
+  constructor(readonly toolName: string) {
+    super(`Tool "${toolName}" is classified as high-risk and requires explicit user confirmation.`);
+    this.name = 'ToolConfirmationRequiredError';
+  }
+}
+
 export interface ToolExecutionContext {
   readonly accountId: string;
   readonly actorRole: BotCloudRole;
   readonly correlationId: string;
   /** Optional per-request tool allowlist; an empty list disables all tools. */
   readonly allowedToolNames?: readonly string[];
+  /** Trusted backend confirmation for high-risk tool execution (never supplied by AI). */
+  readonly userConfirmed?: boolean;
 }
 
 export interface ToolDefinition<TInput = unknown, TOutput = unknown> {
   readonly name: string;
   readonly description: string;
   readonly allowedRoles: readonly BotCloudRole[];
+  readonly riskLevel?: ToolRiskLevel;
   readonly inputSchema: z.ZodType<TInput>;
   readonly execute: (input: TInput, context: ToolExecutionContext) => Promise<TOutput>;
 }
@@ -26,6 +38,7 @@ export interface AvailableToolDefinition {
 interface RegisteredTool {
   readonly description: string;
   readonly allowedRoles: readonly BotCloudRole[];
+  readonly riskLevel: ToolRiskLevel;
   readonly inputSchema: z.ZodType<unknown>;
   readonly execute: (input: unknown, context: ToolExecutionContext) => Promise<unknown>;
 }
@@ -54,9 +67,15 @@ export class ToolExecutionRegistry {
     // centrally so a future tool cannot silently strip unexpected properties.
     const strictInputSchema = definition.inputSchema.strict();
 
+    // AI-DEC-07/08: Tools without explicit risk classification must be rejected.
+    if (definition.riskLevel !== 'low' && definition.riskLevel !== 'high') {
+      throw new Error('Tool must declare a valid riskLevel ("low" or "high").');
+    }
+
     this.tools.set(definition.name, {
       description: definition.description,
       allowedRoles: [...new Set(definition.allowedRoles)],
+      riskLevel: definition.riskLevel,
       inputSchema: strictInputSchema,
       execute: async (input, context) => definition.execute(input as TInput, context),
     });
@@ -101,6 +120,9 @@ export class ToolExecutionRegistry {
 
     if (!tool.allowedRoles.includes(context.actorRole)) {
       throw new Error('Actor is not authorized to execute this tool.');
+    }
+    if (tool.riskLevel !== 'low' && context.userConfirmed !== true) {
+      throw new ToolConfirmationRequiredError(name);
     }
 
     const parsed = tool.inputSchema.safeParse(input);

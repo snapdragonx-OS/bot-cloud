@@ -20,6 +20,8 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
+      riskLevel: 'low',
       inputSchema: z.object({ query: z.string().min(1) }),
       execute,
     });
@@ -38,6 +40,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute,
     });
@@ -54,6 +57,8 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
+      riskLevel: 'low',
       inputSchema: z.object({ id: z.string().uuid() }),
       execute,
     });
@@ -68,6 +73,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'] as const,
+      riskLevel: 'low' as const,
       inputSchema: z.object({}),
       execute: async () => 'ok',
     };
@@ -83,6 +89,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => 'user',
     });
@@ -90,6 +97,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => 'owner',
     });
@@ -104,6 +112,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({ query: z.string().min(1) }),
       execute: async () => 'ok',
     });
@@ -111,6 +120,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'owner.recovery',
       description: 'Recover owner access.',
       allowedRoles: ['OWNER'],
+      riskLevel: 'low',
       inputSchema: z.object({}),
       execute: async () => 'ok',
     });
@@ -133,6 +143,7 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
       inputSchema: z.object({}).strict(),
       execute,
     });
@@ -149,6 +160,8 @@ describe('ToolExecutionRegistry', () => {
       name: 'user.lookup',
       description: 'Look up a user.',
       allowedRoles: ['USER'],
+      riskLevel: 'low',
+      riskLevel: 'low',
       inputSchema: z.object({ query: z.string() }).strict(),
       execute,
     });
@@ -156,5 +169,38 @@ describe('ToolExecutionRegistry', () => {
       registry.execute('user.lookup', { query: 'hello', accountId: 'other-tenant' }, context),
     ).rejects.toThrow('does not match');
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects tools without a riskLevel and requires userConfirmed for high-risk tools', async () => {
+    const registry = new ToolExecutionRegistry();
+    const execute = vi.fn(async () => ({ ok: true }));
+
+    expect(() =>
+      registry.register({
+        name: 'bot.unclassified',
+        description: 'Unclassified tool.',
+        allowedRoles: ['USER'],
+        inputSchema: z.object({}),
+        execute,
+      }),
+    ).toThrow('valid riskLevel');
+
+    registry.register({
+      name: 'bot.delete',
+      description: 'Delete a bot.',
+      allowedRoles: ['USER'],
+      riskLevel: 'low',
+      riskLevel: 'high',
+      inputSchema: z.object({}),
+      execute,
+    });
+
+    await expect(registry.execute('bot.delete', {}, context)).rejects.toThrow('requires explicit user confirmation');
+    expect(execute).not.toHaveBeenCalled();
+
+    await expect(registry.execute('bot.delete', {}, { ...context, userConfirmed: true })).resolves.toEqual({
+      ok: true,
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });

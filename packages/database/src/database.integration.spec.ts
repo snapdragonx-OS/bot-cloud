@@ -12,6 +12,8 @@ import {
   pendingOwnBotInteractions,
   privateBotSessions,
   userIdentities,
+  DrizzleAiSearchQuotaRepository,
+  DrizzleAiUsageMetadataRepository,
   DrizzleBotAuthStateRepository,
   DrizzleGroupConfigRepository,
   DrizzleOwnedBotRepository,
@@ -943,5 +945,42 @@ describe.skipIf(!TEST_DATABASE_URL)('Phase 1 Real PostgreSQL Integration', () =>
 
     const rows = await handle.db.select().from(userAccounts).where(eq(userAccounts.id, userId));
     expect(rows).toHaveLength(0);
+  });
+
+  it('enforces atomic 10/group/UTC-day search quota under concurrent requests', async () => {
+    const repo = new DrizzleAiSearchQuotaRepository(handle.db);
+    const groupId = `group-quota-${randomUUID()}@g.us`;
+    const now = new Date('2027-01-02T12:00:00.000Z');
+
+    const results = await Promise.all(Array.from({ length: 15 }, () => repo.tryConsume(groupId, now)));
+    const allowedCount = results.filter((r) => r.allowed).length;
+    const rejectedCount = results.filter((r) => !r.allowed).length;
+
+    expect(allowedCount).toBe(10);
+    expect(rejectedCount).toBe(5);
+  });
+
+  it('purges AI usage metadata older than 7 days in UTC', async () => {
+    const repo = new DrizzleAiUsageMetadataRepository(handle.db);
+    const accountId = `u-usage-${randomUUID()}`;
+    const oldDate = new Date('2027-01-01T00:00:00.000Z');
+    const afterSevenDays = new Date('2027-01-08T00:00:01.000Z');
+
+    await repo.record({
+      accountId,
+      correlationId: `corr-old-${randomUUID()}`,
+      provider: 'alibaba-cloud',
+      model: 'qwen-plus',
+      capability: 'text',
+      status: 'completed',
+      durationMs: 120,
+      now: oldDate,
+    });
+
+    const purged = await repo.purgeExpired(afterSevenDays);
+    expect(purged).toBeGreaterThanOrEqual(1);
+
+    const remaining = await repo.listByAccount(accountId);
+    expect(remaining).toHaveLength(0);
   });
 });
