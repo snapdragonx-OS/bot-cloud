@@ -75,14 +75,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Enforce test-suite result
-        if: always()
-        run: |
-          if [ "${{ steps.unit_tests.outcome }}" != "success" ]; then
-            echo "Unit and integration tests did not pass."
-            exit 1
-          fi
-
       - name: Formatting
         run: npm run format:check
 
@@ -91,3 +83,11 @@ jobs:
 
       - name: Verify BullMQ PostgreSQL backend
         run: node scripts/verify-bullmq-postgres.mjs
+
+      - name: Enforce test-suite result
+        if: always()
+        run: |
+          if [ "${{ steps.unit_tests.outcome }}" != "success" ]; then
+            echo "Unit and integration tests did not pass."
+            exit 1
+          fi
