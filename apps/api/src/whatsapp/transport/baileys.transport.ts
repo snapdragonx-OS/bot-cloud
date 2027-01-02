@@ -86,6 +86,26 @@ export interface InboundWhatsAppMessage {
   readonly documentFileName?: string;
 }
 
+function unwrapWhatsAppMessageContent(content: proto.IMessage | null | undefined): proto.IMessage | undefined {
+  let current = content ?? undefined;
+  // WhatsApp may wrap quoted media in ephemeral, view-once, edited, or
+  // document-with-caption envelopes. Unwrap a bounded number of layers before
+  // looking for the actual image/video/audio/document payload.
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    const wrapped =
+      current.ephemeralMessage?.message ??
+      current.viewOnceMessage?.message ??
+      current.viewOnceMessageV2?.message ??
+      current.viewOnceMessageV2Extension?.message ??
+      current.documentWithCaptionMessage?.message ??
+      current.editedMessage?.message ??
+      current.deviceSentMessage?.message;
+    if (!wrapped) return current;
+    current = wrapped;
+  }
+  return current;
+}
+
 /**
  * Baileys uses `notify` for online deliveries and `append` for messages that
  * waited while offline. A requestId marks a phone-resend event, not a new
@@ -526,22 +546,24 @@ export function startBaileysTransport(
           }
         }
       }
-      const quotedContent =
-        message.message.extendedTextMessage?.contextInfo?.quotedMessage ??
-        message.message.imageMessage?.contextInfo?.quotedMessage ??
-        message.message.videoMessage?.contextInfo?.quotedMessage ??
-        message.message.audioMessage?.contextInfo?.quotedMessage ??
-        message.message.documentMessage?.contextInfo?.quotedMessage;
+      const currentContent = unwrapWhatsAppMessageContent(message.message) ?? message.message;
+      const quotedEnvelope =
+        currentContent.extendedTextMessage?.contextInfo?.quotedMessage ??
+        currentContent.imageMessage?.contextInfo?.quotedMessage ??
+        currentContent.videoMessage?.contextInfo?.quotedMessage ??
+        currentContent.audioMessage?.contextInfo?.quotedMessage ??
+        currentContent.documentMessage?.contextInfo?.quotedMessage;
+      const quotedContent = unwrapWhatsAppMessageContent(quotedEnvelope);
       // A user may mention the bot in a text reply to an earlier media message.
       // In that case the quoted media, not the current text message, is the attachment to analyze.
-      const imageMessage = message.message.imageMessage ?? quotedContent?.imageMessage;
-      const videoMessage = message.message.videoMessage ?? quotedContent?.videoMessage;
-      const audioMessage = message.message.audioMessage ?? quotedContent?.audioMessage;
-      const documentMessage = message.message.documentMessage ?? quotedContent?.documentMessage;
+      const imageMessage = currentContent.imageMessage ?? quotedContent?.imageMessage;
+      const videoMessage = currentContent.videoMessage ?? quotedContent?.videoMessage;
+      const audioMessage = currentContent.audioMessage ?? quotedContent?.audioMessage;
+      const documentMessage = currentContent.documentMessage ?? quotedContent?.documentMessage;
       const inbound: InboundWhatsAppMessage = {
         ...identity,
         providerMessageId,
-        content: message.message,
+        content: currentContent,
         ...(resolvedMentionedJids.length ? { resolvedMentionedJids } : {}),
         quotedMessage: message,
         ...(providerTimestampMs !== undefined ? { providerTimestampMs } : {}),
