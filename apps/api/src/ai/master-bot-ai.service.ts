@@ -90,7 +90,7 @@ async function withDeadline<T>(operation: Promise<T>, timeoutMs: number, message
 function normalizeJidUser(jid: string): string {
   const atIndex = jid.indexOf('@');
   const local = atIndex >= 0 ? jid.slice(0, atIndex) : jid;
-  return (local.split(':')[0] ?? local).toLowerCase();
+  return (local.split(':')[0] ?? local).replace(/\D/g, '').toLowerCase();
 }
 
 /**
