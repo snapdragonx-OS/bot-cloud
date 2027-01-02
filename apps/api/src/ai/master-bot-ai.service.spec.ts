@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { PDFDocument } from 'pdf-lib';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -70,6 +71,116 @@ describe('MasterBotAiService', () => {
     expect(runMasterChat).toHaveBeenCalledOnce();
     expect(runMasterChat.mock.calls[0]?.[0]).toBe('apa yang terlihat di video ini?');
     expect(runMasterChat.mock.calls[0]?.[6]).toEqual([{ data: video, mimeType: 'video/mp4' }]);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('recognizes authentic Master Bot mentions on PDF documents and forwards the transient PDF', async () => {
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const bytes = Buffer.from(await pdf.save());
+    const detection = detectMasterBotGroupMention(
+      {
+        documentMessage: {
+          mimetype: 'application/pdf',
+          fileName: 'report.pdf',
+          contextInfo: { mentionedJid: ['628111111111@s.whatsapp.net'] },
+        },
+      },
+      '',
+      ['628111111111'],
+    );
+    expect(detection.mentioned).toBe(true);
+
+    const runMasterChat = vi.fn().mockResolvedValue('Tanggal laporan adalah 2 Januari 2027.');
+    const service = new MasterBotAiService({
+      isConfigured: true,
+      isDocumentConfigured: true,
+      runMasterChat,
+    });
+
+    await expect(
+      service.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-document-1',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'Kapan tanggal laporan?',
+        mentionMetadata: { mentionedByJid: true },
+        downloadDocument: async () => bytes,
+        documentMimeType: 'application/pdf',
+        documentFileName: 'report.pdf',
+      }),
+    ).resolves.toBe('Tanggal laporan adalah 2 Januari 2027.');
+
+    expect(runMasterChat).toHaveBeenCalledOnce();
+    expect(runMasterChat.mock.calls[0]?.[0]).toBe('Kapan tanggal laporan?');
+    expect(runMasterChat.mock.calls[0]?.[8]).toEqual([
+      { data: bytes, mimeType: 'application/pdf', filename: 'report.pdf', pageCount: 1 },
+    ]);
+    expect(service.activeRequestCount).toBe(0);
+  });
+
+  it('rejects unsupported, oversized, and unreadable documents before AI processing', async () => {
+    const runMasterChat = vi.fn().mockResolvedValue('not expected');
+    const service = new MasterBotAiService({
+      isConfigured: true,
+      isDocumentConfigured: true,
+      runMasterChat,
+    });
+    const base = {
+      botId: 'master-bot',
+      accountId: 'account-1',
+      actorRole: 'USER' as const,
+      chatId: 'group-a@g.us',
+      chatType: 'group' as const,
+      messageId: 'm-document-2',
+      senderId: 'user-1@s.whatsapp.net',
+      receivedAt: new Date(),
+      text: 'Apa isi dokumen ini?',
+      mentionMetadata: { mentionedByJid: true },
+    };
+
+    await expect(
+      service.handleMention({
+        ...base,
+        downloadDocument: async () => Buffer.from('not a pdf'),
+        documentMimeType: 'application/pdf',
+        documentFileName: 'file.pdf',
+      }),
+    ).resolves.toContain('bukan PDF yang valid');
+    await expect(
+      service.handleMention({
+        ...base,
+        messageId: 'm-document-3',
+        downloadDocument: async () => Buffer.alloc(7_000_000),
+        documentMimeType: 'application/pdf',
+        documentFileName: 'file.pdf',
+      }),
+    ).resolves.toContain('di bawah 7 MB');
+    await expect(
+      service.handleMention({
+        ...base,
+        messageId: 'm-document-4',
+        downloadDocument: async () => Buffer.from('%PDF-1.7\\ninvalid'),
+        documentMimeType: 'application/pdf',
+        documentFileName: 'file.pdf',
+      }),
+    ).resolves.toContain('tidak dapat dibaca');
+    await expect(
+      service.handleMention({
+        ...base,
+        messageId: 'm-document-5',
+        downloadDocument: async () => Buffer.from('%PDF-1.7\\nvalid'),
+        documentMimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        documentFileName: 'file.docx',
+      }),
+    ).resolves.toContain('PDF');
+
+    expect(runMasterChat).not.toHaveBeenCalled();
     expect(service.activeRequestCount).toBe(0);
   });
 
