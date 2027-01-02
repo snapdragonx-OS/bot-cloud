@@ -8,6 +8,7 @@ export interface MasterInboundHandlerOptions {
   readonly getProcessReadyBoundaryMs: () => number | undefined;
   readonly getBotReadyBoundaryMs: () => number | undefined;
   readonly onAccepted: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onRejected?: (reason: string, message: InboundWhatsAppMessage) => void;
 }
 
 /**
@@ -23,12 +24,18 @@ export function createMasterInboundHandler(options: MasterInboundHandlerOptions)
         ? undefined
         : Math.max(processBoundaryMs, botBoundaryMs);
 
-    if (
-      message.socketGeneration !== options.expectedSocketGeneration ||
-      !options.isProcessReady() ||
-      !options.isBotReady() ||
-      !isFreshInboundEvent(message.providerTimestampMs, effectiveBoundaryMs)
-    ) {
+    const reason =
+      message.socketGeneration !== options.expectedSocketGeneration
+        ? 'socket_generation_mismatch'
+        : !options.isProcessReady()
+          ? 'process_not_ready'
+          : !options.isBotReady()
+            ? 'bot_not_ready'
+            : !isFreshInboundEvent(message.providerTimestampMs, effectiveBoundaryMs)
+              ? 'message_not_fresh'
+              : undefined;
+    if (reason) {
+      options.onRejected?.(reason, message);
       return;
     }
 
