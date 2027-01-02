@@ -108,8 +108,12 @@ export type { EncryptedStateEnvelope } from './security/auth-state-encryption.js
 export { AlibabaModelStudioProvider } from './providers/alibaba-model-studio.provider.js';
 export type { AlibabaModelStudioProviderOptions } from './providers/alibaba-model-studio.provider.js';
 export { AiProviderGateway } from './ai-provider-gateway.js';
+export { inspectAiPdfDocument } from './ai-document.js';
 export {
   MAX_AI_AUDIO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+  MAX_AI_DOCUMENT_PAGES,
+  SUPPORTED_AI_DOCUMENT_MIME_TYPES,
   MAX_AI_VIDEO_BYTES,
   SUPPORTED_AI_AUDIO_FORMATS,
   SUPPORTED_AI_VIDEO_MIME_TYPES,
@@ -120,6 +124,7 @@ export type {
   AiProviderImageInput,
   AiProviderVideoInput,
   AiProviderAudioInput,
+  AiProviderDocumentInput,
   AiProviderRequest,
   AiProviderResponse,
   AiProviderRoute,
