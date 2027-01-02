@@ -155,7 +155,7 @@ describe('Phase 2 Persistence Enforcement', () => {
           expect.objectContaining({
             rows: expect.arrayContaining([
               expect.objectContaining({ id: 'option:BOT_PRIVATE', title: 'BOT PRIVATE' }),
-              expect.objectContaining({ id: 'option:BOT_GRUP', title: 'BOT GRUP' }),
+              expect.objectContaining({ id: 'option:BOT_GRUP', title: '🌐 BOT GRUP' }),
               expect.objectContaining({ id: 'option:OWN_BOT', title: 'OWN BOT' }),
             ]),
           }),
