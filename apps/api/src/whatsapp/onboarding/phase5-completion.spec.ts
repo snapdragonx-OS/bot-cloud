@@ -106,7 +106,7 @@ describe('Phase 5 OWN_BOT Onboarding & Pairing Entry Points', () => {
       [
         'Messaging settings are controlled inside the group. A group admin can',
         'send .gc close to restrict messages to admins, or .gc open to allow',
-        'all members. BOT CLOUD must also be a group admin.',
+        'all members. Sanz Botz ⚡ must also be a group admin.',
       ].join(' '),
     );
 
