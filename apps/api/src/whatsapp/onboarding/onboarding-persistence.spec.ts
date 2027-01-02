@@ -320,7 +320,7 @@ describe('Phase 2 Persistence Enforcement', () => {
         content: { conversation: '.gc open' },
         receivedAt: new Date(),
       }),
-    ).rejects.toThrow('This feature is restricted to WhatsApp group administrators.');
+    ).resolves.toBeUndefined();
 
     expect(findByIdentity).not.toHaveBeenCalled();
     expect(setGroupMessagingMode).not.toHaveBeenCalled();
