@@ -1,5 +1,8 @@
 import {
   MAX_AI_AUDIO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+  MAX_AI_DOCUMENT_PAGES,
+  SUPPORTED_AI_DOCUMENT_MIME_TYPES,
   MAX_AI_VIDEO_BYTES,
   SUPPORTED_AI_AUDIO_FORMATS,
   SUPPORTED_AI_VIDEO_MIME_TYPES,
@@ -66,6 +69,7 @@ export class AlibabaModelStudioProvider implements AiProvider {
 
   async generate(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
     if (!model.trim()) throw new Error('AI model identifier is required.');
+    if (request.documents?.length) return this.generateDocument(model, request);
     if (request.audios?.length) return this.generateAudio(model, request);
 
     const messages: Array<Record<string, unknown>> = [];
@@ -210,6 +214,94 @@ export class AlibabaModelStudioProvider implements AiProvider {
       ...(outputText ? { outputText } : {}),
       toolCalls,
       finishReason,
+      ...(typeof payload.id === 'string' ? { providerRequestId: payload.id } : {}),
+    };
+  }
+
+  private async generateDocument(model: string, request: AiProviderRequest): Promise<AiProviderResponse> {
+    if (request.documents!.length !== 1) {
+      throw new Error('Only one PDF document is supported per request.');
+    }
+    const hasUnsupportedDocumentContext = [
+      request.images?.length,
+      request.videos?.length,
+      request.audios?.length,
+      request.tools?.length,
+      request.continuation?.length,
+    ].some(Boolean);
+    if (hasUnsupportedDocumentContext) {
+      throw new Error('Document understanding accepts one PDF and no mixed media or tool calls.');
+    }
+
+    const document = request.documents![0]!;
+    if (!SUPPORTED_AI_DOCUMENT_MIME_TYPES.includes(document.mimeType)) {
+      throw new Error('Unsupported document MIME type.');
+    }
+    if (
+      !Buffer.isBuffer(document.data) ||
+      document.data.length === 0 ||
+      document.data.length > MAX_AI_DOCUMENT_BYTES
+    ) {
+      throw new Error('PDF document exceeds the supported local Base64 input limit.');
+    }
+    if (document.data.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      throw new Error('The supplied document is not a valid PDF file.');
+    }
+    if (
+      !document.filename.toLowerCase().endsWith('.pdf') ||
+      !Number.isInteger(document.pageCount) ||
+      document.pageCount < 1 ||
+      document.pageCount > MAX_AI_DOCUMENT_PAGES
+    ) {
+      throw new Error('PDF document metadata is invalid or exceeds the supported page limit.');
+    }
+
+    const content = [
+      {
+        type: 'file',
+        file: {
+          filename: document.filename,
+          file_data: `data:application/pdf;base64,${document.data.toString('base64')}`,
+        },
+      },
+      { type: 'text', text: request.input },
+    ];
+    const messages: Array<Record<string, unknown>> = [];
+    if (request.instructions?.trim()) messages.push({ role: 'system', content: request.instructions });
+    messages.push({ role: 'user', content });
+
+    const timeoutSignal = AbortSignal.timeout(this.timeoutMs);
+    const signal = request.signal ? AbortSignal.any([timeoutSignal, request.signal]) : timeoutSignal;
+    const response = await this.fetchImpl(this.endpoint, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${this.apiKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ model, messages }),
+      signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Alibaba Model Studio document request failed with HTTP ${response.status}.`);
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error('Alibaba Model Studio returned invalid document JSON.');
+    }
+    if (!isRecord(payload) || !Array.isArray(payload.choices) || !isRecord(payload.choices[0])) {
+      throw new Error('Alibaba Model Studio returned an invalid document understanding response.');
+    }
+    const choice = payload.choices[0];
+    if (!isRecord(choice.message) || typeof choice.message.content !== 'string' || !choice.message.content.trim()) {
+      throw new Error('Alibaba Model Studio returned an empty document understanding response.');
+    }
+    return {
+      outputText: choice.message.content.trim(),
+      toolCalls: [],
+      finishReason: choice.finish_reason === 'length' ? 'max-output' : 'completed',
       ...(typeof payload.id === 'string' ? { providerRequestId: payload.id } : {}),
     };
   }
