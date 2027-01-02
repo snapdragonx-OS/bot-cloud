@@ -348,7 +348,6 @@ export class WhatsAppOnboardingService {
                       remoteJid: contextInfo.remoteJid ?? message.chatJid,
                       id: contextInfo.stanzaId,
                       ...(contextInfo.participant ? { participant: contextInfo.participant } : {}),
-                      ...(contextInfo.fromMe !== undefined ? { fromMe: contextInfo.fromMe } : {}),
                     },
                   }
                 : {}),
