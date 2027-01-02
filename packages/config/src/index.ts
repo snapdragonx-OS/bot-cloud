@@ -62,8 +62,8 @@ const runtimeEnvironmentSchema = z
     }
     const hasMediaModel = Boolean(
       value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL ||
-        value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ||
-        value.ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL,
+      value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ||
+      value.ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL,
     );
 
     if (hasMediaModel && configuredCount !== providerSettings.length) {
