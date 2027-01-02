@@ -677,7 +677,7 @@ export function startBaileysTransport(
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
               body: proto.Message.InteractiveMessage.Body.create({ text }),
-              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [{ name: 'single_select', buttonParamsJson }],
                 messageParamsJson: '{}',
@@ -737,7 +737,7 @@ export function startBaileysTransport(
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
               body: proto.Message.InteractiveMessage.Body.create({ text }),
-              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'BOT CLOUD' }),
+              footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [
                   {
@@ -784,7 +784,7 @@ export function startBaileysTransport(
       const quoted = requireQuotedMessage(to);
       const payload = {
         text,
-        footer: 'BOT CLOUD',
+        footer: 'Sanz Botz ⚡',
         buttons: buttons.map((button) => ({
           buttonId: button.id,
           buttonText: { displayText: button.label },
