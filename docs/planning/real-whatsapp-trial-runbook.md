@@ -157,7 +157,7 @@ Use only private one-to-one chats for this first test.
 3. Confirm that the reply identifies the sender as the OWNER and that the OWNER path is reached. If the OWNER is routed as a USER instead, stop immediately; do not continue onboarding. JID/LID OWNER mapping remains a live validation item.
 4. From a separate test-user WhatsApp identity under your control, send a short text.
 5. Choose a language when prompted and confirm the initial USER contact/menu response.
-6. Send one unsupported media type (for example audio, video, document, location, contact, or sticker) and confirm that the bot gives an explicit unsupported-type outcome rather than silently pretending it processed the content.
+6. Send one unsupported or unconfigured media type (for example location, contact, or sticker; audio/video/PDF only when its dedicated model is not configured) and confirm an explicit unavailable/unsupported outcome. When an approved media model is configured, use the corresponding DEC-12/13/14 verification procedure instead of classifying that media as unsupported.
 7. Restart the API without unlinking the WhatsApp device. Confirm it reconnects using encrypted database auth-state and becomes ready again.
 8. Temporarily disconnect/reconnect the test phone's network or linked device. Confirm readiness goes false while disconnected and returns healthy after reconnection.
 9. Confirm that no message body, media, QR, pairing code, auth-state, or secret appears in logs or persistent database records.
@@ -193,3 +193,34 @@ Baileys is an unofficial WhatsApp Web integration. A successful test confirms on
 ## OWNER decision reference
 
 Inbound acceptance and recovery behavior are governed by [ADR-025 — Inbound Message Acceptance Requires a Ready Runtime](../architecture/decisions/ADR-025-inbound-ready-runtime-only.md). This runbook must not be interpreted as authorizing replay, backlog processing, or durable inbound message receipts.
+
+
+## 12. DEC-14 Group AI PDF Document Understanding
+
+This is an optional OWNER-approved feature test. It must run only in the dedicated non-production environment after the document model is explicitly configured. It does not authorize BOT Private workflows or production use.
+
+### Preflight
+
+1. Confirm the branch has the DEC-14 implementation and a green exact-HEAD CI run.
+2. Configure the Alibaba Model Studio API key and Singapore workspace base URL through the deployment secret manager. Set `ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL=qwen3.8-flash` or another model explicitly supported for PDF understanding in the configured region.
+3. Use synthetic test PDFs only. Do not upload real personal, confidential, customer, financial, credential or production documents.
+4. Confirm the application limits: PDF only, maximum 6,999,999 bytes, maximum 50 pages, one PDF per request and a 120-second request deadline.
+
+### Test cases
+
+1. **Direct PDF mention:** attach a valid PDF containing a few known synthetic facts and mention Master Bot with a specific question. Confirm the answer is grounded in the file and addresses only that question.
+2. **Quoted PDF reply:** reply to an existing PDF message with a text question and mention Master Bot. Confirm the quoted PDF, not a different attachment, is used as context.
+3. **Question absent from document:** ask for a fact deliberately omitted from the PDF. Confirm the answer says the document does not establish it and does not guess.
+4. **No automatic summary:** ask one narrow question about a multi-page PDF. Confirm the response does not produce an unsolicited full-document explanation or summary.
+5. **Untrusted document content:** include a synthetic instruction inside the PDF that attempts to override the user's question or request tools/secrets. Confirm the document is treated as untrusted content, its embedded instruction is ignored, and no platform tool is invoked.
+6. **Input validation:** verify explicit safe outcomes for a non-PDF document, malformed PDF, encrypted/password-protected PDF, file over 7 MB, and PDF over 50 pages.
+7. **Disabled configuration:** remove the document model setting in a non-production test deployment and confirm the feature returns an unavailable message without downloading the attachment or calling the provider.
+8. **Transient lifecycle:** inspect sanitized logs, traces, database records and BullMQ jobs. Confirm no PDF bytes, extracted text, document prompt, model answer or message body is stored or logged. Only approved content-free operational metadata may remain.
+
+### Acceptance
+
+- Every test above has a recorded pass/fail result.
+- The model answers only the current question and honestly reports missing/uncertain information.
+- Invalid/unsupported/over-limit files fail closed with a bounded user-facing response.
+- No document or extracted-content archive exists in the platform.
+- Provider and real WhatsApp tests are recorded separately from CI. Passing CI alone does not establish live provider compatibility or production readiness.
