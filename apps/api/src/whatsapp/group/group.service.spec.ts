@@ -152,7 +152,9 @@ describe('OnboardingGroupService silent response contract', () => {
 
   it('does not delete messages when sender role cannot be verified', async () => {
     const metadata: GroupMetadataProvider = {
-      getGroupParticipants: async () => { throw new Error('metadata unavailable'); },
+      getGroupParticipants: vi.fn()
+        .mockResolvedValueOnce([{ identity: admin, isAdmin: true }])
+        .mockRejectedValueOnce(new Error('metadata unavailable')),
     };
     const deleteGroupMessage = vi.fn().mockResolvedValue(undefined);
     const messenger: BotOutboundSender = {
