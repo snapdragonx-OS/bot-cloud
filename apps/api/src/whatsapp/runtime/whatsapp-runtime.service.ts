@@ -541,13 +541,20 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         this.transport = startBaileysTransport(
           masterAuthState.state,
           {
+            onInboundDiagnostic: (event) => {
+              this.logger.log(`Master Bot inbound diagnostic: ${JSON.stringify(event)}`);
+            },
             onInboundMessage: createMasterInboundHandler({
               expectedSocketGeneration: generation,
               isProcessReady: () => this.healthState.isProcessReady(),
               isBotReady: () => this.healthState.isMasterBotReady(),
               getProcessReadyBoundaryMs: () => this.healthState.getProcessReadyBoundaryMs(),
               getBotReadyBoundaryMs: () => this.masterReadyBoundaryMs,
+              onRejected: (reason, message) => {
+                this.logger.warn(`Master Bot inbound dropped at READY gate: reason=${reason} group=${message.isGroup} timestampPresent=${message.providerTimestampMs !== undefined} generation=${message.socketGeneration ?? 'missing'}`);
+              },
               onAccepted: async (message) => {
+                this.logger.log(`Master Bot inbound accepted: group=${message.isGroup} senderKind=${message.sender.kind} media=${Boolean(message.content.imageMessage || message.content.videoMessage || message.content.audioMessage || message.content.documentMessage)}`);
                 const transport = this.transport;
                 if (!transport) throw new Error('Master Bot WhatsApp transport is not ready.');
                 const account = await userAccountRepository.findByIdentity(message.sender);
