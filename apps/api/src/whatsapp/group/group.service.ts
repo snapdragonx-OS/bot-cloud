@@ -280,6 +280,7 @@ export class OnboardingGroupService {
   async enforceInboundModeration(params: {
     readonly botId: string;
     readonly groupJid: string;
+    readonly senderJid: string;
     readonly text?: string;
     readonly hasSticker?: boolean;
     readonly messageKey: GroupMessageKey;
@@ -288,15 +289,25 @@ export class OnboardingGroupService {
       return { deleted: false };
     }
     const settings = await this.settingsStore.getSettings(params.botId, params.groupJid);
-    if (settings.antilinkEnabled && params.text && URL_PATTERN.test(params.text)) {
-      await this.administration.deleteGroupMessage(params.groupJid, params.messageKey);
-      return { deleted: true, reason: 'antilink' };
+    const violatesLinkRule = settings.antilinkEnabled && Boolean(params.text && URL_PATTERN.test(params.text));
+    const violatesStickerRule = settings.antistickerEnabled && Boolean(params.hasSticker);
+    if (!violatesLinkRule && !violatesStickerRule) return { deleted: false };
+
+    // Admin messages are exempt. If live metadata cannot be verified, fail safe:
+    // do not delete a message whose sender role is unknown.
+    const metadata = this.metadataProvider ?? this.authorization;
+    if (!metadata) return { deleted: false };
+    let participants;
+    try {
+      participants = await metadata.getGroupParticipants(params.botId, params.groupJid);
+    } catch {
+      return { deleted: false };
     }
-    if (settings.antistickerEnabled && params.hasSticker) {
-      await this.administration.deleteGroupMessage(params.groupJid, params.messageKey);
-      return { deleted: true, reason: 'antisticker' };
-    }
-    return { deleted: false };
+    const sender = participants.find((participant) => participant.identity.value === params.senderJid);
+    if (!sender || sender.isAdmin) return { deleted: false };
+
+    await this.administration.deleteGroupMessage(params.groupJid, params.messageKey);
+    return { deleted: true, reason: violatesLinkRule ? 'antilink' : 'antisticker' };
   }
 
   async showMenu(to: string, locale: SupportedLocale): Promise<void> {
