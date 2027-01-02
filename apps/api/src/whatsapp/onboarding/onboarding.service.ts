@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import type { proto } from '@whiskeysockets/baileys';
+import { downloadMediaMessage } from '@whiskeysockets/baileys';
+import type { GroupMentionMedia } from '@bot-cloud/contracts';
 import type {
   BotCloudRole,
   BotOutboundSender,
@@ -274,10 +276,53 @@ export class WhatsAppOnboardingService {
             quotedMsg?.videoMessage?.caption?.trim() ||
             quotedMsg?.documentMessage?.caption?.trim() ||
             undefined;
+          let media: GroupMentionMedia | undefined;
+          if (command.action.type === 'HIDE_TAG') {
+            const mediaSource =
+              message.content.imageMessage || message.content.videoMessage || message.content.documentMessage
+                ? message.content
+                : quotedMsg;
+            if (mediaSource?.imageMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'image',
+                data,
+                mimeType: mediaSource.imageMessage.mimetype || 'image/jpeg',
+              };
+            } else if (mediaSource?.videoMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'video',
+                data,
+                mimeType: mediaSource.videoMessage.mimetype || 'video/mp4',
+              };
+            } else if (mediaSource?.documentMessage) {
+              const data = (await downloadMediaMessage(
+                { key: { remoteJid: message.chatJid, id: message.providerMessageId }, message: mediaSource },
+                'buffer',
+                {},
+              )) as Buffer;
+              media = {
+                kind: 'document',
+                data,
+                mimeType: mediaSource.documentMessage.mimetype || 'application/octet-stream',
+                ...(mediaSource.documentMessage.fileName ? { fileName: mediaSource.documentMessage.fileName } : {}),
+              };
+            }
+          }
           const reply = await this.groupService.handleCommand(context, command, {
             ...(contextInfo?.mentionedJid ? { mentionedJids: contextInfo.mentionedJid } : {}),
             ...(contextInfo?.participant ? { quotedParticipantJid: contextInfo.participant } : {}),
             ...(quotedText ? { quotedText } : {}),
+            ...(media ? { media } : {}),
           });
           if (reply && command.action.type !== 'SET_MESSAGING_MODE') {
             await this.messenger.sendText(message.chatJid, reply);

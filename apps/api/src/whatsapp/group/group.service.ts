@@ -1,6 +1,7 @@
 import type {
   BotOutboundSender,
   GroupAdministration,
+  GroupMentionMedia,
   GroupMessageKey,
   GroupMetadataProvider,
   SupportedLocale,
@@ -44,6 +45,7 @@ export interface GroupCommandExecutionInput {
   readonly quotedParticipantJid?: string;
   readonly quotedMessageKey?: GroupMessageKey;
   readonly quotedText?: string;
+  readonly media?: GroupMentionMedia;
   readonly botJids?: readonly string[];
 }
 
@@ -119,8 +121,8 @@ export class OnboardingGroupService {
         return 'Left the group.';
       }
       case 'HIDE_TAG': {
-        const messageText = action.text?.trim() || input.quotedText?.trim();
-        if (!messageText) {
+        const messageText = action.text?.trim() || input.quotedText?.trim() || '';
+        if (!messageText && !input.media) {
           return 'Usage: .h <text> or reply to a message with .h';
         }
         const meta = this.metadataProvider ?? this.authorization;
@@ -141,7 +143,11 @@ export class OnboardingGroupService {
         if (mentions.length === 0) {
           throw new Error('No valid group participants available to mention.');
         }
-        await this.administration.sendGroupMentionMessage(groupJid, messageText, mentions);
+        if (input.media) {
+          await this.administration.sendGroupMentionMessage(groupJid, messageText, mentions, input.media);
+        } else {
+          await this.administration.sendGroupMentionMessage(groupJid, messageText, mentions);
+        }
         return undefined;
       }
       case 'SET_MESSAGING_MODE': {

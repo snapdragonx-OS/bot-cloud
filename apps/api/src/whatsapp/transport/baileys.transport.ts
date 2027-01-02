@@ -630,11 +630,26 @@ export function startBaileysTransport(
       if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
       await socket.sendMessage(groupJid, { delete: key });
     },
-    sendGroupMentionMessage: async (groupJid: string, text: string, mentions: readonly string[]) => {
+    sendGroupMentionMessage: async (groupJid: string, text: string, mentions: readonly string[], media) => {
       if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
       const quoted = replyContext.getStore();
+      const mentionList = [...mentions];
+      const payload =
+        media?.kind === 'image'
+          ? { image: media.data, caption: text, mimetype: media.mimeType, mentions: mentionList }
+          : media?.kind === 'video'
+            ? { video: media.data, caption: text, mimetype: media.mimeType, mentions: mentionList }
+            : media?.kind === 'document'
+              ? {
+                  document: media.data,
+                  caption: text,
+                  mimetype: media.mimeType,
+                  fileName: media.fileName ?? 'document',
+                  mentions: mentionList,
+                }
+              : { text, mentions: mentionList };
       await trackOutbound(groupJid, 'TEXT', () =>
-        socket.sendMessage(groupJid, { text, mentions: [...mentions] }, quoted ? { quoted } : undefined),
+        socket.sendMessage(groupJid, payload, quoted ? { quoted } : undefined),
       );
     },
     sendList: async (to: string, text: string, list: WhatsAppList) => {

@@ -70,6 +70,13 @@ export interface GroupMessageKey {
   readonly fromMe?: boolean;
 }
 
+export interface GroupMentionMedia {
+  readonly kind: 'image' | 'video' | 'document';
+  readonly data: Buffer;
+  readonly mimeType: string;
+  readonly fileName?: string;
+}
+
 export interface GroupAdministration {
   setGroupMessagingMode(groupJid: string, mode: GroupMessagingMode): Promise<void>;
   leaveGroup?(groupJid: string): Promise<void>;
@@ -80,7 +87,12 @@ export interface GroupAdministration {
   demoteParticipant?(groupJid: string, participantJid: string): Promise<void>;
   removeParticipant?(groupJid: string, participantJid: string): Promise<void>;
   deleteGroupMessage?(groupJid: string, key: GroupMessageKey): Promise<void>;
-  sendGroupMentionMessage?(groupJid: string, text: string, mentions: readonly string[]): Promise<void>;
+  sendGroupMentionMessage?(
+    groupJid: string,
+    text: string,
+    mentions: readonly string[],
+    media?: GroupMentionMedia,
+  ): Promise<void>;
 }
 
 export interface HealthStatus {
