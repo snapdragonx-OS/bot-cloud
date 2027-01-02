@@ -224,8 +224,10 @@ export class AiRuntimeService {
     if (documents?.length && !this.documentModel) {
       return 'Fitur pemahaman dokumen belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
-    if (videos?.length && !this.videoModel) {
-      return 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
+    if ((videos?.length || images?.length) && !this.videoModel) {
+      return images?.length
+        ? 'Fitur pemahaman gambar belum diaktifkan pada deployment ini. Silakan hubungi administrator.'
+        : 'Fitur pemahaman video belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
     if (
       (videos?.length && images?.length) ||
@@ -245,6 +247,7 @@ export class AiRuntimeService {
     }
     let fallbackInput = 'Tolong jelaskan gambar ini.';
     if (videos?.length) fallbackInput = 'Jelaskan isi visual video ini.';
+    if (images?.length) fallbackInput = 'Jelaskan isi gambar ini.';
     if (audios?.length) fallbackInput = 'Transkripsikan ucapan dalam audio ini.';
     if (documents?.length)
       fallbackInput =
@@ -267,7 +270,7 @@ export class AiRuntimeService {
       ? { providerId: this.route.providerId, model: this.documentModel! }
       : audios?.length
         ? { providerId: this.route.providerId, model: this.audioModel! }
-        : videos?.length
+        : videos?.length || images?.length
           ? { providerId: this.route.providerId, model: this.videoModel! }
           : this.route;
     const capability = documents?.length
