@@ -122,6 +122,30 @@ describe('MasterBotAiService', () => {
       { data: bytes, mimeType: 'application/pdf', filename: 'report.pdf', pageCount: 1 },
     ]);
     expect(service.activeRequestCount).toBe(0);
+
+    const failingService = new MasterBotAiService({
+      isConfigured: true,
+      isDocumentConfigured: true,
+      runMasterChat: vi.fn().mockRejectedValue(new Error('provider response body must not leak')),
+    });
+    await expect(
+      failingService.handleMention({
+        botId: 'master-bot',
+        accountId: 'account-1',
+        actorRole: 'USER',
+        chatId: 'group-a@g.us',
+        chatType: 'group',
+        messageId: 'm-document-provider-failure',
+        senderId: 'user-1@s.whatsapp.net',
+        receivedAt: new Date(),
+        text: 'Kapan tanggal laporan?',
+        mentionMetadata: { mentionedByJid: true },
+        downloadDocument: async () => bytes,
+        documentMimeType: 'application/pdf',
+        documentFileName: 'report.pdf',
+      }),
+    ).resolves.toBe('Maaf, PDF belum berhasil dipahami saat ini. Periksa kembali dokumennya lalu coba lagi.');
+    expect(failingService.activeRequestCount).toBe(0);
   });
 
   it('rejects unsupported, oversized, and unreadable documents before AI processing', async () => {
