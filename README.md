@@ -2,7 +2,7 @@
 
 <p align="center">
   <img
-     src="asset/github/botz-cloud-hero-gh.png"
+     src="assets/github/botz-cloud-hero-gh.png"
     alt="Botz Cloud ⚡ By Sanji Dewe 😼"
     width="100%"
   />
