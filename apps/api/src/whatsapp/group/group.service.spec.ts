@@ -108,4 +108,76 @@ describe('OnboardingGroupService silent response contract', () => {
     await expect(service.handleCommand(makeContext(admin), command)).rejects.toThrow('Group metadata is unavailable.');
     expect(messenger.sendText).not.toHaveBeenCalled();
   });
+
+  it('deletes links from members but exempts group admins', async () => {
+    const metadata: GroupMetadataProvider = {
+      getGroupParticipants: async () => [
+        { identity: admin, isAdmin: true },
+        { identity: member, isAdmin: false },
+      ],
+    };
+    const deleteGroupMessage = vi.fn().mockResolvedValue(undefined);
+    const messenger: BotOutboundSender = {
+      botId: 'owned-bot-1',
+      sendText: vi.fn().mockResolvedValue(undefined),
+      sendButtons: vi.fn().mockResolvedValue(undefined),
+      sendList: vi.fn().mockResolvedValue(undefined),
+      sendImage: vi.fn().mockResolvedValue(undefined),
+      sendDocument: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new OnboardingGroupService(
+      messenger,
+      new GroupAuthorizationService(metadata),
+      { setGroupMessagingMode: vi.fn(), deleteGroupMessage },
+    );
+    await service.handleCommand(makeContext(admin), {
+      command: '.antilink on',
+      accessPolicy: 'ADMIN_ONLY',
+      action: { type: 'SET_ANTILINK', enabled: true },
+    });
+    const key = { remoteJid: '120363000@g.us', id: 'message-1', participant: member.value };
+    const adminResult = await service.enforceInboundModeration({
+      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: admin.value,
+      text: 'example.com', messageKey: key,
+    });
+    expect(adminResult.deleted).toBe(false);
+    expect(deleteGroupMessage).not.toHaveBeenCalled();
+    const memberResult = await service.enforceInboundModeration({
+      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: member.value,
+      text: 'example.com', messageKey: key,
+    });
+    expect(memberResult).toEqual({ deleted: true, reason: 'antilink' });
+    expect(deleteGroupMessage).toHaveBeenCalledWith('120363000@g.us', key);
+  });
+
+  it('does not delete messages when sender role cannot be verified', async () => {
+    const metadata: GroupMetadataProvider = {
+      getGroupParticipants: async () => { throw new Error('metadata unavailable'); },
+    };
+    const deleteGroupMessage = vi.fn().mockResolvedValue(undefined);
+    const messenger: BotOutboundSender = {
+      botId: 'owned-bot-1',
+      sendText: vi.fn().mockResolvedValue(undefined),
+      sendButtons: vi.fn().mockResolvedValue(undefined),
+      sendList: vi.fn().mockResolvedValue(undefined),
+      sendImage: vi.fn().mockResolvedValue(undefined),
+      sendDocument: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = new OnboardingGroupService(
+      messenger,
+      new GroupAuthorizationService(metadata),
+      { setGroupMessagingMode: vi.fn(), deleteGroupMessage },
+    );
+    await service.handleCommand(makeContext(admin), {
+      command: '.antisticker on',
+      accessPolicy: 'ADMIN_ONLY',
+      action: { type: 'SET_ANTISTICKER', enabled: true },
+    });
+    const result = await service.enforceInboundModeration({
+      botId: 'owned-bot-1', groupJid: '120363000@g.us', senderJid: member.value,
+      hasSticker: true, messageKey: { remoteJid: '120363000@g.us', id: 'sticker-1' },
+    });
+    expect(result.deleted).toBe(false);
+    expect(deleteGroupMessage).not.toHaveBeenCalled();
+  });
 });
