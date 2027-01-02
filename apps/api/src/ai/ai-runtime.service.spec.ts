@@ -76,6 +76,7 @@ describe('AiRuntimeService', () => {
         DASHSCOPE_API_KEY: 'test-key',
         ALIBABA_MODEL_STUDIO_BASE_URL: 'https://workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
         ALIBABA_MODEL_STUDIO_MODEL: 'qwen-plus',
+        ALIBABA_MODEL_STUDIO_VIDEO_MODEL: 'qwen3-vl-plus',
       }),
     );
     const run = vi.spyOn(runtime.orchestrator, 'run').mockResolvedValue({
