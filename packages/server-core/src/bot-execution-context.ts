@@ -8,6 +8,7 @@ export interface BotExecutionContext {
   readonly sender: ProviderIdentity;
   readonly participantIdentity?: ProviderIdentity;
   readonly userAccountId?: string;
+  readonly isPlatformOwner?: boolean;
   readonly outboundSender: BotOutboundSender;
 }
 

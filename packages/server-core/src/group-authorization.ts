@@ -73,6 +73,9 @@ export class GroupAuthorizationService {
   ): Promise<GroupAuthorizedContext> {
     const role = await this.resolveParticipantRole(context);
 
+    if (accessPolicy === 'OWNER_ONLY' && context.isPlatformOwner !== true) {
+      throw new GroupAuthorizationError('This command is restricted to the platform Owner.');
+    }
     if (accessPolicy === 'ADMIN_ONLY' && role !== 'ADMIN') {
       throw new GroupAuthorizationError('This feature is restricted to WhatsApp group administrators.');
     }

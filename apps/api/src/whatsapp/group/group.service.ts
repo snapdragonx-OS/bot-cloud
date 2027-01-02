@@ -1,33 +1,273 @@
-import type { BotOutboundSender, GroupAdministration, SupportedLocale } from '@bot-cloud/contracts';
+import type {
+  BotOutboundSender,
+  GroupAdministration,
+  GroupMessageKey,
+  GroupMetadataProvider,
+  SupportedLocale,
+} from '@bot-cloud/contracts';
 import type { BotExecutionContext, GroupAuthorizedContext, GroupAuthorizationService } from '@bot-cloud/server-core';
 
 import type { GroupCommandDefinition } from './commands/group-command.types.js';
 
+export interface GroupFeatureSettings {
+  readonly antilinkEnabled: boolean;
+  readonly antistickerEnabled: boolean;
+  readonly rules?: string;
+}
+
+export interface GroupSettingsStore {
+  getSettings(botId: string, groupJid: string): Promise<GroupFeatureSettings>;
+  updateSettings(botId: string, groupJid: string, patch: Partial<GroupFeatureSettings>): Promise<GroupFeatureSettings>;
+}
+
+export class InMemoryGroupSettingsStore implements GroupSettingsStore {
+  private readonly store = new Map<string, GroupFeatureSettings>();
+
+  async getSettings(botId: string, groupJid: string): Promise<GroupFeatureSettings> {
+    return this.store.get(`${botId}:${groupJid}`) ?? { antilinkEnabled: false, antistickerEnabled: false };
+  }
+
+  async updateSettings(
+    botId: string,
+    groupJid: string,
+    patch: Partial<GroupFeatureSettings>,
+  ): Promise<GroupFeatureSettings> {
+    const current = await this.getSettings(botId, groupJid);
+    const next: GroupFeatureSettings = { ...current, ...patch };
+    this.store.set(`${botId}:${groupJid}`, next);
+    return next;
+  }
+}
+
+export interface GroupCommandExecutionInput {
+  readonly mentionedJids?: readonly string[];
+  readonly quotedParticipantJid?: string;
+  readonly quotedMessageKey?: GroupMessageKey;
+  readonly botJids?: readonly string[];
+}
+
+export type GroupTargetResolutionResult =
+  | { readonly ok: true; readonly targetJid: string }
+  | { readonly ok: false; readonly reason: string };
+
+export function resolveGroupTargetParticipant(input: GroupCommandExecutionInput): GroupTargetResolutionResult {
+  const mentions = [...new Set((input.mentionedJids ?? []).map((j) => j.trim()).filter(Boolean))];
+  const quoted = input.quotedParticipantJid?.trim() || undefined;
+
+  if (mentions.length > 1) {
+    return { ok: false, reason: 'Please target a single participant.' };
+  }
+  const mention = mentions[0];
+  if (mention && quoted && mention !== quoted) {
+    return {
+      ok: false,
+      reason: 'Conflicting target: both mention and reply target were provided. Use only one.',
+    };
+  }
+  const targetJid = mention ?? quoted;
+  if (!targetJid) {
+    return { ok: false, reason: 'Target required: mention a member (@user) or reply to their message.' };
+  }
+  if (!targetJid.includes('@')) {
+    return { ok: false, reason: 'Invalid target participant JID.' };
+  }
+  if (input.botJids?.some((botJid) => botJid.trim() === targetJid)) {
+    return { ok: false, reason: 'Cannot target the bot itself.' };
+  }
+  return { ok: true, targetJid };
+}
+
+const URL_PATTERN = /(?:https?:\/\/|www\.)\S+/i;
+
 /**
- * Executes registered Group Bot commands without user-facing group replies.
- * Group Bot is silent by default; operational failures are allowed to propagate
- * to the inbound runtime's diagnostic logger.
+ * Executes registered Group Bot commands and inbound moderation (antilink/antisticker).
  */
 export class OnboardingGroupService {
+  private readonly settingsStore: GroupSettingsStore;
+
   constructor(
     private readonly _messenger: BotOutboundSender,
     private readonly authorization?: GroupAuthorizationService,
     private readonly administration?: GroupAdministration,
-  ) {}
+    private readonly metadataProvider?: GroupMetadataProvider,
+    settingsStore?: GroupSettingsStore,
+  ) {
+    this.settingsStore = settingsStore ?? new InMemoryGroupSettingsStore();
+  }
 
-  async handleCommand(context: BotExecutionContext, command: GroupCommandDefinition): Promise<void> {
-    if (!context.isGroup || !context.chatJid.endsWith('@g.us')) return;
+  async handleCommand(
+    context: BotExecutionContext,
+    command: GroupCommandDefinition,
+    input: GroupCommandExecutionInput = {},
+  ): Promise<string | undefined> {
+    if (!context.isGroup || !context.chatJid.endsWith('@g.us')) return undefined;
     if (!this.authorization || !this.administration) {
       throw new Error('Group command authorization is not configured for this bot runtime.');
     }
 
-    // Authorization failures propagate to the runtime's sanitized security
-    // diagnostics, but never produce a user-facing reply in the group.
     const authorized: GroupAuthorizedContext = await this.authorization.authorize(context, command.accessPolicy);
+    const groupJid = authorized.groupJid;
+    const action = command.action;
 
-    if (command.action.type === 'SET_MESSAGING_MODE') {
-      await this.administration.setGroupMessagingMode(authorized.groupJid, command.action.mode);
+    switch (action.type) {
+      case 'BOT_LEAVE': {
+        if (!this.administration.leaveGroup) {
+          throw new Error('Group leave operation is not supported by this transport.');
+        }
+        await this.administration.leaveGroup(groupJid);
+        return 'Left the group.';
+      }
+      case 'HIDE_TAG_PLACEHOLDER': {
+        // Pending Owner-provided hide-tag mechanism.
+        return 'Hide-tag (.h) is registered; exact mechanism is pending Owner specification.';
+      }
+      case 'SET_MESSAGING_MODE': {
+        await this.administration.setGroupMessagingMode(groupJid, action.mode);
+        return action.mode === 'CLOSED'
+          ? 'Group closed: only admins can send messages.'
+          : 'Group opened: members can send messages.';
+      }
+      case 'GET_GROUP_INFO': {
+        if (!this.administration.getGroupInfo) {
+          throw new Error('Group info operation is not supported by this transport.');
+        }
+        const info = await this.administration.getGroupInfo(groupJid);
+        const settings = await this.settingsStore.getSettings(context.botId, groupJid);
+        const lines = [
+          `Group: ${info.subject}`,
+          `Members: ${info.memberCount}`,
+          `Admins: ${info.adminCount}`,
+          ...(info.description ? [`Description: ${info.description}`] : []),
+          ...(settings.rules ? [`Rules: ${settings.rules}`] : []),
+        ];
+        return lines.join('\n');
+      }
+      case 'SET_GROUP_NAME': {
+        if (!action.name?.trim()) return 'Usage: .gc set name <group name>';
+        if (!this.administration.setGroupSubject) {
+          throw new Error('Group subject update is not supported by this transport.');
+        }
+        await this.administration.setGroupSubject(groupJid, action.name.trim());
+        return `Group name updated to: ${action.name.trim()}`;
+      }
+      case 'SET_GROUP_DESC': {
+        if (!action.description?.trim()) return 'Usage: .gc set desc <description>';
+        if (!this.administration.setGroupDescription) {
+          throw new Error('Group description update is not supported by this transport.');
+        }
+        await this.administration.setGroupDescription(groupJid, action.description.trim());
+        return 'Group description updated.';
+      }
+      case 'SET_GROUP_RULES': {
+        if (!action.rules?.trim()) return 'Usage: .gc setrules <rules>';
+        await this.settingsStore.updateSettings(context.botId, groupJid, { rules: action.rules.trim() });
+        return 'Group rules updated.';
+      }
+      case 'LIST_GROUP_ADMINS': {
+        if (!this.metadataProvider) {
+          throw new Error('Group metadata provider is not configured.');
+        }
+        const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
+        const admins = participants.filter((p) => p.isAdmin).map((p) => p.identity.value);
+        return admins.length > 0 ? `Group admins (${admins.length}):\n${admins.join('\n')}` : 'No admins found.';
+      }
+      case 'COUNT_GROUP_MEMBERS': {
+        if (!this.metadataProvider) {
+          throw new Error('Group metadata provider is not configured.');
+        }
+        const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
+        return `This group has ${participants.length} members.`;
+      }
+      case 'PROMOTE_PARTICIPANT': {
+        const target = resolveGroupTargetParticipant(input);
+        if (!target.ok) return target.reason;
+        if (!this.administration.promoteParticipant) {
+          throw new Error('Promote operation is not supported by this transport.');
+        }
+        await this.administration.promoteParticipant(groupJid, target.targetJid);
+        return `Promoted ${target.targetJid} to admin.`;
+      }
+      case 'DEMOTE_PARTICIPANT': {
+        const target = resolveGroupTargetParticipant(input);
+        if (!target.ok) return target.reason;
+        if (!this.administration.demoteParticipant) {
+          throw new Error('Demote operation is not supported by this transport.');
+        }
+        await this.administration.demoteParticipant(groupJid, target.targetJid);
+        return `Demoted ${target.targetJid} from admin.`;
+      }
+      case 'KICK_PARTICIPANT': {
+        const target = resolveGroupTargetParticipant(input);
+        if (!target.ok) return target.reason;
+        if (!this.administration.removeParticipant) {
+          throw new Error('Kick operation is not supported by this transport.');
+        }
+        await this.administration.removeParticipant(groupJid, target.targetJid);
+        return `Removed ${target.targetJid} from the group.`;
+      }
+      case 'BAN_PARTICIPANT': {
+        const target = resolveGroupTargetParticipant(input);
+        if (!target.ok) return target.reason;
+        let deleted = false;
+        let deleteError: string | undefined;
+        if (input.quotedMessageKey && this.administration.deleteGroupMessage) {
+          try {
+            await this.administration.deleteGroupMessage(groupJid, input.quotedMessageKey);
+            deleted = true;
+          } catch (error) {
+            deleteError = error instanceof Error ? error.message : 'Message deletion failed.';
+          }
+        }
+        if (!this.administration.removeParticipant) {
+          throw new Error('Remove participant operation is not supported by this transport.');
+        }
+        let removed = false;
+        let removeError: string | undefined;
+        try {
+          await this.administration.removeParticipant(groupJid, target.targetJid);
+          removed = true;
+        } catch (error) {
+          removeError = error instanceof Error ? error.message : 'Participant removal failed.';
+        }
+        const deleteStatus = input.quotedMessageKey
+          ? deleted
+            ? 'message deleted'
+            : `message deletion failed (${deleteError ?? 'unsupported'})`
+          : 'no target message key to delete';
+        const removeStatus = removed ? 'participant removed' : `participant removal failed (${removeError})`;
+        return `Ban result for ${target.targetJid}: ${deleteStatus}; ${removeStatus}.`;
+      }
+      case 'SET_ANTILINK': {
+        await this.settingsStore.updateSettings(context.botId, groupJid, { antilinkEnabled: action.enabled });
+        return action.enabled ? 'Antilink enabled.' : 'Antilink disabled.';
+      }
+      case 'SET_ANTISTICKER': {
+        await this.settingsStore.updateSettings(context.botId, groupJid, { antistickerEnabled: action.enabled });
+        return action.enabled ? 'Antisticker enabled.' : 'Antisticker disabled.';
+      }
     }
+  }
+
+  async enforceInboundModeration(params: {
+    readonly botId: string;
+    readonly groupJid: string;
+    readonly text?: string;
+    readonly hasSticker?: boolean;
+    readonly messageKey: GroupMessageKey;
+  }): Promise<{ readonly deleted: boolean; readonly reason?: 'antilink' | 'antisticker' }> {
+    if (!params.groupJid.endsWith('@g.us') || !this.administration?.deleteGroupMessage) {
+      return { deleted: false };
+    }
+    const settings = await this.settingsStore.getSettings(params.botId, params.groupJid);
+    if (settings.antilinkEnabled && params.text && URL_PATTERN.test(params.text)) {
+      await this.administration.deleteGroupMessage(params.groupJid, params.messageKey);
+      return { deleted: true, reason: 'antilink' };
+    }
+    if (settings.antistickerEnabled && params.hasSticker) {
+      await this.administration.deleteGroupMessage(params.groupJid, params.messageKey);
+      return { deleted: true, reason: 'antisticker' };
+    }
+    return { deleted: false };
   }
 
   async showMenu(to: string, locale: SupportedLocale): Promise<void> {

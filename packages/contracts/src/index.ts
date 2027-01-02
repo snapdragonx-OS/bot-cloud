@@ -3,7 +3,7 @@ import { z } from 'zod';
 export type BotCloudRole = 'OWNER' | 'USER';
 export type BotKind = 'MASTER_BOT' | 'OWN_BOT';
 export type GroupRole = 'ADMIN' | 'MEMBER';
-export type GroupFeatureAccessPolicy = 'ADMIN_ONLY' | 'ALL_MEMBERS';
+export type GroupFeatureAccessPolicy = 'OWNER_ONLY' | 'ADMIN_ONLY' | 'ALL_MEMBERS';
 export type GroupMessagingMode = 'OPEN' | 'CLOSED';
 export type SupportedLocale = 'id' | 'en';
 export type ProviderIdentityKind = 'jid' | 'lid';
@@ -55,8 +55,31 @@ export interface GroupMetadataProvider {
   getGroupParticipants(botId: string, groupJid: string): Promise<readonly GroupParticipant[]>;
 }
 
+export interface GroupInfo {
+  readonly groupJid: string;
+  readonly subject: string;
+  readonly description?: string;
+  readonly memberCount: number;
+  readonly adminCount: number;
+}
+
+export interface GroupMessageKey {
+  readonly remoteJid: string;
+  readonly id: string;
+  readonly participant?: string;
+  readonly fromMe?: boolean;
+}
+
 export interface GroupAdministration {
   setGroupMessagingMode(groupJid: string, mode: GroupMessagingMode): Promise<void>;
+  leaveGroup?(groupJid: string): Promise<void>;
+  getGroupInfo?(groupJid: string): Promise<GroupInfo>;
+  setGroupSubject?(groupJid: string, subject: string): Promise<void>;
+  setGroupDescription?(groupJid: string, description: string): Promise<void>;
+  promoteParticipant?(groupJid: string, participantJid: string): Promise<void>;
+  demoteParticipant?(groupJid: string, participantJid: string): Promise<void>;
+  removeParticipant?(groupJid: string, participantJid: string): Promise<void>;
+  deleteGroupMessage?(groupJid: string, key: GroupMessageKey): Promise<void>;
 }
 
 export interface HealthStatus {

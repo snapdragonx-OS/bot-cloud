@@ -590,6 +590,46 @@ export function startBaileysTransport(
       }
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
+    leaveGroup: async (groupJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupLeave(groupJid);
+    },
+    getGroupInfo: async (groupJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      const metadata = await socket.groupMetadata(groupJid);
+      const adminCount = metadata.participants.filter((p) => p.admin === 'admin' || p.admin === 'superadmin').length;
+      return {
+        groupJid,
+        subject: metadata.subject,
+        ...(metadata.desc ? { description: metadata.desc } : {}),
+        memberCount: metadata.participants.length,
+        adminCount,
+      };
+    },
+    setGroupSubject: async (groupJid: string, subject: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupUpdateSubject(groupJid, subject);
+    },
+    setGroupDescription: async (groupJid: string, description: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupUpdateDescription(groupJid, description);
+    },
+    promoteParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'promote');
+    },
+    demoteParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'demote');
+    },
+    removeParticipant: async (groupJid: string, participantJid: string) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.groupParticipantsUpdate(groupJid, [participantJid], 'remove');
+    },
+    deleteGroupMessage: async (groupJid: string, key) => {
+      if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
+      await socket.sendMessage(groupJid, { delete: key });
+    },
     sendList: async (to: string, text: string, list: WhatsAppList) => {
       const quoted = requireQuotedMessage(to);
       const rows = list.sections.flatMap((section) => section.rows);
