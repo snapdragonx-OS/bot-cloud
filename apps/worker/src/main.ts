@@ -17,7 +17,7 @@ async function main(): Promise<void> {
 
   const dbUrl = process.env.DATABASE_DIRECT_URL ?? process.env.DATABASE_URL;
   if (dbUrl) {
-    const dbHandle = createRuntimeDatabaseClient(dbUrl);
+    const dbHandle = createRuntimeDatabaseClient({ DATABASE_URL: dbUrl });
     const usageRepo = new DrizzleAiUsageMetadataRepository(dbHandle.db);
     const runPurge = async () => {
       try {
