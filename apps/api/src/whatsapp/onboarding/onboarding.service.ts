@@ -375,7 +375,12 @@ export class WhatsAppOnboardingService {
         }
 
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
-          const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
+          const mention = detectMasterBotGroupMention(
+            message.content,
+            rawText,
+            this.masterBotIdentities,
+            message.resolvedMentionedJids,
+          );
           const mentionJids = [
             ...(message.content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
             ...(message.content.imageMessage?.contextInfo?.mentionedJid ?? []),
@@ -396,6 +401,7 @@ export class WhatsAppOnboardingService {
               senderKind: message.sender.kind,
               mentionCount: mentionJids.length,
               mentionKinds: [...new Set(mentionJids.map(identityKind))],
+              resolvedMentionCount: message.resolvedMentionedJids?.length ?? 0,
             })}`,
           );
           if (!mention.mentioned) {
