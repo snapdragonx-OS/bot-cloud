@@ -817,13 +817,13 @@ export function startBaileysTransport(
               deviceListMetadataVersion: 2,
             },
             interactiveMessage: proto.Message.InteractiveMessage.create({
-              body: proto.Message.InteractiveMessage.Body.create({ text }),
+              body: proto.Message.InteractiveMessage.Body.create({ text: sanitizeWhatsAppReplyText(text) }),
               footer: proto.Message.InteractiveMessage.Footer.create({ text: 'Sanz Botz ⚡' }),
               nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
                 buttons: [
                   {
                     name: 'cta_copy',
-                    buttonParamsJson: JSON.stringify({ display_text: buttonText, copy_code: copyCode }),
+                    buttonParamsJson: JSON.stringify({ display_text: sanitizeWhatsAppReplyText(buttonText), copy_code: copyCode }),
                   },
                 ],
                 messageParamsJson: '{}',
