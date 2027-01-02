@@ -9,6 +9,7 @@ import {
   DrizzleOutboundDeliveryReceiptRepository,
   DrizzleOwnedBotRepository,
   DrizzlePendingOwnBotInteractionRepository,
+  DrizzleGroupConfigRepository,
   DrizzlePrivateBotSessionRepository,
   DrizzleUserAccountRepository,
   type DatabaseHandle,
@@ -34,6 +35,7 @@ import {
 import { AuthStateIntegrityError, EncryptedBotAuthStore } from '../auth/bot-auth-store.js';
 import { BotTransportRegistry } from '../transport/bot-transport-registry.js';
 import { WhatsAppOnboardingService } from '../onboarding/onboarding.service.js';
+import type { GroupFeatureSettings, GroupSettingsStore } from '../group/group.service.js';
 import { OwnedBotRuntimeService } from './owned-bot-runtime.service.js';
 import { PostgresOwnedBotRuntimeLease } from './postgres-owned-bot-runtime-lease.js';
 import type { AiRuntimeService } from '../../ai/ai-runtime.service.js';
@@ -154,6 +156,39 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
     const authStateRepository = new DrizzleBotAuthStateRepository(this.database.db);
     const privateBotSessionRepository = new DrizzlePrivateBotSessionRepository(this.database.db);
     const pendingOwnBotInteractionRepository = new DrizzlePendingOwnBotInteractionRepository(this.database.db);
+    const groupConfigRepository = new DrizzleGroupConfigRepository(this.database.db);
+    const groupSettingsStore: GroupSettingsStore = {
+      getSettings: async (botId, groupJid): Promise<GroupFeatureSettings> => {
+        const record = await groupConfigRepository.findByBotAndGroup(botId, groupJid);
+        const stored = record?.settings ?? {};
+        return {
+          antilinkEnabled: stored.antilinkEnabled === true,
+          antistickerEnabled: stored.antistickerEnabled === true,
+          ...(typeof stored.rules === 'string' ? { rules: stored.rules } : {}),
+        };
+      },
+      updateSettings: async (botId, groupJid, patch): Promise<GroupFeatureSettings> => {
+        const existing = await groupConfigRepository.findByBotAndGroup(botId, groupJid);
+        const current = existing?.settings ?? {};
+        const next = {
+          antilinkEnabled: current.antilinkEnabled === true,
+          antistickerEnabled: current.antistickerEnabled === true,
+          ...(typeof current.rules === 'string' ? { rules: current.rules } : {}),
+          ...patch,
+        };
+        const now = new Date();
+        await groupConfigRepository.upsert({
+          id: existing?.id ?? randomUUID(),
+          botId,
+          groupJid,
+          enabled: existing?.enabled ?? true,
+          settings: next,
+          createdAt: existing?.createdAt ?? now,
+          updatedAt: now,
+        });
+        return next;
+      },
+    };
     const outboundDeliveryReceiptRepository = new DrizzleOutboundDeliveryReceiptRepository(this.database.db);
 
     const onOutboundAttemptStarted = async (attempt: OutboundAttemptStarted): Promise<void> => {
@@ -281,6 +316,11 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
         privateBotSessionRepository,
         pendingOwnBotInteractionRepository,
         this.aiRuntime,
+        undefined,
+        [],
+        undefined,
+        undefined,
+        groupSettingsStore,
       );
       ownBotOnboarding.set(botId, onboarding);
       return onboarding;
@@ -450,6 +490,8 @@ export class WhatsAppRuntimeService implements OnModuleInit, OnModuleDestroy {
           return this.transport.acceptGroupInvite(code);
         },
       },
+      undefined,
+      groupSettingsStore,
     );
     onboardingRef.current = onboarding;
 
