@@ -144,7 +144,9 @@ export class AiRuntimeService {
     let fallbackInput = 'Tolong jelaskan gambar ini.';
     if (videos?.length) fallbackInput = 'Jelaskan isi visual video ini.';
     if (audios?.length) fallbackInput = 'Transkripsikan ucapan dalam audio ini.';
-    if (documents?.length) fallbackInput = 'Jawab pertanyaan pengguna berdasarkan isi PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin diketahui.';
+    if (documents?.length)
+      fallbackInput =
+        'Jawab pertanyaan pengguna berdasarkan isi PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin diketahui.';
 
     let mediaInstructions = '';
     if (videos?.length) {
