@@ -53,6 +53,7 @@ export interface MasterAiMentionInput {
   readonly senderId: string;
   readonly receivedAt: Date;
   readonly text: string;
+  readonly quotedText?: string;
   readonly mentionMetadata: {
     readonly mentionedByJid: boolean;
   };
@@ -116,14 +117,21 @@ export function detectMasterBotGroupMention(
     ...(content.audioMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
   ];
+  const normalizedMentionUsers = new Set(mentionedJids.map(normalizeJidUser).filter(Boolean));
   const mentionedByJid = mentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
   if (!mentionedByJid) {
     return { mentioned: false, mentionedByJid: false, cleanedText: text.trim() };
   }
 
   let cleanedText = text;
+  // WhatsApp may render the same authentic mention with its LID rather than
+  // the configured phone number. Remove every JID represented in the mention
+  // metadata so internal numeric identities never enter the AI prompt.
+  for (const user of normalizedMentionUsers) {
+    cleanedText = cleanedText.replace(new RegExp(`@${user}(?!\\d)`, 'gi'), ' ');
+  }
   for (const user of normalizedBotUsers) {
-    cleanedText = cleanedText.replace(new RegExp(`(?:^|\\s)@${user}\\b`, 'gi'), ' ');
+    cleanedText = cleanedText.replace(new RegExp(`@${user}(?!\\d)`, 'gi'), ' ');
   }
   return {
     mentioned: true,
@@ -594,7 +602,17 @@ export class MasterBotAiService {
         : documents.length
           ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
           : 'Tolong jelaskan pesan/gambar/video ini.';
-      const promptParts = [input.text.trim() || defaultPrompt];
+      const promptParts = [
+        ...(input.quotedText?.trim()
+          ? [
+              'KONTEKS PESAN YANG DI-REPLY:',
+              input.quotedText.trim(),
+              '',
+              'PERTANYAAN/PERINTAH DARI PENGGUNA YANG MENTION BOT:',
+              input.text.trim() || defaultPrompt,
+            ]
+          : [input.text.trim() || defaultPrompt]),
+      ];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
       }
