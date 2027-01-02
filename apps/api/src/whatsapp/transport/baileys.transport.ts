@@ -487,8 +487,7 @@ export function startBaileysTransport(
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
       const audioMessage =
-        message.message.audioMessage ??
-        message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
+        message.message.audioMessage ?? message.message.extendedTextMessage?.contextInfo?.quotedMessage?.audioMessage;
       const documentMessage =
         message.message.documentMessage ??
         message.message.extendedTextMessage?.contextInfo?.quotedMessage?.documentMessage;
