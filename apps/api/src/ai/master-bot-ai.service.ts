@@ -7,11 +7,14 @@ import type { proto } from '@whiskeysockets/baileys';
 import type { BotCloudRole } from '@bot-cloud/contracts';
 import {
   MAX_AI_AUDIO_BYTES,
+  MAX_AI_DOCUMENT_BYTES,
+  inspectAiPdfDocument,
   MAX_AI_VIDEO_BYTES,
   SUPPORTED_AI_VIDEO_MIME_TYPES,
   type AiProviderImageInput,
   type AiProviderVideoInput,
   type AiProviderAudioInput,
+  type AiProviderDocumentInput,
   type SUPPORTED_AI_AUDIO_FORMATS,
 } from '@bot-cloud/server-core';
 import type { AiRuntimeService } from './ai-runtime.service.js';
@@ -22,6 +25,7 @@ const LINK_FETCH_TIMEOUT_MS = 5_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 const VIDEO_REQUEST_TIMEOUT_MS = 120_000;
 const AUDIO_REQUEST_TIMEOUT_MS = 120_000;
+const DOCUMENT_REQUEST_TIMEOUT_MS = 120_000;
 const MAX_URLS_PER_MESSAGE = 2;
 
 export interface MasterAiRequestContext {
@@ -58,6 +62,9 @@ export interface MasterAiMentionInput {
   readonly videoMimeType?: string;
   readonly downloadAudio?: (signal?: AbortSignal) => Promise<Buffer>;
   readonly audioMimeType?: string;
+  readonly downloadDocument?: (signal?: AbortSignal) => Promise<Buffer>;
+  readonly documentMimeType?: string;
+  readonly documentFileName?: string;
 }
 
 export type DnsLookupFn = (
@@ -392,7 +399,7 @@ export class MasterBotAiService {
 
   constructor(
     private readonly aiRuntime: Pick<AiRuntimeService, 'isConfigured' | 'runMasterChat'> &
-      Partial<Pick<AiRuntimeService, 'isAudioConfigured'>>,
+      Partial<Pick<AiRuntimeService, 'isAudioConfigured' | 'isDocumentConfigured'>>,
     private readonly linkOptions: {
       readonly httpGetImpl?: typeof pinnedHttpGet;
       readonly dnsLookup?: DnsLookupFn;
@@ -417,6 +424,9 @@ export class MasterBotAiService {
     if (input.downloadAudio && this.aiRuntime.isAudioConfigured === false) {
       return 'Fitur pemahaman audio belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
     }
+    if (input.downloadDocument && this.aiRuntime.isDocumentConfigured === false) {
+      return 'Fitur pemahaman dokumen belum diaktifkan pada deployment ini. Silakan hubungi administrator.';
+    }
 
     const requestId = randomUUID();
     const context: MasterAiRequestContext = {
@@ -433,6 +443,7 @@ export class MasterBotAiService {
         ...(input.downloadImage ? [`image:${input.messageId}`] : []),
         ...(input.downloadVideo ? [`video:${input.messageId}`] : []),
         ...(input.downloadAudio ? [`audio:${input.messageId}`] : []),
+        ...(input.downloadDocument ? [`document:${input.messageId}`] : []),
       ],
     };
     this.activeRequests.set(requestId, context);
@@ -441,6 +452,7 @@ export class MasterBotAiService {
     let defaultTimeoutMs = REQUEST_TIMEOUT_MS;
     if (input.downloadVideo) defaultTimeoutMs = VIDEO_REQUEST_TIMEOUT_MS;
     if (input.downloadAudio) defaultTimeoutMs = AUDIO_REQUEST_TIMEOUT_MS;
+    if (input.downloadDocument) defaultTimeoutMs = DOCUMENT_REQUEST_TIMEOUT_MS;
     const timeoutMs = this.linkOptions.requestTimeoutMs ?? defaultTimeoutMs;
     const timer = setTimeout(() => controller.abort(new Error('AI request timed out.')), timeoutMs);
     timer.unref?.();
@@ -449,7 +461,8 @@ export class MasterBotAiService {
       const images: AiProviderImageInput[] = [];
       const videos: AiProviderVideoInput[] = [];
       const audios: AiProviderAudioInput[] = [];
-      const attachmentCount = [input.downloadImage, input.downloadVideo, input.downloadAudio].filter(Boolean).length;
+      const documents: AiProviderDocumentInput[] = [];
+      const attachmentCount = [input.downloadImage, input.downloadVideo, input.downloadAudio, input.downloadDocument].filter(Boolean).length;
       if (attachmentCount > 1) {
         throw new Error('A Group AI request can contain only one media attachment.');
       }
@@ -515,6 +528,51 @@ export class MasterBotAiService {
         }
       }
 
+      if (input.downloadDocument) {
+        const mimeType = (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+        const filename = (input.documentFileName ?? 'document.pdf')
+          .replaceAll('/', '_')
+          .replaceAll('\\', '_')
+          .replace(/[\x00-\x1f\x7f]/g, '_')
+          .slice(-128);
+        if (mimeType !== 'application/pdf' || !filename.toLowerCase().endsWith('.pdf')) {
+          return 'Format dokumen ini belum didukung. Untuk saat ini, kirim dokumen PDF.';
+        }
+        try {
+          const data = await withDeadline(
+            input.downloadDocument(controller.signal),
+            timeoutMs,
+            'AI document download timed out.',
+          );
+          if (data.length === 0 || data.length > MAX_AI_DOCUMENT_BYTES) {
+            return 'Ukuran PDF terlalu besar. Untuk saat ini, kirim PDF di bawah 7 MB.';
+          }
+          const pageCount = await withDeadline(
+            inspectAiPdfDocument(data),
+            timeoutMs,
+            'AI PDF inspection timed out.',
+          );
+          documents.push({ data, mimeType: 'application/pdf', filename, pageCount });
+        } catch (error) {
+          if (controller.signal.aborted) {
+            return 'Waktu untuk mengunduh dan memahami PDF habis. Coba dokumen yang lebih kecil atau lebih sederhana.';
+          }
+          if (error instanceof Error && error.message.includes('input size')) {
+            return 'Ukuran PDF terlalu besar. Untuk saat ini, kirim PDF di bawah 7 MB.';
+          }
+          if (error instanceof Error && error.message.includes('page limit')) {
+            return 'Jumlah halaman PDF melebihi batas 50 halaman.';
+          }
+          if (error instanceof Error && error.message.includes('invalid, encrypted')) {
+            return 'PDF tidak dapat dibaca. Pastikan file tidak rusak atau dilindungi kata sandi.';
+          }
+          if (error instanceof Error && error.message.includes('not a valid PDF')) {
+            return 'File yang dikirim bukan PDF yang valid.';
+          }
+          throw error;
+        }
+      }
+
       const urls = extractUrlsFromText(input.text);
       const linkSummaries =
         urls.length > 0
@@ -532,7 +590,9 @@ export class MasterBotAiService {
         input.text.trim() ||
           (audios.length
             ? 'Transkripsikan ucapan dalam audio ini dan jelaskan secara singkat isi pesannya.'
-            : 'Tolong jelaskan pesan/gambar/video ini.'),
+            : documents.length
+              ? 'Jawab pertanyaan saya berdasarkan PDF terlampir. Jika belum ada pertanyaan, tanyakan informasi apa yang ingin saya ketahui.'
+              : 'Tolong jelaskan pesan/gambar/video ini.'),
       ];
       if (linkSummaries.length > 0) {
         promptParts.push('', ...linkSummaries);
@@ -547,6 +607,7 @@ export class MasterBotAiService {
         controller.signal,
         videos,
         audios,
+        documents,
       );
     } finally {
       clearTimeout(timer);
