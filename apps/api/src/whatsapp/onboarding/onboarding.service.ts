@@ -266,10 +266,10 @@ export class WhatsAppOnboardingService {
             text: rawText,
             hasSticker: Boolean(message.content.stickerMessage),
             messageKey: {
-              remoteJid: message.quotedMessage.key.remoteJid ?? message.chatJid,
-              id: message.quotedMessage.key.id ?? message.providerMessageId,
-              ...(message.quotedMessage.key.participant ? { participant: message.quotedMessage.key.participant } : {}),
-              ...(typeof message.quotedMessage.key.fromMe === 'boolean' ? { fromMe: message.quotedMessage.key.fromMe } : {}),
+              remoteJid: message.chatJid,
+              id: message.providerMessageId,
+              ...(message.participantIdentity?.value ? { participant: message.participantIdentity.value } : {}),
+              fromMe: false,
             },
           });
           if (moderationResult.deleted) return;
