@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import QRCode from 'qrcode';
 import type { proto } from '@whiskeysockets/baileys';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
@@ -177,6 +178,7 @@ function parseOption(input: string): string | undefined {
  * Live onboarding orchestration backed by persistent PostgreSQL user_accounts / user_identities.
  */
 export class WhatsAppOnboardingService {
+  private readonly logger = new Logger(WhatsAppOnboardingService.name);
   private readonly ownerIdentities: readonly ProviderIdentity[];
   private readonly pipeline: WhatsAppInboundPipeline<proto.IMessage>;
   private readonly mediaDownloaders = new Map<string, () => Promise<Buffer>>();
@@ -374,9 +376,62 @@ export class WhatsAppOnboardingService {
 
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
           const mention = detectMasterBotGroupMention(message.content, rawText, this.masterBotIdentities);
+          const mentionJids = [
+            ...(message.content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
+            ...(message.content.imageMessage?.contextInfo?.mentionedJid ?? []),
+            ...(message.content.videoMessage?.contextInfo?.mentionedJid ?? []),
+            ...(message.content.audioMessage?.contextInfo?.mentionedJid ?? []),
+            ...(message.content.documentMessage?.contextInfo?.mentionedJid ?? []),
+          ];
+          const identityKind = (jid: string): 'lid' | 'pn' | 'other' => {
+            if (jid.endsWith('@lid')) return 'lid';
+            if (jid.endsWith('@s.whatsapp.net')) return 'pn';
+            return 'other';
+          };
+          this.logger.log(
+            `Master Bot group AI diagnostic: ${JSON.stringify({
+              stage: 'mention_detection',
+              mentioned: mention.mentioned,
+              configuredIdentityCount: this.masterBotIdentities.length,
+              senderKind: message.sender.kind,
+              mentionCount: mentionJids.length,
+              mentionKinds: [...new Set(mentionJids.map(identityKind))],
+            })}`,
+          );
+          if (!mention.mentioned) {
+            this.logger.log(
+              `Master Bot group AI diagnostic: ${JSON.stringify({
+                stage: 'mention_detection',
+                outcome: 'skipped',
+                reason: 'master_bot_mention_not_matched',
+              })}`,
+            );
+          }
           if (mention.mentioned) {
             const account = await this.userAccountRepository.findByIdentity(message.sender);
-            if (!account) return;
+            this.logger.log(
+              `Master Bot group AI diagnostic: ${JSON.stringify({
+                stage: 'sender_account_lookup',
+                found: Boolean(account),
+                senderKind: message.sender.kind,
+              })}`,
+            );
+            if (!account) {
+              this.logger.warn(
+                `Master Bot group AI diagnostic: ${JSON.stringify({
+                  stage: 'sender_account_lookup',
+                  outcome: 'skipped',
+                  reason: 'sender_account_not_found',
+                })}`,
+              );
+              return;
+            }
+            this.logger.log(
+              `Master Bot group AI diagnostic: ${JSON.stringify({
+                stage: 'ai_invocation',
+                outcome: 'started',
+              })}`,
+            );
             const reply = await this.masterBotAi.handleMention({
               botId: message.botId,
               accountId: account.id,
@@ -404,8 +459,22 @@ export class WhatsAppOnboardingService {
               ...(message.documentMimeType ? { documentMimeType: message.documentMimeType } : {}),
               ...(message.documentFileName ? { documentFileName: message.documentFileName } : {}),
             });
+            this.logger.log(
+              `Master Bot group AI diagnostic: ${JSON.stringify({
+                stage: 'ai_invocation',
+                outcome: 'completed',
+              })}`,
+            );
             await this.messenger.sendText(message.chatJid, reply);
           }
+        } else if (message.botId === MASTER_BOT_ID) {
+          this.logger.warn(
+            `Master Bot group AI diagnostic: ${JSON.stringify({
+              stage: 'ai_invocation',
+              outcome: 'skipped',
+              reason: 'master_bot_ai_service_unavailable',
+            })}`,
+          );
         }
       } finally {
         this.pendingGroupMessageIds.delete(deduplicationKey);
