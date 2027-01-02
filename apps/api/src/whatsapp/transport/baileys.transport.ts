@@ -714,20 +714,21 @@ export function startBaileysTransport(
       if (!groupJid.endsWith('@g.us')) throw new Error('A valid WhatsApp group JID is required.');
       const quoted = replyContext.getStore();
       const mentionList = [...mentions];
+      const safeText = sanitizeWhatsAppReplyText(text);
       const payload =
         media?.kind === 'image'
-          ? { image: media.data, caption: text, mimetype: media.mimeType, mentions: mentionList }
+          ? { image: media.data, caption: safeText, mimetype: media.mimeType, mentions: mentionList }
           : media?.kind === 'video'
-            ? { video: media.data, caption: text, mimetype: media.mimeType, mentions: mentionList }
+            ? { video: media.data, caption: safeText, mimetype: media.mimeType, mentions: mentionList }
             : media?.kind === 'document'
               ? {
                   document: media.data,
-                  caption: text,
+                  caption: safeText,
                   mimetype: media.mimeType,
                   fileName: media.fileName ?? 'document',
                   mentions: mentionList,
                 }
-              : { text, mentions: mentionList };
+              : { text: safeText, mentions: mentionList };
       await trackOutbound(groupJid, 'TEXT', () =>
         socket.sendMessage(groupJid, payload, quoted ? { quoted } : undefined),
       );
@@ -738,13 +739,13 @@ export function startBaileysTransport(
       if (rows.length === 0) throw new Error('WhatsApp interactive list must contain at least one row.');
       if (rows.length > 10) throw new Error('WhatsApp interactive list cannot exceed 10 rows.');
       const buttonParamsJson = JSON.stringify({
-        title: list.buttonText,
+        title: sanitizeWhatsAppReplyText(list.buttonText),
         sections: list.sections.map((section) => ({
-          title: section.title,
+          title: sanitizeWhatsAppReplyText(section.title),
           rows: section.rows.map((row) => ({
             id: row.id,
-            title: row.title,
-            ...(row.description ? { description: row.description } : {}),
+            title: sanitizeWhatsAppReplyText(row.title),
+            ...(row.description ? { description: sanitizeWhatsAppReplyText(row.description) } : {}),
           })),
         })),
       });
@@ -867,7 +868,7 @@ export function startBaileysTransport(
         footer: 'Sanz Botz ⚡',
         buttons: buttons.map((button) => ({
           buttonId: button.id,
-          buttonText: { displayText: button.label },
+          buttonText: { displayText: sanitizeWhatsAppReplyText(button.label) },
           type: 1,
         })),
         headerType: 1,
