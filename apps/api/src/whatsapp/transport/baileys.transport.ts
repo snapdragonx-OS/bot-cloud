@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 /** Prevent internal WhatsApp participant identifiers from leaking into user-facing replies. */
 export function sanitizeWhatsAppReplyText(value: string): string {
   return value
-    .replace(/\\b\\d+(?::\\d+)?@(s\\.whatsapp\\.net|lid)\\b/gi, 'anggota grup')
-    .replace(/\\b\\d+@c\\.us\\b/gi, 'anggota grup');
+    .replace(/\b\d+(?::\d+)?@(s\.whatsapp\.net|lid)\b/gi, 'anggota grup')
+    .replace(/\b\d+@c\.us\b/gi, 'anggota grup');
 }
 
 import { AsyncLocalStorage } from 'node:async_hooks';
