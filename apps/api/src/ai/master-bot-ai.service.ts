@@ -110,22 +110,20 @@ export function detectMasterBotGroupMention(
     return { mentioned: false, mentionedByJid: false, cleanedText: text.trim() };
   }
 
-  const mentionedJids = [
-    ...resolvedMentionedJids,
+  const contextMentionedJids = [
     ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.audioMessage?.contextInfo?.mentionedJid ?? []),
     ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
   ];
-  const normalizedMentionUsers = new Set(mentionedJids.map(normalizeJidUser).filter(Boolean));
-  // The transport resolves LID mentions to the bot's canonical phone JID.
-  // Keep that resolved identity as proof of an authentic mention; the raw
-  // LID from contextInfo is retained only so its visible token can be removed.
-  const normalizedResolvedMentionUsers = new Set(resolvedMentionedJids.map(normalizeJidUser).filter(Boolean));
+  const normalizedMentionUsers = new Set(
+    [...contextMentionedJids, ...resolvedMentionedJids].map(normalizeJidUser).filter(Boolean),
+  );
+  // A resolved phone JID proves the LID mention refers to this bot.
   const mentionedByJid =
-    [...normalizedMentionUsers].some((user) => normalizedBotUsers.has(user)) ||
-    [...normalizedResolvedMentionUsers].some((user) => normalizedBotUsers.has(user));
+    contextMentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid))) ||
+    resolvedMentionedJids.some((jid) => normalizedBotUsers.has(normalizeJidUser(jid)));
   if (!mentionedByJid) {
     return { mentioned: false, mentionedByJid: false, cleanedText: text.trim() };
   }
