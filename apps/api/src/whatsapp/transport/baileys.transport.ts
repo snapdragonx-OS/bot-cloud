@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pino from 'pino';
 import makeWASocket, {
@@ -180,6 +180,7 @@ export interface BaileysTransportCallbacks {
     phoneNumber?: string,
   ) => void | Promise<void>;
   readonly onInboundMessage: (message: InboundWhatsAppMessage) => Promise<void>;
+  readonly onInboundDiagnostic?: (event: Readonly<Record<string, string | number | boolean | undefined>>) => void;
   readonly onInboundProcessingError?: (failure: { readonly botId: string; readonly error: unknown }) => void;
   /** Called when an asynchronous connection lifecycle callback rejects. */
   readonly onConnectionProcessingError?: (error: unknown) => void;
@@ -476,14 +477,46 @@ export function startBaileysTransport(
   });
 
   socket.ev.on('messages.upsert', (event) => {
-    if (!isEligibleBaileysUpsert(event.type, event.requestId)) return;
+    const eligible = isEligibleBaileysUpsert(event.type, event.requestId);
+    callbacks.onInboundDiagnostic?.({
+      stage: 'baileys_upsert',
+      outcome: eligible ? 'accepted' : 'dropped',
+      reason: eligible ? 'eligible' : event.type !== 'notify' ? 'upsert_type' : 'request_id_present',
+      upsertType: event.type,
+      requestIdPresent: event.requestId !== undefined,
+      messageCount: event.messages.length,
+    });
+    if (!eligible) return;
 
     for (const message of event.messages) {
-      if (message.key.fromMe || !message.message) continue;
+      if (message.key.fromMe || !message.message) {
+        callbacks.onInboundDiagnostic?.({
+          stage: 'baileys_message',
+          outcome: 'dropped',
+          reason: message.key.fromMe ? 'from_me' : 'empty_message',
+        });
+        continue;
+      }
 
       const providerMessageId = message.key.id;
       const identity = extractInboundIdentity(botId, message.key);
-      if (!identity || !providerMessageId) continue;
+      if (!identity || !providerMessageId) {
+        callbacks.onInboundDiagnostic?.({
+          stage: 'baileys_message',
+          outcome: 'dropped',
+          reason: !identity ? 'identity_missing' : 'provider_message_id_missing',
+        });
+        continue;
+      }
+      const diagnosticId = createHash('sha256').update(providerMessageId).digest('hex').slice(0, 12);
+      callbacks.onInboundDiagnostic?.({
+        stage: 'baileys_message',
+        outcome: 'accepted',
+        diagnosticId,
+        isGroup: identity.isGroup,
+        senderKind: identity.sender.kind,
+        timestampPresent: message.messageTimestamp !== undefined,
+      });
 
       const providerTimestampMs = toProviderTimestampMs(message.messageTimestamp);
       const audioMessage =
