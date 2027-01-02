@@ -118,12 +118,12 @@ export class OnboardingGroupService {
           throw new Error('Group leave operation is not supported by this transport.');
         }
         await this.administration.leaveGroup(groupJid);
-        return 'Left the group.';
+        return '👋 Left the group.';
       }
       case 'HIDE_TAG': {
         const messageText = action.text?.trim() || input.quotedText?.trim() || '';
         if (!messageText && !input.media) {
-          return 'Usage: .h <text> or reply to a message with .h';
+          return '❗ Usage: .h <text> or reply to a message with .h';
         }
         const meta = this.metadataProvider ?? this.authorization;
         if (!meta) {
@@ -153,8 +153,8 @@ export class OnboardingGroupService {
       case 'SET_MESSAGING_MODE': {
         await this.administration.setGroupMessagingMode(groupJid, action.mode);
         return action.mode === 'CLOSED'
-          ? 'Group closed: only admins can send messages.'
-          : 'Group opened: members can send messages.';
+          ? '🌙 Group closed: only admins can send messages.'
+          : '✅ Group opened: members can send messages.';
       }
       case 'GET_GROUP_INFO': {
         if (!this.administration.getGroupInfo) {
@@ -169,28 +169,28 @@ export class OnboardingGroupService {
           ...(info.description ? [`Description: ${info.description}`] : []),
           ...(settings.rules ? [`Rules: ${settings.rules}`] : []),
         ];
-        return lines.join('\n');
+        return `🌐 ${lines.join('\n')}`;
       }
       case 'SET_GROUP_NAME': {
-        if (!action.name?.trim()) return 'Usage: .gc set name <group name>';
+        if (!action.name?.trim()) return '❗ Usage: .gc set name <group name>';
         if (!this.administration.setGroupSubject) {
           throw new Error('Group subject update is not supported by this transport.');
         }
         await this.administration.setGroupSubject(groupJid, action.name.trim());
-        return `Group name updated to: ${action.name.trim()}`;
+        return `✏️ Group name updated to: ${action.name.trim()}`;
       }
       case 'SET_GROUP_DESC': {
-        if (!action.description?.trim()) return 'Usage: .gc set desc <description>';
+        if (!action.description?.trim()) return '❗ Usage: .gc set desc <description>';
         if (!this.administration.setGroupDescription) {
           throw new Error('Group description update is not supported by this transport.');
         }
         await this.administration.setGroupDescription(groupJid, action.description.trim());
-        return 'Group description updated.';
+        return '📝 Group description updated.';
       }
       case 'SET_GROUP_RULES': {
-        if (!action.rules?.trim()) return 'Usage: .gc setrules <rules>';
+        if (!action.rules?.trim()) return '❗ Usage: .gc setrules <rules>';
         await this.settingsStore.updateSettings(context.botId, groupJid, { rules: action.rules.trim() });
-        return 'Group rules updated.';
+        return '✅ Group rules updated.';
       }
       case 'LIST_GROUP_ADMINS': {
         if (!this.metadataProvider) {
@@ -198,14 +198,14 @@ export class OnboardingGroupService {
         }
         const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
         const admins = participants.filter((p) => p.isAdmin).map((p) => p.identity.value);
-        return admins.length > 0 ? `Group admins (${admins.length}):\n${admins.join('\n')}` : 'No admins found.';
+        return admins.length > 0 ? `🛡️ Group admins (${admins.length}):\n${admins.join('\n')}` : '🔎 No admins found.';
       }
       case 'COUNT_GROUP_MEMBERS': {
         if (!this.metadataProvider) {
           throw new Error('Group metadata provider is not configured.');
         }
         const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
-        return `This group has ${participants.length} members.`;
+        return `🔢 This group has ${participants.length} members.`;
       }
       case 'PROMOTE_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -214,7 +214,7 @@ export class OnboardingGroupService {
           throw new Error('Promote operation is not supported by this transport.');
         }
         await this.administration.promoteParticipant(groupJid, target.targetJid);
-        return `Promoted ${target.targetJid} to admin.`;
+        return `⭐ Promoted ${target.targetJid} to admin.`;
       }
       case 'DEMOTE_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -223,7 +223,7 @@ export class OnboardingGroupService {
           throw new Error('Demote operation is not supported by this transport.');
         }
         await this.administration.demoteParticipant(groupJid, target.targetJid);
-        return `Demoted ${target.targetJid} from admin.`;
+        return `👤 Demoted ${target.targetJid} from admin.`;
       }
       case 'KICK_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -232,7 +232,7 @@ export class OnboardingGroupService {
           throw new Error('Kick operation is not supported by this transport.');
         }
         await this.administration.removeParticipant(groupJid, target.targetJid);
-        return `Removed ${target.targetJid} from the group.`;
+        return `❌ Removed ${target.targetJid} from the group.`;
       }
       case 'BAN_PARTICIPANT': {
         const target = resolveGroupTargetParticipant(input);
@@ -264,15 +264,15 @@ export class OnboardingGroupService {
             : `message deletion failed (${deleteError ?? 'unsupported'})`
           : 'no target message key to delete';
         const removeStatus = removed ? 'participant removed' : `participant removal failed (${removeError})`;
-        return `Ban result for ${target.targetJid}: ${deleteStatus}; ${removeStatus}.`;
+        return `⛔ Ban result for ${target.targetJid}: ${deleteStatus}; ${removeStatus}.`;
       }
       case 'SET_ANTILINK': {
         await this.settingsStore.updateSettings(context.botId, groupJid, { antilinkEnabled: action.enabled });
-        return action.enabled ? 'Antilink enabled.' : 'Antilink disabled.';
+        return action.enabled ? '🛡️ Antilink enabled.' : '❌ Antilink disabled.';
       }
       case 'SET_ANTISTICKER': {
         await this.settingsStore.updateSettings(context.botId, groupJid, { antistickerEnabled: action.enabled });
-        return action.enabled ? 'Antisticker enabled.' : 'Antisticker disabled.';
+        return action.enabled ? '🛡️ Antisticker enabled.' : '❌ Antisticker disabled.';
       }
     }
   }
@@ -319,17 +319,17 @@ export class OnboardingGroupService {
           rows: [
             {
               id: 'bot-group:join',
-              title: 'JOIN GRUP',
+              title: '🌐 JOIN GRUP',
               description: locale === 'id' ? 'Gabung ke grup via invite link' : 'Join a group via invite link',
             },
             {
               id: 'group:messaging-mode',
-              title: locale === 'id' ? 'Pengaturan Pesan' : 'Messaging Settings',
+              title: locale === 'id' ? '💬 Pengaturan Pesan' : '💬 Messaging Settings',
               description: locale === 'id' ? 'Atur izin pesan grup' : 'Configure group messaging',
             },
             {
               id: 'group:back',
-              title: locale === 'id' ? 'Kembali' : 'Back',
+              title: locale === 'id' ? '↩️ Kembali' : '↩️ Back',
               description: locale === 'id' ? 'Kembali ke menu utama' : 'Return to main menu',
             },
           ],
