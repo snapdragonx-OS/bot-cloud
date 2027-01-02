@@ -84,6 +84,113 @@ describe('AlibabaModelStudioProvider', () => {
     );
   });
 
+  it('sends a transient inline PDF file_data block and the user question to the document model', async () => {
+    const pdf = Buffer.from('%PDF-1.7\\nminimal-pdf');
+    const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as {
+        model: string;
+        messages: Array<{ role: string; content: unknown }>;
+      };
+      expect(body).toEqual({
+        model: 'qwen3.8-flash',
+        messages: [
+          { role: 'system', content: 'Answer only the specific question from the PDF.' },
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'file',
+                file: {
+                  filename: 'report.pdf',
+                  file_data: 'data:application/pdf;base64,' + pdf.toString('base64'),
+                },
+              },
+              { type: 'text', text: 'What is the report date?' },
+            ],
+          },
+        ],
+      });
+      return new Response(
+        JSON.stringify({
+          id: 'document-request-id',
+          choices: [{ finish_reason: 'stop', message: { content: 'The report date is 2 January 2027.' } }],
+        }),
+        { status: 200 },
+      );
+    });
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'What is the report date?',
+        instructions: 'Answer only the specific question from the PDF.',
+        correlationId: 'document-request-1',
+        documents: [{ data: pdf, mimeType: 'application/pdf', filename: 'report.pdf', pageCount: 2 }],
+      }),
+    ).resolves.toMatchObject({
+      outputText: 'The report date is 2 January 2027.',
+      finishReason: 'completed',
+      providerRequestId: 'document-request-id',
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it('rejects unsupported, oversized, invalid, or mixed PDF inputs before sending them', async () => {
+    const fetchImpl: typeof fetch = vi.fn();
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+    const pdf = Buffer.from('%PDF-1.7\\nminimal-pdf');
+
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'Question?',
+        correlationId: 'document-too-large',
+        documents: [{ data: Buffer.alloc(7_000_000), mimeType: 'application/pdf', filename: 'x.pdf', pageCount: 1 }],
+      }),
+    ).rejects.toThrow('supported local Base64 input limit');
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'Question?',
+        correlationId: 'document-bad-type',
+        documents: [{ data: pdf, mimeType: 'text/plain' as 'application/pdf', filename: 'x.pdf', pageCount: 1 }],
+      }),
+    ).rejects.toThrow('Unsupported document MIME type');
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'Question?',
+        correlationId: 'document-mixed',
+        images: [{ data: Buffer.from('image'), mimeType: 'image/png' }],
+        documents: [{ data: pdf, mimeType: 'application/pdf', filename: 'x.pdf', pageCount: 1 }],
+      }),
+    ).rejects.toThrow('no mixed media');
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'Question?',
+        correlationId: 'document-invalid',
+        documents: [{ data: Buffer.from('not a pdf'), mimeType: 'application/pdf', filename: 'x.pdf', pageCount: 1 }],
+      }),
+    ).rejects.toThrow('not a valid PDF');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('rejects document page counts outside the application limit', async () => {
+    const fetchImpl: typeof fetch = vi.fn();
+    const provider = new AlibabaModelStudioProvider({ ...options, fetchImpl });
+
+    await expect(
+      provider.generate('qwen3.8-flash', {
+        input: 'Question?',
+        correlationId: 'document-page-limit',
+        documents: [{
+          data: Buffer.from('%PDF-1.7\\nminimal-pdf'),
+          mimeType: 'application/pdf',
+          filename: 'x.pdf',
+          pageCount: 51,
+        }],
+      }),
+    ).rejects.toThrow('page limit');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('sends a transient Base64 video_url and the user question to the visual model', async () => {
     const video = Buffer.from('temporary-video-bytes');
     const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
