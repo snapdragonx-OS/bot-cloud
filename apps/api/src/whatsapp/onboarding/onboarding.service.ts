@@ -375,6 +375,20 @@ export class WhatsAppOnboardingService {
         }
 
         if (message.botId === MASTER_BOT_ID && this.masterBotAi) {
+          const contextInfo =
+            message.content.extendedTextMessage?.contextInfo ??
+            message.content.imageMessage?.contextInfo ??
+            message.content.videoMessage?.contextInfo ??
+            message.content.audioMessage?.contextInfo ??
+            message.content.documentMessage?.contextInfo;
+          const quotedMessage = contextInfo?.quotedMessage;
+          const quotedText = quotedMessage
+            ? readText(quotedMessage) ||
+              quotedMessage.imageMessage?.caption?.trim() ||
+              quotedMessage.videoMessage?.caption?.trim() ||
+              quotedMessage.documentMessage?.caption?.trim() ||
+              undefined
+            : undefined;
           const mention = detectMasterBotGroupMention(
             message.content,
             rawText,
@@ -398,6 +412,7 @@ export class WhatsAppOnboardingService {
               senderId: message.sender.value,
               receivedAt: message.receivedAt,
               text: mention.cleanedText,
+              ...(quotedText ? { quotedText } : {}),
               mentionMetadata: {
                 mentionedByJid: mention.mentionedByJid,
               },
