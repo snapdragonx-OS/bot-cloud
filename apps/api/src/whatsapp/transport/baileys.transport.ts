@@ -586,7 +586,7 @@ export function startBaileysTransport(
         botIdentities.includes(jidNormalizedUser(participant.id)),
       );
       if (!botParticipant || (botParticipant.admin !== 'admin' && botParticipant.admin !== 'superadmin')) {
-        throw new Error('Bot Cloud must be a WhatsApp group administrator.');
+        throw new Error('Sanz Botz ⚡ must be a WhatsApp group administrator.');
       }
       await socket.groupSettingUpdate(groupJid, mode === 'CLOSED' ? 'announcement' : 'not_announcement');
     },
