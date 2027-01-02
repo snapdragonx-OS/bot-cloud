@@ -2,7 +2,7 @@ import type { GroupCommandDefinition } from './group-command.types.js';
 
 export const DEFAULT_GROUP_COMMANDS: readonly GroupCommandDefinition[] = [
   { command: '.bot leave', accessPolicy: 'OWNER_ONLY', action: { type: 'BOT_LEAVE' } },
-  { command: '.h', accessPolicy: 'ADMIN_ONLY', action: { type: 'HIDE_TAG_PLACEHOLDER' } },
+  { command: '.h', accessPolicy: 'ADMIN_ONLY', action: { type: 'HIDE_TAG' } },
   { command: '.gc open', accessPolicy: 'ADMIN_ONLY', action: { type: 'SET_MESSAGING_MODE', mode: 'OPEN' } },
   { command: '.gc close', accessPolicy: 'ADMIN_ONLY', action: { type: 'SET_MESSAGING_MODE', mode: 'CLOSED' } },
   { command: '.gc info', accessPolicy: 'ADMIN_ONLY', action: { type: 'GET_GROUP_INFO' } },
@@ -55,6 +55,11 @@ export class GroupCommandRegistry {
     const trimmed = input.trim();
     const lower = trimmed.toLowerCase();
 
+    if (lower.startsWith('.h ')) {
+      const def = this.commands.get('.h');
+      const text = trimmed.slice('.h '.length).trim();
+      return def ? { ...def, action: { type: 'HIDE_TAG', text } } : undefined;
+    }
     if (lower.startsWith('.gc set name ')) {
       const def = this.commands.get('.gc set name');
       const name = trimmed.slice('.gc set name '.length).trim();

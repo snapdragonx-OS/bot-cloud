@@ -43,6 +43,7 @@ export interface GroupCommandExecutionInput {
   readonly mentionedJids?: readonly string[];
   readonly quotedParticipantJid?: string;
   readonly quotedMessageKey?: GroupMessageKey;
+  readonly quotedText?: string;
   readonly botJids?: readonly string[];
 }
 
@@ -117,9 +118,30 @@ export class OnboardingGroupService {
         await this.administration.leaveGroup(groupJid);
         return 'Left the group.';
       }
-      case 'HIDE_TAG_PLACEHOLDER': {
-        // Pending Owner-provided hide-tag mechanism.
-        return 'Hide-tag (.h) is registered; exact mechanism is pending Owner specification.';
+      case 'HIDE_TAG': {
+        const messageText = action.text?.trim() || input.quotedText?.trim();
+        if (!messageText) {
+          return 'Usage: .h <text> or reply to a message with .h';
+        }
+        if (!this.metadataProvider) {
+          throw new Error('Group metadata provider is not configured.');
+        }
+        if (!this.administration.sendGroupMentionMessage) {
+          throw new Error('Group mention messaging is not supported by this transport.');
+        }
+        const participants = await this.metadataProvider.getGroupParticipants(context.botId, groupJid);
+        const mentions = [
+          ...new Set(
+            participants
+              .map((p) => p.identity.value.trim())
+              .filter((jid) => jid.includes('@') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))),
+          ),
+        ];
+        if (mentions.length === 0) {
+          throw new Error('No valid group participants available to mention.');
+        }
+        await this.administration.sendGroupMentionMessage(groupJid, messageText, mentions);
+        return undefined;
       }
       case 'SET_MESSAGING_MODE': {
         await this.administration.setGroupMessagingMode(groupJid, action.mode);

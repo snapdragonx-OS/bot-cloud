@@ -80,6 +80,7 @@ export interface GroupAdministration {
   demoteParticipant?(groupJid: string, participantJid: string): Promise<void>;
   removeParticipant?(groupJid: string, participantJid: string): Promise<void>;
   deleteGroupMessage?(groupJid: string, key: GroupMessageKey): Promise<void>;
+  sendGroupMentionMessage?(groupJid: string, text: string, mentions: readonly string[]): Promise<void>;
 }
 
 export interface HealthStatus {

@@ -2,7 +2,7 @@ import type { GroupFeatureAccessPolicy, GroupMessagingMode } from '@bot-cloud/co
 
 export type GroupCommandAction =
   | { readonly type: 'BOT_LEAVE' }
-  | { readonly type: 'HIDE_TAG_PLACEHOLDER' }
+  | { readonly type: 'HIDE_TAG'; readonly text?: string }
   | { readonly type: 'SET_MESSAGING_MODE'; readonly mode: GroupMessagingMode }
   | { readonly type: 'GET_GROUP_INFO' }
   | { readonly type: 'SET_GROUP_NAME'; readonly name?: string }

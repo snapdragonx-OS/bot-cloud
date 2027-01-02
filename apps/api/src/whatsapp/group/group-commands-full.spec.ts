@@ -30,6 +30,7 @@ function createMocks() {
     demoteParticipant: vi.fn(async () => {}),
     removeParticipant: vi.fn(async () => {}),
     deleteGroupMessage: vi.fn(async () => {}),
+    sendGroupMentionMessage: vi.fn(async () => {}),
   };
 
   const metadataProvider: GroupMetadataProvider = {
@@ -165,9 +166,55 @@ describe('Group commands & moderation', () => {
 
     const count = await service.handleCommand(ctx, registry.resolve('.gc count')!);
     expect(count).toBe('This group has 2 members.');
+  });
 
-    const hideTag = await service.handleCommand(ctx, registry.resolve('.h')!);
-    expect(hideTag).toContain('pending Owner specification');
+  it('executes .h hide-tag with direct text, reply copy, deduplication, and error handling', async () => {
+    const { service, administration, metadataProvider } = createMocks();
+    const ctx = createContext();
+
+    // 1. Direct text
+    await service.handleCommand(ctx, registry.resolve('.h Pengumuman penting!')!);
+    expect(administration.sendGroupMentionMessage).toHaveBeenCalledWith('12345@g.us', 'Pengumuman penting!', [
+      'admin@s.whatsapp.net',
+      'member@s.whatsapp.net',
+    ]);
+
+    // 2. Reply text/caption copy
+    await service.handleCommand(ctx, registry.resolve('.h')!, { quotedText: 'Caption dari pesan reply' });
+    expect(administration.sendGroupMentionMessage).toHaveBeenLastCalledWith('12345@g.us', 'Caption dari pesan reply', [
+      'admin@s.whatsapp.net',
+      'member@s.whatsapp.net',
+    ]);
+
+    // 3. Empty input without reply -> usage error, no send
+    vi.mocked(administration.sendGroupMentionMessage!).mockClear();
+    const emptyRes = await service.handleCommand(ctx, registry.resolve('.h')!);
+    expect(emptyRes).toContain('Usage: .h');
+    expect(administration.sendGroupMentionMessage).not.toHaveBeenCalled();
+
+    // 4. Deduplicates JIDs and ignores invalid JIDs
+    vi.mocked(metadataProvider.getGroupParticipants).mockResolvedValue([
+      { identity: { provider: 'whatsapp', kind: 'jid', value: 'admin@s.whatsapp.net' }, isAdmin: true },
+      { identity: { provider: 'whatsapp', kind: 'jid', value: 'admin@s.whatsapp.net' }, isAdmin: true },
+      { identity: { provider: 'whatsapp', kind: 'jid', value: 'invalid-jid' }, isAdmin: false },
+      { identity: { provider: 'whatsapp', kind: 'lid', value: '12345@lid' }, isAdmin: false },
+    ]);
+    await service.handleCommand(ctx, registry.resolve('.h Test dedup')!);
+    expect(administration.sendGroupMentionMessage).toHaveBeenLastCalledWith('12345@g.us', 'Test dedup', [
+      'admin@s.whatsapp.net',
+      '12345@lid',
+    ]);
+
+    // 5. Empty participants -> authorization fails safely
+    vi.mocked(metadataProvider.getGroupParticipants).mockResolvedValue([]);
+    await expect(service.handleCommand(ctx, registry.resolve('.h Test empty')!)).rejects.toThrow();
+
+    // 6. Provider failure -> propagates error
+    vi.mocked(metadataProvider.getGroupParticipants).mockResolvedValue([
+      { identity: { provider: 'whatsapp', kind: 'jid', value: 'admin@s.whatsapp.net' }, isAdmin: true },
+    ]);
+    vi.mocked(administration.sendGroupMentionMessage!).mockRejectedValueOnce(new Error('provider rejected'));
+    await expect(service.handleCommand(ctx, registry.resolve('.h Test fail')!)).rejects.toThrow('provider rejected');
   });
 
   it('enforces .antilink and .antisticker toggles on inbound messages and ignores unknown commands', async () => {
