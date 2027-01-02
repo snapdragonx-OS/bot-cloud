@@ -44,6 +44,7 @@ const runtimeEnvironmentSchema = z
     ALIBABA_MODEL_STUDIO_MODEL: optionalEnv(z.string().min(1)),
     ALIBABA_MODEL_STUDIO_VIDEO_MODEL: optionalEnv(z.string().min(1)),
     ALIBABA_MODEL_STUDIO_AUDIO_MODEL: optionalEnv(z.string().min(1)),
+    ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL: optionalEnv(z.string().min(1)),
   })
   .superRefine((value, context) => {
     const providerSettings = [
@@ -53,18 +54,23 @@ const runtimeEnvironmentSchema = z
     ];
     const configuredCount = providerSettings.filter((setting) => setting !== undefined).length;
     let mediaModelSetting = 'ALIBABA_MODEL_STUDIO_VIDEO_MODEL';
-    if (value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) {
-      mediaModelSetting = 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL';
-    }
-    const hasMediaModel = Boolean(value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL || value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL);
+    if (value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL) mediaModelSetting = 'ALIBABA_MODEL_STUDIO_AUDIO_MODEL';
+    if (value.ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL) mediaModelSetting = 'ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL';
+    const hasMediaModel = Boolean(
+      value.ALIBABA_MODEL_STUDIO_VIDEO_MODEL ||
+        value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL ||
+        value.ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL,
+    );
 
     if (hasMediaModel && configuredCount !== providerSettings.length) {
       context.addIssue({
         code: 'custom',
         path: [mediaModelSetting],
-        message: value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL
-          ? 'An audio model requires complete Alibaba Model Studio provider configuration.'
-          : 'A video model requires complete Alibaba Model Studio provider configuration.',
+        message: value.ALIBABA_MODEL_STUDIO_DOCUMENT_MODEL
+          ? 'A document model requires complete Alibaba Model Studio provider configuration.'
+          : value.ALIBABA_MODEL_STUDIO_AUDIO_MODEL
+            ? 'An audio model requires complete Alibaba Model Studio provider configuration.'
+            : 'A video model requires complete Alibaba Model Studio provider configuration.',
       });
     }
 
