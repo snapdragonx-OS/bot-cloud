@@ -416,13 +416,9 @@ export class WhatsAppOnboardingService {
                 mentionedByJid: mention.mentionedByJid,
               },
               ...(message.downloadImage ? { downloadImage: message.downloadImage } : {}),
-              ...(message.content.imageMessage?.mimetype
-                ? { imageMimeType: message.content.imageMessage.mimetype }
-                : {}),
+              ...(message.imageMimeType ? { imageMimeType: message.imageMimeType } : {}),
               ...(message.downloadVideo ? { downloadVideo: message.downloadVideo } : {}),
-              ...(message.content.videoMessage?.mimetype
-                ? { videoMimeType: message.content.videoMessage.mimetype }
-                : {}),
+              ...(message.videoMimeType ? { videoMimeType: message.videoMimeType } : {}),
               ...(message.downloadAudio ? { downloadAudio: message.downloadAudio } : {}),
               ...(message.audioMimeType ? { audioMimeType: message.audioMimeType } : {}),
               ...(message.downloadDocument ? { downloadDocument: message.downloadDocument } : {}),
