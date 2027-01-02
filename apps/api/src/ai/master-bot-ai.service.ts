@@ -462,7 +462,12 @@ export class MasterBotAiService {
       const videos: AiProviderVideoInput[] = [];
       const audios: AiProviderAudioInput[] = [];
       const documents: AiProviderDocumentInput[] = [];
-      const attachmentCount = [input.downloadImage, input.downloadVideo, input.downloadAudio, input.downloadDocument].filter(Boolean).length;
+      const attachmentCount = [
+        input.downloadImage,
+        input.downloadVideo,
+        input.downloadAudio,
+        input.downloadDocument,
+      ].filter(Boolean).length;
       if (attachmentCount > 1) {
         throw new Error('A Group AI request can contain only one media attachment.');
       }
@@ -471,8 +476,11 @@ export class MasterBotAiService {
         images.push({ data, mimeType: input.imageMimeType ?? 'image/jpeg' });
       }
       if (input.downloadVideo) {
-        const mimeType = (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
-        if (!SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])) {
+        const mimeType =
+          (input.videoMimeType ?? 'video/mp4').split(';', 1)[0]?.trim().toLowerCase() ?? 'video/mp4';
+        if (
+          !SUPPORTED_AI_VIDEO_MIME_TYPES.includes(mimeType as (typeof SUPPORTED_AI_VIDEO_MIME_TYPES)[number])
+        ) {
           return 'Format video ini belum didukung. Kirim video MP4, MOV, AVI, MKV, FLV, atau WMV.';
         }
         try {
@@ -493,7 +501,8 @@ export class MasterBotAiService {
       }
 
       if (input.downloadAudio) {
-        const mimeType = (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
+        const mimeType =
+          (input.audioMimeType ?? 'audio/ogg').split(';', 1)[0]?.trim().toLowerCase() ?? 'audio/ogg';
         const formatByMime: Record<string, (typeof SUPPORTED_AI_AUDIO_FORMATS)[number]> = {
           'audio/aac': 'aac',
           'audio/amr': 'amr',
@@ -529,7 +538,8 @@ export class MasterBotAiService {
       }
 
       if (input.downloadDocument) {
-        const mimeType = (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
+        const mimeType =
+          (input.documentMimeType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
         const filename = (input.documentFileName ?? 'document.pdf')
           .replaceAll('/', '_')
           .replaceAll('\\', '_')
@@ -598,17 +608,26 @@ export class MasterBotAiService {
         promptParts.push('', ...linkSummaries);
       }
 
-      return await this.aiRuntime.runMasterChat(
-        promptParts.join('\n'),
-        requestId,
-        input.accountId,
-        input.actorRole,
-        images,
-        controller.signal,
-        videos,
-        audios,
-        documents,
-      );
+      try {
+        return await this.aiRuntime.runMasterChat(
+          promptParts.join('\n'),
+          requestId,
+          input.accountId,
+          input.actorRole,
+          images,
+          controller.signal,
+          videos,
+          audios,
+          documents,
+        );
+      } catch {
+        if (documents.length > 0) {
+          return controller.signal.aborted
+            ? 'Waktu untuk memahami PDF habis. Coba dokumen yang lebih kecil atau lebih sederhana.'
+            : 'Maaf, PDF belum berhasil dipahami saat ini. Periksa kembali dokumennya lalu coba lagi.';
+        }
+        throw new Error('Master Bot AI request failed.');
+      }
     } finally {
       clearTimeout(timer);
       this.activeRequests.delete(requestId);
